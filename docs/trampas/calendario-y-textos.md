@@ -647,3 +647,17 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   y la página del cliente. Compara MINUTOS (`minutosDeHora`), no texto: «9:00» escrita sin cero iba detrás de «19:00» con
   `localeCompare`. Sin hora, al final; a igual hora, como estaban. Sólo ordena lo que se ENSEÑA: el orden guardado en `days`
   no cambia (nada lo usa como hora).
+- **El Feed de «Ver el mes» es el MODO REVISIÓN** (decisión de la agencia, 3-12-2026: hay clientes que no revisan y la agencia
+  revisa ella misma lo que hace Claude). A partir de 1024 px, tres columnas que se desplazan cada una por su lado (la lista
+  del mes con su estado, el teléfono a toda la altura, el texto entero con «Aprobar» y «Pedir corrección»); por debajo, una
+  columna con la barra de botones FIJA abajo (pegada al pie de su columna no se veía sin bajar del todo). Cosas que no se ven:
+  · La corrección se guarda IGUAL que la del cliente (`correccionDeLaAgencia` en src/lib/aprobacion.js: rechazada, con
+  `cambiosPedidos`, y `correccionInterna` para que el aviso diga «Pediste corregir»): así Claude la lee en ver_calendario
+  («La agencia pidió corregir: …»), el panel tiene «Cambio realizado» y el envío la cuenta por corregir. Invalida lo que
+  respondió antes el cliente (`pideAprobacionDesde`): si no, su «aprobado» la volvía a dejar aprobada al recargar.
+  · Aprobar es `cambioRealizado(…, { aprobar: true })`: como pieza si tiene archivo, como IDEA si no (queda «por producir»).
+  · Al aprobar o corregir salta a la siguiente por revisar (`siguientePorRevisar` en src/lib/vistaMes.js), contando ya la de
+  ahora como revisada: la `cal` nueva todavía no ha llegado cuando se calcula.
+  · Guarda por `updatePost` de CalendarView (el mismo de todo el calendario: versión, «Actualizada» para el cliente).
+  · Atajos A y C sólo fuera de campos de texto (`SUYAS_LAS_FLECHAS`) y sin modificadores: Ctrl+C no aprueba nada.
+  Probado en Chromium con datos de prueba (1440, 820 y 390 px), no con un mes real.

@@ -487,7 +487,7 @@ export async function procesarPublicacion(env, { id, owner_id: ownerId }) {
       const pieza = await acceso.leerUno("historias_auto_piezas", { id: String(repost.piezaId) });
       const hoy = fechaEnZona();
       if (!estaVigente(pieza, hoy) || estiloRetirado(pieza)) {
-        const motivo = !pieza ? "La historia ya no existe." : estiloRetirado(pieza) ? "Ese diseño de historia ya no se usa (el que acercaba la imagen)." : pieza.excluida ? "Se apartó con «Que no salga»."
+        const motivo = !pieza ? "La historia ya no existe." : estiloRetirado(pieza) ? "Ese diseño de historia ya no se usa: sólo salen las de un color con una frase del post." : pieza.excluida ? "Se apartó con «Que no salga»."
           : pieza.vigencia === "sin_revisar" ? "No sale: aún no se revisó si sigue vigente."
             : pieza.vigencia === "nunca" ? `No se reutiliza: ${pieza.vigencia_motivo || "es de un día concreto"}`
               : `Ya no está vigente (servía hasta el ${pieza.vigente_hasta}).`;

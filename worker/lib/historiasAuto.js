@@ -329,7 +329,7 @@ export async function cancelarVencidas(env, acceso, clientId) {
 /** Por qué una historia automática no sale ese día (para la cola y la nota). */
 export function motivoDeNoSalir(p, dia) {
   if (!p) return "La historia ya no existe.";
-  if (estiloRetirado(p)) return "Ese diseño de historia ya no se usa (el que acercaba la imagen).";
+  if (estiloRetirado(p)) return "Ese diseño de historia ya no se usa: sólo salen las de un color con una frase del post.";
   if (p.excluida) return "Se apartó con «Que no salga».";
   if (p.vigencia === "nunca") return `No se reutiliza: ${p.vigencia_motivo || "es de un día concreto"}`;
   if (p.vigencia === "hasta") return `Ya no está vigente (servía hasta el ${p.vigente_hasta}; era para el ${dia}). ${p.vigencia_motivo ?? ""}`.trim();
@@ -405,7 +405,8 @@ export async function programarHistoriaDelDia(env, acceso, clientId, fecha, mome
   await revisarVigencias(env, acceso, clientId, { momento }).catch((e) => console.error("historias: revisar vigencia:", e?.message));
   await cancelarVencidas(env, acceso, clientId).catch((e) => console.error("historias: cancelar vencidas:", e?.message));
   const todas = await acceso.leer("historias_auto_piezas", { client_id: clientId });
-  const sinApartar = todas.filter((p) => !p.excluida);
+  // Las de un diseño retirado no cuentan para nada de lo que sale (sí, en `todas`, para no repetir pronto su publicación).
+  const sinApartar = todas.filter((p) => !p.excluida && !estiloRetirado(p));
   // Sólo lo que sigue VIGENTE ese día: ni lo «sin revisar», ni la promoción de un mes pasado, ni una felicitación.
   const piezas = sinApartar.filter((p) => estaVigente(p, fecha));
   if (!piezas.length) {

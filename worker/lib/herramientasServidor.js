@@ -247,7 +247,8 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
         for (const p of d.posts ?? []) {
           lineas.push([
             `${d.date} · ID ${p.id} · ${p.format}${p.category ? ` · ${p.category}` : ""}${p.publishTime ? ` · ${p.publishTime}` : ""} · ${estadoDe(p)}${vaAPauta(p) ? ` · VA A PAUTA (${describirPauta(p.pauta)}; su descripción ES el texto del anuncio${limpiarAnuncio(p.anuncio)?.textos.length ? `, con ${limpiarAnuncio(p.anuncio).textos.length} textos de anuncio aparte` : ", sin sus textos de anuncio aparte"})` : ""}${enPautaDe(p)}`,
-            p.cambiosPedidos ? `  El cliente pidió: «${recorta(p.cambiosPedidos, 300)}»` : "",
+            // La corrección que dejó la agencia en su revisión (Ver el mes → Feed) va igual que la del cliente: Claude la corrige.
+            p.cambiosPedidos ? `  ${p.correccionInterna ? "La agencia pidió corregir" : "El cliente pidió"}: «${recorta(p.cambiosPedidos, 300)}»` : "",
             p.idea ? `  Idea: ${recorta(p.idea, 300)}` : "",
             (p.descripcion || p.script) ? `  Descripción: ${recorta(p.descripcion || p.script, 600)}` : "",
             p.guion ? `  Guion: ${recorta(p.guion, 600)}` : "",

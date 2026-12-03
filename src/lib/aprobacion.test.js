@@ -4,7 +4,7 @@ import {
   cambiosTrasAprobar, avisoCambios, pedirAprobacion, resumenEnvio, aprobadasDelEspacio,
   corregidaTrasCambios, estadoDelEnvio, mensajeDeEnvio, instruccionDelCliente,
   elegirAprobacion, aprobacionAutomatica, ideaAprobadaConPieza, motivoParaNoContar, contadaComoPieza,
-  cambioRealizado, cambiosDelClienteVigentes,
+  cambioRealizado, cambiosDelClienteVigentes, correccionDeLaAgencia,
 } from "./aprobacion.js";
 import { publicacionParaCliente } from "./publicacion.js";
 import { postConPiezas } from "./galeriaPura.js";
@@ -244,5 +244,24 @@ describe("«Cambio realizado»: quitar lo que pidió el cliente sin rehacer la i
 
   it("un «Rechazada» puesto a mano no es un pedido del cliente", () => {
     expect(cambiosDelClienteVigentes({ status: "rejected" })).toBe(false);
+  });
+});
+
+describe("la corrección que deja la agencia al revisar el mes", () => {
+  const IMG3 = { src: "/api/media/clientes/c1/posts/a.jpg", tipo: "imagen" };
+  const aprobadaPorElCliente = conAprobacion({ id: "p1", status: "pending", medios: [IMG3] }, { estado: "aprobado", tipo: "pieza", timestamp: "2026-12-01T10:00:00Z" });
+  it("queda como lo que pide el cliente (rechazada, con su nota), y el «sí» de antes del cliente deja de contar", () => {
+    const c = correccionDeLaAgencia(aprobadaPorElCliente, "  El precio es 46,00  ", "2026-12-03T10:00:00Z");
+    expect(c).toMatchObject({ status: "rejected", cambiosPedidos: "El precio es 46,00", cambiosAt: "2026-12-03T10:00:00Z", correccionInterna: true });
+    expect(conAprobacion(c, { estado: "aprobado", tipo: "pieza", timestamp: "2026-12-01T10:00:00Z" }).status).toBe("rejected");
+    expect(cambiosDelClienteVigentes(c)).toBe(true);
+  });
+  it("sin texto no cambia nada; «Cambio realizado» la limpia del todo", () => {
+    expect(correccionDeLaAgencia(aprobadaPorElCliente, "   ", "x")).toBe(aprobadaPorElCliente);
+    const c = correccionDeLaAgencia(aprobadaPorElCliente, "Otra foto", "2026-12-03T10:00:00Z");
+    const hecha = cambioRealizado(c, "2026-12-03T11:00:00Z", { aprobar: true });
+    expect(hecha.status).toBe("approved");
+    expect(hecha.correccionInterna).toBeUndefined();
+    expect(hecha.cambiosPedidos).toBeUndefined();
   });
 });

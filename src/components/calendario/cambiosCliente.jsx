@@ -58,7 +58,7 @@ export function CambiosPedidos({ post, setForm = null }) {
   const hecha = corregidaTrasCambios(post);
   return (
     <div className={`notice ${hecha ? "notice-ok" : "notice-warn"} aprobacion-estado`} role="status">
-      <p><Icon name={hecha ? "check" : "alert"} size={16} /> <strong>{hecha ? "Corregida:" : "El cliente pidió cambios:"}</strong> {post.cambiosPedidos ? `«${post.cambiosPedidos}»` : "mira la conversación de abajo."}</p>
+      <p><Icon name={hecha ? "check" : "alert"} size={16} /> <strong>{hecha ? "Corregida:" : post.correccionInterna ? "Pediste corregir:" : "El cliente pidió cambios:"}</strong> {post.cambiosPedidos ? `«${post.cambiosPedidos}»` : "mira la conversación de abajo."}</p>
       {!hecha && <p className="hint">Si hay que rehacer la imagen, en la pestaña «Pieza». Si ya lo cambiaste (un texto, un detalle), márcalo:</p>}
       {setForm && <CambioHecho setForm={setForm} />}
     </div>
@@ -105,7 +105,7 @@ export default function CambiosDelCliente({ post, setForm, clientId, uso = null 
   return (
     <section className={`notice ${hecha ? "notice-ok" : "notice-warn"} cambios-cliente`} aria-labelledby={`${ids}-t`}>
       <p id={`${ids}-t`} style={{ margin: 0 }}>
-        <Icon name={hecha ? "check" : "alert"} size={16} /> <strong>{hecha ? "Ya la cambiaste" : "El cliente pidió cambios"}</strong>
+        <Icon name={hecha ? "check" : "alert"} size={16} /> <strong>{hecha ? "Ya la cambiaste" : post.correccionInterna ? "Pediste corregir" : "El cliente pidió cambios"}</strong>
         {post.cambiosPedidos ? <>: «{post.cambiosPedidos}»</> : ". No dejó comentario: mira la conversación con el cliente."}
       </p>
       {hecha && <p className="hint" style={{ margin: 0 }}>En su enlace sale «Actualizada · revísala», con lo de antes al lado.</p>}

@@ -184,7 +184,7 @@ export function avisoCambios(post) {
  * se retocó lo aprobado). Lo que el cliente respondió antes deja de contar.
  */
 export function pedirAprobacion(post, ahoraISO, tipo = "pieza") {
-  const { aprobadaComo: _a, huellaAprobada: _h, aprobadaAt: _t, cambiosPedidos: _c, cambiosAt: _ca, ...resto } = post;
+  const { aprobadaComo: _a, huellaAprobada: _h, aprobadaAt: _t, cambiosPedidos: _c, cambiosAt: _ca, correccionInterna: _ci, ...resto } = post;
   // Lo pide una persona (los botones del panel): lo que escoge se respeta.
   return { ...resto, aprobacion: tipo, aprobacionElegida: true, status: "pending", pideAprobacionDesde: ahoraISO };
 }
@@ -202,6 +202,21 @@ export function cambioRealizado(post, ahoraISO, { aprobar = false } = {}) {
   const pendiente = pedirAprobacion(post, ahoraISO, tipo);
   if (!aprobar) return pendiente;
   return { ...pendiente, status: "approved", aprobadaComo: tipo, huellaAprobada: huellaPieza(pendiente), aprobadaAt: ahoraISO };
+}
+
+/**
+ * La agencia revisa el mes ELLA MISMA (Ver el mes → Feed, el modo revisión de tres columnas; decisión de la agencia, 3-dic:
+ * hay clientes que no revisan y casi todo lo hace Claude) y deja una corrección. Se guarda IGUAL que lo que pide el
+ * cliente —rechazada, con `cambiosPedidos`— para que todo lo de después sirva sin más: Claude la lee en ver_calendario,
+ * el panel enseña el aviso con «Cambio realizado» y el envío la cuenta «por corregir». `correccionInterna` dice que la
+ * escribió la agencia (el aviso no dice «el cliente»). Lo que respondiera antes el cliente deja de contar
+ * (`pideAprobacionDesde`): si no, al recargar, su «aprobado» la volvía a dejar aprobada. Texto vacío: nada. Pura.
+ */
+export function correccionDeLaAgencia(post, texto, ahoraISO) {
+  const nota = String(texto ?? "").trim().slice(0, 1000);
+  if (!nota) return post;
+  const tipo = mediosDe(post).length ? "pieza" : tipoAprobacion(post);
+  return { ...pedirAprobacion(post, ahoraISO, tipo), status: "rejected", cambiosPedidos: nota, cambiosAt: ahoraISO, correccionInterna: true };
 }
 
 /** ¿Lo que pidió el cliente sigue contando? (Un «Rechazada» puesto a mano no trae `cambiosAt`.) */

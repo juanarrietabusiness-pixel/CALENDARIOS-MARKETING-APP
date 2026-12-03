@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   entraEnLaCuadricula, miniaturaDeCuadricula, cuadriculaDelMes, yaPublicadasEnInstagram, inicioDelMes, feedDelMes,
   estadoParaProgramar, loListoDelMes, confirmacionDeProgramar, detallesDe, pasaFiltroDetalles,
+  estadoRevision, siguientePorRevisar,
 } from "./vistaMes.js";
 
 // Una publicación lista: pieza en JPEG, hora, texto y hashtags. El calendario es de 2030: nada ha pasado.
@@ -211,5 +212,20 @@ describe("los detalles de cada publicación", () => {
     expect([limpio, conAviso, rota].filter((d) => pasaFiltroDetalles(d, "avisos"))).toEqual([conAviso, rota]);
     expect([limpio, conAviso, rota].filter((d) => pasaFiltroDetalles(d, "no-listas"))).toEqual([rota]);
     expect([limpio, conAviso, rota].filter((d) => pasaFiltroDetalles(d))).toHaveLength(3);
+  });
+});
+
+describe("el modo revisión (la agencia revisa el mes ella misma)", () => {
+  const f = (status) => ({ post: { id: status ?? "x", status } });
+  it("en qué punto está cada una", () => {
+    expect(["pending", undefined, "approved", "rejected", "published"].map((s) => estadoRevision({ status: s })))
+      .toEqual(["por-revisar", "por-revisar", "aprobada", "correccion", "publicada"]);
+  });
+  it("salta a la siguiente por revisar; si detrás no queda, vuelve a la primera de antes; si no queda ninguna, -1", () => {
+    const feed = [f("pending"), f("approved"), f("rejected"), f(undefined), f("published")];
+    expect(siguientePorRevisar(feed, 0)).toBe(3);
+    expect(siguientePorRevisar(feed, 3)).toBe(0);
+    expect(siguientePorRevisar([f("pending"), f("approved")], 0)).toBe(-1);
+    expect(siguientePorRevisar([], 0)).toBe(-1);
   });
 });

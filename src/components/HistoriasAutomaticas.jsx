@@ -1,8 +1,8 @@
 // ============================================================
 // «Historias automáticas» en Programación: lo publicado vuelve como historia
 //
-// Una al día por cliente, a su hora: la imagen del post encajada en 9:16 con
-// una frase corta. Se escoge la que menos salió y, a igualdad, la que mejor
+// Una al día por cliente, a su hora: una frase del post, grande, en el color
+// de la marca, con la imagen chica (lo demás se retiró el 3-dic, lib/historiasAuto.js). Se escoge la que menos salió y, a igualdad, la que mejor
 // funcionó. Sale sola (la pone el servidor en la cola cada día) y se quita
 // como cualquier otra fila de la cola. Las imágenes las dibuja el navegador:
 // se preparan solas al abrir la aplicación y aquí con «Preparar ahora».
@@ -115,7 +115,7 @@ export default function HistoriasAutomaticas({ clients = [], onCambio }) {
         <div id={`${ids}-c`} className="historias-auto-cuerpo">
           <p className="hint" style={{ margin: 0 }}>
             Para que la cuenta no se quede callada: cada día (de 1 a 5 veces; la primera a la hora escogida y las demás cada 2 horas), vuelve a salir como historia algo que
-            ya se publicó (la imagen del post encajada en 9:16 con una frase corta). Primero lo que menos salió y, entre
+            ya se publicó (una frase del post en el color de la marca, con la imagen chica). Primero lo que menos salió y, entre
             eso, lo que mejor funcionó. Sale sola. «Que no salga» la aparta para siempre (se puede devolver abajo); la de un día concreto se quita en la lista de la cola.
             Sólo sale lo que SIGUE VIGENTE: una felicitación o un día especial no vuelve nunca, una promoción o algo que nombra un mes o una fecha sólo
             hasta ese día, y lo que aún no se revisó tampoco sale. La IA mira cada historia una vez; si se equivoca, corrígelo en su tarjeta.
@@ -171,7 +171,7 @@ export default function HistoriasAutomaticas({ clients = [], onCambio }) {
                 <span style={{ fontSize: "var(--fs-xs)", fontWeight: 600 }}>
                   {piezas.length ? `${piezas.length} preparadas · ${vigentes.length} pueden salir hoy${sinRevisar ? ` · ${sinRevisar} sin revisar` : ""}` : "Nada preparado todavía"}
                 </span>
-                <span className="hint" style={{ margin: 0 }}>Cada publicación da varias distintas (encajada, detalle, una frase del post y, en un carrusel, otra lámina): no se repite la misma.</span>
+                <span className="hint" style={{ margin: 0 }}>Sólo salen las de un color con una frase del post: una publicación sin una frase que se lea bien no da historia.</span>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={preparar} disabled={Boolean(trabajando)}>
                   <Icon name="refresh" size={14} /> {trabajando === "preparar" ? "Preparando…" : "Preparar ahora"}
                 </button>

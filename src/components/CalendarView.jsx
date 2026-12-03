@@ -961,6 +961,7 @@ export default function CalendarView({
             inicial={vistaVolver}
             onAbrirPost={abrirDesdeLista}
             onProgramar={programarAprobadas}
+            onCambiarPost={updatePost}
             onClose={() => { setVistaVolver(null); cerrarCapa(); }}
           />
         </Suspense>

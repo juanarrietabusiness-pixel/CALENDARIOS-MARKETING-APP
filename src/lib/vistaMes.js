@@ -274,3 +274,31 @@ export function pasaFiltroDetalles(detalle, filtro = "todas") {
   if (filtro === "avisos") return detalle.motivos.length > 0 || detalle.avisos.length > 0;
   return true;
 }
+
+/**
+ * En qué punto está una publicación en el MODO REVISIÓN (Feed de «Ver el mes»): «publicada», «aprobada», «correccion»
+ * (la agencia o el cliente pidieron un cambio) o «por-revisar». Pura.
+ */
+export function estadoRevision(post) {
+  if (post?.status === "published") return "publicada";
+  if (post?.status === "approved") return "aprobada";
+  if (post?.status === "rejected") return "correccion";
+  return "por-revisar";
+}
+
+export const NOMBRE_ESTADO_REVISION = Object.freeze({
+  "por-revisar": "Por revisar", aprobada: "Aprobada", correccion: "Con corrección", publicada: "Publicada",
+});
+
+/**
+ * La siguiente por revisar DESPUÉS de `indice` (y, si no queda ninguna detrás, la primera de antes): al aprobar o dejar
+ * una corrección, la revisión salta sola ahí. -1 si no queda ninguna. Pura.
+ */
+export function siguientePorRevisar(feed = [], indice = -1) {
+  const n = feed.length;
+  for (let k = 1; k <= n; k++) {
+    const i = (indice + k + n) % n;
+    if (i !== indice && estadoRevision(feed[i]?.post) === "por-revisar") return i;
+  }
+  return -1;
+}

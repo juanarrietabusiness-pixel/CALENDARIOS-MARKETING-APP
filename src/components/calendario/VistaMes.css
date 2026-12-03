@@ -111,6 +111,7 @@
 
 /* ---------- Feed ---------- */
 .vm-feed { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--sp-2); }
+.vm-rev-centro { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 .vm-feed:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-sm); }
 /* La navegación, en una sola fila baja: flechas de --tap-sm y «3/5 · cuándo · formato» en una línea. */
 .vm-feed-nav { display: flex; align-items: center; gap: var(--sp-2); }
@@ -186,3 +187,80 @@
   padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--fs-xs);
 }
 .vm-programar-lista em { font-style: normal; color: var(--text-faint); font-size: var(--fs-2xs); }
+
+/* ---------- Feed como MODO REVISIÓN (Juan, 3-dic: «aprovechar mejor los espacios» para revisar él mismo) ----------
+   En el teléfono, una columna como el enlace del cliente: el teléfono, la revisión con sus botones pegados abajo y la
+   tira. A partir de 1024px, tres columnas a toda la altura: la lista del mes, el teléfono y el texto con los botones;
+   cada columna se desplaza sola, así la pieza no se va de la pantalla al leer el texto. */
+.vm-rev-lista { display: none; }
+.vm-rev-lado { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.vm-rev-estado { margin: 0; display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: 700; }
+.vm-rev-punto { width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--text-faint); flex-shrink: 0; }
+.vm-rev-punto[data-estado="aprobada"] { background: var(--success); }
+.vm-rev-punto[data-estado="correccion"] { background: var(--accent-alt); }
+.vm-rev-punto[data-estado="publicada"] { background: var(--accent); }
+.vm-rev-nota { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--alt-soft); font-size: var(--fs-sm); }
+.vm-rev-texto { display: none; }
+.vm-rev-texto section + section { margin-top: var(--sp-3); }
+.vm-rev-texto h3 { margin: 0 0 var(--sp-1); font-size: var(--fs-3xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); }
+.vm-rev-texto p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); line-height: 1.5; }
+.vm-rev-acciones { display: flex; flex-direction: column; gap: var(--sp-1); }
+.vm-rev-botones { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.vm-rev-botones .btn { flex: 1 1 140px; justify-content: center; min-height: var(--tap); }
+.vm-rev-botones .btn-sm { flex: 0 1 auto; min-height: var(--tap-sm); }
+.vm-rev-corregir { display: flex; flex-direction: column; gap: var(--sp-1); }
+.vm-rev-corregir textarea { resize: vertical; min-height: 88px; }
+.vm-rev-atajos { display: none; margin: 0; }
+.vm-rev-aviso { margin: 0; }
+.vm-feed-tira button[data-estado="aprobada"] { box-shadow: inset 0 -3px 0 var(--success); }
+.vm-feed-tira button[data-estado="correccion"] { box-shadow: inset 0 -3px 0 var(--accent-alt); }
+@media (max-width: 1023px) {
+  /* Los botones, siempre a mano: una barra fija abajo, como en el enlace del cliente (pegada al pie de su columna no se
+     veía hasta bajar del todo). El feed deja su sitio debajo para que no tape el final. */
+  .vm-feed[data-revision] { padding-bottom: calc(var(--tap) * 2 + var(--sp-4)); }
+  .vm-feed[data-revision] .vm-rev-acciones {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface-2); border-top: 1px solid var(--border);
+    box-shadow: var(--elev-2); padding: var(--sp-2) var(--sp-3) calc(var(--sp-2) + env(safe-area-inset-bottom));
+  }
+  .vm-feed[data-revision] .vm-feed-tira { order: -1; }
+}
+@media (min-width: 720px) and (max-width: 1023px) {
+  .vm-feed[data-revision] .vm-rev-acciones { left: var(--sp-4); right: var(--sp-4); bottom: var(--sp-4); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+}
+@media (min-width: 1024px) {
+  .vista-mes[data-vista="feed"] { max-width: 1480px; }
+  .vista-mes[data-vista="feed"] .vista-mes-cuerpo { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 0; }
+  .vm-feed[data-revision]:focus-visible { outline-offset: -2px; }
+  .vm-feed[data-revision] {
+    max-width: none; width: 100%; flex: 1; min-height: 0; display: grid; gap: var(--sp-4);
+    grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) minmax(280px, 380px);
+  }
+  .vm-feed[data-revision] > * { min-height: 0; overflow-y: auto; padding-bottom: var(--sp-3); }
+  .vm-feed[data-revision] .vm-feed-tira { display: none; }
+  .vm-feed[data-revision] .vm-feed-pieza .vista-red-telefono { --vr-tope: 520px; }
+  .vm-feed[data-revision] .vm-rev-lista { display: flex; flex-direction: column; gap: var(--sp-2); overflow: hidden; padding-bottom: 0; }
+  .vm-rev-lista-cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
+  .vm-rev-lista-cabeza .filter-chip { min-height: var(--tap-sm); }
+  .vm-rev-lista ol { list-style: none; margin: 0; padding: 0 var(--sp-1) var(--sp-3) 0; overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
+  .vm-rev-lista li button {
+    width: 100%; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1); min-height: var(--tap);
+    border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--text); text-align: left; cursor: pointer;
+  }
+  .vm-rev-lista li button:hover { background: var(--surface-2); }
+  .vm-rev-lista li button[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent-line); }
+  .vm-rev-mini {
+    width: 36px; height: 48px; flex-shrink: 0; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-3);
+    display: flex; align-items: center; justify-content: center; color: var(--text-faint);
+  }
+  .vm-rev-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .vm-rev-fila-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .vm-rev-fila-cuando { font-size: var(--fs-3xs); color: var(--text-dim); }
+  .vm-rev-fila-titulo { font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vm-feed[data-revision] .vm-rev-lado { padding-right: var(--sp-1); }
+  .vm-feed[data-revision] .vm-rev-texto { display: block; flex: 1 0 auto; }
+  .vm-feed[data-revision] .vm-rev-acciones {
+    position: sticky; bottom: 0; padding: var(--sp-2) 0; background: var(--surface); border-top: 1px solid var(--border);
+  }
+  .vm-rev-atajos { display: block; }
+  .vm-feed[data-revision] .vm-feed-acciones { justify-content: flex-start; }
+}
