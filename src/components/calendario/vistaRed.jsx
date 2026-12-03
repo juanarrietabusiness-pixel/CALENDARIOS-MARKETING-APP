@@ -122,8 +122,11 @@ const CORTE_TEXTO = 125;
 /**
  * `encajar`: el selector del bloque que tiene que caber entero en la pantalla (por defecto, la propia vista previa);
  * `reserva`: los px que se dejan debajo de la imagen. El texto no hace falta verlo entero (Juan, 25-nov): manda la imagen.
+ * `sinTexto`: sin la descripción ni el primer comentario debajo de la imagen, ni la nota de las franjas: para cuando el
+ * texto ya se lee entero al lado (el modo revisión de «Ver el mes», Juan, 3-dic: «si me la muestras a la derecha, no
+ * tienes por qué mostrármela en el centro»).
  */
-export default function VistaRed({ post, redes, client, encajar = "", reserva = 8 }) {
+export default function VistaRed({ post, redes, client, encajar = "", reserva = 8, sinTexto = false }) {
   const piezas = piezasVista(post, redes);
   const [elegida, setElegida] = useState(piezas[0]?.clave ?? "instagram");
   const [i, setI] = useState(0);
@@ -215,7 +218,7 @@ export default function VistaRed({ post, redes, client, encajar = "", reserva = 
             </>
           )}
         </div>
-        {!esHistoria && (
+        {!esHistoria && !sinTexto && (
           <p className="vista-previa-texto">
             {pieza.red === "instagram" && <strong>{usuario} </strong>}
             {deYouTube && hashtagsSobreTitulo(post).length > 0 && <span className="vista-previa-hashtags">{hashtagsSobreTitulo(post).join(" ")}</span>}
@@ -229,11 +232,11 @@ export default function VistaRed({ post, redes, client, encajar = "", reserva = 
             )}
           </p>
         )}
-        {comentario && <p className="vista-previa-comentario"><strong>{usuario}</strong> {comentario}</p>}
+        {comentario && !sinTexto && <p className="vista-previa-comentario"><strong>{usuario}</strong> {comentario}</p>}
       </div>
       </div>
       {piezas.length > 1 && <p className="vista-red-cual">{pieza.nombre}</p>}
-      {vertical && <p className="hint">Las franjas marcadas las tapa la aplicación: que no caiga ahí nada importante.</p>}
+      {vertical && !sinTexto && <p className="hint">Las franjas marcadas las tapa la aplicación: que no caiga ahí nada importante.</p>}
     </section>
   );
 }
