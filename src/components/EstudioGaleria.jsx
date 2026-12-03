@@ -45,6 +45,7 @@ export default function EstudioGaleria({
   const [seleccion, setSeleccion] = useState(null); // null = no se está seleccionando; si no, un Set de ids de TARJETA
   const [poner, setPoner] = useState(null);
   const [carpetaNueva, setCarpetaNueva] = useState(null);
+  const [proyectoNuevo, setProyectoNuevo] = useState(null); // el nombre del proyecto nuevo para lo seleccionado
   const [renombrando, setRenombrando] = useState(null);
   const [quitarConPiezas, setQuitarConPiezas] = useState(false); // «Quitar con sus piezas»: a la espera del segundo toque
   const [borrando, setBorrando] = useState(null);
@@ -70,10 +71,10 @@ export default function EstudioGaleria({
   const visibles = useMemo(() => filtrarArchivos(todos, { ...opciones, filtro }), [todos, opciones, filtro]);
   // En «Lo último», cada carrusel y cada reel es UNA tarjeta, y las versiones de una pieza también; en «Carruseles y
   // reels», cada uno su tarjeta; en lo demás (y en su carpeta), pieza a pieza.
-  const vista = useMemo(() => (filtro === "todas" ? agruparGaleria(apilarVersiones(visibles, carpetas, trabajos), carpetas, todos)
-    : filtro === "grupos" ? agruparGaleria(visibles, carpetas, todos) : visibles), [visibles, carpetas, trabajos, todos, filtro]);
+  const vista = useMemo(() => (filtro === "todas" ? agruparGaleria(apilarVersiones(visibles, carpetas, trabajos), carpetas, todos, trabajos)
+    : filtro === "grupos" ? agruparGaleria(visibles, carpetas, todos, trabajos) : visibles), [visibles, carpetas, trabajos, todos, filtro]);
   const deTodas = useMemo(() => (filtro === "todas" && !cuantosFiltros(filtros) && !filtros.texto ? vista
-    : agruparGaleria(apilarVersiones(filtrarArchivos(archivos, { carpetas }), carpetas, trabajos), carpetas, archivos)), [filtro, filtros, vista, archivos, carpetas, trabajos]);
+    : agruparGaleria(apilarVersiones(filtrarArchivos(archivos, { carpetas }), carpetas, trabajos), carpetas, archivos, trabajos)), [filtro, filtros, vista, archivos, carpetas, trabajos]);
   const cuentas = useMemo(() => contarVistas(archivos, carpetas, deTodas), [archivos, carpetas, deTodas]);
   const semanas = useMemo(() => porSemanas(vista, fechaDeTarjeta), [vista]);
 
@@ -115,7 +116,7 @@ export default function EstudioGaleria({
   const sueltas = marcadas.filter((id) => !String(id).startsWith("grupo-"));
   const hayGrupos = sueltas.length < marcadas.length;
   const terminar = () => setSeleccion(null);
-  const aLaPapelera = async () => { await variasAPapelera(idsDeLaSeleccion(seleccion, todos)); terminar(); };
+  const aLaPapelera = async () => { await variasAPapelera(idsDeLaSeleccion(seleccion, todos, carpetas)); terminar(); };
   const agrupar = () => accion(async () => {
     await api.agruparComoCarrusel(client.id, sueltas.filter((id) => todos.some((a) => a.id === id && a.tipo === "imagen")));
     terminar();
@@ -127,8 +128,13 @@ export default function EstudioGaleria({
     return c ? piezasDeGrupo(c, todos).map((a) => a.id) : [];
   }));
   const fuera = hayGrupos ? " Los carruseles y reels marcados se quedan en su carpeta." : "";
+  // Una tarjeta con versiones se mueve ENTERA (sus versiones y su portada): si no, la pila quedaba partida en dos sitios.
+  const conSuPila = (id) => {
+    const x = vista.find((v) => v.id === id);
+    return [id, ...(x?.anteriores ?? []).map((v) => v.id)];
+  };
   const moverVarias = (carpetaId) => accion(async () => {
-    for (const id of sueltas) await api.cambiarArchivo(client.id, id, { carpetaId: carpetaId || null });
+    for (const id of sueltas.flatMap(conSuPila)) await api.cambiarArchivo(client.id, id, { carpetaId: carpetaId || null });
     terminar();
   }, `${sueltas.length} ${sueltas.length === 1 ? "movida" : "movidas"} ${carpetaId ? `a «${carpetas.find((c) => c.id === carpetaId)?.nombre ?? "la carpeta"}»` : "fuera de su carpeta"}.${fuera}`);
   const gustanTodas = sueltas.length > 0 && sueltas.every((id) => todos.find((a) => a.id === id)?.favorito);
@@ -136,6 +142,30 @@ export default function EstudioGaleria({
     for (const id of sueltas) await api.cambiarArchivo(client.id, id, { favorito: !gustanTodas });
     terminar();
   }, `${gustanTodas ? "Quitado «Me gusta» a" : "«Me gusta» en"} ${sueltas.length}.${fuera}`);
+
+  // ---------- Proyectos ----------
+  const proyectos = carpetas.filter((c) => c.tipo === "proyecto");
+  // Lo seleccionado entra en un proyecto: lo suelto con sus versiones; un carrusel o un reel, entero (su carpeta).
+  const meterEnProyecto = (proyecto) => accion(async () => {
+    for (const id of marcadas) {
+      if (String(id).startsWith("grupo-")) {
+        const c = carpetas.find((x) => `grupo-${x.id}` === id);
+        if (c && (c.tipo === "reel" || c.tipo === "carrusel")) await api.ponerEnProyecto(client.id, c.id, proyecto.id);
+      } else for (const a of conSuPila(id)) await api.cambiarArchivo(client.id, a, { carpetaId: proyecto.id });
+    }
+    terminar();
+    setProyectoNuevo(null);
+  }, `Dentro del proyecto «${proyecto.nombre}».`);
+  const crearProyecto = async (e) => {
+    e.preventDefault();
+    if (!proyectoNuevo?.trim()) return;
+    try {
+      const { carpeta } = await api.crearCarpeta(client.id, proyectoNuevo, { tipo: "proyecto", reusar: true });
+      await meterEnProyecto(carpeta);
+    } catch (err) {
+      avisar(false, err.message);
+    }
+  };
 
   // ---------- Carpetas ----------
   const crearCarpeta = async (e) => {
@@ -273,12 +303,32 @@ export default function EstudioGaleria({
                   <option value="-">Sin carpeta</option>
                   {carpetas.filter((c) => !esGrupo(c)).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                 </select>
+                <label className="sr-only" htmlFor={`${ids}-pr`}>Meter en un proyecto</label>
+                <select id={`${ids}-pr`} className="input est-carpetas-select" disabled={!seleccion.size} value=""
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "+") setProyectoNuevo("");
+                    else if (v) meterEnProyecto(proyectos.find((c) => c.id === v));
+                  }}>
+                  <option value="">Meter en un proyecto…</option>
+                  {proyectos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                  <option value="+">Proyecto nuevo…</option>
+                </select>
                 <button type="button" className="btn btn-secondary btn-sm" disabled={sueltas.length < 2} onClick={agrupar}>Agrupar como carrusel</button>
                 {!dialogo && <button type="button" className="btn btn-secondary btn-sm" disabled={!seleccion.size} onClick={ponerEnPost}><Icon name="send" size={14} /> Poner en una publicación…</button>}
                 <button type="button" className="btn btn-danger btn-sm" disabled={!seleccion.size} onClick={aLaPapelera}>
                   <Icon name="trash" size={14} /> Mandar {seleccion.size || ""} a la papelera
                 </button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={terminar}>Cancelar</button>
+                {proyectoNuevo !== null && (
+                  <form className="est-proyecto-nuevo" onSubmit={crearProyecto}>
+                    <label htmlFor={`${ids}-pn`}>Nombre del proyecto</label>
+                    <input id={`${ids}-pn`} className="input" value={proyectoNuevo} maxLength={40} autoFocus placeholder="Por ejemplo: Bendecidos"
+                      onChange={(e) => setProyectoNuevo(e.target.value)} />
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={!proyectoNuevo.trim()}>Crear y meter</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setProyectoNuevo(null)}>Cancelar</button>
+                  </form>
+                )}
               </>
             ) : (
               <>

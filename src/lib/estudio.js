@@ -260,6 +260,9 @@ export function moverEnOrden(ids = [], id, paso) {
   [nuevo[i], nuevo[j]] = [nuevo[j], nuevo[i]];
   return nuevo;
 }
+/** Mete un carrusel o un reel en un proyecto (`proyectoId` null lo saca). */
+export const ponerEnProyecto = (clienteId, id, proyectoId) =>
+  pedir(`${base(clienteId)}/carpetas/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ proyectoId: proyectoId || null }) });
 export const renombrarCarpeta = (clienteId, id, nombre) => pedir(`${base(clienteId)}/carpetas/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ nombre }) });
 /** Quitar la carpeta. Con `conArchivos`, sus piezas van ANTES a la papelera (30 días para recuperarlas). */
 export const borrarCarpeta = (clienteId, id, { conArchivos = false } = {}) =>
@@ -313,7 +316,7 @@ export async function subirALaGaleria(clienteId, archivos = [], { carpetaId = nu
  */
 export const FILTROS_GALERIA = ["todas", "favoritas", "subidas", "usadas", "sin-usar", "sin-carpeta", "grupos", "marca", "competencia"];
 export const VISTAS_GALERIA = [
-  ["todas", "Lo último"], ["grupos", "Carruseles y reels"], ["favoritas", "Me gusta"], ["marca", "Marca"], ["competencia", "Competencia"], ["sin-carpeta", "Sin carpeta"],
+  ["todas", "Lo último"], ["grupos", "Proyectos, carruseles y reels"], ["favoritas", "Me gusta"], ["marca", "Marca"], ["competencia", "Competencia"], ["sin-carpeta", "Sin carpeta"],
 ];
 /** Los filtros del panel «Filtros» sin nada puesto (components/FiltrosGaleria.jsx). */
 export const FILTROS_VACIOS = Object.freeze({ texto: "", modelo: "", tipo: "", forma: "", producto: "", uso: "", fecha: "" });
@@ -341,12 +344,14 @@ export function fechaDeTarjeta(x) {
  * (antes, «Todas las que se ven» marcaba también lo que no se veía y la papelera se lo llevaba). `todos`: la galería
  * cargada. Pura.
  */
-export function idsDeLaSeleccion(seleccion, todos = []) {
+export function idsDeLaSeleccion(seleccion, todos = [], carpetas = []) {
   const ids = [];
   for (const id of seleccion ?? []) {
     if (String(id).startsWith("grupo-")) {
       const carpeta = String(id).slice(6);
-      ids.push(...todos.filter((a) => a.carpetaId === carpeta).map((a) => a.id));
+      // Un proyecto lleva también lo de sus carruseles y reels.
+      const dentro = new Set([carpeta, ...carpetas.filter((c) => c.proyectoId === carpeta).map((c) => c.id)]);
+      ids.push(...todos.filter((a) => dentro.has(a.carpetaId)).map((a) => a.id));
     } else ids.push(id);
   }
   return [...new Set(ids)];
@@ -359,10 +364,15 @@ export function idsDeLaSeleccion(seleccion, todos = []) {
 export function insigniasDe(x, { enPedido = false } = {}) {
   const lista = [];
   if (enPedido) lista.push({ clave: "pedido", texto: "En el pedido", tono: "acento" });
-  if (x?.grupo) lista.push({ clave: "grupo", texto: textoDeGrupo(x.grupo.carpeta, x.grupo.piezas), tono: "" });
+  // Un proyecto dice sólo «Proyecto» (lo que lleva va debajo, en la tarjeta: en la insignia no cabía y se cortaba).
+  if (x?.grupo) lista.push({ clave: "grupo", texto: x.grupo.carpeta?.tipo === "proyecto" ? "Proyecto" : textoDeGrupo(x.grupo.carpeta, x.grupo.piezas), tono: "" });
   else {
     if (x?.tipo === "video") lista.push({ clave: "video", texto: "Video", tono: "" });
-    if (x?.anteriores?.length) lista.push({ clave: "versiones", texto: `${x.anteriores.length + 1} versiones`, tono: "" });
+    const { versiones, portadas } = cuentaDeVersiones(x);
+    // En UNA insignia (son tres como mucho y «Usada» no debe caerse): «3 versiones · portada».
+    const conPortada = portadas ? (portadas === 1 ? "portada" : `${portadas} portadas`) : "";
+    const texto = [versiones > 1 ? `${versiones} versiones` : "", conPortada].filter(Boolean).join(" · ");
+    if (texto) lista.push({ clave: "versiones", texto: texto[0].toUpperCase() + texto.slice(1), tono: "" });
   }
   if (x?.grupo ? x.grupo.piezas.some(estaUsado) : estaUsado(x)) lista.push({ clave: "usada", texto: x?.grupo ? "Usado" : "Usada", tono: "bien" });
   const control = x?.ajustes?.control?.estado;
@@ -449,7 +459,7 @@ export function contarVistas(archivos = [], carpetas = [], vistaDeTodas = null) 
     if (a.favorito) cuentas.favoritas++;
     if (a.deLaMarca) cuentas.marca++;
     if (ids.competencia.has(a.carpetaId)) cuentas.competencia++;
-    if (ids.grupos.has(a.carpetaId)) grupos.add(a.carpetaId);
+    if (ids.grupos.has(a.carpetaId)) grupos.add(grupoDeArriba(a.carpetaId, carpetas));
     if (!a.carpetaId) cuentas["sin-carpeta"]++;
     else if (a.carpetaId in cuentas) cuentas[a.carpetaId]++;
   }
@@ -476,62 +486,150 @@ export function contarFiltros(archivos = [], carpetas = []) {
 // Carruseles y reels: UNA tarjeta en la galería
 // ------------------------------------------------------------
 
-/** ¿Es la carpeta de un carrusel o un reel (la galería la agrupa)? */
-export const esGrupo = (c) => c?.tipo === "carrusel" || c?.tipo === "reel";
+/** ¿Es la carpeta de un carrusel, un reel o un proyecto (la galería la agrupa en una tarjeta)? */
+export const esGrupo = (c) => c?.tipo === "carrusel" || c?.tipo === "reel" || c?.tipo === "proyecto";
+
+/** ¿Es la carpeta de un PROYECTO (un video con sus versiones, sus portadas y sus reels; o lo que la persona junte)? */
+export const esProyecto = (c) => c?.tipo === "proyecto";
+
+/**
+ * La carpeta que se ve en la galería para `carpetaId`: la de su proyecto si el carrusel o el reel está dentro de uno
+ * (`proyectoId`), y si no, ella misma. Pura.
+ */
+export function grupoDeArriba(carpetaId, carpetas = []) {
+  const c = carpetas.find((x) => x.id === carpetaId);
+  const p = c?.proyectoId ? carpetas.find((x) => x.id === c.proyectoId && esProyecto(x)) : null;
+  return p ? p.id : carpetaId;
+}
+
+/**
+ * Lo que hay dentro de un proyecto, ya ordenado para enseñarlo: sus videos (cada uno con sus versiones apiladas y su
+ * portada dentro), las imágenes sueltas (portadas que no se sabe de qué video son, miniaturas), y sus carruseles y reels
+ * (cada uno su tarjeta, como en la galería). `todos`: la galería entera. Pura.
+ * → { videos, imagenes, grupos: [{ carpeta, piezas, portada }], todas (cada archivo, para la papelera), final }
+ */
+export function contenidoDeProyecto(carpeta, carpetas = [], todos = [], trabajos = []) {
+  const hijas = carpetas.filter((c) => c.proyectoId === carpeta?.id && esGrupo(c) && !esProyecto(c));
+  // Del más nuevo al más viejo, como la galería (a igualdad de puntos, la versión que se ve es la más nueva).
+  const propias = todos.filter((a) => a.carpetaId === carpeta?.id && !a.borradoAt).sort((x, y) => String(y.creado).localeCompare(String(x.creado)));
+  const apiladas = apilarVersiones(propias, [], trabajos);
+  const grupos = hijas.map((c) => {
+    const piezas = piezasDeGrupo(c, todos);
+    return { carpeta: c, piezas, portada: c.tipo === "reel" ? piezas.find((p) => p.tipo === "video") ?? piezas[0] : piezas[0] };
+  }).filter((g) => g.piezas.length);
+  const videos = apiladas.filter((a) => a.tipo === "video");
+  const imagenes = apiladas.filter((a) => a.tipo !== "video");
+  const todas = [...propias, ...hijas.flatMap((c) => todos.filter((a) => a.carpetaId === c.id && !a.borradoAt))];
+  // La FINAL del proyecto (la que enseña su tarjeta): el video marcado como final; si no, el que usa una publicación;
+  // si no, el más nuevo. Sin videos propios, el de su reel; sin nada de eso, la primera imagen.
+  const final = videos.find((v) => v.ajustes?.principalAt) ?? videos.find(estaUsado)
+    ?? grupos.map((g) => g.portada).find((p) => p?.tipo === "video" && estaUsado(p)) ?? videos[0]
+    ?? grupos.map((g) => g.portada).find((p) => p?.tipo === "video") ?? imagenes[0] ?? grupos[0]?.portada ?? null;
+  return { videos, imagenes, grupos, todas, final };
+}
 
 /**
  * De qué pieza sale este archivo, si sale de otra de la galería: `deArchivo` (una edición: la letra que corrigió el
- * control, la recompuesta en su proporción, «Corregir esta»; la del logo estampado) o la cruda de la que lleva el texto
- * de la plantilla. Las ediciones de antes, sin `deArchivo`, por su trabajo (`ediciones`: clave original por trabajo). Pura.
+ * control, la recompuesta en su proporción, «Corregir esta»; la del logo estampado; lo que Claude sube como «versión de»)
+ * o la cruda de la que lleva el texto de la plantilla. Las ediciones de antes, sin `deArchivo`, por su trabajo
+ * (`ediciones`: clave original por trabajo). Pura.
  */
 function padreDe(a, ediciones) {
   return a?.ajustes?.deArchivo ?? a?.ajustes?.plantilla?.origenId ?? ediciones.get(a?.trabajoId) ?? null;
 }
 
 /**
+ * Las PORTADAS de los videos: imagen → video. Una imagen es portada de un video si lo dice (`ajustes.portadaDe`: la
+ * subió Claude como «portada de», o se juntó en la galería) o si está puesta en la MISMA publicación que un video y es la
+ * única imagen de esa publicación (la portada de un reel o la miniatura de YouTube). Con dos imágenes o más, la
+ * publicación es un carrusel mixto y no se adivina nada. Pura.
+ */
+export function portadasDeVideos(archivos = [], fuera = new Set()) {
+  const porId = new Map(archivos.map((a) => [a.id, a]));
+  const portadas = new Map();
+  for (const a of archivos) {
+    const v = porId.get(a?.ajustes?.portadaDe);
+    if (a.tipo === "imagen" && v?.tipo === "video" && !fuera.has(a.id)) portadas.set(a.id, v.id);
+  }
+  const porPost = new Map();
+  for (const a of archivos) {
+    if (fuera.has(a.id)) continue;
+    for (const u of a.usadoEn ?? []) {
+      const clave = u?.clave ?? (u?.postId ? `${u.calendarId ?? ""}:${u.postId}` : "");
+      if (clave) porPost.set(clave, [...(porPost.get(clave) ?? []), a]);
+    }
+  }
+  for (const lista of porPost.values()) {
+    const videos = lista.filter((a) => a.tipo === "video");
+    const imagenes = [...new Set(lista.filter((a) => a.tipo === "imagen"))];
+    if (videos.length && imagenes.length === 1 && !portadas.has(imagenes[0].id)) portadas.set(imagenes[0].id, videos[0].id);
+  }
+  return portadas;
+}
+
+/**
  * Las VERSIONES de una pieza en una sola tarjeta. Cada pieza deja de 2 a 4 archivos (la cruda y la que lleva el texto, la
  * corrección del control, la recompuesta a 4:5, la del logo estampado, lo que se corrigió desde el chat) y la galería se
- * llenaba de casi-iguales. Se ve UNA por pieza —la que usa una publicación; si no, la que gusta; si no, la que pasó el
- * control; si no, la más nueva— con las demás en `anteriores` (la tarjeta dice «N versiones» y el visor las enseña). Lo
- * de un carrusel o un reel se queda como está (su carpeta ya lo agrupa). `archivos`, del más nuevo al más viejo. Pura.
+ * llenaba de casi-iguales. Se ve UNA por pieza —la que alguien marcó como la final; si no, la que usa una publicación;
+ * si no, la que gusta; si no, la que pasó el control; si no, la más nueva— con las demás en `anteriores` (la tarjeta dice
+ * «N versiones» y el visor las enseña). Lo de un carrusel, un reel o un proyecto se queda como está (su carpeta ya lo
+ * agrupa). `archivos`, del más nuevo al más viejo. Pura.
+ *
+ * Los VIDEOS también: los renders de un mismo video animado (`ajustes.videoId`) son versiones aunque no lleven
+ * `deArchivo` (los de antes no lo llevaban), y la PORTADA de un video (`portadasDeVideos`) va en su pila marcada
+ * `esPortada`: nunca es la que se ve si hay video, y no cuenta como versión.
  */
 export function apilarVersiones(archivos = [], carpetas = [], trabajos = []) {
   const grupos = new Set(carpetas.filter(esGrupo).map((c) => c.id));
+  const enGrupo = (a) => Boolean(a?.carpetaId && grupos.has(a.carpetaId));
   const porClave = new Map(archivos.map((a) => [a.clave, a.id]));
   const ediciones = new Map(trabajos
     .filter((t) => /^Edita la imagen de referencia/.test(t.prompt ?? "") && porClave.has(t.medios?.reference?.[0]))
     .map((t) => [t.id, porClave.get(t.medios.reference[0])]));
   const porId = new Map(archivos.map((a) => [a.id, a]));
+  const portadas = portadasDeVideos(archivos, new Set(archivos.filter(enGrupo).map((a) => a.id)));
+  // Hasta dónde sube una pieza: su padre, o el video del que es portada; nunca a algo que vive en un grupo (se perdería
+  // dentro de su tarjeta). Arriba del todo, un render de un video animado se junta con los demás renders de ese video.
   const raiz = (a) => {
     let r = a;
     for (let i = 0; i < 12; i++) {
-      const p = porId.get(padreDe(r, ediciones));
-      if (!p || p === r) break;
+      const p = porId.get(padreDe(r, ediciones) ?? portadas.get(r.id));
+      if (!p || p === r || enGrupo(p)) break;
       r = p;
     }
-    return r.id;
+    return r.modelo === "video-animado" && r.ajustes?.videoId && !padreDe(r, ediciones) ? `video:${r.ajustes.videoId}` : r.id;
   };
   const pilas = new Map();
+  const claveDe = (a) => (enGrupo(a) ? a.id : raiz(a));
   for (const a of archivos) {
-    if (a.carpetaId && grupos.has(a.carpetaId)) { pilas.set(a.id, [a]); continue; }
-    const r = raiz(a);
-    pilas.set(r, [...(pilas.get(r) ?? []), a]);
+    const k = claveDe(a);
+    pilas.set(k, [...(pilas.get(k) ?? []), a]);
   }
-  // La que alguien escogió con «Hacer la principal» manda (la más reciente); si no, la que usa una publicación, la que gusta…
+  // La que alguien escogió como la final (`principalAt`, la más reciente) manda; si no, la que usa una publicación, la que gusta…
   const puntos = (a) => (a.ajustes?.principalAt ? 16 : 0) + (estaUsado(a) ? 8 : 0) + (a.favorito ? 4 : 0) + (a.ajustes?.control?.estado === "ok" ? 2 : 0);
   const mejor = (x, m) => puntos(x) > puntos(m) || (puntos(x) === puntos(m) && x.ajustes?.principalAt && String(x.ajustes.principalAt) > String(m.ajustes?.principalAt ?? ""));
   const salida = [];
   const puestas = new Set();
   for (const a of archivos) {
-    const pila = pilas.get(a.carpetaId && grupos.has(a.carpetaId) ? a.id : raiz(a));
+    const pila = pilas.get(claveDe(a));
     if (puestas.has(pila)) continue;
     puestas.add(pila);
+    const esPortada = (x) => portadas.has(x.id) && pila.some((y) => y.id === portadas.get(x.id) || (y.tipo === "video" && !portadas.has(y.id)));
+    const candidatas = pila.filter((x) => !esPortada(x));
+    const elegibles = candidatas.length ? candidatas : pila;
     // La primera de las que más puntúan: a igualdad, la más nueva (vienen de la más nueva a la más vieja).
-    const vista = pila.reduce((m, x) => (mejor(x, m) ? x : m), pila[0]);
-    const anteriores = pila.filter((x) => x !== vista);
+    const vista = elegibles.reduce((m, x) => (mejor(x, m) ? x : m), elegibles[0]);
+    const anteriores = pila.filter((x) => x !== vista).map((x) => (esPortada(x) ? { ...x, esPortada: true } : x));
     salida.push(anteriores.length ? { ...vista, anteriores } : vista);
   }
   return salida;
+}
+
+/** Cuántas versiones tiene una tarjeta (ella y las anteriores que no son portada) y cuántas portadas. Pura. */
+export function cuentaDeVersiones(x) {
+  const otras = x?.anteriores ?? [];
+  const portadas = otras.filter((v) => v.esPortada).length;
+  return { versiones: otras.length - portadas + 1, portadas };
 }
 
 /**
@@ -562,6 +660,11 @@ export const conVersiones = (v, archivo) => (v?.id === archivo?.id ? { ...archiv
 
 /** «Carrusel · 6 láminas» · «Reel · 1 video y 5 fotogramas». */
 export function textoDeGrupo(carpeta, piezas = []) {
+  if (carpeta?.tipo === "proyecto") {
+    const v = piezas.filter((a) => a.tipo === "video").length;
+    const f = piezas.length - v;
+    return `Proyecto · ${[v ? `${v} video${v === 1 ? "" : "s"}` : "", f ? `${f} ${f === 1 ? "imagen" : "imágenes"}` : ""].filter(Boolean).join(" y ") || "vacío"}`;
+  }
   if (carpeta?.tipo === "reel") {
     const v = piezas.filter((a) => a.tipo === "video").length;
     const f = piezas.length - v;
@@ -571,20 +674,28 @@ export function textoDeGrupo(carpeta, piezas = []) {
 }
 
 /**
- * La galería con cada carrusel y cada reel en UNA tarjeta: `{ grupo: { carpeta, piezas, portada } }` donde aparece su
- * pieza más reciente, y lo demás tal cual. `archivos` ya viene filtrado y del más nuevo al más viejo; `todos` es la
- * galería entera (las piezas de un grupo salen de ahí, también las que el filtro dejó fuera).
+ * La galería con cada carrusel, cada reel y cada PROYECTO en UNA tarjeta: `{ grupo: { carpeta, piezas, portada } }` donde
+ * aparece su pieza más reciente, y lo demás tal cual. Un carrusel o un reel que está dentro de un proyecto no sale
+ * aparte: va en la tarjeta del proyecto. `archivos` ya viene filtrado y del más nuevo al más viejo; `todos` es la galería
+ * entera (las piezas de un grupo salen de ahí, también las que el filtro dejó fuera).
  */
-export function agruparGaleria(archivos = [], carpetas = [], todos = archivos) {
+export function agruparGaleria(archivos = [], carpetas = [], todos = archivos, trabajos = []) {
   const grupos = new Map(carpetas.filter(esGrupo).map((c) => [c.id, c]));
   if (!grupos.size) return archivos;
   const puestos = new Set();
   const salida = [];
   for (const a of archivos) {
-    const c = a.carpetaId ? grupos.get(a.carpetaId) : null;
+    const c = a.carpetaId ? grupos.get(grupoDeArriba(a.carpetaId, carpetas)) : null;
     if (!c) { salida.push(a); continue; }
     if (puestos.has(c.id)) continue;
     puestos.add(c.id);
+    if (esProyecto(c)) {
+      const dentro = contenidoDeProyecto(c, carpetas, todos, trabajos);
+      if (!dentro.todas.length) continue;
+      const piezas = [...dentro.videos, ...dentro.grupos.map((g) => g.portada), ...dentro.imagenes].filter(Boolean);
+      salida.push({ id: `grupo-${c.id}`, grupo: { carpeta: c, piezas, portada: dentro.final ?? piezas[0], contenido: dentro } });
+      continue;
+    }
     const piezas = piezasDeGrupo(c, todos);
     if (!piezas.length) continue;
     const portada = c.tipo === "reel" ? piezas.find((p) => p.tipo === "video") ?? piezas[0] : piezas[0];

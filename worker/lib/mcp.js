@@ -40,6 +40,8 @@ import { DEFINICIONES_LO_MEJOR, crearHerramientasLoMejor, ErrorHerramientaLoMejo
 import { DEFINICIONES_REEL_MCP, crearHerramientasReel } from "./estudio/herramientasReel.js";
 import { DEFINICION_EXPORTAR, crearHerramientaExportar, ErrorExportar } from "./exportarPiezas.js";
 import { DEFINICIONES_SUBIDA, crearHerramientasSubida, ErrorSubida } from "./estudio/subidaClaude.js";
+import { DEFINICION_ORDENAR, crearHerramientaOrdenar } from "./estudio/ordenGaleria.js";
+import { ErrorEstudio } from "./estudio/trabajos.js";
 import { DEFINICION_KIT, crearHerramientaKit } from "./kitDescargable.js";
 import { DEFINICION_KIT_EDICION, crearHerramientaKitEdicion } from "./kitEdicion.js";
 import { DEFINICIONES_EDICION_MCP, crearHerramientasEdicion, ErrorEdicion } from "./estudio/herramientasEdicion.js";
@@ -179,6 +181,8 @@ export const HERRAMIENTAS_MCP = Object.freeze([
   DEFINICION_EXPORTAR,
   // Subir a la galería lo que Claude hizo FUERA del calendario (worker/lib/estudio/subidaClaude.js): por url o por un enlace PUT firmado.
   ...DEFINICIONES_SUBIDA,
+  // Ordenar la galería (worker/lib/estudio/ordenGaleria.js): versiones, portadas y proyectos, sin borrar nada.
+  DEFINICION_ORDENAR,
   // Todo lo de la marca en un ZIP (worker/lib/kitDescargable.js), con el mismo enlace de 15 minutos que exportar_piezas.
   DEFINICION_KIT,
   // El kit de EDICIÓN de videos grabados (worker/lib/kitEdicion.js): el ZIP del despliegue y el comando que lo instala.
@@ -576,7 +580,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
       return { content: [{ type: "text", text: `Herramienta desconocida: ${nombre}` }], isError: true };
     } catch (e) {
       const delPedido = e instanceof ConflictoMes || e instanceof ErrorHerramienta || e instanceof ErrorHerramientaEstudio || e instanceof ErrorDiseno || e instanceof ErrorReceta || e instanceof ErrorVista || e instanceof ErrorHerramientaLoMejor || e instanceof ErrorExportar || e instanceof ErrorSubida
-        || e instanceof ErrorCerebro || e instanceof ErrorCampanas || e instanceof ErrorTextos || e instanceof ErrorEquipo || e instanceof ErrorEdicion;
+        || e instanceof ErrorCerebro || e instanceof ErrorCampanas || e instanceof ErrorTextos || e instanceof ErrorEquipo || e instanceof ErrorEdicion || e instanceof ErrorEstudio;
       if (!delPedido) console.error("mcp:", nombre, e);
       return { content: [{ type: "text", text: delPedido ? e.message : `No se pudo: ${e?.message ?? e}` }], isError: true };
     }
@@ -591,6 +595,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
   Object.assign(acciones, crearHerramientasLoMejor({ env, acceso, resolverCliente, usuario }));
   Object.assign(acciones, crearHerramientaExportar({ env, acceso, resolverCliente, usuario }));
   Object.assign(acciones, crearHerramientasSubida({ env, acceso, resolverCliente, usuario, por }));
+  Object.assign(acciones, crearHerramientaOrdenar({ acceso, resolverCliente }));
   Object.assign(acciones, crearHerramientaKit({ env, acceso, resolverCliente, usuario }));
   Object.assign(acciones, crearHerramientaKitEdicion({ env, usuario, origen }));
   Object.assign(acciones, crearHerramientasEdicion({ env, acceso, resolverCliente, usuario, por }));

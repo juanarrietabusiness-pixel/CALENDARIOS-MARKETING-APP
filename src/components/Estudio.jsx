@@ -67,6 +67,7 @@ const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const FILTROS_FIJOS = FILTROS_GALERIA;
 // Un carrusel o un reel de la galería con todas sus piezas y la descarga en ZIP: sólo al abrirlo.
 const VisorGrupo = lazy(() => import("./VisorGrupo"));
+const VisorProyecto = lazy(() => import("./VisorProyecto"));
 // La galería (vistas, filtros, semanas, «Cargar más», seleccionar, la papelera y Drive), en su chunk: el del Estudio
 // está en su tope de 20 kB comprimidos.
 const EstudioGaleria = lazy(() => import("./EstudioGaleria"));
@@ -819,7 +820,9 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
       await cargar();
     }
   };
+  // La pieza se mueve con sus versiones y su portada: si no, la pila quedaba partida entre dos sitios.
   const moverA = (a, carpetaId) => accion(async () => {
+    for (const x of a.anteriores ?? []) await api.cambiarArchivo(client.id, x.id, { carpetaId: carpetaId || null });
     const { archivo } = await api.cambiarArchivo(client.id, a.id, { carpetaId: carpetaId || null });
     setVisor((v) => api.conVersiones(v, archivo));
   });
@@ -913,7 +916,8 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
   // ---------- Derivados (los de la galería —vistas, filtros, semanas, selección— van en EstudioGaleria.jsx) ----------
   const archivos = useMemo(() => datos?.archivos ?? [], [datos]);
   const carpetas = useMemo(() => datos?.carpetas ?? [], [datos]);
-  const carpetasPropias = useMemo(() => carpetas.filter((c) => !esGrupo(c)), [carpetas]);
+  // Donde se puede mover una pieza desde el visor: las carpetas de la persona y los proyectos.
+  const carpetasPropias = useMemo(() => carpetas.filter((c) => !esGrupo(c) || c.tipo === "proyecto"), [carpetas]);
   const abrirPieza = (a) => setVisor(a);
   const enCurso = useMemo(() => trabajosVisibles(datos?.trabajos ?? [], { descartados }), [datos, descartados]);
   const soloPrueba = motores && !Object.entries(motores).some(([id, m]) => id !== "prueba" && m.activo);
@@ -1146,7 +1150,19 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
         />
       )}
 
-      {grupoAbierto && (
+      {grupoAbierto?.carpeta.tipo === "proyecto" && (
+        <Suspense fallback={null}>
+          <VisorProyecto
+            grupo={grupoAbierto} onCerrar={() => setGrupoAbierto(null)}
+            onAbrir={(a) => { setGrupoAbierto(null); abrirPieza(a); }}
+            onAbrirGrupo={setGrupoAbierto}
+            onSueltas={() => { setFiltro(grupoAbierto.carpeta.id); setGrupoAbierto(null); }}
+            onSacar={lectura ? null : (id) => api.ponerEnProyecto(client.id, id, null).then(() => { setGrupoAbierto(null); return cargar(); })}
+            onQuitar={lectura ? null : () => api.desagrupar(client.id, grupoAbierto.carpeta.id).then(() => { setGrupoAbierto(null); return cargar(); })}
+          />
+        </Suspense>
+      )}
+      {grupoAbierto && grupoAbierto.carpeta.tipo !== "proyecto" && (
         <Suspense fallback={null}>
           <VisorGrupo
             grupo={grupoAbierto} onCerrar={() => setGrupoAbierto(null)}
@@ -1183,8 +1199,16 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
           onEstampar={limpiarKit(kit).logo && visor.tipo !== "video" ? () => estampar(visor) : null}
           original={originalDe(visor, datos?.trabajos ?? [], datos?.archivos ?? [])} anteriores={visor.anteriores}
           onVerOriginal={(o) => setVisor((v) => api.verVersion(v, o))}
-          onPrincipal={lectura ? null : () => accion(async () => { await api.cambiarArchivo(client.id, visor.id, { principal: true }); setVisor((v) => ({ ...v, vistaId: v.id })); }, "Hecha la principal: es la que se ve en la galería.")}
-          onQuitarOtras={lectura ? null : async () => { const ids = visor.anteriores.map((x) => x.id); setVisor((v) => ({ ...v, anteriores: undefined, vistaId: undefined })); await variasAPapelera(ids); }}
+          onPrincipal={lectura ? null : () => accion(async () => { await api.cambiarArchivo(client.id, visor.id, { principal: true }); setVisor((v) => ({ ...v, vistaId: v.id })); }, "Marcada como la final: es la que se ve en la galería.")}
+          onQuitarOtras={lectura ? null : async () => {
+            // Las otras VERSIONES a la papelera; la portada del video se queda (no es una versión).
+            const ids = visor.anteriores.filter((x) => !x.esPortada).map((x) => x.id);
+            setVisor((v) => {
+              const quedan = (v.anteriores ?? []).filter((x) => x.esPortada);
+              return { ...v, anteriores: quedan.length ? quedan : undefined, vistaId: undefined };
+            });
+            await variasAPapelera(ids);
+          }}
           onPlantilla={(r) => setDatos((d) => (d ? { ...d, kit: r.kit } : d))}
           onUsar={onUsar ? () => usarEnLaPublicacion(visor) : null} etiquetaUsar={inicial?.etiquetaUsar}
           esLogo={Boolean(kit?.logo) && kit.logo === visor.clave}

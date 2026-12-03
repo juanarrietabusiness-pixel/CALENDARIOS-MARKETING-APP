@@ -57,11 +57,16 @@ export function archivoPublico(f) {
   };
 }
 
-/** Una carpeta como la ve el navegador. `tipo` «carrusel» | «reel» la agrupa en UNA tarjeta; `orden`, sus piezas. */
-export const carpetaPublica = (c) => ({ id: c.id, nombre: c.nombre, creada: c.created_at, tipo: c.tipo ?? "", orden: leerJSON(c.orden ?? "[]", []) });
+/**
+ * Una carpeta como la ve el navegador. `tipo` «carrusel» | «reel» | «proyecto» la agrupa en UNA tarjeta; `orden`, sus
+ * piezas; `proyectoId`, el proyecto donde está un carrusel o un reel (null si está suelto).
+ */
+export const carpetaPublica = (c) => ({
+  id: c.id, nombre: c.nombre, creada: c.created_at, tipo: c.tipo ?? "", orden: leerJSON(c.orden ?? "[]", []), proyectoId: c.proyecto_id ?? null,
+});
 
-/** Los tipos de carpeta que la galería agrupa (los crea el flujo del carrusel o del reel IA). */
-export const TIPOS_CARPETA = ["carrusel", "reel"];
+/** Los tipos de carpeta que la galería agrupa (los crea el flujo del carrusel o del reel IA; el proyecto, la persona o Claude). */
+export const TIPOS_CARPETA = ["carrusel", "reel", "proyecto"];
 /**
  * «auto»: la carpeta que pone la aplicación (el lote, las variaciones). No agrupa, pero tampoco gasta las 30 de la
  * persona ni sale en la fila de carpetas (src/lib/galeriaVistas.js, `esCarpetaAutomatica`).
@@ -526,9 +531,10 @@ const nombreDeCarpeta = (nombre) => {
 export async function crearCarpeta(acceso, clientId, nombre, { tipo = "", reusar = false } = {}) {
   const limpio = nombreDeCarpeta(nombre);
   const t = TIPOS_VALIDOS.includes(tipo) ? tipo : "";
-  const existentes = await acceso.leerColumnas("estudio_carpetas", ["id", "nombre", "tipo", "orden", "created_at"], { client_id: clientId });
+  const existentes = await acceso.leerColumnas("estudio_carpetas", ["id", "nombre", "tipo", "orden", "proyecto_id", "created_at"], { client_id: clientId });
   if (reusar) {
-    const misma = existentes.find((c) => c.nombre.toLowerCase() === limpio.toLowerCase());
+    // Un proyecto se reusa sólo si la que se llama igual ES un proyecto (no el reel de un video con ese título).
+    const misma = existentes.find((c) => c.nombre.toLowerCase() === limpio.toLowerCase() && (t !== "proyecto" || c.tipo === "proyecto"));
     if (misma) return carpetaPublica(misma);
   }
   // Las 30 son las de la PERSONA: las de la aplicación (tipo o, las de antes, por su nombre: «Lote …», «Competencia»)
@@ -547,6 +553,22 @@ export async function crearCarpeta(acceso, clientId, nombre, { tipo = "", reusar
   }
   const ahora = new Date().toISOString();
   return carpetaPublica(await acceso.insertar("estudio_carpetas", { id: uuid(), client_id: clientId, nombre: final, tipo: t, orden: "[]", created_at: ahora, updated_at: ahora }));
+}
+
+/**
+ * Mete un carrusel o un reel en un PROYECTO (o lo saca, con `proyectoId` null). Sólo un nivel: un proyecto no entra en
+ * otro, ni una carpeta normal (ésas no se agrupan). → la carpeta, o null si no es de este cliente.
+ */
+export async function ponerEnProyecto(acceso, clientId, id, proyectoId) {
+  const c = await acceso.leerUno("estudio_carpetas", { id, client_id: clientId });
+  if (!c) return null;
+  if (proyectoId) {
+    if (!["carrusel", "reel"].includes(c.tipo)) throw new ErrorEstudio("En un proyecto sólo entran carruseles, reels y archivos sueltos.", 400);
+    const p = await acceso.leerUno("estudio_carpetas", { id: String(proyectoId), client_id: clientId });
+    if (!p || p.tipo !== "proyecto") throw new ErrorEstudio("Ese proyecto no existe.", 404);
+  }
+  await acceso.actualizar("estudio_carpetas", { id, client_id: clientId }, { proyecto_id: proyectoId ? String(proyectoId) : null, updated_at: new Date().toISOString() });
+  return carpetaPublica(await acceso.leerUno("estudio_carpetas", { id, client_id: clientId }));
 }
 
 /**
@@ -582,6 +604,8 @@ export async function borrarCarpeta(acceso, clientId, id, { conArchivos = false,
     if (dentro.length) papelera = await variasAPapelera(acceso, clientId, dentro.map((f) => f.id), { protegidas });
   }
   await acceso.actualizar("estudio_archivos", { carpeta_id: id, client_id: clientId }, { carpeta_id: null });
+  // Quitar un proyecto deja sus carruseles y reels sueltos en la galería (no se borran).
+  await acceso.actualizar("estudio_carpetas", { proyecto_id: id, client_id: clientId }, { proyecto_id: null });
   await acceso.borrar("estudio_carpetas", { id, client_id: clientId });
   return { aPapelera: papelera.hechas, quedan: papelera.quedan };
 }

@@ -64,12 +64,12 @@ export default function GaleriaSelector({ clienteId, maximo = 10, yaTiene = 0, o
   const vista = useMemo(() => {
     const apiladas = filtro === "todas" || una ? apilarVersiones(visibles, carpetas, datos?.trabajos) : visibles;
     if (una) return apiladas;
-    return filtro === "todas" || filtro === "grupos" ? agruparGaleria(apiladas, carpetas, archivos) : visibles;
+    return filtro === "todas" || filtro === "grupos" ? agruparGaleria(apiladas, carpetas, archivos, datos?.trabajos) : visibles;
   }, [visibles, carpetas, datos, archivos, filtro, una]);
   // «Lo último» cuenta TARJETAS (las versiones apiladas y cada carrusel, una), como en la galería.
   const cuentas = useMemo(() => {
     const deTodas = apilarVersiones(filtrarArchivos(archivos, { carpetas }), carpetas, datos?.trabajos);
-    return contarVistas(archivos, carpetas, una ? deTodas : agruparGaleria(deTodas, carpetas, archivos));
+    return contarVistas(archivos, carpetas, una ? deTodas : agruparGaleria(deTodas, carpetas, archivos, datos?.trabajos));
   }, [archivos, carpetas, datos, una]);
   const semanas = useMemo(() => porSemanas(vista, fechaDeTarjeta), [vista]);
 
@@ -117,6 +117,8 @@ export default function GaleriaSelector({ clienteId, maximo = 10, yaTiene = 0, o
                 <h4 id={`${ids}-s-${s.clave}`} className="est-semana-titulo">{s.titulo} <span>· {s.items.length}</span></h4>
                 <ul className="visor-grupo-piezas galeria-selector">
                   {s.items.map((x) => {
+                    // Un PROYECTO no se escoge entero (lleva versiones y portadas): se escoge su pieza final, como una suelta.
+                    if (x.grupo && x.grupo.carpeta.tipo === "proyecto" && x.grupo.portada) x = { ...x.grupo.portada, anteriores: undefined };
                     if (x.grupo) {
                       const { carpeta, piezas, portada } = x.grupo;
                       const todas = piezas.every(marcada);

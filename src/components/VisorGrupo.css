@@ -43,3 +43,12 @@
   .visor-grupo-pie .btn { flex: 1 1 auto; }
   .visor-grupo-borrar { margin-right: 0; }
 }
+
+/* Un PROYECTO (VisorProyecto.jsx): varias secciones, así que se desplaza el diálogo y no cada lista */
+.visor-proyecto { max-height: 90vh; overflow-y: auto; }
+.visor-proyecto .visor-grupo-piezas { max-height: none; overflow: visible; }
+.visor-proyecto-titulo { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); font-weight: 700; }
+.visor-proyecto-pie {
+  display: block; margin-top: var(--sp-1); font-size: var(--fs-3xs); color: var(--text-dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}

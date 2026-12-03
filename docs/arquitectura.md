@@ -383,8 +383,11 @@ src/
     galeriaPura.js        Lo PURO de la galería que necesitan la pantalla y el Worker: fotos de un producto, piezas de un
                           carrusel en orden, poner piezas en un post, igualar el texto (lib/estudio.js lo re-exporta)
                           y la regla de la PORTADA de un reel al poner piezas (`postConPiezas` con `como`)
+    ordenGaleria.js       Lo que se PROPONE ordenar por los nombres de la galería (puro): las versiones («… v1 / v2 / v3»)
+                          y las portadas («Portada …») de lo suelto; `ordenar_galeria` lo enseña y sólo con el sí lo guarda
     estudio.js            Cliente de /api/estudio y lo puro de la pantalla: filtros (también «Usadas / Sin usar»),
-                          trabajos en curso, carruseles y reels agrupados en una tarjeta (`agruparGaleria`),
+                          trabajos en curso, carruseles, reels y PROYECTOS agrupados en una tarjeta (`agruparGaleria`,
+                          `contenidoDeProyecto`), las versiones apiladas con la portada del video dentro (`apilarVersiones`),
                           de una publicación al Estudio y del Estudio a una publicación
     vivo.js               WebSocket: reconexión, latido, presencia
     horas.js              «9am» → «09:00» y vuelta; la hora que se TECLEA («930», «21:30») (puro)
@@ -600,6 +603,8 @@ src/
                           rompen y quién pone el logo)
     VisorGrupo.jsx        Un carrusel o un reel de la galería con sus piezas en orden, «Descargar» en ZIP, «Usar el carrusel
                           en la publicación» y «Mandar el carrusel a la papelera» (lazy)
+    VisorProyecto.jsx     Un PROYECTO de la galería: sus videos (cada uno con sus versiones y su portada), sus reels y
+                          carruseles y sus imágenes; la final con estrella; sacar un reel o quitar el proyecto (lazy)
     FuenteDeMarca.jsx     La fuente de la marca en el kit: subir el archivo, dibujar la muestra, guardar las dos
     GaleriaSelector.jsx   «De la galería» del panel de una publicación: imágenes sueltas o un carrusel entero, en orden (lazy)
                           y, con `una`, UNA imagen: la portada de un reel («Portada del video» → «De la galería»)
@@ -918,6 +923,8 @@ worker/
     estudio/montaje.js    El proyecto de video animado del montaje de un reel (`origen`: { tipo: "reel", encargoId })
     estudio/conMusica.js  «Publicar con música»: el video de una foto (crear, aprobar y renderizar, ligado a su publicación; no gasta
                           IA) y el carrusel a mano con la canción sugerida; la herramienta `publicar_con_musica` va por aquí
+    estudio/ordenGaleria.js  Ordenar la galería: versión de (`deArchivo`), portada de (`portadaDe`) y PROYECTOS (con su
+                          familia); lo usan subir_a_galeria / confirmar_subida y la herramienta ordenar_galeria
     estudio/ponerEnPost.js  Cambiar UNA publicación desde el servidor sin pisar a nadie (updated_at como condición, la cola, el aviso)
     estudio/cancion.js    «Video con tu canción»: sincronizar la letra con una canción ya grabada (Forced Alignment de ElevenLabs,
                           la voz aislada, Gemini o estimado; siempre con su confirmación), la sincronía en R2 (`canciones/…`),
@@ -1398,6 +1405,7 @@ worker/lib/estudio/
                           versión nueva con la leída como condición; el estilo, campo a campo o creándolo) y descartar
   herramientasEdicion.js  (+ guia_de_edicion y acta_de_edicion)
 migraciones/d1/0083_edicion_actas.sql  edicion_actas y edicion_propuestas (con dueño y cliente: la capa las acota)
+migraciones/d1/0084_galeria_proyectos.sql  estudio_carpetas.proyecto_id: el proyecto donde va un carrusel o un reel
 tests/migracion/edicionGuiaActa.test.js  La guía (el contacto de Rofer y sus avisos), el acta, el sí, aplicar al manual y al estilo,
                           un colaborador y la receta
 ```
