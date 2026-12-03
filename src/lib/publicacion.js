@@ -95,6 +95,26 @@ export function momentoPublicacion(fecha, hora) {
   return Number.isNaN(d.getTime()) ? null : d.toJSON();
 }
 
+/** Los minutos desde la medianoche de una hora «HH:MM» (o «H:MM», como la escriba quien sea). null si no es una hora. */
+export function minutosDeHora(hora) {
+  const m = /^\s*(\d{1,2}):(\d{2})/.exec(String(hora ?? ""));
+  if (!m || +m[1] > 23 || +m[2] > 59) return null;
+  return +m[1] * 60 + +m[2];
+}
+
+/**
+ * Las publicaciones de un día en el orden en que SALEN (decisión de la agencia: en la casilla del día salía primero la
+ * de las 7 de la noche y tercera la de las 5 de la mañana). Por hora; sin hora, al final; a igual hora, como estaban.
+ * Compara minutos, no texto: «9:00» va antes que «19:00». Devuelve una lista nueva. Pura.
+ */
+export function ordenarPorHora(posts = []) {
+  const lista = Array.isArray(posts) ? posts : [];
+  return lista
+    .map((post, i) => ({ post, i, min: minutosDeHora(post?.publishTime) }))
+    .sort((a, b) => (a.min ?? Infinity) - (b.min ?? Infinity) || a.i - b.i)
+    .map((x) => x.post);
+}
+
 /**
  * Los medios de una publicación, en orden. Las publicaciones de antes
  * tienen sólo `image`; las nuevas, `medios`. Siempre devuelve la misma

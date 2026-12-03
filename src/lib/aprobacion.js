@@ -190,6 +190,24 @@ export function pedirAprobacion(post, ahoraISO, tipo = "pieza") {
 }
 
 /**
+ * «Cambio realizado» (decisión de la agencia, 3-dic: muchas correcciones son un texto o un detalle, no rehacer la imagen, y
+ * el aviso de «El cliente pidió cambios» no había forma de quitarlo). Lo que pidió deja de contar —como al reenviar:
+ * `pideAprobacionDesde`; sin eso, al recargar, su «cambios» la volvía a dejar rechazada— y:
+ *   · sin `aprobar`: vuelve a «por aprobar», y en su enlace el cliente la ve otra vez para aprobarla;
+ *   · con `aprobar`: la da por aprobada la agencia (los clientes que no revisan), como pieza si ya la tiene.
+ * Pura.
+ */
+export function cambioRealizado(post, ahoraISO, { aprobar = false } = {}) {
+  const tipo = mediosDe(post).length ? "pieza" : tipoAprobacion(post);
+  const pendiente = pedirAprobacion(post, ahoraISO, tipo);
+  if (!aprobar) return pendiente;
+  return { ...pendiente, status: "approved", aprobadaComo: tipo, huellaAprobada: huellaPieza(pendiente), aprobadaAt: ahoraISO };
+}
+
+/** ¿Lo que pidió el cliente sigue contando? (Un «Rechazada» puesto a mano no trae `cambiosAt`.) */
+export const cambiosDelClienteVigentes = (post) => post?.status === "rejected" && Boolean(post.cambiosAt || post.cambiosPedidos);
+
+/**
  * ¿El cliente aprobó la IDEA y la publicación ya tiene su pieza? Es lo que dejaba la marca «idea» del sistema antes de
  * que se fuera sola con el archivo: el cliente vio la imagen con «Idea para aprobar» y su «sí» quedó «por producir».
  * La agencia lo arregla a mano con «El cliente vio la pieza: contarla como aprobada». Pura.

@@ -4,6 +4,7 @@ import {
   cambiosTrasAprobar, avisoCambios, pedirAprobacion, resumenEnvio, aprobadasDelEspacio,
   corregidaTrasCambios, estadoDelEnvio, mensajeDeEnvio, instruccionDelCliente,
   elegirAprobacion, aprobacionAutomatica, ideaAprobadaConPieza, motivoParaNoContar, contadaComoPieza,
+  cambioRealizado, cambiosDelClienteVigentes,
 } from "./aprobacion.js";
 import { publicacionParaCliente } from "./publicacion.js";
 import { postConPiezas } from "./galeriaPura.js";
@@ -215,5 +216,33 @@ describe("lo ya aprobado como idea que tiene su pieza: «El cliente vio la pieza
     expect(cambiosTrasAprobar({ ...releida, mediosCambiadosAt: "2026-11-05T12:00:00Z" })).toEqual([]);
     // Si después se cambia el texto, el aviso sale como en cualquier pieza aprobada.
     expect(cambiosTrasAprobar({ ...releida, descripcion: "Otro" })).toEqual(["el texto"]);
+  });
+});
+
+describe("«Cambio realizado»: quitar lo que pidió el cliente sin rehacer la imagen", () => {
+  const IMG2 = { src: "/api/media/clientes/c1/posts/a.jpg", tipo: "imagen" };
+  const respuesta = { estado: "cambios", comentario: "Cambia el precio", timestamp: "2026-12-01T10:00:00Z" };
+  const rechazada = conAprobacion({ id: "p1", status: "pending", medios: [IMG2], descripcion: "Hola" }, respuesta);
+
+  it("vuelve a «por aprobar» y lo que pidió deja de contar (al recargar no vuelve a rechazada)", () => {
+    expect(cambiosDelClienteVigentes(rechazada)).toBe(true);
+    const hecha = cambioRealizado(rechazada, "2026-12-03T10:00:00Z");
+    expect(hecha).toMatchObject({ status: "pending", aprobacion: "pieza", pideAprobacionDesde: "2026-12-03T10:00:00Z" });
+    expect(hecha.cambiosPedidos).toBeUndefined();
+    expect(conAprobacion(hecha, respuesta).status).toBe("pending");
+    expect(cambiosDelClienteVigentes(hecha)).toBe(false);
+  });
+
+  it("«y aprobarla yo»: aprobada como pieza, y así se queda al recargar", () => {
+    const hecha = cambioRealizado(rechazada, "2026-12-03T10:00:00Z", { aprobar: true });
+    expect(hecha).toMatchObject({ status: "approved", aprobadaComo: "pieza", aprobadaAt: "2026-12-03T10:00:00Z" });
+    expect(hecha.huellaAprobada).toBe(huellaPieza(hecha));
+    expect(conAprobacion(hecha, respuesta).status).toBe("approved");
+    expect(listaParaProgramar(hecha)).toBe(true);
+    expect(cambiosTrasAprobar(hecha)).toEqual([]);
+  });
+
+  it("un «Rechazada» puesto a mano no es un pedido del cliente", () => {
+    expect(cambiosDelClienteVigentes({ status: "rejected" })).toBe(false);
   });
 });

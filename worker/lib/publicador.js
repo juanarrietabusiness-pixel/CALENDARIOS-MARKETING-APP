@@ -50,6 +50,7 @@ import {
 } from "../../src/lib/publicacion.js";
 import { tipoAprobacion } from "../../src/lib/aprobacion.js";
 import { estaVigente } from "../../src/lib/vigenciaHistorias.js";
+import { estiloRetirado } from "../../src/lib/historiasAuto.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { avisarFallo, avisar, miembrosDe, enlacePublicacion } from "./equipo.js";
 import { prepararYGuardar } from "./redesServidor.js";
@@ -485,8 +486,8 @@ export async function procesarPublicacion(env, { id, owner_id: ownerId }) {
     if (repost?.piezaId && !fila.calendar_id && !fila.contenedor_id && !fila.externo_id && !carga.hijos) {
       const pieza = await acceso.leerUno("historias_auto_piezas", { id: String(repost.piezaId) });
       const hoy = fechaEnZona();
-      if (!estaVigente(pieza, hoy)) {
-        const motivo = !pieza ? "La historia ya no existe." : pieza.excluida ? "Se apartó con «Que no salga»."
+      if (!estaVigente(pieza, hoy) || estiloRetirado(pieza)) {
+        const motivo = !pieza ? "La historia ya no existe." : estiloRetirado(pieza) ? "Ese diseño de historia ya no se usa (el que acercaba la imagen)." : pieza.excluida ? "Se apartó con «Que no salga»."
           : pieza.vigencia === "sin_revisar" ? "No sale: aún no se revisó si sigue vigente."
             : pieza.vigencia === "nunca" ? `No se reutiliza: ${pieza.vigencia_motivo || "es de un día concreto"}`
               : `Ya no está vigente (servía hasta el ${pieza.vigente_hasta}).`;

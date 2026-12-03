@@ -124,7 +124,7 @@ export function QueAprueba({ post, setForm, calId = null }) {
       </div>
       <p className="hint">{TIPOS_APROBACION[tipo].ayuda}{aprobacionAutomatica(post) && " (Elegido solo: cámbialo si hace falta.)"}</p>
       <EstadoAprobacion post={post} setForm={setForm} calId={calId} />
-      <CambiosPedidos post={post} />
+      <CambiosPedidos post={post} setForm={setForm} />
     </div>
   );
 }

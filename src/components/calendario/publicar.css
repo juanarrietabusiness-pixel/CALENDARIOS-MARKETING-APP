@@ -364,6 +364,8 @@
 .cambios-cliente > p:first-child { display: block; }
 .cambios-cliente > p:first-child svg { display: inline; vertical-align: -3px; margin-right: var(--sp-1); }
 .cambios-cliente .btn { align-self: flex-start; }
+.cambio-hecho { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); padding-top: var(--sp-2); border-top: 1px solid var(--border); width: 100%; }
+.aprobacion-estado .cambio-hecho .hint { display: block; }
 
 /* El equipo dentro de la publicación (equipoPublicacion.jsx). */
 .persona-mini { border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: var(--fs-3xs); font-weight: 700; flex-shrink: 0; }

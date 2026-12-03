@@ -25,7 +25,7 @@ import { difundir } from "./vivo.js";
 import { uuid, ahora } from "./ids.js";
 import { momentoPublicacion } from "../../src/lib/publicacion.js";
 import {
-  limpiarAjustes, proximaFecha, porPreparar, elegirPiezas, horasDelDia, publicacionDeRepost, DIAS_ATRAS, claveDeEstilo, estiloDeClave, ESTILOS_HISTORIA, colorDeMarca,
+  limpiarAjustes, proximaFecha, porPreparar, elegirPiezas, horasDelDia, publicacionDeRepost, DIAS_ATRAS, claveDeEstilo, estiloDeClave, ESTILOS_HISTORIA, colorDeMarca, estiloRetirado,
   baseDeClave,
 } from "../../src/lib/historiasAuto.js";
 
@@ -58,8 +58,9 @@ export async function ajustesHistorias(acceso, clientId) {
     proxima: ajustes.activa ? proximaFecha(ajustes.hora) : null,
     horas: horasDelDia(ajustes.hora, ajustes.porDia),
     hoy: fechaEnZona(),
-    piezas: piezas.filter((p) => !p.excluida).map(vista),
-    quitadas: piezas.filter((p) => p.excluida).map(vista),
+    // Las de un diseño retirado (el que acercaba la imagen) ni se enseñan: no van a salir.
+    piezas: piezas.filter((p) => !p.excluida && !estiloRetirado(p)).map(vista),
+    quitadas: piezas.filter((p) => p.excluida && !estiloRetirado(p)).map(vista),
   };
 }
 
@@ -308,14 +309,14 @@ export async function cancelarVencidas(env, acceso, clientId) {
   const filas = await acceso.leer("publicaciones_programadas", { client_id: clientId, estado: "programada", variante: "historia", calendar_id: NULO });
   const reposts = filas.map((f) => ({ f, rep: leerJSON(f.carga, {}).post?.repost })).filter((x) => x.rep?.piezaId);
   if (!reposts.length) return 0;
-  const piezas = await acceso.leerVarios("historias_auto_piezas", ["id", "excluida", "titulo", ...COLUMNAS_VIGENCIA], "id", [...new Set(reposts.map((x) => x.rep.piezaId))]);
+  const piezas = await acceso.leerVarios("historias_auto_piezas", ["id", "excluida", "titulo", "clave_post", ...COLUMNAS_VIGENCIA], "id", [...new Set(reposts.map((x) => x.rep.piezaId))]);
   const porId = new Map(piezas.map((p) => [p.id, p]));
   let n = 0;
   for (const { f, rep } of reposts) {
     const p = porId.get(rep.piezaId);
     const dia = rep.fecha || fechaEnZona(new Date(f.programada_para));
-    if (p && p.vigencia === "sin_revisar" && !p.excluida) continue;
-    if (p && estaVigente(p, dia)) continue;
+    if (p && !estiloRetirado(p) && p.vigencia === "sin_revisar" && !p.excluida) continue;
+    if (p && !estiloRetirado(p) && estaVigente(p, dia)) continue;
     const motivo = motivoDeNoSalir(p, dia);
     if (await acceso.actualizar("publicaciones_programadas", { id: f.id, estado: "programada" }, { estado: "cancelada", error: motivo, updated_at: ahora() })) {
       n++;
@@ -328,6 +329,7 @@ export async function cancelarVencidas(env, acceso, clientId) {
 /** Por qué una historia automática no sale ese día (para la cola y la nota). */
 export function motivoDeNoSalir(p, dia) {
   if (!p) return "La historia ya no existe.";
+  if (estiloRetirado(p)) return "Ese diseño de historia ya no se usa (el que acercaba la imagen).";
   if (p.excluida) return "Se apartó con «Que no salga».";
   if (p.vigencia === "nunca") return `No se reutiliza: ${p.vigencia_motivo || "es de un día concreto"}`;
   if (p.vigencia === "hasta") return `Ya no está vigente (servía hasta el ${p.vigente_hasta}; era para el ${dia}). ${p.vigencia_motivo ?? ""}`.trim();

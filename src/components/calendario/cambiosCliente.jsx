@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import Icon from "../Icon";
 import { mediosDe, conMedios } from "../../lib/publicacion";
-import { corregidaTrasCambios, instruccionDelCliente } from "../../lib/aprobacion";
+import { corregidaTrasCambios, instruccionDelCliente, cambioRealizado } from "../../lib/aprobacion";
 import { archivoDesdeSrc, medioDeArchivo, apuntarUso } from "../../lib/estudio";
 
 // ============================================================
@@ -17,16 +17,50 @@ import { archivoDesdeSrc, medioDeArchivo, apuntarUso } from "../../lib/estudio";
 //
 //   · CambiosPedidos: una línea, en la pestaña Idea.
 //   · CambiosDelCliente: el bloque de la pestaña Subir, con «Rehacer».
+//
+// Y en los dos, «Cambio realizado» (lib/aprobacion.js, `cambioRealizado`):
+// casi siempre la corrección es un texto o un detalle, no rehacer la imagen,
+// y el aviso no había forma de quitarlo. Vuelve a «por aprobar» (el cliente
+// la ve otra vez en su enlace) o, para quien no revisa, la aprueba la agencia.
 // ============================================================
 
+/**
+ * Los dos botones de «ya lo cambié». El aviso desaparece con ellos: el foco va al estado que queda pulsado (pestaña Idea)
+ * o a la pestaña abierta; si cayera al <body>, el panel (un diálogo) dejaría de oír Escape y Tab.
+ */
+function CambioHecho({ setForm }) {
+  const marcar = (e, aprobar) => {
+    const dialogo = e.currentTarget.closest(".panel-publicacion");
+    setForm((p) => cambioRealizado(p, new Date().toISOString(), { aprobar }));
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      (dialogo?.querySelector('.status-btn[aria-pressed="true"]') ?? dialogo?.querySelector('[role="tab"][aria-selected="true"]'))?.focus?.();
+    });
+  };
+  return (
+    <div className="cambio-hecho">
+      <div style={{ display: "flex", gap: "var(--sp-2)", flexWrap: "wrap" }}>
+        <button type="button" className="btn btn-primary btn-sm" onClick={(e) => marcar(e, false)}>
+          <Icon name="check" size={14} /> Cambio realizado
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={(e) => marcar(e, true)}>
+          <Icon name="checkCircle" size={14} /> Cambio realizado y aprobarla yo
+        </button>
+      </div>
+      <p className="hint" style={{ margin: 0 }}>«Cambio realizado» quita el aviso y la deja por aprobar: el cliente la vuelve a ver en su enlace. Si el cliente no revisa, apruébala tú.</p>
+    </div>
+  );
+}
+
 /** La línea de la pestaña Idea: qué pidió y si ya se corrigió. */
-export function CambiosPedidos({ post }) {
+export function CambiosPedidos({ post, setForm = null }) {
   if (post?.status !== "rejected") return null;
   const hecha = corregidaTrasCambios(post);
   return (
     <div className={`notice ${hecha ? "notice-ok" : "notice-warn"} aprobacion-estado`} role="status">
       <p><Icon name={hecha ? "check" : "alert"} size={16} /> <strong>{hecha ? "Corregida:" : "El cliente pidió cambios:"}</strong> {post.cambiosPedidos ? `«${post.cambiosPedidos}»` : "mira la conversación de abajo."}</p>
-      {!hecha && <p className="hint">Rehaz la imagen con lo que dijo en la pestaña «Pieza».</p>}
+      {!hecha && <p className="hint">Si hay que rehacer la imagen, en la pestaña «Pieza». Si ya lo cambiaste (un texto, un detalle), márcalo:</p>}
+      {setForm && <CambioHecho setForm={setForm} />}
     </div>
   );
 }
@@ -93,6 +127,7 @@ export default function CambiosDelCliente({ post, setForm, clientId, uso = null 
           <p className="hint" style={{ margin: 0 }}>Edita la MISMA imagen: sólo cambia lo pedido. Cuesta una imagen.</p>
         </>
       )}
+      <CambioHecho setForm={setForm} />
       <div role="status" aria-live="polite" className={estado.aviso ? "hint" : "sr-only"}>{estado.aviso}</div>
       {estado.error && <p role="alert" className="cerebro-error" style={{ margin: 0 }}>{estado.error}</p>}
     </section>

@@ -42,6 +42,7 @@ import { publicacionVacia } from "../../lib/subir";
 import { useAnchoAmplio } from "../../hooks/useAnchoAmplio";
 import { PESTANAS_PANEL, pestanaDelPanel, pestanaPorTecla } from "../../lib/pestanasPanel";
 
+import { cambioRealizado, cambiosDelClienteVigentes } from "../../lib/aprobacion";
 import { useDialogA11y } from "../../hooks/useDialogA11y";
 import { AvisoEditando } from "../Presencia";
 import Icon from "../Icon";
@@ -594,7 +595,11 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
                 type="button"
                 className="status-btn"
                 aria-pressed={form.status === k}
-                onClick={() => sf("status", k)}
+                // Si el cliente pidió cambios, «Aprobada» o «Pendiente» a mano tienen que quitar lo que pidió: si no, al
+                // recargar su «cambios» la volvía a dejar rechazada (lib/aprobacion.js, `cambioRealizado`).
+                onClick={() => (k !== "rejected" && cambiosDelClienteVigentes(form)
+                  ? setForm((p) => cambioRealizado(p, new Date().toISOString(), { aprobar: k === "approved" }))
+                  : sf("status", k))}
                 style={{
                   background: form.status === k ? st.bg : "var(--bg)",
                   color: st.text,

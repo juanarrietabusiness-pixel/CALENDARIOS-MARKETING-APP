@@ -6,7 +6,7 @@ import { callAI } from "../../api";
 import { leerMercado } from "../../lib/mercado";
 import { limpiarEstudio } from "../../lib/estudioMercado";
 import { fechasDelMes } from "../../lib/fechasEspeciales";
-import { mediosDe } from "../../lib/publicacion";
+import { mediosDe, ordenarPorHora } from "../../lib/publicacion";
 import { revisarMarcaDeRuta } from "../../lib/estudio";
 import { FORMATS } from "../../constants";
 import { revisarMes, resumenRevision, aplicarArregloTexto, pedidoDeRevisionIA, leerRevisionIA, revisarPauta, resumenPauta, aplicarArregloPauta } from "../../lib/revisionMes";
@@ -95,7 +95,7 @@ export default function RevisionMes({ client, cal, onAbrir, onArreglar, onClose,
   }, [cal.days, cal.year, cal.month, client?.fechasEspeciales, mercado]);
 
   const todas = useMemo(
-    () => [...(cal.days ?? [])].sort((a, b) => (a.date < b.date ? -1 : 1)).flatMap((d) => (d.posts ?? []).map((post) => ({ date: d.date, post }))),
+    () => [...(cal.days ?? [])].sort((a, b) => (a.date < b.date ? -1 : 1)).flatMap((d) => ordenarPorHora(d.posts).map((post) => ({ date: d.date, post }))),
     [cal.days],
   );
 

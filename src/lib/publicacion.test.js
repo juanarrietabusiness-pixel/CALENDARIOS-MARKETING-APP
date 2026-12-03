@@ -4,6 +4,7 @@ import {
   publicacionParaCliente, marcarActualizada, contarHashtags, rutasDeMedios, momentoPublicacion, esJPEG,
   aplicarArreglo, proporcionParaIA, AJUSTES, fotosTikTok, tituloTikTok, queHacerConLaEncajada,
   reemplazarMedio, renombrarAdaptados, necesitaAjuste,
+  ordenarPorHora, minutosDeHora,
 } from "./publicacion.js";
 
 describe("medios", () => {
@@ -342,5 +343,18 @@ describe("las copias adaptadas siguen a su imagen al pasarla a JPEG", () => {
     const a = { "feed|/a.png": 1 };
     expect(renombrarAdaptados(a, new Map())).toBe(a);
     expect(renombrarAdaptados(undefined, new Map([["/a", "/b"]]))).toBeUndefined();
+  });
+});
+
+describe("las publicaciones de un día, en el orden en que salen", () => {
+  it("por hora (en minutos, no como texto), sin hora al final y, a igual hora, como estaban", () => {
+    const posts = [
+      { id: "noche", publishTime: "19:00" }, { id: "sin" }, { id: "nueve", publishTime: "9:00" },
+      { id: "madrugada", publishTime: "05:00" }, { id: "otra-noche", publishTime: "19:00" }, { id: "rara", publishTime: "más tarde" },
+    ];
+    expect(ordenarPorHora(posts).map((p) => p.id)).toEqual(["madrugada", "nueve", "noche", "otra-noche", "sin", "rara"]);
+    expect(posts[0].id).toBe("noche"); // no toca la lista
+    expect(ordenarPorHora(undefined)).toEqual([]);
+    expect([minutosDeHora("05:30"), minutosDeHora("7:05"), minutosDeHora("24:00"), minutosDeHora("")]).toEqual([330, 425, null, null]);
   });
 });

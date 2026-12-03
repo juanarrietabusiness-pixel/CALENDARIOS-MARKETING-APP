@@ -4,7 +4,7 @@ import { FORMATS, FORMAT_ICONS, MONTHS } from "../constants";
 import Icon from "../components/Icon";
 import logoMark from "../assets/logo-mark.png";
 import { useDialogA11y } from "../hooks/useDialogA11y";
-import { mediosDe, textoPara, primerComentario, historiasDe } from "../lib/publicacion";
+import { mediosDe, textoPara, primerComentario, historiasDe, ordenarPorHora } from "../lib/publicacion";
 import { normalizarColor, textoSobre, conAlfa } from "../lib/colores";
 import { fechaEnZona } from "../lib/agenda";
 import { cuadriculaDelMes } from "../lib/vistaMes";
@@ -151,9 +151,9 @@ export default function Aprobar() {
     return () => clearTimeout(t);
   }, [aviso]);
 
-  const publicaciones = useMemo(() => (datos?.calendar?.days ?? [])
-    .flatMap((d) => (d.posts ?? []).map((p) => ({ ...p, _fecha: d.date, _dia: d })))
-    .sort((a, b) => (a._fecha + (a.publishTime || "")).localeCompare(b._fecha + (b.publishTime || ""))),
+  const publicaciones = useMemo(() => [...(datos?.calendar?.days ?? [])]
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .flatMap((d) => ordenarPorHora(d.posts).map((p) => ({ ...p, _fecha: d.date, _dia: d }))),
   [datos]);
 
   const estados = useMemo(() => Object.fromEntries(publicaciones.map((p) => [p.id, estadoDe(p, approvals[p.id])])), [publicaciones, approvals]);
