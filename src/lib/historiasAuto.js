@@ -55,13 +55,22 @@ export const fraseDe = (indice) => FRASES_HISTORIA[Math.abs(Number(indice) || 0)
  * Antes cada publicación daba una sola historia —la imagen encajada con una frase— y esa misma volvía cada pocos días.
  * Ahora cada publicación da hasta cuatro distintas, todas gratis (las dibuja el navegador):
  *   · «encajada»: la de siempre (la imagen entera sobre su fondo difuminado y una frase);
- *   · «detalle»: la imagen a sangre, acercada, con el título del post en una placa;
+ *   · «detalle»: la imagen a sangre, acercada, con el título del post en una placa (RETIRADO: ver `ESTILOS_RETIRADOS`);
  *   · «cita»: una frase DEL PROPIO post (del caption) grande, en el color de la marca, con la imagen chica debajo;
  *   · «lamina»: en un carrusel, otra de sus láminas encajada («Desliza en el post»).
  * La primera conserva su `clave_post` de antes («calendario|publicación»); las demás llevan «#estilo» detrás.
  */
 export const ESTILOS_HISTORIA = Object.freeze(["encajada", "detalle", "cita", "lamina"]);
 export const NOMBRE_ESTILO_HISTORIA = Object.freeze({ encajada: "Encajada", detalle: "Detalle", cita: "Frase del post", lamina: "Otra lámina" });
+
+/**
+ * Los estilos que ya NO salen (decisión de la agencia, 3-dic: «las que hacen zoom se ven espantosas, tapan la imagen»):
+ * ni se preparan ni salen las ya hechas, y lo que ya estaba en la cola se cancela (worker/lib/historiasAuto.js y
+ * publicador.js). Las piezas se quedan en la tabla: si un día vuelve, no hay que dibujarlas otra vez.
+ */
+export const ESTILOS_RETIRADOS = Object.freeze(["detalle"]);
+/** ¿Es una pieza de un estilo retirado? Por su clave («calendario|post#estilo»). Pura. */
+export const estiloRetirado = (pieza) => ESTILOS_RETIRADOS.includes(estiloDeClave(pieza?.clave_post ?? pieza?.clavePost));
 
 /** La clave de la pieza de un estilo («calendario|post» o «calendario|post#estilo»). */
 export const claveDeEstilo = (base, estilo) => (!estilo || estilo === "encajada" ? base : `${base}#${estilo}`);
@@ -90,7 +99,7 @@ export function fraseDelPost(post) {
 /** Los estilos que salen de una publicación (con lo que cada uno necesita). Pura. */
 export function estilosDePost(post) {
   const imagenes = mediosDe(post).filter((m) => m.tipo === "imagen" && subida(m.src));
-  const salida = [{ estilo: "encajada" }, { estilo: "detalle" }];
+  const salida = [{ estilo: "encajada" }];
   const cita = fraseDelPost(post);
   if (cita) salida.push({ estilo: "cita", texto: cita });
   if (imagenes.length > 1) salida.push({ estilo: "lamina", src: imagenes[1].src });
@@ -239,6 +248,7 @@ export function elegirPieza(piezas, { interacciones = new Map(), momento = new D
   const usosDelPost = new Map();
   for (const p of todas) { const b = postDe(p); usosDelPost.set(b, (usosDelPost.get(b) ?? 0) + (p.usos ?? 0)); }
   const candidatas = piezas.filter((p) => {
+    if (estiloRetirado(p)) return false;
     const usada = ultimaDelPost.get(postDe(p)) ?? p.usada_at;
     return !(p.publicada_at && dias(p.publicada_at, ahora) < DIAS_SIN_REPETIR_POST) && !(usada && dias(usada, ahora) < DIAS_ENTRE_USOS);
   });

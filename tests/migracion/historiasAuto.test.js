@@ -104,9 +104,9 @@ afterEach(() => {
 /** Prepara TODAS las historias que da la publicación (cada estilo: la encajada de siempre y las nuevas). → cuántas. */
 async function preparar() {
   const { pendientes } = await (await pedir("/historias-auto/c1/pendientes")).json();
-  // La de siempre primero; la publicación da además el «detalle» (y la «frase del post» si su caption tiene una).
+  // La de siempre primero (y la «frase del post» si su caption tiene una). El «detalle» —el zoom— está retirado.
   expect(pendientes[0]).toMatchObject({ filaId: "f1", src: IMAGEN, estilo: "encajada" });
-  expect(pendientes.map((p) => p.estilo)).toContain("detalle");
+  expect(pendientes.map((p) => p.estilo)).not.toContain("detalle");
   for (const p of pendientes) {
     expect(p.frase).toBeTruthy();
     const r = await pedir("/historias-auto/c1/piezas", { method: "POST", body: JSON.stringify({ filaId: "f1", src: HISTORIA, frase: p.frase, estilo: p.estilo }) });
@@ -129,7 +129,7 @@ describe("preparar", () => {
     expect((await (await pedir("/historias-auto/c1/pendientes")).json()).pendientes).toEqual([]);
     const datos = await (await pedir("/historias-auto/c1")).json();
     expect(datos.piezas).toHaveLength(n);
-    expect(datos.piezas.map((p) => p.estilo).sort()).toEqual(expect.arrayContaining(["detalle", "encajada"]));
+    expect(datos.piezas.map((p) => p.estilo)).toContain("encajada");
     expect(datos.piezas[0].src).toBe(HISTORIA);
   });
 

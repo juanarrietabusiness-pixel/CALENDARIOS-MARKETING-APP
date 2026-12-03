@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { FORMATS, FORMAT_ICONS, STATUSES, MONTHS, DAYS } from "../constants";
 import { uid } from "../utils";
-import { marcarActualizada, momentoPublicacion } from "../lib/publicacion";
+import { marcarActualizada, momentoPublicacion, ordenarPorHora } from "../lib/publicacion";
 import { callAI, buildClientContext, escribirDesdeContenido } from "../api";
 import { prepararParaRedes } from "../lib/medios";
 import {
@@ -626,13 +626,7 @@ export default function CalendarView({
     updatePost(date, { ...post, status: newStatus });
   };
 
-  const sortedPosts = (posts) =>
-    [...(posts || [])].sort((a, b) => {
-      if (!a.publishTime && !b.publishTime) return 0;
-      if (!a.publishTime) return 1;
-      if (!b.publishTime) return -1;
-      return a.publishTime.localeCompare(b.publishTime);
-    });
+  const sortedPosts = ordenarPorHora;
 
   // Lo que le falta a una publicación por su formato (lib/reglasFormato.js); el texto en la pieza, sólo si aún no tiene
   // su archivo (con la pieza hecha ya no sirve: el texto está dentro). La regla vive en lib/camposTexto.js: la lee

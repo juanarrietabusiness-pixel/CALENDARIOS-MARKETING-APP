@@ -641,3 +641,9 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **La ficha (y escribir_textos) no ofrecen los días que ya pasaron** (decisión de la agencia, 19-11-2026, `seleccionar` en
   worker/lib/herramientasTextos.js, con el «hoy» de Panamá): lo que no salió su día ya no sale y escribirlo gastaba la tanda.
   Una publicación concreta (`publicacion_id`) sí se escribe. Si un día la agencia quiere rellenar el pasado, es esa línea.
+- **Las publicaciones de un día van en el orden en que SALEN** (decisión de la agencia, 3-12-2026: en la casilla salía primero
+  la de las 7 p. m. y tercera la de las 5 a. m.). La rejilla del mes las pintaba como estaban guardadas; ahora todas las
+  listas de un día pasan por `ordenarPorHora` (src/lib/publicacion.js): la rejilla, la lista del móvil, la revisión del mes
+  y la página del cliente. Compara MINUTOS (`minutosDeHora`), no texto: «9:00» escrita sin cero iba detrás de «19:00» con
+  `localeCompare`. Sin hora, al final; a igual hora, como estaban. Sólo ordena lo que se ENSEÑA: el orden guardado en `days`
+  no cambia (nada lo usa como hora).

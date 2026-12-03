@@ -57,3 +57,20 @@ describe("el aviso de la aprobación en el panel", () => {
     expect(pintar(PorProgramar, { clients: [] })).toBe("");
   });
 });
+
+describe("«Cambio realizado» en el aviso de los cambios del cliente", () => {
+  const CAMBIOS = { estado: "cambios", comentario: "Cambia el precio", timestamp: "2026-12-01T10:00:00Z" };
+  it("en la pestaña Idea (QueAprueba): lo que pidió y los dos botones", () => {
+    const post = conAprobacion({ id: "p1", format: "post", medios: [IMG] }, CAMBIOS);
+    const html = pintar(QueAprueba, { post, setForm: nada, calId: "cal1" });
+    expect(html).toContain("«Cambia el precio»");
+    expect(html).toContain("Cambio realizado</button>");
+    expect(html).toContain("Cambio realizado y aprobarla yo");
+  });
+  it("en la pestaña Pieza (CambiosDelCliente): también, junto a «Rehacer la imagen»", async () => {
+    const { default: CambiosDelCliente } = await import("./cambiosCliente");
+    const post = conAprobacion({ id: "p1", format: "post", medios: [IMG] }, CAMBIOS);
+    const html = pintar(CambiosDelCliente, { post, setForm: nada, clientId: "c1" });
+    expect(html).toContain("Cambio realizado y aprobarla yo");
+  });
+});

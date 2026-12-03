@@ -14,6 +14,7 @@ import { completitud, resumenCompletitud } from "../../lib/completitud";
 import Icon from "../Icon";
 import { fmt12h } from "./formato";
 import { resumenCola } from "../../lib/cola";
+import { ordenarPorHora } from "../../lib/publicacion";
 import { estadoDelChip, miniaturaDe, enPauta, ESTADOS_CHIP, reducida } from "../../lib/estadoChip";
 
 /**
@@ -140,7 +141,8 @@ export function MonthGrid({ cal, cola = [], miembros = [], onPostClick, onMove, 
                 {especiales.length > 1 && <span className="cal-fecha-mas">+{especiales.length - 1}</span>}
               </span>
             )}
-            {(dd?.posts || []).map((post) => {
+            {/* En el orden en que salen (lib/publicacion.js): la de las 5 de la mañana antes que la de las 7 de la noche. */}
+            {ordenarPorHora(dd?.posts).map((post) => {
               const f = FORMATS[post.format] || FORMATS.post;
               const st = STATUSES[post.status || "pending"];
               // Sin categorías: el chip se colorea por formato, y el estado lo

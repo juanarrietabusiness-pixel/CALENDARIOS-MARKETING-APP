@@ -844,3 +844,16 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   promete el panel no existía al publicar (salía «Gente y blogs»): ahora, sin categoría propia, un video animado CON
   CANCIÓN sale como Música (`categoriaYouTube`). Comprobado con curl contra el sitio (el HEAD daba 401); lo de PostPeer,
   sólo con su error real: la subida buena no se ha visto todavía.
+- **«Cambio realizado» quita lo que pidió el cliente** (decisión de la agencia, 3-12-2026: casi siempre la corrección es un
+  texto o un detalle, y el aviso «El cliente pidió cambios» sólo se iba rehaciendo la imagen). `cambioRealizado` en
+  src/lib/aprobacion.js: lo que pidió deja de contar igual que al reenviar (`pideAprobacionDesde`) y vuelve a «por aprobar»
+  (el cliente la ve otra vez en su enlace) o, con «y aprobarla yo», queda aprobada como pieza. La trampa que había debajo:
+  poner «Aprobada» A MANO en una publicación con cambios del cliente no duraba, porque al recargar `conAprobacion` volvía a
+  aplicar su «cambios» (la fila de `approvals` sigue ahí). Los botones de estado del panel van ahora por el mismo camino
+  cuando hay cambios del cliente (`cambiosDelClienteVigentes`). Probado con tests, no contra el enlace real del cliente.
+- **Historias automáticas: el diseño «detalle» (la imagen a sangre, acercada, con el título) está RETIRADO** (decisión de la
+  agencia, 3-12-2026: «las que hacen zoom se ven espantosas, tapan la imagen»). `ESTILOS_RETIRADOS` en src/lib/historiasAuto.js:
+  no se prepara (`estilosDePost`), no se escoge (`elegirPieza`), no se enseña en Programación y lo que ya estaba en la cola se
+  cancela con su motivo (`cancelarVencidas` y, al ir a publicar, publicador.js). Las piezas ya dibujadas se quedan en
+  `historias_auto_piezas` (sin migración): si vuelve, basta con sacarlo de la lista. El dibujo (`dibujarDetalle` en
+  historiasRepost.js) sigue en el código por eso.
