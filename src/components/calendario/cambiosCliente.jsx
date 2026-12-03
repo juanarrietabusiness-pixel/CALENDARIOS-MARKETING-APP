@@ -30,7 +30,7 @@ import { archivoDesdeSrc, medioDeArchivo, apuntarUso } from "../../lib/estudio";
  */
 function CambioHecho({ setForm }) {
   const marcar = (e, aprobar) => {
-    const dialogo = e.currentTarget.closest('[role="dialog"]');
+    const dialogo = e.currentTarget.closest(".panel-publicacion");
     setForm((p) => cambioRealizado(p, new Date().toISOString(), { aprobar }));
     requestAnimationFrame(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
