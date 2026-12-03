@@ -2,7 +2,7 @@ import { lazy, Suspense, useId, useState } from "react";
 import Icon from "./Icon";
 import { Pieza } from "./EstudioVisor";
 import { useDialogA11y } from "../hooks/useDialogA11y";
-import { textoDeGrupo, nombresParaZip, estaUsado, moverEnOrden } from "../lib/estudio";
+import { textoDeGrupo, nombresParaZip, estaUsado, moverEnOrden, insigniaDeUso } from "../lib/estudio";
 import { crearZip } from "../lib/zip";
 import "./VisorGrupo.css";
 
@@ -111,7 +111,7 @@ export default function VisorGrupo({ grupo, todas = null, onCerrar, onAbrir, onS
               <button type="button" className="visor-grupo-pieza" aria-label={`Abrir ${reel ? (a.tipo === "video" ? "el video" : "el fotograma") : "la lámina"} ${i + 1}`} onClick={() => onAbrir(a)}>
                 <Pieza archivo={a} />
                 <span className="visor-grupo-num">{i + 1}</span>
-                {estaUsado(a) && <span className="visor-grupo-usada">Usada</span>}
+                {estaUsado(a) && <span className="visor-grupo-usada">{insigniaDeUso(a)}</span>}
               </button>
               {onOrdenar && !reel && piezas.length > 1 && (
                 <span className="visor-grupo-flechas">

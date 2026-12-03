@@ -11,6 +11,7 @@
 // ============================================================
 
 import { pedir } from "./db";
+import { fechaEnZona } from "./agenda";
 import { imagenParaModelo } from "./medios";
 import { estaVivo, diasQueQuedan, modeloPorId, modeloPorDefecto, modeloQueRespeta, VOCES_OMNI, ajustesDe, nombreDelModelo } from "./estudioCatalogo";
 // `composicionDe` de pilares.js y no de loteAnuncios.js: este archivo lo carga el panel de cada publicación.
@@ -325,6 +326,77 @@ export const cuantosFiltros = (f) => ["modelo", "tipo", "forma", "producto", "us
 /** ¿Lo usa alguna publicación? (De verdad: el servidor manda sólo los usos vivos, `usosVivos`.) */
 export const estaUsado = (a) => (a?.usadoEn?.length ?? 0) > 0;
 
+// ------------------------------------------------------------
+// CUÁNDO se usó (Juan, 3-dic: «ver la fecha en que se publicó ese contenido, para no repetirlo»)
+// ------------------------------------------------------------
+
+const MESES_USO = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** El día de un uso en Panamá («AAAA-MM-DD»): el de verdad si salió (de la cola), si no el del calendario. */
+export function diaDelUso(u) {
+  if (u?.publicadaAt) return fechaEnZona(new Date(u.publicadaAt));
+  if (u?.programadaPara) return fechaEnZona(new Date(u.programadaPara));
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(u?.fecha ?? "")) ? u.fecha : "";
+}
+
+/** «15 dic» (con el año si no es el de `hoy`: «15 dic 2025»; `conAno` lo pone siempre). Pura. */
+export function diaCortoDeUso(dia, hoy = fechaEnZona(), { conAno = false } = {}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dia ?? ""))) return "";
+  const [a, m, d] = dia.split("-").map(Number);
+  return `${d} ${MESES_USO[m - 1]}${conAno || String(a) !== String(hoy).slice(0, 4) ? ` ${a}` : ""}`;
+}
+
+/**
+ * En qué punto está un uso: «publicada» (salió: la cola lo apuntó o la publicación está marcada), «programada» (en la
+ * cola o con su día por venir) o «paso» (su día ya pasó y no consta que saliera: a mano, o se cayó). Pura.
+ */
+export function estadoDelUso(u, hoy = fechaEnZona()) {
+  if (u?.publicadaAt || u?.publicada) return "publicada";
+  const dia = diaDelUso(u);
+  return u?.programadaPara || (dia && dia >= hoy) ? "programada" : "paso";
+}
+
+/** Los usos de una pieza (o de las piezas de un grupo), del más reciente al más viejo. Pura. */
+export function usosPorFecha(x) {
+  const usos = x?.grupo ? x.grupo.piezas.flatMap((a) => a.usadoEn ?? []) : (x?.usadoEn ?? []);
+  return [...usos].sort((a, b) => diaDelUso(b).localeCompare(diaDelUso(a)));
+}
+
+/** «Usada · 15 dic» / «Sale 20 dic»: lo que dice la insignia de la tarjeta (el uso más reciente). Pura. */
+export function insigniaDeUso(x, hoy = fechaEnZona()) {
+  const [u] = usosPorFecha(x);
+  if (!u) return "";
+  const dia = diaCortoDeUso(diaDelUso(u), hoy);
+  const usada = x?.grupo ? "Usado" : "Usada";
+  if (!dia) return usada;
+  return estadoDelUso(u, hoy) === "programada" ? `Sale ${dia}` : `${usada} · ${dia}`;
+}
+
+/** Una línea por uso para el visor: «Publicada el 15 dic 2026, 9:00 a. m. · Instagram y Facebook». Pura. */
+export function textoDelUso(u, hoy = fechaEnZona()) {
+  const dia = diaCortoDeUso(diaDelUso(u), hoy, { conAno: true });
+  const estado = estadoDelUso(u, hoy);
+  const momento = u?.publicadaAt || u?.programadaPara;
+  const hora = momento
+    ? new Date(momento).toLocaleTimeString("es-PA", { timeZone: "America/Panama", hour: "numeric", minute: "2-digit" })
+    : u?.hora ? horaLegible(u.hora) : "";
+  const cuando = [dia && `el ${dia}`, hora].filter(Boolean).join(", ");
+  const redes = (u?.redes ?? []).map((r) => NOMBRE_RED_USO[r] ?? r);
+  const enRedes = redes.length ? ` · ${redes.length > 1 ? `${redes.slice(0, -1).join(", ")} y ${redes.at(-1)}` : redes[0]}` : "";
+  if (estado === "publicada") return `Publicada ${cuando || "(sin fecha)"}${enRedes}`;
+  if (estado === "programada") return `Sale ${cuando || "pronto"}`;
+  return `Era para ${cuando || "un día pasado"} (no consta que saliera)`;
+}
+
+const NOMBRE_RED_USO = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube" };
+
+/** «09:00» → «9:00 a. m.» */
+function horaLegible(hhmm) {
+  const [h, m] = String(hhmm).split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return "";
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`;
+}
+
 /** Una página más sumada a lo que había, sin repetir (y del más nuevo al más viejo). Pura. */
 export function conPagina(datos, pagina) {
   if (!datos) return datos;
@@ -374,7 +446,8 @@ export function insigniasDe(x, { enPedido = false } = {}) {
     const texto = [versiones > 1 ? `${versiones} versiones` : "", conPortada].filter(Boolean).join(" · ");
     if (texto) lista.push({ clave: "versiones", texto: texto[0].toUpperCase() + texto.slice(1), tono: "" });
   }
-  if (x?.grupo ? x.grupo.piezas.some(estaUsado) : estaUsado(x)) lista.push({ clave: "usada", texto: x?.grupo ? "Usado" : "Usada", tono: "bien" });
+  // Con el día (el más reciente): para no repetir una pieza que ya salió hace poco.
+  if (x?.grupo ? x.grupo.piezas.some(estaUsado) : estaUsado(x)) lista.push({ clave: "usada", texto: insigniaDeUso(x), tono: "bien" });
   const control = x?.ajustes?.control?.estado;
   if (control === "ok") lista.push({ clave: "control", texto: "Revisada", tono: "bien" });
   else if (control === "revisar") lista.push({ clave: "control", texto: "Revisar", tono: "aviso" });
