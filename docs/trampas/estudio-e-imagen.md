@@ -1167,3 +1167,14 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
     puede equivocarse: por eso se enseña antes. El «Hacer la principal» del visor pasó a «Marcar como la final».
   · Todo esto mira lo CARGADO: la galería va por páginas y una versión que aún no se cargó no se apila hasta «Cargar más»
     (lo mismo que ya pasaba con las versiones de imagen).
+
+### «Usada» con su fecha: el día de VERDAD sale de la cola, no del calendario (3-dic)
+
+La insignia («Usada · 15 nov», «Sale 20 dic») y la lista del visor salen de `usosVivos`
+(`worker/lib/estudio/galeria.js`), que además del calendario lee `publicaciones_programadas` del cliente. De ahí toma
+la PRIMERA vez que salió en alguna red (`publicadaAt`, con `redes` y `enlace`) o, si aún no salió, para cuándo está
+programada (`programadaPara`). Lo que se publica a mano no pasa por la cola: de eso quedan el día y la hora del
+calendario y `status: "published"`. Si su día pasó y no consta que saliera, el visor dice «no consta que saliera»: no
+lo da por publicado. El día se calcula en Panamá (`fechaEnZona`), porque un `publicada_at` de las 9 p. m. de Panamá ya es
+el día siguiente en UTC. La lectura de la cola va con `.catch(() => [])`, así que una base sin esa tabla no tumba la
+galería. No está probado contra la galería real: los datos fueron de prueba.
