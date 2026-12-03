@@ -72,9 +72,10 @@
 //   PUT    /<cliente>/kit/lexico                   { lexico } → el léxico de la marca (cómo se dice algo, qué nunca)
 //   POST   /<cliente>/kit/plantillas               { archivoId, nombre?, uso? }: «Guardar como plantilla» (la IA saca su sistema)
 //   DELETE /<cliente>/kit/plantillas/<id>          quita una plantilla del kit (la imagen se queda en la galería)
-//   POST   /<cliente>/carpetas                     { nombre, tipo?, reusar? } (tipo «carrusel» | «reel»: la galería la agrupa;
+//   POST   /<cliente>/carpetas                     { nombre, tipo?, reusar? } (tipo «carrusel» | «reel» | «proyecto»: la galería la agrupa;
 //                                                   «auto»: la pone la aplicación y no gasta las 30 de la persona)
-//   PUT    /<cliente>/carpetas/<id>                { nombre?, orden? } (orden: ids de sus piezas, en orden)
+//   PUT    /<cliente>/carpetas/<id>                { nombre?, orden?, proyectoId? } (orden: ids de sus piezas, en orden;
+//                                                   proyectoId: el proyecto donde va un carrusel o un reel, null lo saca)
 //   DELETE /<cliente>/carpetas/<id>[?con_archivos=1]  (con la opción, sus piezas van ANTES a la papelera)
 //
 // Todo pasa por `clienteDe()`: el cliente tiene que ser de este espacio y, si
@@ -116,7 +117,7 @@ import {
 } from "../lib/estudio/trabajos.js";
 import {
   leerGaleria, subirArchivo, cambiarArchivo, marcarUso, enviarAPapelera, variasAPapelera, recuperar, borrarParaSiempre, quitarPerdido,
-  vaciarPapelera, crearCarpeta, renombrarCarpeta, ordenarCarpeta, borrarCarpeta, archivoPublico, clavesPerdidas,
+  vaciarPapelera, crearCarpeta, renombrarCarpeta, ordenarCarpeta, ponerEnProyecto, borrarCarpeta, archivoPublico, clavesPerdidas,
   paginaDeGaleria, buscarEnGaleria,
 } from "../lib/estudio/galeria.js";
 import { crearMejora, muestraDeColor, textosDeGancho } from "../lib/estudio/mejoraVideo.js";
@@ -688,6 +689,8 @@ export async function rutasEstudio(req, env, { acceso, usuario, partes, metodo }
         // { nombre } renombra; { orden } guarda las piezas de un carrusel o un reel, en orden.
         let carpeta = datos.nombre !== undefined ? await renombrarCarpeta(acceso, cliente.id, c, datos.nombre) : true;
         if (carpeta && datos.orden !== undefined) carpeta = await ordenarCarpeta(acceso, cliente.id, c, datos.orden);
+        // { proyectoId } mete un carrusel o un reel en un proyecto (null lo saca).
+        if (carpeta && datos.proyectoId !== undefined) carpeta = await ponerEnProyecto(acceso, cliente.id, c, datos.proyectoId || null);
         if (!carpeta || carpeta === true) return noEncontrado("Carpeta");
         avisar();
         return json({ carpeta });

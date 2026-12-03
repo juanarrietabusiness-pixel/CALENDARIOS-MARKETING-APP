@@ -141,6 +141,22 @@ describe("subir_a_galeria", () => {
     expect(JSON.parse(ficha(id).usado_en)).toEqual([{ calendarId: "cal-dic", postId: "p1" }].map((u) => expect.objectContaining(u)));
   });
 
+  it("con «versión de» y «proyecto», entra en su sitio de la galería (no suelta); un id que no existe se dice ANTES de subir", async () => {
+    const t1 = textoDe(await mcp().llamar("subir_a_galeria", { cliente: "baby", titulo: "Reel v1" }));
+    const v1 = subidaIdDe(t1);
+    expect((await subir(enlaceDe(t1).replace(ORIGEN, ""), mp4().todo)).status).toBe(201);
+    const t2 = textoDe(await mcp().llamar("subir_a_galeria", { cliente: "baby", titulo: "Reel v2", version_de: v1, proyecto: "Wipes" }));
+    const v2 = subidaIdDe(t2);
+    expect((await subir(enlaceDe(t2).replace(ORIGEN, ""), mp4().todo)).status).toBe(201);
+    const proyecto = db.sqlite.prepare("select id from estudio_carpetas where tipo = 'proyecto' and nombre = 'Wipes'").get();
+    expect(JSON.parse(ficha(v2).ajustes).deArchivo).toBe(v1);
+    // Entra con su familia: la v1 también.
+    expect([ficha(v1).carpeta_id, ficha(v2).carpeta_id]).toEqual([proyecto.id, proyecto.id]);
+    const mal = await mcp().llamar("subir_a_galeria", { cliente: "baby", portada_de: "00000000-0000-0000-0000-000000000000" });
+    expect(mal.isError).toBe(true);
+    expect(textoDe(mal)).toMatch(/No encontré en la galería el portada_de/);
+  });
+
   it("confirmar antes de subir dice que aún no llegó", async () => {
     const texto = textoDe(await mcp().llamar("subir_a_galeria", { cliente: "baby" }));
     const r = await mcp().llamar("confirmar_subida", { cliente: "baby", subida_id: subidaIdDe(texto) });

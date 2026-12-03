@@ -32,6 +32,7 @@ import { abrirDescarga, guardarDescarga } from "./descarga.js";
 import { archivoPublico } from "./galeria.js";
 import { sondearEnR2 } from "./sonda.js";
 import { ponerPiezasEnPost, ErrorPoner } from "./ponerPiezas.js";
+import { colocarArchivo } from "./ordenGaleria.js";
 import { MODELO_MUSICA_SUBIDA, MODELO_EFECTO_SUBIDO } from "../../../src/lib/bibliotecaSonido.js";
 
 const MB = 1024 * 1024;
@@ -125,6 +126,13 @@ export function avisosDeSubida(a) {
 // Las herramientas
 // ------------------------------------------------------------
 
+/** Dónde va en la GALERÍA (worker/lib/estudio/ordenGaleria.js): así no queda suelta entre las demás. */
+const sitioDesc = {
+  version_de: { type: "string", description: "Si es una versión NUEVA de algo que ya está en la galería (un v2, un v3, una corrección), el ID de la anterior: la galería las enseña en UNA tarjeta con la final al frente. Úsalo siempre que rehagas algo." },
+  portada_de: { type: "string", description: "Si es la PORTADA (o la miniatura de YouTube) de un video que ya está en la galería, el ID de ese video: va dentro de su tarjeta en vez de suelta." },
+  proyecto: { type: "string", description: "El nombre del PROYECTO donde va (p. ej. «BENDECIDOS»): una carpeta que junta los videos, portadas y reels de una canción o una campaña. Si no existe, se crea." },
+};
+
 const pubDesc = {
   publicacion_id: { type: "string", description: "Opcional: el ID de una publicación (de ver_calendario) donde ponerlo al terminar." },
   como: { type: "string", enum: ["medio", "portada"], description: "Con publicacion_id: «medio» (entre sus archivos; por defecto) o «portada» (UNA imagen, la portada del video de un reel)." },
@@ -139,7 +147,8 @@ export const DEFINICIONES_SUBIDA = Object.freeze([
       "MP4 o MOV (hasta 95 MB), PNG, JPEG o WebP (15 MB), MP3, WAV o M4A (20 MB). Dos formas: con «url» (https, que el servidor pueda descargar) queda " +
       "guardado en el acto; sin «url» devuelve un ENLACE DE SUBIDA (vale 15 minutos y una sola vez): sube los bytes con el comando que te da " +
       "(`curl -T archivo.mp4 \"<enlace>\"`) y luego llama a confirmar_subida con el subida_id (y la publicación, si va en una). Con publicacion_id y «url», " +
-      "lo pone ya en esa publicación (un mp4 en un reel lo deja como su video; una imagen en un reel con video, como su portada). No gasta IA.",
+      "lo pone ya en esa publicación (un mp4 en un reel lo deja como su video; una imagen en un reel con video, como su portada). " +
+      "Si es una versión nueva de algo, la portada de un video o parte de un proyecto, dilo con version_de, portada_de o proyecto: si no, queda SUELTA en la galería. No gasta IA.",
     inputSchema: {
       type: "object",
       properties: {
@@ -147,6 +156,7 @@ export const DEFINICIONES_SUBIDA = Object.freeze([
         url: { type: "string", description: "Opcional: una dirección https de donde bajar el archivo. Sin ella, te doy un enlace para subirlo tú." },
         titulo: { type: "string", description: "Cómo se llama en la galería (p. ej. «Reel wipes Dany Baby 30 s»)." },
         uso: { type: "string", enum: USOS_AUDIO, description: "Sólo para un audio: «musica» (entra en su biblioteca de sonido; por defecto), «efecto» o «voz» (una locución hecha fuera)." },
+        ...sitioDesc,
         ...pubDesc,
       },
       required: ["cliente"],
@@ -163,6 +173,7 @@ export const DEFINICIONES_SUBIDA = Object.freeze([
       properties: {
         cliente: { type: "string", description: "Nombre del cliente (o su id)." },
         subida_id: { type: "string", description: "El subida_id que devolvió subir_a_galeria." },
+        ...sitioDesc,
         ...pubDesc,
       },
       required: ["cliente", "subida_id"],
@@ -184,18 +195,43 @@ export function crearHerramientasSubida({ env, acceso, resolverCliente, usuario,
     }
   }
 
-  const resumen = (c, a, extra) => [
+  // Lo que pide de sitio en la galería, comprobado ANTES de subir (con el enlace, el error llegaría tarde).
+  async function sitioPedido(clienteId, { versionDe, portadaDe, proyecto }) {
+    const sitio = {
+      versionDe: versionDe ? String(versionDe).trim() : "", portadaDe: portadaDe ? String(portadaDe).trim() : "",
+      proyecto: proyecto ? String(proyecto).trim().slice(0, 40) : "",
+    };
+    for (const [id, que] of [[sitio.versionDe, "version_de"], [sitio.portadaDe, "portada_de"]]) {
+      if (!id) continue;
+      const f = ID.test(id) ? await acceso.leerUno("estudio_archivos", { id, client_id: clienteId }) : null;
+      if (!f || f.borrado_at) throw new ErrorSubida(`No encontré en la galería el ${que} ${id} (es el ID de la galería, de ver_estudio o de una subida anterior).`, 404);
+      if (que === "portada_de" && f.tipo !== "video") throw new ErrorSubida("portada_de tiene que ser el ID de un VIDEO de la galería.");
+    }
+    return sitio;
+  }
+  // Lo coloca; si algo falla, el archivo ya está en la galería: se dice y no se pierde la subida.
+  async function colocar(clienteId, archivoId, sitio) {
+    try {
+      return await colocarArchivo(acceso, clienteId, archivoId, sitio);
+    } catch (e) {
+      return [`NO quedó en su sitio de la galería: ${e?.message ?? e} (el archivo sí se subió; ordénalo con ordenar_galeria).`];
+    }
+  }
+
+  const resumen = (c, a, extra, sitio = []) => [
     `Listo: «${a.prompt}» está en la galería de ${c.name} (ID ${a.id}; ${describirSubida(a)}).`,
+    ...sitio,
     ...avisosDeSubida(a).map((x) => `OJO: ${x}`),
     extra,
     a.tipo === "video" ? "Para revisarlo: video_listo o ver_pieza con ese ID. Para ponerlo en otra publicación: poner_en_publicacion." : "",
   ].filter(Boolean).join("\n");
 
   return {
-    async subir_a_galeria({ cliente, url, titulo = "", uso = "", publicacion_id: postId, como, modo }) {
+    async subir_a_galeria({ cliente, url, titulo = "", uso = "", publicacion_id: postId, como, modo, version_de: versionDe, portada_de: portadaDe, proyecto }) {
       const c = await resolverCliente(cliente);
       const limpio = String(titulo ?? "").trim().slice(0, 120);
       const usoAudio = USOS_AUDIO.includes(uso) ? uso : "";
+      const sitio = await sitioPedido(c.id, { versionDe, portadaDe, proyecto });
       if (url) {
         let descarga;
         try {
@@ -209,7 +245,8 @@ export function crearHerramientasSubida({ env, acceso, resolverCliente, usuario,
         const clave = claveDeArchivo(c.id, limpio || "subida claude", descarga.mime);
         await guardarDescarga(env, clave, descarga);
         const a = await registrarSubida(env, acceso, c.id, { clave, mime: descarga.mime, bytes: descarga.largo, titulo: limpio, uso: usoAudio, por, nombrePersona: usuario?.nombre });
-        return resumen(c, a, await poner(c, a, { publicacion_id: postId, como, modo }));
+        const dicho = await colocar(c.id, a.id, sitio);
+        return resumen(c, a, await poner(c, a, { publicacion_id: postId, como, modo }), dicho);
       }
       const secreto = await secretoDeVista(env).catch(() => null);
       if (!secreto) throw new ErrorSubida("No pude preparar el enlace de subida ahora. Inténtalo otra vez.", 503);
@@ -217,6 +254,7 @@ export function crearHerramientasSubida({ env, acceso, resolverCliente, usuario,
       const testigo = await firmarCon(secreto, USO, {
         o: acceso.ownerId, u: usuario?.id ?? "", n: String(usuario?.nombre ?? "").slice(0, 40), cl: usuario?.clientes ?? null,
         c: c.id, id, t: limpio, a: usoAudio,
+        ...(sitio.versionDe ? { vd: sitio.versionDe } : {}), ...(sitio.portadaDe ? { pd: sitio.portadaDe } : {}), ...(sitio.proyecto ? { pr: sitio.proyecto } : {}),
       }, VIDA_SUBIDA_MS);
       const enlace = `${RUTA_SUBIR}${testigo}`;
       return [
@@ -228,14 +266,15 @@ export function crearHerramientasSubida({ env, acceso, resolverCliente, usuario,
       ].join("\n");
     },
 
-    async confirmar_subida({ cliente, subida_id: id, publicacion_id: postId, como, modo }) {
+    async confirmar_subida({ cliente, subida_id: id, publicacion_id: postId, como, modo, version_de: versionDe, portada_de: portadaDe, proyecto }) {
       const c = await resolverCliente(cliente);
       if (!ID.test(String(id ?? ""))) throw new ErrorSubida("Ese subida_id no es válido: es el que devolvió subir_a_galeria.");
       const f = await acceso.leerUno("estudio_archivos", { id: String(id), client_id: c.id });
       if (!f) throw new ErrorSubida(`Todavía no llegó nada a ese enlace (subida_id ${id}). Sube el archivo con el comando que te di (curl -T …) y vuelve a confirmar; si pasaron 15 minutos, pide otro enlace con subir_a_galeria.`, 404);
       if (f.borrado_at) throw new ErrorSubida("Ese archivo ya se mandó a la papelera de la galería.", 409);
-      const a = archivoPublico(f);
-      return resumen(c, a, await poner(c, a, { publicacion_id: postId, como, modo }));
+      const dicho = await colocar(c.id, f.id, await sitioPedido(c.id, { versionDe, portadaDe, proyecto }));
+      const a = archivoPublico(await acceso.leerUno("estudio_archivos", { id: f.id, client_id: c.id }) ?? f);
+      return resumen(c, a, await poner(c, a, { publicacion_id: postId, como, modo }), dicho);
     },
   };
 }
@@ -307,6 +346,11 @@ export async function rutaSubir(req, env, partes) {
       id: d.id, clave, mime, bytes: largo, titulo: d.t, uso: d.a,
       por: { userId: d.u || "sistema", nombre: `Claude (${d.n || "MCP"})`, color: "#D97757", tab: null }, nombrePersona: d.n,
     });
+    // Su sitio en la galería (versión de, portada de, proyecto): lo que se pidió al sacar el enlace.
+    if (d.vd || d.pd || d.pr) {
+      await colocarArchivo(acceso, d.c, a.id, { versionDe: d.vd ?? "", portadaDe: d.pd ?? "", proyecto: d.pr ?? "" })
+        .catch((e) => console.error("subida: no se colocó", e?.message ?? e));
+    }
     return respuesta(201, {
       ok: true, subida_id: a.id, id: a.id, tipo: a.tipo, mime: a.mime, ancho: a.ancho, alto: a.alto, bytes: a.bytes,
       duracion: a.ajustes?.duracion ?? null, siguiente: "Llama a confirmar_subida con este subida_id (y la publicación, si va en una).",

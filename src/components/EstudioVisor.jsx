@@ -381,37 +381,46 @@ export default function Visor({
           {/* Las otras versiones de esta pieza (la galería enseña una sola tarjeta: lib/estudio.js, `apilarVersiones`). */}
           {anteriores?.length > 0 && (() => {
             // Todas las versiones juntas, en orden de creación, con la que se ve marcada: se pasa de una a otra sin
-            // perder las demás, se escoge cuál es la principal (la de la tarjeta) y se borran las que sobran.
+            // perder las demás, se escoge cuál es la FINAL (la de la tarjeta) y se borran las que sobran. La portada de
+            // un video va aparte: no es una versión (lib/estudio.js, `apilarVersiones`).
             const principalId = a.vistaId ?? a.id;
             const todas = [a, ...anteriores].sort((x, y) => String(x.creado).localeCompare(String(y.creado)));
+            const versiones = todas.filter((v) => !v.esPortada);
+            const portadas = todas.filter((v) => v.esPortada);
+            const otras = versiones.filter((v) => v.id !== a.id).length;
+            const boton = (v, texto) => (
+              <li key={v.id}>
+                <button type="button" className="est-visor-version" aria-current={v.id === a.id ? "true" : undefined}
+                  style={v.id === a.id ? { outline: "2px solid var(--accent)", outlineOffset: 2 } : undefined}
+                  onClick={() => v.id !== a.id && onVerOriginal?.(v)}
+                  aria-label={`${texto}${v.id === principalId ? " (la final)" : ""}${v.usadoEn?.length ? ", en uso" : ""}: del ${new Date(v.creado).toLocaleString("es-PA")}`}>
+                  <Pieza archivo={v} />
+                </button>
+                <span className="hint" style={{ display: "block", textAlign: "center", margin: 0 }}>
+                  {texto}{v.id === principalId ? " · final" : ""}{v.usadoEn?.length ? " · en uso" : ""}
+                </span>
+              </li>
+            );
             return (
               <div className="est-visor-versiones">
-                <p className="hint" style={{ margin: 0 }}>{todas.length} versiones de esta pieza. Toca una para verla.</p>
+                <p className="hint" style={{ margin: 0 }}>
+                  {versiones.length > 1 ? `${versiones.length} versiones de esta pieza` : "Esta pieza"}
+                  {portadas.length ? ` y ${portadas.length === 1 ? "su portada" : `${portadas.length} portadas`}` : ""}. Toca una para verla.
+                </p>
                 <ul className="est-visor-versiones-lista">
-                  {todas.map((v, i) => (
-                    <li key={v.id}>
-                      <button type="button" className="est-visor-version" aria-current={v.id === a.id ? "true" : undefined}
-                        style={v.id === a.id ? { outline: "2px solid var(--accent)", outlineOffset: 2 } : undefined}
-                        onClick={() => v.id !== a.id && onVerOriginal?.(v)}
-                        aria-label={`Versión ${i + 1}${v.id === principalId ? " (la principal)" : ""}${v.usadoEn?.length ? ", en uso" : ""}: del ${new Date(v.creado).toLocaleString("es-PA")}`}>
-                        <Pieza archivo={v} />
-                      </button>
-                      <span className="hint" style={{ display: "block", textAlign: "center", margin: 0 }}>
-                        {i + 1}{v.id === principalId ? " · principal" : ""}{v.usadoEn?.length ? " · en uso" : ""}
-                      </span>
-                    </li>
-                  ))}
+                  {versiones.map((v, i) => boton(v, `Versión ${i + 1}`))}
+                  {portadas.map((v, i) => boton(v, portadas.length > 1 ? `Portada ${i + 1}` : "Portada"))}
                 </ul>
                 {!lectura && (
                   <div style={{ display: "flex", gap: "var(--sp-2)", flexWrap: "wrap" }}>
-                    {onPrincipal && a.id !== principalId && (
+                    {onPrincipal && a.id !== principalId && !a.esPortada && (
                       <button type="button" className="btn btn-secondary btn-sm" onClick={onPrincipal} title="Es la que enseña la tarjeta de la galería">
-                        <Icon name="star" size={14} /> Hacer la principal
+                        <Icon name="star" size={14} /> Marcar como la final
                       </button>
                     )}
-                    {onQuitarOtras && (
+                    {onQuitarOtras && otras > 0 && !a.esPortada && (
                       <button type="button" className="btn btn-ghost btn-sm" onClick={onQuitarOtras}>
-                        <Icon name="trash" size={14} /> Quedarme sólo con ésta (las otras {anteriores.length}, a la papelera)
+                        <Icon name="trash" size={14} /> Quedarme sólo con ésta (las otras {otras}, a la papelera)
                       </button>
                     )}
                   </div>

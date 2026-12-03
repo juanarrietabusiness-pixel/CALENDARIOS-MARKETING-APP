@@ -59,3 +59,8 @@
 @media (max-width: 599px) {
   .galeria-selector-cuerpo { max-height: none; overflow: visible; }
 }
+
+/* «Proyecto nuevo…» desde la selección: el nombre y crear, en su propia fila. */
+.est-proyecto-nuevo { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.est-proyecto-nuevo label { font-size: var(--fs-xs); font-weight: 600; }
+.est-proyecto-nuevo .input { flex: 1 1 14rem; max-width: 22rem; }

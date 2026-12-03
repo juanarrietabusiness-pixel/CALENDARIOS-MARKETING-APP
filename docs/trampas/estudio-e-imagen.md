@@ -1139,3 +1139,31 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   después de un toque: si bajar un reel grande tardó, `share` da NotAllowedError, el archivo se guarda y el aviso pide volver
   a tocar «Descargar» (el segundo toque comparte al momento). **No se ha probado en un iPhone real**: la prueba de Chromium
   (tests/vivo/navegador.test.js) emula el teléfono y comprueba la descarga y que la hoja reciba el archivo.
+- **La galería tiene PROYECTOS, y los videos se apilan como las imágenes** (2026-12). En 57DMC (diciembre de 2026), de
+  31 videos subidos por Claude ninguno sabía de qué era versión («En vivo · Declaro sobre ti» v1, v2 y v3 eran tres
+  tarjetas), las siete portadas de YouTube de «Bendecidos» estaban sueltas, «Bendecidos» se repartía en cuatro carpetas
+  de reel y los renders viejos de «No me da pena» salían uno por tarjeta. Las causas, y lo que las arregla:
+  · `subir_a_galeria` no tenía cómo decir dónde va lo subido. Ahora lleva `version_de`, `portada_de` y `proyecto`
+    (worker/lib/estudio/ordenGaleria.js, `colocarArchivo`); con el enlace PUT viajan en el testigo firmado y se aplican al
+    llegar los bytes. Un id que no existe se dice ANTES de dar el enlace (después, el error llegaría tarde).
+  · `apilarVersiones` sólo seguía `deArchivo`. Ahora también junta los renders de un mismo video animado por
+    `ajustes.videoId` (los de antes no llevaban `deArchivo`) y mete la PORTADA en la pila de su video: por
+    `ajustes.portadaDe`, o si es la ÚNICA imagen de una publicación que lleva un video (con dos imágenes es un carrusel
+    mixto y no se adivina). La portada va marcada `esPortada`: nunca es la que se ve si hay video, no cuenta como versión
+    («3 versiones · portada» en UNA insignia, para que «Usada» no se caiga del tope de tres) y «Quedarme sólo con ésta» no
+    la manda a la papelera. Una pila NO sube a algo que vive en un grupo (se perdería dentro de su tarjeta).
+  · Un PROYECTO es una carpeta de tipo «proyecto» y la galería la enseña como UNA tarjeta (VisorProyecto.jsx: videos,
+    reels y carruseles, imágenes; la final con estrella). Para no anidar carpetas, un carrusel o un reel apunta a su
+    proyecto con `estudio_carpetas.proyecto_id` (migración 0084) y un archivo suelto entra con su `carpeta_id`. Sólo un
+    nivel: un proyecto no entra en otro. Quitar el proyecto no borra nada (vuelve todo suelto, también sus reels).
+  · Lo que entra en un proyecto entra con su FAMILIA (`familia`: versiones, portadas, los demás renders del video), y
+    desde la pantalla «Mover» y «Meter en un proyecto» mueven la pila entera: mover sólo la tarjeta partía la pila entre
+    dos sitios y la versión vieja reaparecía suelta.
+  · `crearCarpeta` con `reusar` y tipo «proyecto» sólo reusa un PROYECTO con ese nombre: sin esa condición, un reel o una
+    carpeta que se llamara igual se quedaba con todo lo del proyecto.
+  · Lo de antes se ordena con `ordenar_galeria`: sin plan, PROPONE lo que se lee en los nombres (src/lib/ordenGaleria.js:
+    la raíz del título se corta en «vN» y pierde duraciones y medidas; sólo se juntan si alguna dice «vN», así dos piezas
+    que sólo se llaman igual no se apilan) y no guarda nada; con plan y `confirmado`, lo guarda. Adivinar por el título
+    puede equivocarse: por eso se enseña antes. El «Hacer la principal» del visor pasó a «Marcar como la final».
+  · Todo esto mira lo CARGADO: la galería va por páginas y una versión que aún no se cargó no se apila hasta «Cargar más»
+    (lo mismo que ya pasaba con las versiones de imagen).
