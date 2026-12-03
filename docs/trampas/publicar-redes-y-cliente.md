@@ -857,3 +857,14 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   cancela con su motivo (`cancelarVencidas` y, al ir a publicar, publicador.js). Las piezas ya dibujadas se quedan en
   `historias_auto_piezas` (sin migración): si vuelve, basta con sacarlo de la lista. El dibujo (`dibujarDetalle` en
   historiasRepost.js) sigue en el código por eso.
+- **Historias automáticas: sólo queda la «frase del post»** (decisión de la agencia, 3-12-2026, el mismo día que el
+  «detalle»: la «encajada» —«Míralo otra vez»— y la «lámina» —«Desliza en el post»— «se ven bien, pero muy poco
+  profesionales, muy genéricas»). `ESTILOS_RETIRADOS` = detalle, encajada, lámina. Cosas que no se ven:
+  · **Una publicación sin una frase que se lea bien no da historia** (`fraseDelPost`: 18–110 caracteres, sin hashtags ni
+  emojis): habrá menos historias que antes. Si un cliente se queda sin ninguna, es eso.
+  · La encajada no lleva «#» en su `clave_post` («calendario|post»): `estiloRetirado` la reconoce por eso. Una pieza SIN
+  clave (los tests de antes) no cuenta como retirada.
+  · `ajustesHistorias` no las enseña y la nota del día no las cuenta (`sinApartar`), pero SÍ siguen en `todas` para
+  `elegirPieza`: que una publicación saliera ayer como encajada sigue impidiendo que su frase salga hoy.
+  · La revisión de vigencia (`revisarVigencias`) usaba la imagen de la encajada para que la IA la mirara: ahora, sin
+  ella, mira la primera pieza de la publicación (la frase), que es la que sale.

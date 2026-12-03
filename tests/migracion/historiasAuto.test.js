@@ -43,7 +43,8 @@ async function sembrar() {
     .run(await sha256(TESTIGO), DUENO, "2026-01-01T00:00:00.000Z", "2099-01-01T00:00:00.000Z");
   s.prepare("insert into clients (id, owner_id, name) values (?,?,?)").run("c1", DUENO, "Café Luna");
   s.prepare("insert into clients (id, owner_id, name) values (?,?,?)").run("c2", DUENO, "Otro");
-  const post = { id: "p1", format: "post", title: "Lanzamiento", image: IMAGEN, publishTime: "10:00" };
+  // Con una frase en el caption: sólo sale la «frase del post» (los demás diseños, retirados).
+  const post = { id: "p1", format: "post", title: "Lanzamiento", image: IMAGEN, publishTime: "10:00", descripcion: "Nuestro café se tuesta cada mañana en la tienda." };
   s.prepare("insert into calendars (id, client_id, owner_id, name, month, year, days) values (?,?,?,?,?,?,?)")
     .run("cal1", "c1", DUENO, "Septiembre", 8, 2026, JSON.stringify([{ date: "2026-09-25", posts: [post] }]));
   s.prepare("insert into integracion_meta (id, owner_id, token_cifrado, origen) values (?,?,?,?)")
@@ -104,9 +105,9 @@ afterEach(() => {
 /** Prepara TODAS las historias que da la publicación (cada estilo: la encajada de siempre y las nuevas). → cuántas. */
 async function preparar() {
   const { pendientes } = await (await pedir("/historias-auto/c1/pendientes")).json();
-  // La de siempre primero (y la «frase del post» si su caption tiene una). El «detalle» —el zoom— está retirado.
-  expect(pendientes[0]).toMatchObject({ filaId: "f1", src: IMAGEN, estilo: "encajada" });
-  expect(pendientes.map((p) => p.estilo)).not.toContain("detalle");
+  // Sólo la «frase del post»: la encajada («Míralo otra vez»), el detalle (zoom) y la lámina están retirados.
+  expect(pendientes[0]).toMatchObject({ filaId: "f1", src: IMAGEN, estilo: "cita" });
+  expect(pendientes.map((p) => p.estilo)).toEqual(["cita"]);
   for (const p of pendientes) {
     expect(p.frase).toBeTruthy();
     const r = await pedir("/historias-auto/c1/piezas", { method: "POST", body: JSON.stringify({ filaId: "f1", src: HISTORIA, frase: p.frase, estilo: p.estilo }) });
@@ -129,7 +130,7 @@ describe("preparar", () => {
     expect((await (await pedir("/historias-auto/c1/pendientes")).json()).pendientes).toEqual([]);
     const datos = await (await pedir("/historias-auto/c1")).json();
     expect(datos.piezas).toHaveLength(n);
-    expect(datos.piezas.map((p) => p.estilo)).toContain("encajada");
+    expect(datos.piezas.map((p) => p.estilo)).toEqual(["cita"]);
     expect(datos.piezas[0].src).toBe(HISTORIA);
   });
 
@@ -139,7 +140,7 @@ describe("preparar", () => {
     const sinSubir = await pedir("/historias-auto/c1/piezas", { method: "POST", body: JSON.stringify({ filaId: "f1", src: "/api/media/clientes/c1/posts/no.jpg" }) });
     expect(sinSubir.status).toBe(404);
     db.sqlite.prepare("update publicaciones_programadas set estado = 'programada' where id = 'f1'").run();
-    const sinPublicar = await pedir("/historias-auto/c1/piezas", { method: "POST", body: JSON.stringify({ filaId: "f1", src: HISTORIA }) });
+    const sinPublicar = await pedir("/historias-auto/c1/piezas", { method: "POST", body: JSON.stringify({ filaId: "f1", src: HISTORIA, estilo: "cita" }) });
     expect(sinPublicar.status).toBe(404);
   });
 });
@@ -217,7 +218,7 @@ describe("el cron", () => {
     // Antes se borraba la fila y, al abrir la aplicación, la publicación volvía a «sin historia» y se preparaba otra vez.
     expect((await (await pedir("/historias-auto/c1/pendientes")).json()).pendientes).toEqual([]);
     // Volver a subirla (otra pestaña que la preparaba a la vez) no la devuelve a la rotación.
-    await pedir("/historias-auto/c1/piezas", { method: "POST", body: JSON.stringify({ filaId: "f1", src: HISTORIA }) });
+    await pedir("/historias-auto/c1/piezas", { method: "POST", body: JSON.stringify({ filaId: "f1", src: HISTORIA, estilo: "cita" }) });
     expect((await (await pedir("/historias-auto/c1")).json()).quitadas).toHaveLength(piezas.length);
     // Encendidas, el cron no la pone: no hay ninguna que pueda salir.
     await pedir("/historias-auto/c1", { method: "PUT", body: JSON.stringify({ activa: true }) });
@@ -268,7 +269,7 @@ describe("la vigencia", () => {
   it("si ya se preparó, las reglas la marcan al guardarla y la IA no hace falta", async () => {
     vi.setSystemTime(new Date("2026-11-12T12:00:00.000Z"));
     publicada("f3", { id: "p3", format: "post", title: "Promo de octubre", textoPieza: "20% de descuento", image: IMAGEN }, "2026-10-05T15:00:01.000Z");
-    const r = await pedir("/historias-auto/c1/piezas", { method: "POST", body: JSON.stringify({ filaId: "f3", src: HISTORIA }) });
+    const r = await pedir("/historias-auto/c1/piezas", { method: "POST", body: JSON.stringify({ filaId: "f3", src: HISTORIA, estilo: "cita" }) });
     expect(r.status).toBe(201);
     const p = piezasDe().find((x) => x.fila_id === "f3");
     expect(p).toMatchObject({ vigencia: "hasta", vigente_hasta: "2026-10-31", vigencia_por: "reglas" });
@@ -291,7 +292,7 @@ describe("la vigencia", () => {
     // Otro día, otra publicación que la IA da por atemporal: ésa sí sale.
     vi.setSystemTime(new Date("2026-10-06T12:00:00.000Z"));
     publicada("f4", { id: "p4", format: "post", title: "Cómo preparar un buen café", image: IMAGEN });
-    await pedir("/historias-auto/c1/piezas", { method: "POST", body: JSON.stringify({ filaId: "f4", src: HISTORIA }) });
+    await pedir("/historias-auto/c1/piezas", { method: "POST", body: JSON.stringify({ filaId: "f4", src: HISTORIA, estilo: "cita" }) });
     iaResponde = '[{"n":1,"vigencia":"siempre","motivo":"Educa"}]';
     expect(await historiasAutomaticasPendiente(env, new Date())).toBe(1);
     expect(cola()).toHaveLength(1);

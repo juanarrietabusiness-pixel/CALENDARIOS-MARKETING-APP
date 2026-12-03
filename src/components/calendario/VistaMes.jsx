@@ -41,8 +41,10 @@ import { fechasDelMes } from "../../lib/fechasEspeciales";
 import { revisarMes } from "../../lib/revisionMes";
 import {
   cuadriculaDelMes, yaPublicadasEnInstagram, inicioDelMes, feedDelMes, loListoDelMes, confirmacionDeProgramar, detallesDe,
-  pasaFiltroDetalles, FILTROS_DETALLES, NOMBRE_ESTADO_PROGRAMAR, tituloCorto,
+  pasaFiltroDetalles, FILTROS_DETALLES, NOMBRE_ESTADO_PROGRAMAR, tituloCorto, estadoRevision, NOMBRE_ESTADO_REVISION,
+  siguientePorRevisar,
 } from "../../lib/vistaMes";
+import { cambioRealizado, correccionDeLaAgencia } from "../../lib/aprobacion";
 
 const VISTAS = [["perfil", "Perfil", "grid"], ["feed", "Feed", "image"], ["detalles", "Detalles", "clipboardCheck"]];
 
@@ -58,9 +60,10 @@ const SUYAS_LAS_FLECHAS = 'input, textarea, select, video, [role="tablist"], [co
  * @param inicial     { vista, postId, filtro }: al volver del panel de una publicación, donde se estaba
  * @param onAbrirPost (postId, volver) → abre el panel; `volver` es lo que hay que pasar de vuelta en `inicial`
  * @param onProgramar (lista, avisar) → { programadas, fallidas } (el de «Programar lo aprobado»)
+ * @param onCambiarPost (fecha, post) → guarda una publicación cambiada (el modo revisión del Feed: aprobar o corregir)
  */
 export default function VistaMes({
-  client, cal, cola = [], estadoRedes = null, soloLectura = false, inicial = null, onAbrirPost, onProgramar, onClose,
+  client, cal, cola = [], estadoRedes = null, soloLectura = false, inicial = null, onAbrirPost, onProgramar, onCambiarPost = null, onClose,
 }) {
   const ids = useId();
   const base = `${ids}-vm`;
@@ -277,6 +280,7 @@ export default function VistaMes({
               onIr={setIndice}
               onAbrir={abrir}
               onDetalles={() => { setFiltro("todas"); setVista("detalles"); }}
+              onCambiarPost={!soloLectura && !virtual ? onCambiarPost : null}
             />
           ) : (
             <Detalles
@@ -410,39 +414,90 @@ function Perfil({ base, items, publicadas, usuario, nombre, avatar, onAvatarRoto
 // Feed: una a una, como en el teléfono
 // ------------------------------------------------------------
 
-function Feed({ base, feed, indice, actual, detalle, client, onIr, onAbrir, onDetalles }) {
+/**
+ * El Feed es también el MODO REVISIÓN (decisión de la agencia, 3-dic: hay clientes que no revisan y la agencia revisa el
+ * mes ella misma, casi todo hecho por Claude). A lo ancho, tres columnas: la lista del mes con su estado, el teléfono a
+ * toda la altura y, al lado, el texto entero con «Aprobar» y «Pedir corrección». En el teléfono, como el enlace del
+ * cliente: se desliza y los botones van abajo. La corrección se guarda como la del cliente (lib/aprobacion.js,
+ * `correccionDeLaAgencia`): Claude la lee en ver_calendario y «Cambio realizado» la quita. Al aprobar o corregir salta
+ * sola a la siguiente por revisar. Teclado: ← → pasan, A aprueba, C abre la corrección.
+ */
+function Feed({ base, feed, indice, actual, detalle, client, onIr, onAbrir, onDetalles, onCambiarPost = null }) {
   const toque = useRef(null);
   const tira = useRef(null);
+  const lista = useRef(null);
+  const nota = useRef(null);
   const total = feed.length;
+  const [soloPendientes, setSoloPendientes] = useState(false);
+  const [corrigiendo, setCorrigiendo] = useState(false);
+  const [texto, setTexto] = useState("");
+  const [aviso, setAviso] = useState("");
   const ir = (i) => onIr(Math.max(0, Math.min(total - 1, i)));
-  // La miniatura escogida, a la vista en la tira: sólo de lado. Con scrollIntoView se desplazaba también la pantalla hacia
-  // abajo (hasta la tira) y la publicación quedaba cortada por arriba al pasar a la siguiente.
+  // La miniatura escogida, a la vista en la tira (y en la lista): sólo de lado / dentro de su columna. Con scrollIntoView
+  // se desplazaba también la pantalla y la publicación quedaba cortada por arriba al pasar a la siguiente.
   useEffect(() => {
     const t = tira.current;
     const b = t?.querySelector('[aria-current="true"]');
-    if (!t || !b) return;
-    t.scrollTo?.({ left: b.offsetLeft - t.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" });
+    if (t && b) t.scrollTo?.({ left: b.offsetLeft - t.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" });
+    const l = lista.current;
+    const fila = l?.querySelector('[aria-current="true"]');
+    if (l && fila && l.scrollHeight > l.clientHeight) {
+      const arriba = fila.offsetTop - l.offsetTop;
+      if (arriba < l.scrollTop || arriba + fila.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTo?.({ top: arriba - l.clientHeight / 3, behavior: "smooth" });
+    }
   }, [indice]);
-  // Al pasar de publicación (también desde una miniatura de abajo), la nueva se ve desde arriba: entera.
+  // Al pasar de publicación (también desde una miniatura), la nueva se ve desde arriba: entera. Y la corrección a medias
+  // de la anterior no se arrastra a ésta.
   const seccion = useRef(null);
   const primera = useRef(true);
   useEffect(() => {
+    setCorrigiendo(false);
+    setTexto("");
     if (primera.current) { primera.current = false; return; }
-    seccion.current?.scrollIntoView?.({ block: "start" });
+    seccion.current?.querySelector(".vm-rev-centro")?.scrollTo?.({ top: 0 });
+    if (window.matchMedia?.("(max-width: 1023px)").matches) seccion.current?.scrollIntoView?.({ block: "start" });
   }, [indice]);
+  useEffect(() => { if (corrigiendo) nota.current?.focus(); }, [corrigiendo]);
+  useEffect(() => {
+    if (!aviso) return undefined;
+    const t = setTimeout(() => setAviso(""), 4000);
+    return () => clearTimeout(t);
+  }, [aviso]);
 
   if (!actual) return <p className="vm-vacio">Este mes aún no tiene publicaciones.</p>;
   const { post } = actual;
   const avisos = detalle ? detalle.motivos.length + detalle.avisos.length : 0;
+  const estado = estadoRevision(post);
+  const puedeRevisar = Boolean(onCambiarPost) && estado !== "publicada";
+  const porRevisar = feed.filter((f) => estadoRevision(f.post) === "por-revisar").length;
+  const visibles = feed.map((f, i) => ({ f, i })).filter(({ f, i }) => !soloPendientes || i === indice || estadoRevision(f.post) === "por-revisar");
+
+  /** Guarda el cambio y salta a la siguiente por revisar (con lo de ahora ya contado como revisado). */
+  const revisar = (cambiar, mensaje) => {
+    const nuevo = cambiar(post, new Date().toISOString());
+    if (nuevo === post) return;
+    onCambiarPost(actual.fecha, nuevo);
+    const siguiente = siguientePorRevisar(feed.map((f, i) => (i === indice ? { ...f, post: nuevo } : f)), indice);
+    setAviso(siguiente < 0 ? `${mensaje} No queda nada por revisar este mes.` : mensaje);
+    if (siguiente >= 0) ir(siguiente);
+    else seccion.current?.focus({ preventScroll: true });
+  };
+  const aprobar = () => revisar((p, ahora) => cambioRealizado(p, ahora, { aprobar: true }), "Aprobada.");
+  const guardarCorreccion = () => {
+    if (!texto.trim()) { nota.current?.focus(); return; }
+    revisar((p, ahora) => correccionDeLaAgencia(p, texto, ahora), "Corrección guardada: Claude la verá al leer el calendario.");
+  };
 
   const alTeclear = (e) => {
-    if (e.target.closest?.(SUYAS_LAS_FLECHAS)) return;
+    if (e.target.closest?.(SUYAS_LAS_FLECHAS) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "ArrowRight") { e.preventDefault(); ir(indice + 1); }
     if (e.key === "ArrowLeft") { e.preventDefault(); ir(indice - 1); }
+    if (puedeRevisar && (e.key === "a" || e.key === "A") && estado !== "aprobada") { e.preventDefault(); aprobar(); }
+    if (puedeRevisar && (e.key === "c" || e.key === "C")) { e.preventDefault(); setCorrigiendo(true); }
   };
   // Deslizar pasa de publicación; dentro de un carrusel, el gesto es del carrusel (vistaRed.jsx).
   const alTocar = (e) => {
-    if (e.target.closest?.("[data-carrusel], video, .vm-feed-tira")) { toque.current = null; return; }
+    if (e.target.closest?.("[data-carrusel], video, .vm-feed-tira, .vm-rev-lado, .vm-rev-lista")) { toque.current = null; return; }
     const t = e.touches[0];
     toque.current = { x: t.clientX, y: t.clientY };
   };
@@ -456,50 +511,154 @@ function Feed({ base, feed, indice, actual, detalle, client, onIr, onAbrir, onDe
     ir(indice + (dx < 0 ? 1 : -1));
   };
 
+  const caption = String(post.descripcion || post.script || "").trim();
+  const bloques = [
+    ["Texto en la pieza", post.textoPieza],
+    ["Descripción", caption],
+    ["Hashtags", post.hashtagsFinales],
+    ["Primer comentario", post.primerComentario],
+    ["Guion", post.guion],
+  ].filter(([, t]) => String(t ?? "").trim());
+
   return (
     <section
       ref={seccion}
       className="vm-feed"
+      data-revision={onCambiarPost ? true : undefined}
       aria-roledescription="carrusel"
-      aria-label="Las publicaciones del mes, una a una (flechas del teclado para pasar)"
+      aria-label={`Las publicaciones del mes, una a una (flechas del teclado para pasar${onCambiarPost ? "; A aprueba, C pide una corrección" : ""})`}
       tabIndex={0}
       onKeyDown={alTeclear}
       onTouchStart={alTocar}
       onTouchEnd={alSoltar}
     >
-      <div className="vm-feed-nav">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => ir(indice - 1)} disabled={indice === 0} aria-label="Publicación anterior">
-          <Icon name="chevronLeft" size={16} />
-        </button>
-        <p className="vm-feed-donde" aria-live="polite">
-          <strong><span aria-hidden="true">{indice + 1}/{total}</span><span className="sr-only">{indice + 1} de {total}</span></strong>
-          <span>{cuandoTexto(actual.cuando, actual.fecha)} · {FORMATS[post.format]?.label ?? "Publicación"}</span>
-        </p>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => ir(indice + 1)} disabled={indice >= total - 1} aria-label="Publicación siguiente">
-          <Icon name="chevronRight" size={16} />
-        </button>
+      {/* Columna 1 (sólo a lo ancho): el mes entero con el estado de cada una. */}
+      <nav className="vm-rev-lista" aria-label="Publicaciones del mes">
+        <div className="vm-rev-lista-cabeza">
+          <strong>{porRevisar ? `${porRevisar} por revisar` : "Todo revisado"}</strong>
+          <button type="button" className="filter-chip" aria-pressed={soloPendientes} onClick={() => setSoloPendientes((v) => !v)}>
+            Sólo por revisar
+          </button>
+        </div>
+        <ol ref={lista}>
+          {visibles.map(({ f, i }) => {
+            const e = estadoRevision(f.post);
+            return (
+              <li key={f.post.id}>
+                <button type="button" aria-current={i === indice ? "true" : undefined} onClick={() => ir(i)}
+                  aria-label={`${i + 1}: ${cuandoTexto(f.cuando, f.fecha)}, ${tituloCorto(f.post)}. ${NOMBRE_ESTADO_REVISION[e]}`}>
+                  <span className="vm-rev-mini" aria-hidden="true"><TiraMini post={f.post} /></span>
+                  <span className="vm-rev-fila-texto" aria-hidden="true">
+                    <span className="vm-rev-fila-cuando">{cuandoTexto(f.cuando, f.fecha)}</span>
+                    <span className="vm-rev-fila-titulo">{tituloCorto(f.post)}</span>
+                  </span>
+                  <span className="vm-rev-punto" data-estado={e} aria-hidden="true" title={NOMBRE_ESTADO_REVISION[e]} />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      {/* Columna 2: el teléfono, a toda la altura. */}
+      <div className="vm-rev-centro">
+        <div className="vm-feed-nav">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => ir(indice - 1)} disabled={indice === 0} aria-label="Publicación anterior">
+            <Icon name="chevronLeft" size={16} />
+          </button>
+          <p className="vm-feed-donde" aria-live="polite">
+            <strong><span aria-hidden="true">{indice + 1}/{total}</span><span className="sr-only">{indice + 1} de {total}</span></strong>
+            <span>{cuandoTexto(actual.cuando, actual.fecha)} · {FORMATS[post.format]?.label ?? "Publicación"}</span>
+          </p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => ir(indice + 1)} disabled={indice >= total - 1} aria-label="Publicación siguiente">
+            <Icon name="chevronRight" size={16} />
+          </button>
+        </div>
+
+        <div className="vm-feed-pieza" id={`${base}-p-${post.id}`} tabIndex={-1}>
+          <div className="vm-feed-marcas">
+            {actual.esHistoria && <span className="vm-marca" data-tipo="historia"><Icon name="formatHistoria" size={12} /> Historia (9:16): sale en las historias, no en el perfil</span>}
+            {actual.conHistoria && <span className="vm-marca"><Icon name="formatHistoria" size={12} /> Sale también como historia</span>}
+            {actual.aMano && <span className="vm-marca" data-tipo="mano"><Icon name="photo" size={12} /> La publicas tú desde el teléfono</span>}
+            {detalle && <span className="vm-marca" data-estado={detalle.estado}>{NOMBRE_ESTADO_PROGRAMAR[detalle.estado]}</span>}
+          </div>
+          {/* Que quepa ENTERA: la navegación, las marcas y el teléfono (el texto, al lado o debajo). */}
+          <VistaRed key={post.id} post={post} redes={actual.redes} client={client} encajar=".vm-rev-centro" />
+        </div>
       </div>
 
-      <div className="vm-feed-pieza" id={`${base}-p-${post.id}`} tabIndex={-1}>
-        <div className="vm-feed-marcas">
-          {actual.esHistoria && <span className="vm-marca" data-tipo="historia"><Icon name="formatHistoria" size={12} /> Historia (9:16): sale en las historias, no en el perfil</span>}
-          {actual.conHistoria && <span className="vm-marca"><Icon name="formatHistoria" size={12} /> Sale también como historia</span>}
-          {actual.aMano && <span className="vm-marca" data-tipo="mano"><Icon name="photo" size={12} /> La publicas tú desde el teléfono</span>}
-          {detalle && <span className="vm-marca" data-estado={detalle.estado}>{NOMBRE_ESTADO_PROGRAMAR[detalle.estado]}</span>}
+      {/* Columna 3 (debajo, en el teléfono): el texto entero y la revisión. */}
+      <aside className="vm-rev-lado" aria-label="Revisar esta publicación">
+        <p className="vm-rev-estado" data-estado={estado}>
+          <span className="vm-rev-punto" data-estado={estado} aria-hidden="true" /> {NOMBRE_ESTADO_REVISION[estado]}
+        </p>
+        {estado === "correccion" && post.cambiosPedidos && (
+          <p className="vm-rev-nota">
+            <strong>{post.correccionInterna ? "Pediste corregir:" : "El cliente pidió:"}</strong> «{post.cambiosPedidos}»
+          </p>
+        )}
+        <div className="vm-rev-texto">
+          {bloques.length ? bloques.map(([nombre, t]) => (
+            <section key={nombre}>
+              <h3>{nombre}</h3>
+              <p>{String(t).trim()}</p>
+            </section>
+          )) : <p className="hint">Sin texto todavía.</p>}
         </div>
-        {/* Que quepa ENTERA: la navegación, las marcas y el teléfono (el texto, debajo: no hace falta verlo entero). */}
-        <VistaRed key={post.id} post={post} redes={actual.redes} client={client} encajar=".vm-feed" />
+
+        {puedeRevisar && (
+          <div className="vm-rev-acciones">
+            {corrigiendo ? (
+              <div className="vm-rev-corregir">
+                <label className="label" htmlFor={`${base}-nota`}>¿Qué hay que corregir?</label>
+                <textarea
+                  id={`${base}-nota`}
+                  ref={nota}
+                  className="input"
+                  rows={3}
+                  maxLength={1000}
+                  value={texto}
+                  onChange={(e) => setTexto(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); guardarCorreccion(); }
+                    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setCorrigiendo(false); seccion.current?.focus({ preventScroll: true }); }
+                  }}
+                  placeholder="Ej.: el precio es 46,00 $; quita el emoji del gancho; la foto más clara"
+                />
+                <div className="vm-rev-botones">
+                  <button type="button" className="btn btn-primary btn-sm" onClick={guardarCorreccion}>
+                    <Icon name="send" size={14} /> Guardar corrección
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setCorrigiendo(false); seccion.current?.focus({ preventScroll: true }); }}>
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="vm-rev-botones">
+                <button type="button" className="btn btn-primary" onClick={aprobar} disabled={estado === "aprobada"}>
+                  <Icon name="check" size={16} /> {estado === "aprobada" ? "Aprobada" : estado === "correccion" ? "Ya está: aprobar" : "Aprobar"}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setCorrigiendo(true)}>
+                  <Icon name="pencil" size={16} /> {estado === "correccion" ? "Cambiar corrección" : "Pedir corrección"}
+                </button>
+              </div>
+            )}
+            <p className="hint vm-rev-atajos">Atajos: ← → para pasar · A aprueba · C corrección · Ctrl + Enter guarda.</p>
+          </div>
+        )}
         <div className="vm-feed-acciones">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onAbrir(post.id)}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAbrir(post.id)}>
             <Icon name="pencil" size={14} /> Abrir la publicación
           </button>
           {avisos > 0 && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onDetalles}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onDetalles}>
               <Icon name="alert" size={14} /> {avisos} {avisos === 1 ? "cosa que mirar" : "cosas que mirar"}
             </button>
           )}
         </div>
-      </div>
+        <p role="status" className={aviso ? "hint vm-rev-aviso" : "sr-only"}>{aviso}</p>
+      </aside>
 
       <ol ref={tira} className="vm-feed-tira" aria-label="Ir a una publicación">
         {feed.map((f, i) => (
@@ -507,8 +666,9 @@ function Feed({ base, feed, indice, actual, detalle, client, onIr, onAbrir, onDe
             <button
               type="button"
               aria-current={i === indice ? "true" : undefined}
+              data-estado={estadoRevision(f.post)}
               onClick={() => ir(i)}
-              aria-label={`${i + 1}: ${cuandoTexto(f.cuando, f.fecha)}, ${tituloCorto(f.post)}`}
+              aria-label={`${i + 1}: ${cuandoTexto(f.cuando, f.fecha)}, ${tituloCorto(f.post)}. ${NOMBRE_ESTADO_REVISION[estadoRevision(f.post)]}`}
             >
               <TiraMini post={f.post} />
             </button>

@@ -64,13 +64,18 @@ export const ESTILOS_HISTORIA = Object.freeze(["encajada", "detalle", "cita", "l
 export const NOMBRE_ESTILO_HISTORIA = Object.freeze({ encajada: "Encajada", detalle: "Detalle", cita: "Frase del post", lamina: "Otra lámina" });
 
 /**
- * Los estilos que ya NO salen (decisión de la agencia, 3-dic: «las que hacen zoom se ven espantosas, tapan la imagen»):
- * ni se preparan ni salen las ya hechas, y lo que ya estaba en la cola se cancela (worker/lib/historiasAuto.js y
- * publicador.js). Las piezas se quedan en la tabla: si un día vuelve, no hay que dibujarlas otra vez.
+ * Los estilos que ya NO salen (decisión de la agencia, 3-dic): el «detalle» («las que hacen zoom se ven espantosas, tapan
+ * la imagen») y, el mismo día, la «encajada» («Míralo otra vez») y la «lámina» («Desliza en el post»): «se ven bien, pero
+ * muy poco profesionales, muy genéricas». Sólo queda la «cita»: un color y una frase del post. Ni se preparan ni salen las
+ * ya hechas, y lo que ya estaba en la cola se cancela (worker/lib/historiasAuto.js y publicador.js). Las piezas se quedan
+ * en la tabla: si un día vuelve alguno, basta con sacarlo de aquí.
  */
-export const ESTILOS_RETIRADOS = Object.freeze(["detalle"]);
-/** ¿Es una pieza de un estilo retirado? Por su clave («calendario|post#estilo»). Pura. */
-export const estiloRetirado = (pieza) => ESTILOS_RETIRADOS.includes(estiloDeClave(pieza?.clave_post ?? pieza?.clavePost));
+export const ESTILOS_RETIRADOS = Object.freeze(["detalle", "encajada", "lamina"]);
+/** ¿Es una pieza de un estilo retirado? Por su clave («calendario|post#estilo»; sin «#», la encajada). Sin clave, no. Pura. */
+export const estiloRetirado = (pieza) => {
+  const clave = pieza?.clave_post ?? pieza?.clavePost;
+  return Boolean(clave) && ESTILOS_RETIRADOS.includes(estiloDeClave(clave));
+};
 
 /** La clave de la pieza de un estilo («calendario|post» o «calendario|post#estilo»). */
 export const claveDeEstilo = (base, estilo) => (!estilo || estilo === "encajada" ? base : `${base}#${estilo}`);
@@ -98,12 +103,9 @@ export function fraseDelPost(post) {
 
 /** Los estilos que salen de una publicación (con lo que cada uno necesita). Pura. */
 export function estilosDePost(post) {
-  const imagenes = mediosDe(post).filter((m) => m.tipo === "imagen" && subida(m.src));
-  const salida = [{ estilo: "encajada" }];
+  // Sólo la «frase del post» (ver `ESTILOS_RETIRADOS`): un post sin una frase que se lea bien no da historia automática.
   const cita = fraseDelPost(post);
-  if (cita) salida.push({ estilo: "cita", texto: cita });
-  if (imagenes.length > 1) salida.push({ estilo: "lamina", src: imagenes[1].src });
-  return salida;
+  return cita ? [{ estilo: "cita", texto: cita }] : [];
 }
 
 const subida = (src) => typeof src === "string" && src.startsWith("/api/media/clientes/");

@@ -79,4 +79,24 @@ describe("la vista previa del mes", () => {
     // Con el filtro de las no listas, la que está lista no sale.
     expect(html).not.toContain("Pieza a");
   });
+
+  it("el feed es también el modo revisión: la lista del mes, el texto entero y «Aprobar» / «Pedir corrección»", () => {
+    const html = pintar({ ...base, onCambiarPost: nada, inicial: { vista: "feed", postId: "a" } });
+    expect(html).toContain('data-revision="true"');
+    expect(html).toContain('aria-label="Publicaciones del mes"');
+    expect(html).toContain("4 por revisar");
+    expect(html).toContain("Texto de a. Escríbenos.");
+    expect(html).toContain("Pedir corrección");
+    expect(html).toMatch(/<button[^>]*class="btn btn-primary"[^>]*>.*?Aprobar<\/button>/);
+  });
+
+  it("con una corrección pedida, la enseña; sin poder guardar (sólo lectura), no hay botones", () => {
+    const conNota = { ...cal, days: [{ date: "2030-01-02", posts: [pieza("a", { status: "rejected", cambiosPedidos: "El precio es 46", correccionInterna: true })] }] };
+    const html = pintar({ ...base, cal: conNota, onCambiarPost: nada, inicial: { vista: "feed", postId: "a" } });
+    expect(html).toContain("Pediste corregir:");
+    expect(html).toContain("«El precio es 46»");
+    expect(html).toContain("Cambiar corrección");
+    const lectura = pintar({ ...base, onCambiarPost: nada, soloLectura: true, inicial: { vista: "feed", postId: "a" } });
+    expect(lectura).not.toContain("Pedir corrección");
+  });
 });
