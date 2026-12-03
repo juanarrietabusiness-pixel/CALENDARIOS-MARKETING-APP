@@ -1,5 +1,14 @@
 // ============================================================
-// TikTok y YouTube por PostPeer (postpeer.dev)
+// TikTok, YouTube e Instagram por PostPeer (postpeer.dev)
+//
+// INSTAGRAM (3-dic-2026, decisión de Juan): la EXCEPCIÓN para una cuenta sin página de Facebook (COMUNIDAD,
+// @comunidad_cec). Meta sólo deja publicar un Instagram vinculado a una página; PostPeer entra con el inicio de sesión
+// DIRECTO de Instagram, que no la pide (cuenta profesional: Empresa o Creador; las historias, sólo Empresa). La cuenta
+// es `cuentas_sociales` red «instagram» con `datos.via` = «postpeer» y sin token; las demás siguen por Meta. Por
+// PostPeer sale el feed (una imagen o un video), el carrusel (hasta 10, JPG/PNG/MP4/MOV), el reel (con su portada, el
+// nombre del audio y colaboradores) y la historia (UNA por envío). No hay primer comentario ni métricas ni Bandeja
+// para esa cuenta: eso es de Meta. Documentado en https://www.postpeer.dev/docs/platforms/instagram (leído el
+// 3-dic-2026); SIN probar contra PostPeer de verdad.
 //
 // YOUTUBE (26-nov-2026, decisión de Juan): desde que conectó su canal en
 // PostPeer, YouTube también sale por ahí (la app propia de Google, sin
@@ -137,11 +146,14 @@ export async function crearPerfil(env, nombre) {
 }
 
 /** Las redes que van por PostPeer, con su nombre. */
-export const REDES_POSTPEER = Object.freeze({ tiktok: "TikTok", youtube: "YouTube" });
+export const REDES_POSTPEER = Object.freeze({ tiktok: "TikTok", youtube: "YouTube", instagram: "Instagram" });
 
-/** GET /connect/{red}: la dirección donde se autoriza la cuenta (TikTok o YouTube). */
+/** La red de PostPeer que se pide (TikTok si no es una de las suyas). */
+export const redPostPeer = (red) => (Object.hasOwn(REDES_POSTPEER, String(red)) ? red : "tiktok");
+
+/** GET /connect/{red}: la dirección donde se autoriza la cuenta (TikTok, YouTube o Instagram, éste sin página de Facebook). */
 export async function urlConexion(env, profileId, red = "tiktok") {
-  const r = datosDe(await postpeer(env, `/connect/${red === "youtube" ? "youtube" : "tiktok"}`, { params: { profileId } }));
+  const r = datosDe(await postpeer(env, `/connect/${redPostPeer(red)}`, { params: { profileId } }));
   const url = r?.url ?? r?.authUrl ?? "";
   if (!/^https:\/\//.test(String(url))) throw new ErrorPostPeer(`PostPeer no devolvió la dirección para conectar ${REDES_POSTPEER[red] ?? "la cuenta"}.`, 502);
   return String(url);
@@ -153,15 +165,16 @@ export function cuentaDeIntegracion(i = {}) {
   return {
     id: String(i.id ?? i.accountId ?? ""),
     plataforma: String(i.platform ?? i.provider ?? i.type ?? "").toLowerCase(),
-    usuario: String(i.username ?? i.handle ?? i.platformUsername ?? "").replace(/^@/, ""),
+    // Instagram no trae `username`: el usuario va en `displayName` (si parece un usuario, sin espacios).
+    usuario: String(i.username ?? i.handle ?? i.platformUsername ?? (/^@?[\w.]{1,30}$/.test(String(i.displayName ?? "")) ? i.displayName : "")).replace(/^@/, ""),
     nombre: String(i.name ?? i.displayName ?? i.accountName ?? i.username ?? ""),
-    avatar: String(i.avatar ?? i.avatarUrl ?? i.picture ?? i.profilePicture ?? ""),
+    avatar: String(i.avatar ?? i.avatarUrl ?? i.picture ?? i.profilePicture ?? i.imageUrl ?? ""),
   };
 }
 
 /** GET /connect/integrations: las cuentas de una red conectadas (de un perfil, si se da). */
 export async function cuentasDeRed(env, profileId = null, red = "tiktok") {
-  const r = datosDe(await postpeer(env, "/connect/integrations", { params: { profileId } }));
+  const r = datosDe(await postpeer(env, "/connect/integrations", { params: { profileId, ...(red === "tiktok" ? {} : { platform: red }), limit: 100 } }));
   const lista = Array.isArray(r) ? r : r?.integrations ?? [];
   // Una integración sin plataforma dicha cuenta como TikTok (lo único que había antes).
   return lista.map(cuentaDeIntegracion).filter((c) => c.id && (c.plataforma === red || (!c.plataforma && red === "tiktok")));
@@ -308,6 +321,38 @@ export function cuerpoYouTube({ descripcion, titulo, etiquetas = [], visibilidad
   };
 }
 
+/**
+ * El cuerpo de POST /posts para INSTAGRAM, en el acto. `destino`: «imagen» (feed, una imagen o un video), «carrusel»
+ * (hasta 10), «reel» o «historia» (UNA: PostPeer publica una historia por envío). `content` es el texto (en una historia
+ * Instagram no lo enseña y va vacío); la portada del reel (`coverUrl`, JPEG o PNG) manda sobre el fotograma
+ * (`thumbOffset`); hasta 3 colaboradores, no en historias; el texto alternativo sólo en imágenes del feed. Pura.
+ */
+export function cuerpoInstagram({ texto = "", accountId, destino = "imagen", medios = [], colaboradores = [], portadaUrl = "", portadaMs = null, audio = "", alt = "", clave = "" }) {
+  const historia = destino === "historia";
+  const lista = (historia ? medios.slice(0, 1) : destino === "carrusel" ? medios.slice(0, 10) : medios.slice(0, 1))
+    .map((m) => ({
+      type: m.tipo === "video" ? "video" : "image", url: String(m.url),
+      ...(m.tipo !== "video" && !historia && destino !== "reel" && String(alt).trim() ? { altText: String(alt).trim().slice(0, 1000) } : {}),
+    }));
+  const esVideo = lista.length === 1 && lista[0].type === "video";
+  const colab = historia ? [] : (Array.isArray(colaboradores) ? colaboradores : []).map((u) => String(u).replace(/^@/, "").trim()).filter(Boolean).slice(0, 3);
+  const datos = {
+    ...(historia ? { contentType: "story" } : {}),
+    ...(destino === "reel" ? { shareToFeed: true } : {}),
+    ...(colab.length ? { collaborators: colab } : {}),
+    ...(esVideo && !historia && /^https:\/\//.test(String(portadaUrl)) ? { coverUrl: String(portadaUrl) }
+      : esVideo && !historia && Number.isFinite(portadaMs) && portadaMs >= 0 ? { thumbOffset: Math.round(portadaMs) } : {}),
+    ...(destino === "reel" && String(audio).trim() ? { audioName: String(audio).trim().slice(0, 100) } : {}),
+  };
+  return {
+    content: historia ? "" : String(texto ?? ""),
+    platforms: [{ platform: "instagram", accountId: String(accountId), ...(Object.keys(datos).length ? { platformSpecificData: datos } : {}) }],
+    mediaItems: lista,
+    publishNow: true,
+    ...(clave ? { idempotencyKey: String(clave).slice(0, 200) } : {}),
+  };
+}
+
 /** POST /posts. Devuelve la respuesta tal cual: el id y el estado se leen con `leerPublicacion`. */
 export const crearPublicacion = (env, cuerpo) => postpeer(env, "/posts", { metodo: "POST", cuerpo });
 
@@ -334,7 +379,8 @@ export function leerPublicacion(r, red = "tiktok") {
   const plataformas = [d?.platforms, post?.platforms, d?.results, post?.results].find(Array.isArray) ?? [];
   const tiktok = plataformas.find((p) => String(p?.platform ?? "").toLowerCase() === red) ?? plataformas[0] ?? null;
   const estadoPost = String(post?.status ?? d?.status ?? "").toLowerCase();
-  const estadoRed = String(tiktok?.status ?? "").toLowerCase();
+  // Instagram (y lo que no traiga `status` por red) dice `success` y, si falló, `error`.
+  const estadoRed = String(tiktok?.status ?? (tiktok?.success === true && tiktok?.platformPostUrl ? "published" : tiktok?.success === false && tiktok?.error ? "failed" : "")).toLowerCase();
   const estado = estadoRed || estadoPost;
   const enlace = String(tiktok?.platformPostUrl ?? tiktok?.postUrl ?? tiktok?.url ?? post?.platformPostUrl ?? "");
   const error = String(tiktok?.errorMessage ?? post?.errorMessage ?? tiktok?.error ?? "") || null;

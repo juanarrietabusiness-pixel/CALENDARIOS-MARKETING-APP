@@ -203,6 +203,8 @@ export async function fotografiarCuenta(env, acceso, cuenta, fecha = fechaDeFoto
   if (cuenta.red === "tiktok") throw new Error("Las cifras de TikTok no se leen desde la aplicación.");
   // Un YouTube por PostPeer tampoco tiene token de Google: sus cifras no se leen desde aquí.
   if (cuenta.red === "youtube" && !cuenta.token_cifrado) throw new Error("Las cifras de un YouTube por PostPeer no se leen desde la aplicación.");
+  // Ni un Instagram por PostPeer (la excepción sin página de Facebook): Meta no lo ve.
+  if (cuenta.red === "instagram" && !cuenta.token_cifrado) throw new Error("Las cifras de un Instagram por PostPeer no se leen desde la aplicación.");
   const token = cuenta.red === "youtube" ? await tokenYouTube(env, acceso, cuenta)
       : await descifrarMeta(env, cuenta.token_cifrado);
   const desde = Date.now() - DIAS_PUBLICACIONES * 86400_000;

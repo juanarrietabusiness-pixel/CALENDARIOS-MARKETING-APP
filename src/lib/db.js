@@ -906,6 +906,11 @@ export async function desconectarTikTok(cuentaId) {
   return pedir("/redes/tiktok/desconectar", conCuerpo("POST", { cuentaId }));
 }
 
+/** Quitar de la aplicación una cuenta vinculada por PostPeer (TikTok, o el Instagram o el YouTube de la excepción). */
+export async function desvincularPostPeer(cuentaId) {
+  return pedir("/redes/postpeer/desconectar", conCuerpo("POST", { cuentaId }));
+}
+
 // ------------------------------------------------------------
 // Auditorías de perfil (clientes y prospectos). Ver worker/rutas/auditorias.js.
 // ------------------------------------------------------------

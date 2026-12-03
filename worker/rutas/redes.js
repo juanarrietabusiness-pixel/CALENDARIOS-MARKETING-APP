@@ -32,7 +32,7 @@ import { aprobadasDelEspacio } from "../../src/lib/aprobacion.js";
 import { programar, programarLote, procesarPublicacion, filaPublica, filaConResumen, ErrorPublicar, aplicarAvisoPostPeer } from "../lib/publicador.js";
 import {
   postpeerConfigurado, comprobarLlave, crearPerfil, urlConexion, cuentasDeRed, infoCreador, mensajePostPeer,
-  leerPublicacion, firmaWebhook, marcaEnMs, DESFASE_MAX_MS,
+  leerPublicacion, firmaWebhook, marcaEnMs, DESFASE_MAX_MS, redPostPeer, REDES_POSTPEER,
 } from "../lib/postpeer.js";
 import { youtubeConfigurado, urlVueltaYouTube, extraCuentaYouTube } from "../lib/youtube.js";
 import { rutaLotes } from "../lib/programarServidor.js";
@@ -47,6 +47,8 @@ const cuentaPublica = (c) => ({
   // YouTube: por PostPeer (desde que Juan conectó su canal allí) o por la conexión propia de Google.
   ...(c.red === "youtube" ? { via: leerJSON(c.datos, {})?.via === "postpeer" ? "postpeer" : "google" } : {}),
   ...(c.red === "youtube" ? extraCuentaYouTube(c) : {}),
+  // Instagram: por Meta (lo normal) o por PostPeer (la excepción de una cuenta sin página de Facebook).
+  ...(c.red === "instagram" ? { via: leerJSON(c.datos, {})?.via === "postpeer" ? "postpeer" : "meta" } : {}),
 });
 
 // ------------------------------------------------------------
@@ -244,7 +246,10 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
       } catch { /* se borra igual */ }
       await acceso.borrar("integracion_meta", { id: acceso.ownerId });
     }
-    await acceso.borrar("cuentas_sociales", { red: "instagram" });
+    // Los Instagram por PostPeer no dependen de Meta: se quedan (son los únicos sin página).
+    for (const c of await acceso.leer("cuentas_sociales", { red: "instagram" })) {
+      if (leerJSON(c.datos, {})?.via !== "postpeer") await acceso.borrar("cuentas_sociales", { id: c.id });
+    }
     await acceso.borrar("cuentas_sociales", { red: "facebook" });
     difundir(env, acceso.ownerId, { tipo: "ajustes", por: firma(usuario, req) });
     return json({ ok: true });
@@ -268,7 +273,7 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
   if (grupo === "postpeer" && accion === "conectar" && metodo === "POST") {
     if (!postpeerConfigurado(env)) return error("Falta POSTPEER_API_KEY en el Worker", 503);
     const { clientId, profileId, red: pedida } = (await cuerpo(req)) ?? {};
-    const red = pedida === "youtube" ? "youtube" : "tiktok";
+    const red = redPostPeer(pedida);
     const cliente = await acceso.leerUno("clients", { id: clientId });
     if (!cliente) return noEncontrado("Cliente");
     try {
@@ -285,8 +290,8 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
   if (grupo === "postpeer" && accion === "vincular" && metodo === "POST") {
     if (!postpeerConfigurado(env)) return error("Falta POSTPEER_API_KEY en el Worker", 503);
     const { clientId, profileId = null, accountId = null, red: pedida } = (await cuerpo(req)) ?? {};
-    const red = pedida === "youtube" ? "youtube" : "tiktok";
-    const nombreRed = red === "youtube" ? "YouTube" : "TikTok";
+    const red = redPostPeer(pedida);
+    const nombreRed = REDES_POSTPEER[red];
     const cliente = await acceso.leerUno("clients", { id: clientId });
     if (!cliente) return noEncontrado("Cliente");
     let elegida;
@@ -294,11 +299,11 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
       if (accountId) {
         const id = String(accountId).trim();
         if (!/^[\w.:-]{1,200}$/.test(id)) return error("Ese id no parece de una cuenta de PostPeer.");
-        if (red === "youtube") {
-          // YouTube no tiene «creator-info»: se busca entre las integraciones de la cuenta de PostPeer.
-          const todas = await cuentasDeRed(env, null, "youtube");
+        if (red !== "tiktok") {
+          // YouTube e Instagram no tienen «creator-info»: se busca entre las integraciones de la cuenta de PostPeer.
+          const todas = await cuentasDeRed(env, null, red);
           const hallada = todas.find((c) => c.id === id);
-          if (!hallada) return error(`PostPeer no tiene ningún canal de YouTube con el id ${id}. Los que tiene: ${todas.map((c) => `${c.nombre || c.usuario || "sin nombre"}: ${c.id}`).join("; ") || "ninguno"}.`, 404);
+          if (!hallada) return error(`PostPeer no tiene ninguna cuenta de ${nombreRed} con el id ${id}. Los que tiene: ${todas.map((c) => `${c.nombre || c.usuario || "sin nombre"}: ${c.id}`).join("; ") || "ninguno"}.`, 404);
           elegida = hallada;
         } else {
           const info = await infoCreador(env, id);
@@ -323,7 +328,7 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
       if (o.id !== id) await acceso.actualizar("cuentas_sociales", { id: o.id }, { client_id: null, updated_at: ahora() });
     }
     const fila = {
-      id, red, externo_id: elegida.id, nombre: elegida.nombre ?? "", usuario: elegida.usuario ?? "", avatar: "",
+      id, red, externo_id: elegida.id, nombre: elegida.nombre ?? "", usuario: elegida.usuario ?? "", avatar: red === "instagram" ? elegida.avatar ?? "" : "",
       pagina_id: null, token_cifrado: null, refresh_cifrado: null, expira: null, client_id: cliente.id,
       // `origen`: la cola manda a PostPeer la dirección firmada del video, y no tiene petición delante para saber el dominio.
       datos: JSON.stringify({ via: "postpeer", profileId: profileId || leerJSON(previa?.datos, {})?.profileId || null, origen: new URL(req.url).origin }),
@@ -334,11 +339,12 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
     return json(cuentaPublica(fila));
   }
 
-  // Quitarla de la aplicación. En PostPeer sigue conectada: se quita desde su panel.
-  if (grupo === "tiktok" && accion === "desconectar" && metodo === "POST") {
+  // Quitarla de la aplicación. En PostPeer sigue conectada: se quita desde su panel. Un Instagram sólo si es de PostPeer:
+  // los de Meta se van al desconectar Meta.
+  if ((grupo === "tiktok" || grupo === "postpeer") && accion === "desconectar" && metodo === "POST") {
     const { cuentaId } = (await cuerpo(req)) ?? {};
-    const cuenta = await acceso.leerUno("cuentas_sociales", { id: cuentaId, red: "tiktok" });
-    if (!cuenta) return noEncontrado("Cuenta");
+    const cuenta = await acceso.leerUno("cuentas_sociales", { id: cuentaId });
+    if (!cuenta || !(cuenta.red === "tiktok" || (["instagram", "youtube"].includes(cuenta.red) && leerJSON(cuenta.datos, {})?.via === "postpeer"))) return noEncontrado("Cuenta");
     await acceso.borrar("cuentas_sociales", { id: cuenta.id });
     difundir(env, acceso.ownerId, { tipo: "ajustes", por: firma(usuario, req) });
     return json({ ok: true });

@@ -115,7 +115,7 @@ export async function rutasBandeja(req, env, { acceso, usuario, partes, metodo }
         metaConfigurado(env) ? acceso.leerUno("integracion_meta", { id: acceso.ownerId }) : null,
       ]);
       const permisos = meta?.permisos ? leerJSON(meta.permisos, null) : null;
-      const deMeta = cuentas.filter((c) => c.client_id && (c.red === "instagram" || c.red === "facebook"));
+      const deMeta = cuentas.filter((c) => c.client_id && (c.red === "instagram" || c.red === "facebook") && c.token_cifrado);
       const clientes = [...new Set(deMeta.map((c) => c.client_id))].map((cid) =>
         clientePublico(filas.find((f) => f.client_id === cid) ?? { client_id: cid }, deMeta.filter((c) => c.client_id === cid)));
       return json({

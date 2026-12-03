@@ -38,6 +38,7 @@ import { ErrorMeta, graph, mensajeMeta, descifrarMeta, urlMedioPublico, urlGraph
 import {
   ErrorPostPeer, mensajePostPeer, postpeerConfigurado, infoCreador, problemaConCreador, cuerpoPublicacion, cuerpoFotos,
   crearPublicacion, consultarPublicacion, leerPublicacion, datosDe, PRIVACIDAD_PUBLICA, cuerpoYouTube, VISIBILIDADES_YOUTUBE,
+  cuerpoInstagram, REDES_POSTPEER,
 } from "./postpeer.js";
 import {
   ErrorYouTube, mensajeYouTube, tokenYouTube, privacidadDe, recursoDeVideo, abrirSubidaYouTube, subirTrozoYouTube,
@@ -232,7 +233,11 @@ function planificar({ post, fecha, cal, cuentas: asignadas, hayMeta, previas, re
   const { errores } = revisarPublicacion(post, lista);
   if (errores.length) throw new ErrorPublicar(errores.join(" "));
   const piezas = piezasDe(post, lista);
-  if (lista.includes("instagram") && piezas.some((p) => p.red === "instagram" &&
+  const igPostPeer = lista.includes("instagram") && esDePostPeer(cuentas.instagram);
+  if (igPostPeer && piezas.some((p) => p.red === "instagram" && mediosParaRed(post, "instagram", p.variante).some((m) => !String(m.src ?? "").startsWith("/api/media/clientes/")))) {
+    throw new ErrorPublicar("Para Instagram por PostPeer, las imágenes y los videos tienen que estar subidos a la publicación (desde el equipo o desde Drive).");
+  }
+  if (lista.includes("instagram") && !igPostPeer && piezas.some((p) => p.red === "instagram" &&
     mediosParaRed(post, "instagram", p.variante).some((m) => m.tipo === "imagen" && !esJPEG(m.src)))) {
     throw new ErrorPublicar("Instagram sólo acepta imágenes JPEG. Programa desde el panel de la publicación: allí se convierten solas.");
   }
@@ -248,7 +253,7 @@ function planificar({ post, fecha, cal, cuentas: asignadas, hayMeta, previas, re
       throw new ErrorPublicar(`Para ${REDES[red].nombre}, el video tiene que estar subido a la publicación (desde el equipo o desde Drive).`);
     }
   }
-  if ((lista.includes("instagram") || lista.includes("facebook")) && !hayMeta) {
+  if ((lista.includes("facebook") || (lista.includes("instagram") && !igPostPeer)) && !hayMeta) {
     throw new ErrorPublicar("Meta no está conectado. Conéctalo en Ajustes → Integraciones.");
   }
 
@@ -506,9 +511,9 @@ export async function procesarPublicacion(env, { id, owner_id: ownerId }) {
       if (!esDePostPeer(cuenta)) throw new ErrorPublicar(ANTERIOR);
       if (!postpeerConfigurado(env)) throw new ErrorPublicar("Falta POSTPEER_API_KEY en el Worker: sin ella no se publica en TikTok.");
       origen = leerJSON(cuenta.datos, {}).origen || (await acceso.leerUno("integracion_meta", { id: ownerId }))?.origen || "";
-    } else if (fila.red === "youtube" && esDePostPeer(cuenta)) {
-      // YouTube por PostPeer: como TikTok, sin token por cuenta.
-      if (!postpeerConfigurado(env)) throw new ErrorPublicar("Falta POSTPEER_API_KEY en el Worker: sin ella no se publica en YouTube por PostPeer.");
+    } else if ((fila.red === "youtube" || fila.red === "instagram") && esDePostPeer(cuenta)) {
+      // YouTube e Instagram por PostPeer: como TikTok, sin token por cuenta.
+      if (!postpeerConfigurado(env)) throw new ErrorPublicar(`Falta POSTPEER_API_KEY en el Worker: sin ella no se publica en ${nombrePostPeer(fila.red)} por PostPeer.`);
       origen = leerJSON(cuenta.datos, {}).origen || (await acceso.leerUno("integracion_meta", { id: ownerId }))?.origen || "";
     } else if (fila.red === "youtube") {
       token = await tokenYouTube(env, acceso, cuenta);
@@ -615,7 +620,9 @@ async function pasoTanda({ carga, guardar }, medios, { crear, listo = null, publ
   return { esperar: 0 };
 }
 
-async function pasoInstagram(env, { cuenta, token, origen, carga, guardar, fila: actual }) {
+async function pasoInstagram(env, contexto) {
+  if (esDePostPeer(contexto.cuenta)) return pasoInstagramPostPeer(env, contexto);
+  const { cuenta, token, origen, carga, guardar, fila: actual } = contexto;
   const fila = actual();
   const ig = cuenta.externo_id;
   const post = publicacionDeVariante(carga.post ?? {}, fila.variante);
@@ -814,9 +821,16 @@ async function pasoFacebook(env, { cuenta, token, origen, carga, guardar, fila: 
 
 const ANTERIOR = "El TikTok de este cliente está conectado con la app anterior de TikTok, que ya no publica. Conéctalo con PostPeer en Ajustes → Integraciones.";
 
-/** ¿Es una cuenta de TikTok conectada por PostPeer? (Las de la app anterior no publican.) */
-/** ¿Va por PostPeer? TikTok (siempre, la app anterior ya no publica) y YouTube (desde que Juan conectó su canal allí). */
-export const esDePostPeer = (cuenta) => ["tiktok", "youtube"].includes(cuenta?.red) && leerJSON(cuenta.datos, {})?.via === "postpeer";
+/**
+ * ¿Va por PostPeer? TikTok (siempre, la app anterior ya no publica), YouTube (desde que Juan conectó su canal allí) e
+ * Instagram (la EXCEPCIÓN de una cuenta sin página de Facebook: las demás van por Meta).
+ */
+export const esDePostPeer = (cuenta) => ["tiktok", "youtube", "instagram"].includes(cuenta?.red) && leerJSON(cuenta.datos, {})?.via === "postpeer";
+
+/** El nombre de una red de PostPeer para los mensajes. */
+const nombrePostPeer = (red) => REDES_POSTPEER[red] ?? "TikTok";
+/** Dónde mirarla para no publicarla dos veces. */
+const dondeMirar = (red) => (red === "youtube" ? "el canal de YouTube" : red === "instagram" ? "el perfil de Instagram" : "el perfil de TikTok");
 
 /** Cuánto se espera a que PostPeer diga que salió antes de darlo por perdido. */
 export const PLAZO_TIKTOK_MS = 30 * 60_000;
@@ -907,12 +921,12 @@ async function pasoTikTok(env, { cuenta, origen, carga, guardar, fila: actual })
 }
 
 async function seguirPostPeer({ carga, guardar, fila }, lectura, red = "tiktok") {
-  const nombre = red === "youtube" ? "YouTube" : "TikTok";
+  const nombre = nombrePostPeer(red);
   const pp = (carga.postpeer ??= {});
   pp.estado = lectura.estadoPostPeer;
   if (lectura.privacidad) pp.privacidad = lectura.privacidad;
   if (lectura.estado === "publicada") {
-    carga.aviso = avisoDePublicada(lectura);
+    carga.aviso = [carga.aviso, avisoDePublicada(lectura)].filter(Boolean).join(" ") || undefined;
     await guardar({ externo_id: lectura.postId ?? fila.contenedor_id, enlace: lectura.enlace, publicada_at: ahora() });
     return { hecho: true };
   }
@@ -923,7 +937,7 @@ async function seguirPostPeer({ carga, guardar, fila }, lectura, red = "tiktok")
   if (Number.isFinite(desde) && Date.now() - desde > PLAZO_TIKTOK_MS) {
     throw new ErrorPublicar(
       `PostPeer lleva más de ${PLAZO_TIKTOK_MS / 60_000} minutos sin terminar (último estado: ${lectura.estadoPostPeer ?? "desconocido"}). ` +
-      `Mira ${red === "youtube" ? "el canal de YouTube" : "el perfil de TikTok"} y el panel de PostPeer antes de reintentar, para no publicarla dos veces.`,
+      `Mira ${dondeMirar(red)} y el panel de PostPeer antes de reintentar, para no publicarla dos veces.`,
     );
   }
   await guardar({});
@@ -951,8 +965,10 @@ function avisoDePublicada(lectura) {
 export async function aplicarAvisoPostPeer(env, { id, owner_id: ownerId }, lectura, eventoId = null) {
   const acceso = crearAcceso(env.DB, ownerId);
   const fila = await acceso.leerUno("publicaciones_programadas", { id });
-  if (!fila || !["tiktok", "youtube"].includes(fila.red) || fila.externo_id || !EN_COLA.includes(fila.estado)) return false;
+  if (!fila || !["tiktok", "youtube", "instagram"].includes(fila.red) || fila.externo_id || !EN_COLA.includes(fila.estado)) return false;
   const carga = leerJSON(fila.carga, {});
+  // Un Instagram por Meta también guarda un `contenedor_id`: sólo vale el aviso de lo que se mandó a PostPeer.
+  if (fila.red === "instagram" && !carga.postpeer?.enviadoAt) return false;
   const pp = (carga.postpeer ??= {});
   if (eventoId && (pp.eventos ?? []).includes(eventoId)) return false;
   if (eventoId) pp.eventos = [...(pp.eventos ?? []), eventoId].slice(-20);
@@ -961,10 +977,10 @@ export async function aplicarAvisoPostPeer(env, { id, owner_id: ownerId }, lectu
 
   let cambios = {};
   if (lectura.estado === "publicada") {
-    carga.aviso = avisoDePublicada(lectura);
+    carga.aviso = [carga.aviso, avisoDePublicada(lectura)].filter(Boolean).join(" ") || undefined;
     cambios = { estado: "publicada", externo_id: fila.contenedor_id, enlace: lectura.enlace, error: null, siguiente_intento: null, publicada_at: ahora() };
   } else if (lectura.estado === "fallida") {
-    cambios = { estado: "error", error: `${fila.red === "youtube" ? "YouTube" : "TikTok"} no la publicó (PostPeer): ${lectura.error || lectura.estadoPostPeer || "sin motivo"}.`, siguiente_intento: null };
+    cambios = { estado: "error", error: `${nombrePostPeer(fila.red)} no la publicó (PostPeer): ${lectura.error || lectura.estadoPostPeer || "sin motivo"}.`, siguiente_intento: null };
   }
   const n = await acceso.actualizar("publicaciones_programadas", { id, updated_at: fila.updated_at }, {
     ...cambios, carga: JSON.stringify(carga), updated_at: ahora(),
@@ -977,6 +993,77 @@ export async function aplicarAvisoPostPeer(env, { id, owner_id: ownerId }, lectu
   });
   if (final.estado === "error") await avisarFallo(env, acceso, final, final.error);
   return true;
+}
+
+// ------------------------------------------------------------
+// Instagram, por PostPeer (la excepción: una cuenta sin página de Facebook)
+// ------------------------------------------------------------
+
+/**
+ * Como YouTube por PostPeer: los medios van por su dirección firmada (`/api/medio-publico/`) y PostPeer los descarga; se
+ * apunta `enviadoAt` antes de mandar y el id de su publicación LO PRIMERO al volver, y después sólo se pregunta cómo va.
+ * Lo que PostPeer no hace se dice en el aviso de la publicada, sin frenarla: el primer comentario, y una historia de
+ * varias imágenes (PostPeer publica UNA por envío: sale la primera).
+ */
+async function pasoInstagramPostPeer(env, { origen, cuenta, carga, guardar, fila: actual }) {
+  const fila = actual();
+  if (fila.externo_id) return { hecho: true };
+  const pp = (carga.postpeer ??= {});
+  if (fila.contenedor_id) {
+    return seguirPostPeer({ carga, guardar, fila }, leerPublicacion(await consultarPublicacion(env, fila.contenedor_id), "instagram"), "instagram");
+  }
+  if (pp.enviadoAt) {
+    throw new ErrorPublicar(
+      "Se mandó a PostPeer y no llegó respuesta: no se sabe si la recibió. Mira el perfil de Instagram y el panel de PostPeer " +
+      "antes de reintentar, para no publicarla dos veces.",
+    );
+  }
+  const post = publicacionDeVariante(carga.post ?? {}, fila.variante);
+  const destino = destinoInstagram(post);
+  const medios = mediosParaRed(carga.post ?? {}, "instagram", fila.variante);
+  if (!medios.length) throw new ErrorPublicar("Instagram necesita al menos una imagen o un video.");
+  if (!medios.every((m) => String(m.src ?? "").startsWith("/api/media/clientes/"))) {
+    throw new ErrorPublicar("Para Instagram por PostPeer, las imágenes y los videos tienen que estar subidos a la publicación.");
+  }
+  if (!env.META_APP_SECRET) throw new ErrorPublicar("Falta META_APP_SECRET en el Worker: firma la dirección de la que PostPeer descarga el archivo.");
+  if (!origen) throw new ErrorPublicar("No se sabe en qué dirección está la aplicación para que PostPeer descargue el archivo: vuelve a vincular el Instagram del cliente en Ajustes → Integraciones.");
+  const enviar = destino === "reel" ? [medios.find((m) => m.tipo === "video") ?? medios[0]] : destino === "historia" ? medios.slice(0, 1) : medios;
+  const avisos = [];
+  if (destino === "historia" && medios.length > 1) avisos.push(`PostPeer publica una historia por envío: salió la primera de ${medios.length}.`);
+  if (destino !== "historia" && primerComentario(post)) avisos.push("El primer comentario no se puso: por PostPeer no se puede. Ponlo a mano en Instagram.");
+  const conPortada = destino === "reel" && post.portada && !/\.(mp4|mov|m4v|webm)/i.test(post.portada) && String(post.portada).startsWith("/api/media/clientes/");
+  const cuerpo = cuerpoInstagram({
+    texto: textoPara(post, "instagram"), accountId: cuenta.externo_id, destino,
+    medios: await Promise.all(enviar.map(async (m) => ({ tipo: m.tipo, url: await urlMedioPublico(env, origen, m.src) }))),
+    colaboradores: colaboradoresDe(post), portadaUrl: conPortada ? await urlMedioPublico(env, origen, post.portada) : "",
+    portadaMs: Number.isFinite(post.portadaMs) ? post.portadaMs : null, audio: post.audioNombre ?? "", alt: post.altTexto ?? "",
+    clave: claveIdempotencia(fila, carga),
+  });
+  if (avisos.length) carga.aviso = avisos.join(" ");
+  pp.enviadoAt = ahora();
+  await guardar({});
+  let respuesta;
+  try {
+    respuesta = await crearPublicacion(env, cuerpo);
+  } catch (e) {
+    if (e instanceof ErrorPostPeer && (e.sinRespuesta || e.estado >= 500)) {
+      throw new ErrorPublicar(
+        `PostPeer no contestó bien al mandarla (${mensajePostPeer(e)}) y no se sabe si la recibió. Mira el perfil de Instagram y el panel ` +
+        "de PostPeer antes de reintentar, para no publicarla dos veces.",
+      );
+    }
+    delete pp.enviadoAt;
+    await guardar({});
+    throw e;
+  }
+  const lectura = leerPublicacion(respuesta, "instagram");
+  if (!lectura.postId) {
+    const campos = Object.keys(datosDe(respuesta) ?? {}).slice(0, 12).join(", ") || "nada";
+    throw new ErrorPublicar(`PostPeer aceptó la publicación pero no devolvió su id (llegó: ${campos}). Mira su panel antes de reintentar, para no publicarla dos veces.`);
+  }
+  pp.desde = ahora();
+  await guardar({ contenedor_id: lectura.postId });
+  return seguirPostPeer({ carga, guardar, fila: actual() }, lectura, "instagram");
 }
 
 // ------------------------------------------------------------

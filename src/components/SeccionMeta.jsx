@@ -65,7 +65,8 @@ export default function SeccionMeta({ esAdmin, clients = [], pulso = 0 }) {
   };
 
   const meta = estado?.meta;
-  const cuentas = (estado?.cuentas ?? []).filter((c) => c.red === "instagram" || c.red === "facebook");
+  // Los Instagram por PostPeer (la excepción sin página) tienen su propia sección.
+  const cuentas = (estado?.cuentas ?? []).filter((c) => (c.red === "instagram" && c.via !== "postpeer") || c.red === "facebook");
   const nombreCliente = (id) => clients.find((c) => (c.dbId || c.id) === id)?.name ?? "";
 
   return (
