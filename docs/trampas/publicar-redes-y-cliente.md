@@ -868,3 +868,20 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   `elegirPieza`: que una publicación saliera ayer como encajada sigue impidiendo que su frase salga hoy.
   · La revisión de vigencia (`revisarVigencias`) usaba la imagen de la encajada para que la IA la mirara: ahora, sin
   ella, mira la primera pieza de la publicación (la frase), que es la que sale.
+- **Instagram por PostPeer es una EXCEPCIÓN por cuenta, no un cambio de vía** (3-dic-2026, COMUNIDAD @comunidad_cec, sin
+  página de Facebook: Meta sólo enseña un Instagram a través de su página). La fila es `cuentas_sociales` red «instagram»
+  con `datos.via` = «postpeer», sin token y `externo_id` = el accountId de PostPeer; `esDePostPeer` la reconoce y la cola
+  la manda con `pasoInstagramPostPeer` (como YouTube por PostPeer: `enviadoAt` antes de mandar, el id de PostPeer en
+  `contenedor_id` lo primero, y después sólo se pregunta). Lo que hay que saber:
+  · No pide Meta conectado ni JPEG (PostPeer acepta PNG), pero SÍ que los medios estén subidos a la publicación
+    (`/api/media/clientes/`): PostPeer los descarga por la dirección firmada, que necesita `META_APP_SECRET` y el `origen`
+    guardado al vincular.
+  · Sin primer comentario (PostPeer no lo documenta: se avisa en la publicada), y una historia de varias imágenes sale
+    sólo con la primera (una por envío, también avisado). Sus cifras (`fotografiarCuenta`), su Bandeja
+    (`cuentasDelCliente`) y los anuncios (identidad de Instagram) la ignoran: no hay token de Meta con qué leerla.
+  · Desconectar Meta ya NO borra los Instagram por PostPeer (antes borraba toda fila red «instagram»).
+  · Un Instagram de Meta también guarda `contenedor_id`: el aviso del webhook de PostPeer sólo se aplica a la fila de
+    Instagram con `carga.postpeer.enviadoAt`.
+  · Instagram contesta `success`/`platformPostUrl` por red, sin `status`: `leerPublicacion` lo traduce.
+  · Asignar al cliente un Instagram de Meta (o vincular otro por PostPeer) libera el anterior: una cuenta por red.
+  · NO probado contra PostPeer real: el cuerpo sigue su documentación (/docs/platforms/instagram).

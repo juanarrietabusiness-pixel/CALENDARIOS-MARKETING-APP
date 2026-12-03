@@ -46,7 +46,8 @@ export class ErrorBandeja extends Error {
 /** Las cuentas de Meta de un cliente (Instagram y Facebook). */
 export async function cuentasDelCliente(acceso, clientId) {
   const filas = await acceso.leer("cuentas_sociales", { client_id: clientId }, "red asc");
-  return filas.filter((c) => c.red === "instagram" || c.red === "facebook");
+  // Un Instagram por PostPeer no tiene token de Meta: su bandeja no se lee.
+  return filas.filter((c) => (c.red === "instagram" || c.red === "facebook") && c.token_cifrado);
 }
 
 async function tokenDe(env, cuenta) {

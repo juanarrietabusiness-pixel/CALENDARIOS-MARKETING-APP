@@ -386,7 +386,8 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
   if (!pagina?.externo_id) {
     throw new ErrorAnuncios("Este cliente no tiene página de Facebook asignada: los anuncios salen a nombre de una página. Asígnala en Ajustes → Integraciones.", 409);
   }
-  const instagram = await acceso.leerUno("cuentas_sociales", { client_id: cliente.id, red: "instagram" });
+  // Un Instagram por PostPeer (sin token de Meta) no es una identidad de anuncios: el anuncio sale sólo con la página.
+  const instagram = (await acceso.leer("cuentas_sociales", { client_id: cliente.id, red: "instagram" })).find((c) => !String(c.datos ?? "").includes('"via":"postpeer"')) ?? null;
 
   // La miniatura de cada video (el creativo de video la exige), y que esté listo.
   const miniaturas = [];
