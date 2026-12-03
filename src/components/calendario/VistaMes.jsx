@@ -414,6 +414,30 @@ function Perfil({ base, items, publicadas, usuario, nombre, avatar, onAvatarRoto
 // Feed: una a una, como en el teléfono
 // ------------------------------------------------------------
 
+/** Los grupos de la lista del modo revisión, en este orden. */
+const GRUPOS_REVISION = [["post", "Posts y carruseles"], ["reel", "Reels"], ["historia", "Historias"]];
+/** A qué grupo de la lista va una publicación del feed. */
+function grupoDeRevision(f) {
+  if (f.esHistoria || f.post.format === "historia") return "historia";
+  if (f.post.format === "reel" || f.post.format === "live") return "reel";
+  return "post";
+}
+
+/** ¿Hay sitio para las tres columnas (1024 px o más)? El texto va al lado y no hace falta debajo del teléfono. */
+function useAncho() {
+  const consulta = "(min-width: 1024px)";
+  const [ancho, setAncho] = useState(() => typeof window !== "undefined" && Boolean(window.matchMedia?.(consulta).matches));
+  useEffect(() => {
+    const mq = window.matchMedia?.(consulta);
+    if (!mq) return undefined;
+    const cambiar = () => setAncho(mq.matches);
+    cambiar();
+    mq.addEventListener?.("change", cambiar);
+    return () => mq.removeEventListener?.("change", cambiar);
+  }, []);
+  return ancho;
+}
+
 /**
  * El Feed es también el MODO REVISIÓN (decisión de la agencia, 3-dic: hay clientes que no revisan y la agencia revisa el
  * mes ella misma, casi todo hecho por Claude). A lo ancho, tres columnas: la lista del mes con su estado, el teléfono a
@@ -429,6 +453,7 @@ function Feed({ base, feed, indice, actual, detalle, client, onIr, onAbrir, onDe
   const nota = useRef(null);
   const total = feed.length;
   const [soloPendientes, setSoloPendientes] = useState(false);
+  const ancho = useAncho();
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState("");
@@ -442,7 +467,7 @@ function Feed({ base, feed, indice, actual, detalle, client, onIr, onAbrir, onDe
     const l = lista.current;
     const fila = l?.querySelector('[aria-current="true"]');
     if (l && fila && l.scrollHeight > l.clientHeight) {
-      const arriba = fila.offsetTop - l.offsetTop;
+      const arriba = fila.getBoundingClientRect().top - l.getBoundingClientRect().top + l.scrollTop;
       if (arriba < l.scrollTop || arriba + fila.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTo?.({ top: arriba - l.clientHeight / 3, behavior: "smooth" });
     }
   }, [indice]);
@@ -540,24 +565,37 @@ function Feed({ base, feed, indice, actual, detalle, client, onIr, onAbrir, onDe
             Sólo por revisar
           </button>
         </div>
-        <ol ref={lista}>
-          {visibles.map(({ f, i }) => {
-            const e = estadoRevision(f.post);
+        {/* En dos columnas y por tipo (Juan, 3-dic): los posts y carruseles, los reels y las historias, cada grupo con lo
+            suyo en orden del mes. Las flechas siguen el orden del mes. */}
+        <div ref={lista} className="vm-rev-grupos">
+          {GRUPOS_REVISION.map(([tipo, nombre]) => {
+            const delGrupo = visibles.filter(({ f }) => grupoDeRevision(f) === tipo);
+            if (!delGrupo.length) return null;
             return (
-              <li key={f.post.id}>
-                <button type="button" aria-current={i === indice ? "true" : undefined} onClick={() => ir(i)}
-                  aria-label={`${i + 1}: ${cuandoTexto(f.cuando, f.fecha)}, ${tituloCorto(f.post)}. ${NOMBRE_ESTADO_REVISION[e]}`}>
-                  <span className="vm-rev-mini" aria-hidden="true"><TiraMini post={f.post} /></span>
-                  <span className="vm-rev-fila-texto" aria-hidden="true">
-                    <span className="vm-rev-fila-cuando">{cuandoTexto(f.cuando, f.fecha)}</span>
-                    <span className="vm-rev-fila-titulo">{tituloCorto(f.post)}</span>
-                  </span>
-                  <span className="vm-rev-punto" data-estado={e} aria-hidden="true" title={NOMBRE_ESTADO_REVISION[e]} />
-                </button>
-              </li>
+              <section key={tipo} className="vm-rev-grupo" aria-label={nombre}>
+                <h3>{nombre} <span>{delGrupo.length}</span></h3>
+                <ol>
+                  {delGrupo.map(({ f, i }) => {
+                    const e = estadoRevision(f.post);
+                    return (
+                      <li key={f.post.id}>
+                        <button type="button" aria-current={i === indice ? "true" : undefined} onClick={() => ir(i)} data-estado={e}
+                          aria-label={`${i + 1}: ${cuandoTexto(f.cuando, f.fecha)}, ${tituloCorto(f.post)}. ${NOMBRE_ESTADO_REVISION[e]}`}>
+                          <span className="vm-rev-mini" aria-hidden="true">
+                            <TiraMini post={f.post} />
+                            <span className="vm-rev-punto" data-estado={e} title={NOMBRE_ESTADO_REVISION[e]} />
+                          </span>
+                          <span className="vm-rev-fila-cuando" aria-hidden="true">{cuandoTexto(f.cuando, f.fecha)}</span>
+                          <span className="vm-rev-fila-titulo" aria-hidden="true">{tituloCorto(f.post)}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
             );
           })}
-        </ol>
+        </div>
       </nav>
 
       {/* Columna 2: el teléfono, a toda la altura. */}
@@ -583,7 +621,8 @@ function Feed({ base, feed, indice, actual, detalle, client, onIr, onAbrir, onDe
             {detalle && <span className="vm-marca" data-estado={detalle.estado}>{NOMBRE_ESTADO_PROGRAMAR[detalle.estado]}</span>}
           </div>
           {/* Que quepa ENTERA: la navegación, las marcas y el teléfono (el texto, al lado o debajo). */}
-          <VistaRed key={post.id} post={post} redes={actual.redes} client={client} encajar=".vm-rev-centro" />
+          <VistaRed key={post.id} post={post} redes={actual.redes} client={client} encajar=".vm-rev-centro"
+            sinTexto={ancho && Boolean(onCambiarPost)} reserva={ancho && onCambiarPost ? 32 : 8} />
         </div>
       </div>
 

@@ -229,11 +229,27 @@
 }
 @media (min-width: 1024px) {
   .vista-mes[data-vista="feed"] { max-width: 1480px; }
+  /* Arriba, UNA fila (Juan, 3-dic: «la parte de arriba está muy ancha»): el título, las pestañas, el resumen con
+     «Programar todo lo listo» y la X. El alto que se gana es para el teléfono. */
+  .vista-mes[data-vista="feed"] {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr);
+    border-bottom: none;
+  }
+  .vista-mes[data-vista="feed"] .sheet-header { display: contents; }
+  .vista-mes[data-vista="feed"] .vista-mes-cabeza { grid-column: 1; grid-row: 1; align-self: center; padding: 0 var(--sp-2) 0 var(--sp-4); }
+  .vista-mes[data-vista="feed"] .vista-mes-cabeza h2 { white-space: nowrap; }
+  .vista-mes[data-vista="feed"] .sheet-header > .btn-icon { grid-column: 3; grid-row: 1; align-self: center; margin: 0 var(--sp-3) 0 var(--sp-2); width: var(--tap-sm); height: var(--tap-sm); }
+  .vista-mes[data-vista="feed"] .vista-mes-barra { grid-column: 2; grid-row: 1; flex-wrap: nowrap; border-bottom: none; padding: 0 var(--sp-2); }
+  .vista-mes[data-vista="feed"] .vista-mes-programar { flex-wrap: nowrap; min-width: 0; padding: var(--sp-1) 0; }
+  .vista-mes[data-vista="feed"] .vista-mes-resumen { min-width: 0; text-align: right; }
+  .vista-mes[data-vista="feed"] .vista-mes-programar .btn { white-space: nowrap; flex-shrink: 0; }
+  .vista-mes[data-vista="feed"] .vista-mes-cuerpo { grid-column: 1 / -1; grid-row: 2; border-top: 1px solid var(--border); }
+  .vista-mes[data-vista="feed"] .vista-mes-pie { grid-column: 1 / -1; }
   .vista-mes[data-vista="feed"] .vista-mes-cuerpo { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 0; }
   .vm-feed[data-revision]:focus-visible { outline-offset: -2px; }
   .vm-feed[data-revision] {
     max-width: none; width: 100%; flex: 1; min-height: 0; display: grid; gap: var(--sp-4);
-    grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) minmax(280px, 380px);
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(300px, 400px);
   }
   .vm-feed[data-revision] > * { min-height: 0; overflow-y: auto; padding-bottom: var(--sp-3); }
   .vm-feed[data-revision] .vm-feed-tira { display: none; }
@@ -241,21 +257,33 @@
   .vm-feed[data-revision] .vm-rev-lista { display: flex; flex-direction: column; gap: var(--sp-2); overflow: hidden; padding-bottom: 0; }
   .vm-rev-lista-cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
   .vm-rev-lista-cabeza .filter-chip { min-height: var(--tap-sm); }
-  .vm-rev-lista ol { list-style: none; margin: 0; padding: 0 var(--sp-1) var(--sp-3) 0; overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
-  .vm-rev-lista li button {
-    width: 100%; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1); min-height: var(--tap);
+  /* La lista: por tipo y en dos columnas de miniaturas (Juan, 3-dic: «a los lados todavía hay espacio»). */
+  .vm-rev-grupos { position: relative; overflow-y: auto; flex: 1; min-height: 0; padding: 0 var(--sp-1) var(--sp-3) 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .vm-rev-grupo h3 {
+    margin: 0 0 var(--sp-1); display: flex; align-items: baseline; gap: var(--sp-1);
+    font-size: var(--fs-3xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim);
+  }
+  .vm-rev-grupo h3 span { color: var(--text-faint); }
+  .vm-rev-grupo ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+  .vm-rev-grupo li button {
+    width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: var(--sp-1);
     border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--text); text-align: left; cursor: pointer;
   }
-  .vm-rev-lista li button:hover { background: var(--surface-2); }
-  .vm-rev-lista li button[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent-line); }
+  .vm-rev-grupo li button:hover { background: var(--surface-2); }
+  .vm-rev-grupo li button[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent-line); }
   .vm-rev-mini {
-    width: 36px; height: 48px; flex-shrink: 0; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-3);
+    position: relative; width: 100%; aspect-ratio: 1; border-radius: calc(var(--radius-sm) - 2px); overflow: hidden; background: var(--surface-3);
     display: flex; align-items: center; justify-content: center; color: var(--text-faint);
   }
   .vm-rev-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .vm-rev-fila-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .vm-rev-fila-cuando { font-size: var(--fs-3xs); color: var(--text-dim); }
-  .vm-rev-fila-titulo { font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vm-rev-mini .vm-rev-punto { position: absolute; top: 6px; right: 6px; box-shadow: 0 0 0 2px var(--surface); }
+  .vm-rev-grupo li button[data-estado="aprobada"] .vm-rev-mini { box-shadow: inset 0 -3px 0 var(--success); }
+  .vm-rev-grupo li button[data-estado="correccion"] .vm-rev-mini { box-shadow: inset 0 -3px 0 var(--accent-alt); }
+  .vm-rev-fila-cuando { font-size: var(--fs-3xs); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vm-rev-fila-titulo {
+    font-size: var(--fs-2xs); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+  }
   .vm-feed[data-revision] .vm-rev-lado { padding-right: var(--sp-1); }
   .vm-feed[data-revision] .vm-rev-texto { display: block; flex: 1 0 auto; }
   .vm-feed[data-revision] .vm-rev-acciones {

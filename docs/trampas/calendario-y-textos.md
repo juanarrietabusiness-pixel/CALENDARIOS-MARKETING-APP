@@ -661,3 +661,16 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   · Guarda por `updatePost` de CalendarView (el mismo de todo el calendario: versión, «Actualizada» para el cliente).
   · Atajos A y C sólo fuera de campos de texto (`SUYAS_LAS_FLECHAS`) y sin modificadores: Ctrl+C no aprueba nada.
   Probado en Chromium con datos de prueba (1440, 820 y 390 px), no con un mes real.
+
+### «Ver el mes» → Feed a lo ancho: el texto va al lado, no debajo del teléfono (3-dic)
+
+Desde 1024 px, con el modo revisión (`data-revision`), la descripción se lee entera en la columna derecha. Por eso
+`VistaRed` va con `sinTexto`, que quita la descripción, el primer comentario y la nota de las franjas debajo de la
+imagen, y con una `reserva` de 32 px para el nombre de la red. Sin eso, el teléfono se desplazaba arriba y abajo.
+`useAncho` decide con la misma media query que el CSS: si cambia una, hay que cambiar la otra.
+
+La cabecera va en UNA fila porque `.sheet-header` es `display: contents` dentro de una rejilla, así que el título, la
+barra y la X son celdas de `.vista-mes`. Quien añada algo a la cabecera del diálogo tiene que darle su celda.
+
+La lista va agrupada por tipo (`GRUPOS_REVISION`: posts y carruseles, reels, historias) y en dos columnas, pero las
+flechas y «saltar a la siguiente por revisar» siguen el orden del MES, no el de la lista.
