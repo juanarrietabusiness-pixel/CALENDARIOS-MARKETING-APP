@@ -180,6 +180,16 @@ div.est-img { cursor: default; }
 .est-detalles > div { display: flex; flex-direction: column; gap: var(--sp-1); }
 .est-detalles dt { font-size: var(--fs-2xs); color: var(--text-dim); }
 .est-detalles dd { margin: 0; font-size: var(--fs-sm); }
+/* Cuándo salió cada publicación que usa la pieza (EstudioVisor): para no repetirla. */
+.est-usos h4 { margin: 0 0 var(--sp-1); font-size: var(--fs-2xs); color: var(--text-dim); font-weight: 600; }
+.est-usos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.est-usos li { display: flex; align-items: flex-start; gap: var(--sp-2); font-size: var(--fs-sm); }
+.est-usos li > svg { flex-shrink: 0; margin-top: 3px; color: var(--text-faint); }
+.est-usos li[data-estado="publicada"] > svg { color: var(--success); }
+.est-usos li[data-estado="programada"] > svg { color: var(--accent); }
+.est-usos li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.est-usos-titulo { color: var(--text-dim); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.est-usos a { font-size: var(--fs-xs); color: var(--accent); align-self: flex-start; min-height: var(--tap-sm); display: inline-flex; align-items: center; }
 .est-visor-acciones { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .est-visor-acciones .btn[aria-pressed="true"] { border-color: var(--alt-line); background: var(--alt-soft); color: var(--accent-alt); }
 

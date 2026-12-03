@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import Icon from "./Icon";
 import { Pieza } from "./EstudioVisor";
 import { useDialogA11y } from "../hooks/useDialogA11y";
-import { textoDeGrupo, estaUsado, cuentaDeVersiones } from "../lib/estudio";
+import { textoDeGrupo, estaUsado, cuentaDeVersiones, insigniaDeUso } from "../lib/estudio";
 import "./VisorGrupo.css";
 
 /**
@@ -40,7 +40,7 @@ export default function VisorProyecto({ grupo, onCerrar, onAbrir, onAbrirGrupo, 
         <button type="button" className="visor-grupo-pieza" aria-label={`Abrir ${etiqueta}${x.id === final?.id ? " (la final del proyecto)" : ""}${nota ? `: ${nota}` : ""}`} onClick={() => onAbrir(x)}>
           <Pieza archivo={x} />
           {x.id === final?.id && <span className="visor-grupo-num"><Icon name="star" size={12} /></span>}
-          {estaUsado(x) && <span className="visor-grupo-usada">Usada</span>}
+          {estaUsado(x) && <span className="visor-grupo-usada">{insigniaDeUso(x)}</span>}
         </button>
         <span className="visor-proyecto-pie">{nota || (x.ajustes?.titulo || x.prompt || "").slice(0, 60)}</span>
       </li>
@@ -80,7 +80,7 @@ export default function VisorProyecto({ grupo, onCerrar, onAbrir, onAbrirGrupo, 
                   <button type="button" className="visor-grupo-pieza" aria-label={`Abrir ${textoDeGrupo(g.carpeta, g.piezas)}: ${g.carpeta.nombre}`} onClick={() => onAbrirGrupo(g)}>
                     <Pieza archivo={g.portada} />
                     {g.portada?.id === final?.id && <span className="visor-grupo-num"><Icon name="star" size={12} /></span>}
-                    {g.piezas.some(estaUsado) && <span className="visor-grupo-usada">Usado</span>}
+                    {g.piezas.some(estaUsado) && <span className="visor-grupo-usada">{insigniaDeUso({ grupo: g })}</span>}
                   </button>
                   <span className="visor-proyecto-pie">{g.carpeta.nombre.replace(/^Video:\s*/, "")}</span>
                   {onSacar && (

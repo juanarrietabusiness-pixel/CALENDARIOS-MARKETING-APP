@@ -447,8 +447,25 @@ export default function Visor({
             {a.ancho > 0 && <div><dt>Tamaño</dt><dd>{a.ancho}×{a.alto}</dd></div>}
             {a.costo > 0 && <div><dt>Costo</dt><dd>{textoCosto(a.costo)}{m?.estimado ? " (aprox.)" : ""}</dd></div>}
             <div><dt>Creada</dt><dd>{hace(a.creado)}</dd></div>
-            {a.usadoEn?.length > 0 && <div><dt>En uso</dt><dd>{a.usadoEn.length} publicación{a.usadoEn.length === 1 ? "" : "es"}</dd></div>}
           </dl>
+          {/* Cuándo salió (o sale) cada publicación que la usa: para no repetirla (Juan, 3-dic). */}
+          {a.usadoEn?.length > 0 && (
+            <section className="est-usos" aria-labelledby={`${id}-usos`}>
+              <h4 id={`${id}-usos`}>{a.usadoEn.length === 1 ? "Se usó en una publicación" : `Se usó en ${a.usadoEn.length} publicaciones`}</h4>
+              <ul>
+                {api.usosPorFecha(a).map((u) => (
+                  <li key={u.clave ?? `${u.calendarId}:${u.postId}`} data-estado={api.estadoDelUso(u)}>
+                    <Icon name={api.estadoDelUso(u) === "publicada" ? "checkCircle" : api.estadoDelUso(u) === "programada" ? "clock" : "calendar"} size={14} />
+                    <span>
+                      <strong>{api.textoDelUso(u)}</strong>
+                      {u.titulo && <span className="est-usos-titulo">«{u.titulo}»</span>}
+                      {u.enlace && <a href={u.enlace} target="_blank" rel="noopener noreferrer">Ver la publicación<span className="sr-only"> (se abre en otra pestaña)</span></a>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {!lectura && (
             <div className="field">
               <label className="label" htmlFor={`${id}-c`}>Carpeta</label>

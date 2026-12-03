@@ -6,7 +6,7 @@ import { useDialogA11y } from "../hooks/useDialogA11y";
 import { useBusquedaGaleria } from "../hooks/useBusquedaGaleria";
 import {
   leerEstudio, leerPaginaGaleria, conPagina, agruparGaleria, apilarVersiones, filtrarArchivos, contarVistas, porSemanas, fechaDeTarjeta,
-  textoDeGrupo, estaUsado, FILTROS_VACIOS,
+  textoDeGrupo, estaUsado, insigniaDeUso, FILTROS_VACIOS,
 } from "../lib/estudio";
 import "./VisorGrupo.css";
 
@@ -139,7 +139,7 @@ export default function GaleriaSelector({ clienteId, maximo = 10, yaTiene = 0, o
                         <button type="button" className="visor-grupo-pieza" aria-pressed={i >= 0} aria-label={`${i >= 0 ? "Quitar" : "Escoger"}: ${x.prompt || "pieza"}`} onClick={() => alternar(x)}>
                           <Pieza archivo={x} />
                           {i >= 0 && <span className="visor-grupo-num">{una ? <Icon name="check" size={12} /> : i + 1}</span>}
-                          {estaUsado(x) && <span className="visor-grupo-usada">Usada</span>}
+                          {estaUsado(x) && <span className="visor-grupo-usada">{insigniaDeUso(x)}</span>}
                           {x.anteriores && <span className="galeria-selector-pie">{x.anteriores.length + 1} versiones (se pone ésta)</span>}
                         </button>
                       </li>

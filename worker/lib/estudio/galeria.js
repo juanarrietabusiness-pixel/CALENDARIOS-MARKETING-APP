@@ -91,17 +91,41 @@ export const MAX_LOTE = 500;
  * no la borraba nunca. Aquí se mira en los calendarios del cliente (una lectura, sólo si alguna fila tiene usos) si la
  * publicación sigue existiendo y sigue llevando ESE archivo (por su clave, en cualquier sitio de la publicación: medios,
  * historias, copias adaptadas, portada, referencias). → Map(id del archivo → [usos vivos, con la fecha del día]).
+ *
+ * Cada uso lleva además CUÁNDO salió de verdad (Juan, 3-dic: «ver la fecha en que se publicó para no repetirlo»): de la
+ * cola (`publicaciones_programadas`), la primera vez que se publicó (`publicadaAt`, sus `redes` y el `enlace`) o, si
+ * aún no salió, para cuándo está programada (`programadaPara`). Sin cola (a mano), queda el día y la hora del
+ * calendario (`fecha`, `hora`) y si la publicación está marcada como publicada (`publicada`).
  */
 export async function usosVivos(acceso, clientId, filas) {
   const conUsos = filas.filter((f) => leerJSON(f.usado_en, []).length);
   if (!conUsos.length) return new Map();
-  const calendarios = await acceso.leerColumnas("calendars", ["id", "days"], { client_id: clientId });
+  const [calendarios, cola] = await Promise.all([
+    acceso.leerColumnas("calendars", ["id", "days"], { client_id: clientId }),
+    acceso.leerColumnas("publicaciones_programadas", ["calendar_id", "post_id", "red", "estado", "programada_para", "publicada_at", "enlace"], { client_id: clientId })
+      .catch(() => []),
+  ]);
+  const salidas = new Map();
+  for (const r of cola) {
+    if (r.estado !== "publicada" && r.estado !== "programada") continue;
+    const k = `${r.calendar_id}:${r.post_id}`;
+    const s = salidas.get(k) ?? { redes: [] };
+    if (r.estado === "publicada" && r.publicada_at) {
+      if (!s.publicadaAt || r.publicada_at < s.publicadaAt) { s.publicadaAt = r.publicada_at; if (r.enlace) s.enlace = r.enlace; }
+      if (!s.redes.includes(r.red)) s.redes.push(r.red);
+    }
+    if (r.estado === "programada" && (!s.programadaPara || r.programada_para < s.programadaPara)) s.programadaPara = r.programada_para;
+    salidas.set(k, s);
+  }
+  const ORDEN_REDES = ["instagram", "facebook", "tiktok", "youtube"];
+  for (const s of salidas.values()) s.redes.sort((x, y) => ORDEN_REDES.indexOf(x) - ORDEN_REDES.indexOf(y));
   const posts = new Map();
   for (const c of calendarios) {
     for (const d of leerJSON(c.days, [])) {
       for (const p of d?.posts ?? []) {
         posts.set(`${c.id}:${p.id}`, {
-          texto: JSON.stringify(p), fecha: d.date,
+          texto: JSON.stringify(p), fecha: d.date, hora: /^\d{1,2}:\d{2}$/.test(String(p.publishTime ?? "")) ? p.publishTime : "",
+          publicada: p.status === "published",
           // Lo que la galería busca y filtra de la publicación (src/lib/galeriaVistas.js): su título y su producto.
           titulo: String(p.title ?? "").slice(0, 80), producto: String(p.producto ?? "").slice(0, 80), productoId: String(p.productoId ?? "").slice(0, 80),
         });
@@ -109,10 +133,13 @@ export async function usosVivos(acceso, clientId, filas) {
     }
   }
   return new Map(conUsos.map((f) => [f.id, leerJSON(f.usado_en, [])
-    .map((u) => ({ u, p: posts.get(`${u.calendarId}:${u.postId}`) }))
+    .map((u) => ({ u, p: posts.get(`${u.calendarId}:${u.postId}`), s: salidas.get(`${u.calendarId}:${u.postId}`) }))
     .filter(({ p }) => p?.texto.includes(f.clave))
-    .map(({ u, p }) => ({
+    .map(({ u, p, s }) => ({
       ...u, fecha: p.fecha,
+      ...(p.hora ? { hora: p.hora } : {}), ...(p.publicada ? { publicada: true } : {}),
+      ...(s?.publicadaAt ? { publicadaAt: s.publicadaAt, redes: s.redes, ...(s.enlace ? { enlace: s.enlace } : {}) } : {}),
+      ...(!s?.publicadaAt && s?.programadaPara ? { programadaPara: s.programadaPara } : {}),
       ...(p.titulo ? { titulo: p.titulo } : {}), ...(p.producto ? { producto: p.producto } : {}), ...(p.productoId ? { productoId: p.productoId } : {}),
     }))]));
 }
