@@ -283,7 +283,7 @@ export function textoDeRevision({ quien = "El cliente", aprobadas = 0, cambios =
 }
 
 /** Algo que no se pudo publicar: a quien la lleva o a quien la programó (si siguen en el equipo), o a todos. */
-export async function avisarFallo(env, acceso, fila, mensaje) {
+export async function avisarFallo(env, acceso, fila, mensaje, { publicada = false } = {}) {
   try {
     // Una historia automática no tiene calendario: su publicación va en la carga.
     const cal = fila.calendar_id ? await acceso.leerUno("calendars", { id: fila.calendar_id }) : null;
@@ -293,7 +293,8 @@ export async function avisarFallo(env, acceso, fila, mensaje) {
     const titulo = post?.title || String(post?.idea || "").split(/[.\n]/)[0].slice(0, 50) || "Una publicación";
     await avisar(env, acceso, {
       para, tipo: "fallo",
-      texto: `«${titulo}» no se publicó en ${fila.red}: ${String(mensaje).slice(0, 200)}`,
+      // `publicada`: salió, pero hay algo que mirar (se mandó varias veces, hay copias en la página).
+      texto: publicada ? `«${titulo}» en ${fila.red}: ${String(mensaje).slice(0, 300)}` : `«${titulo}» no se publicó en ${fila.red}: ${String(mensaje).slice(0, 200)}`,
       enlace: "/produccion", por: { userId: "sistema", nombre: "Publicación" },
     });
   } catch (e) {

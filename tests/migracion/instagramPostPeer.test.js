@@ -136,6 +136,29 @@ describe("Instagram por PostPeer", () => {
     expect(envio.platforms[0].platformSpecificData.shareToFeed).toBe(true);
   });
 
+  it("sin respuesta al mandar: se vuelve a mandar con LA MISMA clave (PostPeer devuelve la original y no publica otra)", async () => {
+    let n = 0;
+    const base = globalThis.fetch;
+    vi.stubGlobal("fetch", async (entrada, init = {}) => {
+      if ((init.method ?? "GET") === "POST" && new URL(String(entrada)).pathname === "/v1/posts" && n++ === 0) {
+        await base(entrada, init); // la registra
+        throw new Error("The operation was aborted");
+      }
+      return base(entrada, init);
+    });
+    await sembrar();
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1", ahoraMismo: true });
+    const [f] = filas();
+    await procesarPublicacion(env, { id: f.id, owner_id: DUENO });
+    expect(filas()[0].estado).toBe("programada"); // pasajero, no error
+    db.sqlite.prepare("update publicaciones_programadas set siguiente_intento = null, updated_at = '2000-01-01T00:00:00.000Z' where id = ?").run(f.id);
+    await procesarPublicacion(env, { id: f.id, owner_id: DUENO });
+    expect(envios()).toHaveLength(2);
+    expect(envios()[1].cuerpo.idempotencyKey).toBe(envios()[0].cuerpo.idempotencyKey);
+    expect(filas()[0].contenedor_id).toBe("post_ig1");
+    expect(JSON.parse(filas()[0].carga).postpeer.recuperaciones).toBe(1);
+  });
+
   it("una imagen que no está subida a la publicación no se programa", async () => {
     await sembrar([post({ medios: [{ src: "https://drive.google.com/x.png", tipo: "imagen" }] })]);
     await expect(programar(env, acceso(), { calendarId: "cal1", postId: "p1", ahoraMismo: true })).rejects.toThrow(/subidos a la publicación/);

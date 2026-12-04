@@ -335,7 +335,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
       return [
         fallidas.length ? `NO SE PUBLICARON (${fallidas.length}):\n${fallidas.map((f) => `${linea(f)}\n  Motivo: ${f.error}`).join("\n")}` : "Nada ha fallado.",
         `PRÓXIMOS ${n} DÍAS (${proximas.length}):\n${proximas.map(linea).join("\n") || "(nada)"}`,
-        salieron.length ? `SALIERON (última semana):\n${salieron.map((f) => `${linea(f)}${f.enlace ? ` → ${f.enlace}` : ""}`).join("\n")}` : "",
+        salieron.length ? `SALIERON (última semana):\n${salieron.map((f) => `${linea(f)}${f.enlace ? ` → ${f.enlace}` : ""}${f.envios > 1 ? `\n  OJO: se mandó ${f.envios} veces a esta red: revisa que no haya salido repetida.` : ""}${f.aviso ? `\n  Aviso: ${f.aviso}` : ""}`).join("\n")}` : "",
         resueltas.length ? `FALLARON Y SE CANCELARON (última semana):\n${resueltas.map((f) => `${linea(f)}\n  Motivo: ${f.error}`).join("\n")}` : "",
       ].filter(Boolean).join("\n\n");
     },
