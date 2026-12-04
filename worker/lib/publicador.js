@@ -77,6 +77,8 @@ const leerJSON = (t, d) => {
   if (t && typeof t === "object") return t;
   try { return JSON.parse(t) ?? d; } catch { return d; }
 };
+/** Lo que dura la reserva de una fila mientras se publica. */
+const RESERVA_MS = 15 * 60_000;
 const dentroDe = (ms) => new Date(Date.now() + ms).toISOString();
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -105,6 +107,8 @@ export function filaPublica(f) {
     enlace: f.enlace ?? "",
     error: f.error ?? "",
     aviso: carga.aviso ?? "",
+    // Más de 1: se mandó varias veces a la red (el registro de envíos): puede haber salido repetida.
+    envios: enviosDe(carga),
     publicadaAt: f.publicada_at ?? null,
     ahoraMismo: Boolean(carga.ahoraMismo),
   };
@@ -446,7 +450,9 @@ export async function procesarPublicacion(env, { id, owner_id: ownerId }) {
   // Reservarla. Ver «DOS VUELTAS A LA VEZ» en la cabecera.
   const marca = ahora();
   const tomada = await acceso.actualizar("publicaciones_programadas", { id, updated_at: fila.updated_at }, {
-    estado: "procesando", siguiente_intento: dentroDe(5 * 60_000), updated_at: marca,
+    // 15 minutos, no 5 (4-dic-2026): subir un video pesado a Facebook o a PostPeer puede tardar más de 5, y con la
+    // reserva vencida la vuelta siguiente la tomaba OTRA VEZ mientras la primera seguía subiendo.
+    estado: "procesando", siguiente_intento: dentroDe(RESERVA_MS), updated_at: marca,
   });
   if (!tomada) return null;
   fila = { ...fila, estado: "procesando", updated_at: marca };
@@ -526,12 +532,18 @@ export async function procesarPublicacion(env, { id, owner_id: ownerId }) {
     const paso = { instagram: pasoInstagram, facebook: pasoFacebook, tiktok: pasoTikTok, youtube: pasoYouTube }[fila.red];
     if (!paso) throw new ErrorPublicar(`Publicar en ${REDES[fila.red]?.nombre ?? fila.red} todavía no está disponible.`);
 
-    const contexto = { cuenta, token, origen, carga, guardar, fila: () => fila };
+    const contexto = { cuenta, token, origen, carga, guardar, fila: () => fila, avisarCampana: (m) => avisarFallo(env, acceso, fila, m, { publicada: true }) };
     const inicio = Date.now();
     for (let vuelta = 0; vuelta < 20; vuelta++) {
       const r = await paso(env, contexto);
       if (r.hecho) {
         await guardar({ estado: "publicada", error: null, siguiente_intento: null, publicada_at: fila.publicada_at ?? ahora() });
+        // Mandada más de una vez a esta red: a la campana, para que alguien mire si salió repetida.
+        if (enviosDe(carga) > 1) {
+          try {
+            await avisarFallo(env, acceso, fila, `Se mandó ${enviosDe(carga)} veces a ${REDES[fila.red]?.nombre ?? fila.red}: revisa que no haya salido repetida.`, { publicada: true });
+          } catch (x) { console.error("aviso de envíos:", x); }
+        }
         break;
       }
       const espera = r.esperar ?? 0;
@@ -579,10 +591,14 @@ export async function procesarPublicacion(env, { id, owner_id: ownerId }) {
 // Instagram
 // ------------------------------------------------------------
 
-async function estadoContenedor(env, token, id) {
+async function estadoContenedor(env, token, id, { video = false } = {}) {
   const c = await graph(env, token, `/${id}`, { params: { fields: "status_code,status" } });
-  return { codigo: c.status_code ?? "FINISHED", detalle: c.status ?? "" };
+  // Sin `status_code`, un video NO se da por terminado (4-dic-2026): publicar un reel a medio procesar es publicarlo cortado.
+  return { codigo: c.status_code ?? (video ? "IN_PROGRESS" : "FINISHED"), detalle: c.status ?? "" };
 }
+
+/** Lo más que se espera a que Meta procese un video antes de dejarlo y avisar (en vez de publicarlo a medias). */
+const ESPERA_MAX_CONTENEDOR_MS = 45 * 60_000;
 
 /**
  * Una tanda de historias, una tras otra (Instagram y Facebook publican
@@ -594,10 +610,32 @@ async function pasoTanda({ carga, guardar }, medios, { crear, listo = null, publ
   carga.tanda ??= { i: 0, ids: [], total: medios.length };
   const t = carga.tanda;
   if (t.i >= medios.length) {
-    await guardar({ externo_id: t.ids[0] ?? "historia", publicada_at: ahora() });
+    await guardar({ externo_id: t.ids.find((x) => x !== "desconocida") ?? "historia", publicada_at: ahora() });
     return { hecho: true };
   }
   const m = medios[t.i];
+  // EL CANDADO (4-dic-2026): se mandó a publicar esta historia y no llegó respuesta. No se vuelve a mandar: Instagram
+  // dice si el contenedor ya está publicado; Facebook no, y entonces se salta con aviso (ante la duda, no publicar).
+  if (t.contenedor && t.publicando === t.contenedor) {
+    const estado = listo ? await listo(t.contenedor) : "desconocido";
+    if (estado === "espera") return { esperar: 20_000 };
+    if (estado === "ok") {
+      // Instagram dice que el contenedor sigue SIN publicar: es seguro mandarlo (abajo, como siempre).
+      delete t.publicando;
+    } else {
+      // Publicada (Instagram lo dice) o desconocido (Facebook no lo dice, o el contenedor falló): no se vuelve a mandar.
+      if (estado !== "publicada") {
+        t.dudosas = (t.dudosas ?? 0) + 1;
+        carga.aviso = `No se sabe si salió la historia ${t.i + 1}: se perdió la respuesta al publicarla y no se volvió a mandar, para no repetirla. Revisa el perfil.`;
+      }
+      t.ids.push(estado === "publicada" ? String(t.contenedor) : "desconocida");
+      t.i += 1;
+      delete t.contenedor;
+      delete t.publicando;
+      await guardar({});
+      return { esperar: 0 };
+    }
+  }
   if (!t.contenedor) {
     t.contenedor = await crear(m);
     await guardar({});
@@ -612,10 +650,14 @@ async function pasoTanda({ carga, guardar }, medios, { crear, listo = null, publ
       throw new ErrorMeta({ message: `No se pudo procesar la historia ${t.i + 1}.`, is_transient: true }, 400);
     }
   }
+  t.publicando = t.contenedor;
+  await guardar({});
+  anotarEnvio(carga, null, `historia ${t.i + 1}`);
   const id = await publicar(t.contenedor, m);
   t.ids.push(String(id));
   t.i += 1;
   delete t.contenedor;
+  delete t.publicando;
   await guardar({});
   return { esperar: 0 };
 }
@@ -646,7 +688,7 @@ async function pasoInstagram(env, contexto) {
       })).id,
       listo: async (id) => {
         const { codigo } = await estadoContenedor(env, token, id);
-        return codigo === "IN_PROGRESS" ? "espera" : codigo === "ERROR" || codigo === "EXPIRED" ? "error" : "ok";
+        return codigo === "IN_PROGRESS" ? "espera" : codigo === "PUBLISHED" ? "publicada" : codigo === "ERROR" || codigo === "EXPIRED" ? "error" : "ok";
       },
       publicar: async (id) => (await graph(env, token, `/${ig}/media_publish`, { metodo: "POST", params: { creation_id: id } })).id,
     });
@@ -674,8 +716,14 @@ async function pasoInstagram(env, contexto) {
 
   // 2 y 3. El contenedor existe: esperar a que Meta lo tenga y publicarlo.
   if (fila.contenedor_id) {
-    const { codigo, detalle } = await estadoContenedor(env, token, fila.contenedor_id);
-    if (codigo === "IN_PROGRESS") return { esperar: destino === "imagen" ? 3000 : 20_000 };
+    const esVideo = destino === "reel" || medios.some((m) => m.tipo === "video");
+    const { codigo, detalle } = await estadoContenedor(env, token, fila.contenedor_id, { video: esVideo && destino !== "carrusel" });
+    if (codigo === "IN_PROGRESS") {
+      if (carga.contenedorAt && Date.now() - Date.parse(carga.contenedorAt) > ESPERA_MAX_CONTENEDOR_MS) {
+        throw new ErrorPublicar("Instagram lleva más de 45 minutos procesando el video y no lo terminó: no se publica, para no sacarlo a medias. Reintenta o súbelo a mano.");
+      }
+      return { esperar: destino === "imagen" ? 3000 : 20_000 };
+    }
     if (codigo === "PUBLISHED") {
       carga.aviso = "Instagram ya la tenía publicada; revisa el perfil para el enlace.";
       await guardar({ externo_id: fila.contenedor_id, publicada_at: ahora() });
@@ -688,6 +736,7 @@ async function pasoInstagram(env, contexto) {
       await guardar({ contenedor_id: null });
       throw new ErrorMeta({ message: `Instagram no pudo procesar el archivo (${detalle || codigo}).`, is_transient: (fila.intentos ?? 0) < 1 }, 400);
     }
+    anotarEnvio(carga, "instagram", "media_publish");
     const r = await graph(env, token, `/${ig}/media_publish`, { metodo: "POST", params: { creation_id: fila.contenedor_id } });
     // Lo primero, antes de cualquier otra cosa: a partir de aquí un fallo
     // no puede volver a publicar.
@@ -721,6 +770,7 @@ async function pasoInstagram(env, contexto) {
     const padre = await graph(env, token, `/${ig}/media`, {
       metodo: "POST", params: { media_type: "CAROUSEL", children: carga.hijos.join(","), caption: texto, ...conColab },
     });
+    carga.contenedorAt = ahora();
     await guardar({ contenedor_id: padre.id });
     return { esperar: 0 };
   }
@@ -741,6 +791,7 @@ async function pasoInstagram(env, contexto) {
     params = { image_url: await url(primero.src), caption: texto, ...conColab, ...conAlt };
   }
   const c = await graph(env, token, `/${ig}/media`, { metodo: "POST", params });
+  carga.contenedorAt = ahora();
   await guardar({ contenedor_id: c.id });
   // Una foto suele estar lista al momento: se mira ya, y si no, en 3 s.
   return { esperar: primero.tipo === "video" || destino === "reel" ? 20_000 : 0 };
@@ -750,7 +801,7 @@ async function pasoInstagram(env, contexto) {
 // Facebook
 // ------------------------------------------------------------
 
-async function pasoFacebook(env, { cuenta, token, origen, carga, guardar, fila: actual }) {
+async function pasoFacebook(env, { cuenta, token, origen, carga, guardar, fila: actual, avisarCampana }) {
   const fila = actual();
   if (fila.externo_id) return { hecho: true };
   const pagina = cuenta.externo_id;
@@ -787,8 +838,18 @@ async function pasoFacebook(env, { cuenta, token, origen, carga, guardar, fila: 
   const video = medios.find((m) => m.tipo === "video");
   const url = (src) => urlDe(env, origen, src);
 
+  // EL CANDADO DE FACEBOOK (4-dic-2026). Publicar en la página es UNA llamada que no vuelve hasta que Facebook tiene el
+  // archivo (un video de 77 MB, minutos). Si se cortaba esperando, se reintentaba como un fallo pasajero y Facebook, que
+  // sí lo había recibido, lo publicaba otra vez: 57DMC, tres videos iguales. Ahora se apunta ANTES de mandar, y si no
+  // llega respuesta no se manda otra: se BUSCA en la página (`recuperarFacebook`).
+  if (carga.facebook?.enviadoAt) return recuperarFacebook(env, { token, pagina, texto, carga, guardar, avisarCampana });
+  carga.facebook = { enviadoAt: ahora(), tipo: video ? "video" : "feed" };
+  await guardar({});
+  anotarEnvio(carga, "facebook", video ? "subida del video" : "publicación");
+
   let idPublicado;
   let enlace;
+  try {
   if (video) {
     // Facebook no mezcla video y fotos: sale el video (el panel lo avisa).
     const r = await graph(env, token, `/${pagina}/videos`, {
@@ -811,8 +872,75 @@ async function pasoFacebook(env, { cuenta, token, origen, carga, guardar, fila: 
   } else {
     idPublicado = (await graph(env, token, `/${pagina}/feed`, { metodo: "POST", params: { message: texto } })).id;
   }
+  } catch (e) {
+    // Un rechazo claro (permisos, formato): no se creó nada y se puede volver a mandar.
+    if (e instanceof ErrorMeta && e.estado >= 400 && e.estado < 500 && !e.transitorio) {
+      delete carga.facebook;
+      await guardar({});
+      throw e;
+    }
+    // Sin respuesta o un fallo de Meta: pudo quedar publicada. Pasajero, pero la vuelta siguiente la BUSCA, no la reenvía.
+    throw new ErrorMeta({
+      message: `Facebook no contestó bien al publicarla (${e instanceof ErrorMeta ? mensajeMeta(e) : e?.message ?? e}). No se manda otra: se busca en la página si llegó.`,
+      is_transient: true,
+    }, e?.estado ?? 0);
+  }
   await guardar({ externo_id: idPublicado, enlace: enlace ?? `https://www.facebook.com/${idPublicado}`, publicada_at: ahora() });
   return { hecho: true };
+}
+
+/** Cuánto se busca en la página lo que se mandó sin respuesta: un video tarda en aparecer; una foto o un texto, no. */
+const VENTANA_FB_VIDEO_MS = 30 * 60_000;
+const VENTANA_FB_FEED_MS = 5 * 60_000;
+
+/** ¿Es el mismo texto? Sin mayúsculas ni espacios de más, por el principio (Facebook puede tocar enlaces o el final). */
+/** La hora de Graph («2026-10-01T12:00:05+0000»): el «+0000» sin dos puntos no lo lee cualquier motor. */
+const fechaGraph = (t) => Date.parse(String(t ?? "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+const normalTexto = (t) => String(t ?? "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 80);
+export const mismoTextoFacebook = (a, b) => normalTexto(a) === normalTexto(b);
+
+/**
+ * Se mandó a Facebook y no llegó respuesta: ¿está en la página? Se miran los videos (o las publicaciones) creados desde
+ * que se mandó con el mismo texto.
+ * · UNA: era ésa, queda publicada con su id. No se manda otra.
+ * · VARIAS: publicada con la primera, y aviso en la cola y en la campana: «hay N iguales, borra las que sobren».
+ * · NINGUNA: se espera (un video tarda en aparecer). Pasada la ventana: una foto o un texto se vuelve a mandar UNA vez
+ *   (aparecen al momento: si no está, no llegó); un video NO (podría seguir procesándose): para y avisa.
+ */
+async function recuperarFacebook(env, { token, pagina, texto, carga, guardar, avisarCampana }) {
+  const fb = carga.facebook;
+  const esVideo = fb.tipo === "video";
+  const desde = Date.parse(fb.enviadoAt) - 2 * 60_000;
+  const r = await graph(env, token, esVideo ? `/${pagina}/videos` : `/${pagina}/published_posts`, {
+    params: { fields: esVideo ? "id,description,created_time" : "id,message,created_time,permalink_url", limit: 25 },
+  });
+  const iguales = (Array.isArray(r?.data) ? r.data : [])
+    .filter((x) => fechaGraph(x.created_time) >= desde && mismoTextoFacebook(esVideo ? x.description : x.message, texto))
+    .sort((a, b) => fechaGraph(a.created_time) - fechaGraph(b.created_time));
+  const enlaceDe = (x) => (esVideo ? `https://www.facebook.com/${pagina}/videos/${x.id}` : x.permalink_url || `https://www.facebook.com/${x.id}`);
+  if (iguales.length) {
+    const [primero] = iguales;
+    carga.aviso = iguales.length === 1
+      ? "La respuesta de Facebook se perdió, pero la publicación está en la página: no se mandó otra."
+      : `OJO: en la página de Facebook hay ${iguales.length} publicaciones iguales de esta pieza (${iguales.map(enlaceDe).join(" · ")}). Borra las que sobren.`;
+    anotarEnvio(carga, "facebook", `encontrada en la página (${iguales.length})`);
+    await guardar({ externo_id: String(primero.id), enlace: enlaceDe(primero), publicada_at: ahora() });
+    if (iguales.length > 1) {
+      try { await avisarCampana?.(carga.aviso); } catch (x) { console.error("aviso de duplicado:", x); }
+    }
+    return { hecho: true };
+  }
+  if (Date.now() - Date.parse(fb.enviadoAt) < (esVideo ? VENTANA_FB_VIDEO_MS : VENTANA_FB_FEED_MS)) return { esperar: 60_000 };
+  if (!esVideo && !carga.facebookReenviada) {
+    carga.facebookReenviada = true;
+    delete carga.facebook;
+    await guardar({});
+    return { esperar: 0 };
+  }
+  throw new ErrorPublicar(
+    `Se mandó a Facebook y no llegó respuesta, y a los ${Math.round((esVideo ? VENTANA_FB_VIDEO_MS : VENTANA_FB_FEED_MS) / 60_000)} minutos no aparece en la página. ` +
+    "No se volvió a mandar, para no duplicarla: revisa la página y, si no está, usa «Reintentar».",
+  );
 }
 
 // ------------------------------------------------------------
@@ -854,12 +982,7 @@ async function pasoTikTok(env, { cuenta, origen, carga, guardar, fila: actual })
   if (fila.contenedor_id) {
     return seguirPostPeer({ carga, guardar, fila }, leerPublicacion(await consultarPublicacion(env, fila.contenedor_id)));
   }
-  if (pp.enviadoAt) {
-    throw new ErrorPublicar(
-      "Se mandó a PostPeer y no llegó respuesta: no se sabe si la recibió. Mira el perfil de TikTok y el panel de PostPeer " +
-      "antes de reintentar, para no publicarla dos veces.",
-    );
-  }
+  candadoPostPeer(pp, "tiktok");
 
   const post = publicacionDeVariante(carga.post ?? {}, fila.variante);
   const video = mediosDe(post).find((m) => m.tipo === "video");
@@ -892,14 +1015,12 @@ async function pasoTikTok(env, { cuenta, origen, carga, guardar, fila: actual })
   await guardar({});
   let respuesta;
   try {
+    anotarEnvio(carga, fila.red, pp.recuperaciones ? "reenvío a PostPeer con la misma clave" : "envío a PostPeer");
     respuesta = await crearPublicacion(env, cuerpo);
   } catch (e) {
     // Sin respuesta, o un fallo del servidor de PostPeer: pudo quedar creada.
     if (e instanceof ErrorPostPeer && (e.sinRespuesta || e.estado >= 500)) {
-      throw new ErrorPublicar(
-        `PostPeer no contestó bien al mandarla (${mensajePostPeer(e)}) y no se sabe si la recibió. Mira el perfil de TikTok y el panel ` +
-        "de PostPeer antes de reintentar, para no publicarla dos veces.",
-      );
+      throw sinRespuestaPostPeer(e);
     }
     // Un rechazo claro (4xx): no se creó nada y se puede volver a mandar.
     delete pp.enviadoAt;
@@ -1012,12 +1133,7 @@ async function pasoInstagramPostPeer(env, { origen, cuenta, carga, guardar, fila
   if (fila.contenedor_id) {
     return seguirPostPeer({ carga, guardar, fila }, leerPublicacion(await consultarPublicacion(env, fila.contenedor_id), "instagram"), "instagram");
   }
-  if (pp.enviadoAt) {
-    throw new ErrorPublicar(
-      "Se mandó a PostPeer y no llegó respuesta: no se sabe si la recibió. Mira el perfil de Instagram y el panel de PostPeer " +
-      "antes de reintentar, para no publicarla dos veces.",
-    );
-  }
+  candadoPostPeer(pp, "instagram");
   const post = publicacionDeVariante(carga.post ?? {}, fila.variante);
   const destino = destinoInstagram(post);
   const medios = mediosParaRed(carga.post ?? {}, "instagram", fila.variante);
@@ -1044,13 +1160,11 @@ async function pasoInstagramPostPeer(env, { origen, cuenta, carga, guardar, fila
   await guardar({});
   let respuesta;
   try {
+    anotarEnvio(carga, fila.red, pp.recuperaciones ? "reenvío a PostPeer con la misma clave" : "envío a PostPeer");
     respuesta = await crearPublicacion(env, cuerpo);
   } catch (e) {
     if (e instanceof ErrorPostPeer && (e.sinRespuesta || e.estado >= 500)) {
-      throw new ErrorPublicar(
-        `PostPeer no contestó bien al mandarla (${mensajePostPeer(e)}) y no se sabe si la recibió. Mira el perfil de Instagram y el panel ` +
-        "de PostPeer antes de reintentar, para no publicarla dos veces.",
-      );
+      throw sinRespuestaPostPeer(e);
     }
     delete pp.enviadoAt;
     await guardar({});
@@ -1098,6 +1212,46 @@ async function categoriaYouTube(env, fila, post) {
  * clave PostPeer podría devolver el envío que ya falló en vez de intentarlo otra vez). */
 export const claveIdempotencia = (fila, carga) => (Number(carga?.reintento) > 0 ? `${fila.id}-r${Number(carga.reintento)}` : fila.id);
 
+/** Cuántas veces se vuelve a mandar a PostPeer, con la misma clave, algo cuya respuesta se perdió. */
+const MAX_RECUPERACIONES = 3;
+
+/**
+ * EL CANDADO DE POSTPEER (4-dic-2026). Se mandó y no llegó respuesta (el proceso se cortó esperando, o PostPeer falló):
+ * no se sabe si la recibió. Antes eso paraba con error y una persona tenía que mirar. Ahora se vuelve a mandar con LA
+ * MISMA clave contra duplicados (`claveIdempotencia`, sin tocar `reintento`): según su documentación, una clave repetida
+ * NO publica otra vez y devuelve la publicación original (200), y la clave no caduca. Si nunca la recibió, la crea.
+ * Con tope: a la cuarta, para y se avisa como antes.
+ */
+function candadoPostPeer(pp, red) {
+  if (!pp.enviadoAt) return;
+  pp.recuperaciones = (Number(pp.recuperaciones) || 0) + 1;
+  if (pp.recuperaciones > MAX_RECUPERACIONES) {
+    throw new ErrorPublicar(
+      `Se mandó a PostPeer ${MAX_RECUPERACIONES + 1} veces con la misma clave y nunca llegó respuesta. Mira ${dondeMirar(red)} y el ` +
+      "panel de PostPeer antes de reintentar.",
+    );
+  }
+}
+
+/** Sin respuesta o un 5xx al mandar: pasajero (se reintenta), y el reintento va con la MISMA clave (`candadoPostPeer`). */
+const sinRespuestaPostPeer = (e) => new ErrorPostPeer(
+  `PostPeer no contestó bien al mandarla (${mensajePostPeer(e)}). Se volverá a mandar con la misma clave contra duplicados: si ya ` +
+  "la tenía, no la publica otra vez.", e.estado || 0, { red: true },
+);
+
+/**
+ * EL REGISTRO DE ENVÍOS (4-dic-2026): cada vez que algo se MANDA a una red (lo que puede publicar), una línea en
+ * `carga.envios`. Más de un envío en una fila es lo primero que hay que mirar si aparece un duplicado: antes no quedaba
+ * rastro (Facebook subió tres veces el mismo video y la cola enseñaba una sola salida).
+ */
+function anotarEnvio(carga, red, que) {
+  carga.envios = [...(Array.isArray(carga.envios) ? carga.envios : []), { at: ahora(), red, que }].slice(-20);
+}
+
+/** Cuántos envíos «de verdad» tiene una fila (lo que se lee en la cola y en `ver_cola`). */
+export const enviosDe = (carga) => (Array.isArray(carga?.envios) ? carga.envios : [])
+  .filter((e) => /^(envío a PostPeer|subida del video|publicación|media_publish)$/.test(e?.que ?? "")).length;
+
 /**
  * YOUTUBE POR POSTPEER (worker/lib/postpeer.js): como TikTok. El video y la miniatura van por su dirección firmada
  * (`/api/medio-publico/`), PostPeer los descarga y sube; el id de su publicación se guarda LO PRIMERO y después sólo se
@@ -1112,12 +1266,7 @@ async function pasoYouTubePostPeer(env, { cuenta, origen, carga, guardar, fila: 
   if (fila.contenedor_id) {
     return seguirPostPeer({ carga, guardar, fila }, leerPublicacion(await consultarPublicacion(env, fila.contenedor_id), "youtube"), "youtube");
   }
-  if (pp.enviadoAt) {
-    throw new ErrorPublicar(
-      "Se mandó a PostPeer y no llegó respuesta: no se sabe si la recibió. Mira el canal de YouTube y el panel de PostPeer " +
-      "antes de reintentar, para no publicarla dos veces.",
-    );
-  }
+  candadoPostPeer(pp, "youtube");
   const post = publicacionDeVariante(carga.post ?? {}, fila.variante);
   const video = mediosDe(post).find((m) => m.tipo === "video");
   const clave = String(video?.src ?? "").replace(/^\/api\/media\//, "");
@@ -1139,13 +1288,11 @@ async function pasoYouTubePostPeer(env, { cuenta, origen, carga, guardar, fila: 
   await guardar({});
   let respuesta;
   try {
+    anotarEnvio(carga, fila.red, pp.recuperaciones ? "reenvío a PostPeer con la misma clave" : "envío a PostPeer");
     respuesta = await crearPublicacion(env, cuerpo);
   } catch (e) {
     if (e instanceof ErrorPostPeer && (e.sinRespuesta || e.estado >= 500)) {
-      throw new ErrorPublicar(
-        `PostPeer no contestó bien al mandarla (${mensajePostPeer(e)}) y no se sabe si la recibió. Mira el canal de YouTube y el panel ` +
-        "de PostPeer antes de reintentar, para no publicarla dos veces.",
-      );
+      throw sinRespuestaPostPeer(e);
     }
     delete pp.enviadoAt;
     await guardar({});

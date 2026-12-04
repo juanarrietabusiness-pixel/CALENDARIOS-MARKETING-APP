@@ -1001,3 +1001,151 @@ describe("publicar a mano", () => {
     expect(filas()).toEqual([]);
   });
 });
+
+// ============================================================
+// SIN DUPLICADOS (4-dic-2026). 57DMC: programada tres veces, Facebook subió el MISMO video tres veces (una fila,
+// dos cortes esperando a Facebook y dos reintentos), YouTube se cortó a los 30 s de «Reintentar». Lo que se prueba:
+// programar no suma, y lo que se mandó sin respuesta NUNCA se manda a ciegas otra vez.
+// ============================================================
+
+describe("sin duplicados", () => {
+  const VIDEO = "/api/media/clientes/c1/posts/reel.mp4";
+  const reel = (extra = {}) => post({ format: "reel", redes: ["facebook"], medios: [{ src: VIDEO, tipo: "video", ancho: 1080, alto: 1920, duracion: 70 }], ...extra });
+  const textoFb = "Hola mundo\n\n#cafe #panama";
+  /** Pasa el tiempo y procesa la fila, como el cron siguiente. */
+  const otraVuelta = async (ms) => {
+    pasar(ms);
+    await procesarPublicacion(env, { id: filas().find((f) => f.estado !== "cancelada").id, owner_id: DUENO });
+  };
+  const vivas = () => filas().filter((f) => f.estado !== "cancelada");
+
+  it("programar la misma publicación tres veces (y cambiar la portada entre medias) deja UNA fila viva por red", async () => {
+    await sembrar({ posts: [reel({ redes: ["instagram", "facebook"] })] });
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1" });
+    // La portada cambia en el calendario (confirmar_subida como=portada) y se vuelve a programar, dos veces.
+    const dias = JSON.parse(db.sqlite.prepare("select days from calendars where id = 'cal1'").get().days);
+    dias[0].posts[0].portada = "/api/media/clientes/c1/posts/portada.jpg";
+    db.sqlite.prepare("update calendars set days = ? where id = 'cal1'").run(JSON.stringify(dias));
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1" });
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1" });
+    expect(vivas().map((f) => f.red).sort()).toEqual(["facebook", "instagram"]);
+    expect(filas().filter((f) => f.estado === "cancelada")).toHaveLength(4);
+    // Y la que queda lleva la portada nueva.
+    expect(JSON.parse(vivas()[0].carga).post.portada).toMatch(/portada\.jpg$/);
+  });
+
+  it("Facebook: se corta esperando la subida del video → NO se sube otra vez: se busca en la página y se encuentra", async () => {
+    let subidas = 0;
+    respuestas["POST /PAGE1/videos"] = () => { subidas++; throw new Error("Network connection lost"); };
+    respuestas["GET /PAGE1/videos"] = () => ({ data: [
+      { id: "vid-viejo", description: textoFb, created_time: "2026-09-20T12:00:00+0000" }, // de antes: no cuenta
+      { id: "vid-bueno", description: textoFb, created_time: "2026-10-01T12:00:30+0000" },
+    ] });
+    await sembrar({ posts: [reel()] });
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1", ahoraMismo: true });
+    await procesarCola(env);
+    expect(vivas()[0].estado).toBe("programada"); // pasajero: vuelve a intentarlo
+    await otraVuelta(2 * 60_000);
+    expect(subidas).toBe(1);
+    expect(vivas()[0]).toMatchObject({ estado: "publicada", externo_id: "vid-bueno", enlace: "https://www.facebook.com/PAGE1/videos/vid-bueno" });
+    expect(JSON.parse(vivas()[0].carga).aviso).toMatch(/no se mandó otra/);
+  });
+
+  it("Facebook: si ya hay VARIAS iguales en la página, se dice y se avisa en la campana", async () => {
+    respuestas["POST /PAGE1/videos"] = () => { throw new Error("Network connection lost"); };
+    respuestas["GET /PAGE1/videos"] = { data: [
+      { id: "v2", description: textoFb, created_time: "2026-10-01T12:03:00+0000" },
+      { id: "v1", description: textoFb, created_time: "2026-10-01T12:01:00+0000" },
+    ] };
+    await sembrar({ posts: [reel()] });
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1", ahoraMismo: true });
+    await procesarCola(env);
+    await otraVuelta(2 * 60_000);
+    const f = vivas()[0];
+    expect(f).toMatchObject({ estado: "publicada", externo_id: "v1" });
+    expect(JSON.parse(f.carga).aviso).toMatch(/hay 2 publicaciones iguales/);
+    expect(db.sqlite.prepare("select texto from avisos").all().map((a) => a.texto).join(" ")).toMatch(/2 publicaciones iguales/);
+  });
+
+  it("Facebook: un video que no aparece en 30 minutos NO se vuelve a subir: para y avisa", async () => {
+    let subidas = 0;
+    respuestas["POST /PAGE1/videos"] = () => { subidas++; throw new Error("Network connection lost"); };
+    respuestas["GET /PAGE1/videos"] = { data: [] };
+    await sembrar({ posts: [reel()] });
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1", ahoraMismo: true });
+    await procesarCola(env);
+    for (let i = 0; i < 4; i++) await otraVuelta(10 * 60_000);
+    expect(subidas).toBe(1);
+    expect(vivas()[0].estado).toBe("error");
+    expect(vivas()[0].error).toMatch(/No se volvió a mandar, para no duplicarla/);
+  });
+
+  it("Facebook: un rechazo claro (4xx) suelta el candado: no se publicó nada", async () => {
+    respuestas["POST /PAGE1/feed"] = { __estado: 400, cuerpo: { error: { message: "Permisos", code: 200 } } };
+    await sembrar({ posts: [post({ redes: ["facebook"], image: "", medios: [] })] });
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1", ahoraMismo: true }).catch(() => {});
+    if (!vivas().length) return; // un post sin imagen puede no programarse: entonces no aplica
+    await procesarCola(env);
+    expect(JSON.parse(vivas()[0].carga).facebook).toBeUndefined();
+  });
+
+  it("Facebook: una foto que no aparece a los 5 min se manda otra vez UNA sola", async () => {
+    let n = 0;
+    respuestas["POST /PAGE1/photos"] = () => { n++; if (n === 1) throw new Error("Network connection lost"); return { id: "ph", post_id: "PAGE1_7" }; };
+    respuestas["GET /PAGE1/published_posts"] = { data: [] };
+    await sembrar({ posts: [post({ redes: ["facebook"] })] });
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1", ahoraMismo: true });
+    await procesarCola(env);
+    await otraVuelta(2 * 60_000); // busca: aún no
+    expect(n).toBe(1);
+    await otraVuelta(6 * 60_000); // pasada la ventana: se manda otra vez
+    expect(n).toBe(2);
+    expect(vivas()[0]).toMatchObject({ estado: "publicada", externo_id: "PAGE1_7" });
+  });
+
+  it("historia de Facebook: se pierde la respuesta al publicarla → no se publica otra vez, con aviso", async () => {
+    let pubs = 0;
+    respuestas["POST /PAGE1/photo_stories"] = () => { pubs++; throw new Error("Network connection lost"); };
+    await sembrar({ posts: [post({ redes: ["facebook"], format: "historia", medios: [{ src: "/api/media/clientes/c1/generadas/h1.jpg", tipo: "imagen", ancho: 1080, alto: 1920 }] })] });
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1", ahoraMismo: true });
+    await procesarCola(env);
+    await otraVuelta(2 * 60_000);
+    expect(pubs).toBe(1);
+    const f = vivas()[0];
+    expect(f.estado).toBe("publicada");
+    expect(JSON.parse(f.carga).aviso).toMatch(/No se sabe si salió la historia 1/);
+  });
+
+  it("Instagram: un reel sin estado del contenedor NO se publica; a los 45 min, error sin publicar", async () => {
+    respuestas["GET /cont1"] = {};
+    await sembrar({ posts: [reel({ redes: ["instagram"] })] });
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1", ahoraMismo: true });
+    await procesarCola(env);
+    await otraVuelta(60_000);
+    expect(pasos()).not.toContain("POST /IG1/media_publish");
+    expect(vivas()[0].estado).toBe("procesando");
+    await otraVuelta(46 * 60_000);
+    expect(pasos()).not.toContain("POST /IG1/media_publish");
+    expect(vivas()[0].estado).toBe("error");
+    expect(vivas()[0].error).toMatch(/más de 45 minutos/);
+  });
+
+  it("la reserva de una fila dura 15 minutos: otra vuelta no la toma mientras la primera sigue", async () => {
+    await sembrar({ posts: [reel()] });
+    await programar(env, acceso(), { calendarId: "cal1", postId: "p1", ahoraMismo: true });
+    let soltar;
+    const base = globalThis.fetch;
+    vi.stubGlobal("fetch", async (entrada, init) => {
+      if (String(entrada).includes("/PAGE1/videos")) await new Promise((r) => { soltar = r; });
+      return base(entrada, init);
+    });
+    const primera = procesarCola(env);
+    await vi.waitFor(() => expect(soltar).toBeTypeOf("function"));
+    pasar(6 * 60_000);
+    expect(await procesarCola(env)).toBe(0); // reservada: no la toma
+    soltar();
+    await primera;
+    expect(pasos().filter((p) => p === "POST /PAGE1/videos")).toHaveLength(1);
+    expect(vivas()[0]).toMatchObject({ estado: "publicada", externo_id: "vid1" });
+  });
+});

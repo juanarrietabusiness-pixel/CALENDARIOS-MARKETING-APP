@@ -136,7 +136,8 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   · **La hora la cumple el cron, con `publishNow`**, no `scheduledFor`: mover o cancelar en el calendario ya mueve
   la fila de la cola; programado DENTRO de PostPeer, habría que moverlo también allí o saldría igual.
   · **Mandar es lo único que no se repite** (gasta créditos y saldría dos veces): se apunta `carga.postpeer.enviadoAt`
-  ANTES de mandar, y si no llega respuesta (o un 5xx) queda en error SIN reintento automático. Con el id guardado en
+  ANTES de mandar, y si no llega respuesta (o un 5xx) se vuelve a mandar con LA MISMA clave contra duplicados (desde el
+  4-dic-2026: ver «Sin duplicados» al final). Con el id guardado en
   `contenedor_id`, nunca se manda otra. «Reintentar» (una persona) suelta la guarda.
   · **Antes de gastar, `creator-info`:** si la cuenta no admite `PUBLIC_TO_EVERYONE` (privada) o el video pasa de
   `maxVideoPostDurationSec`, falla sin mandar. Por eso el panel mide la duración también para TikTok.
@@ -885,3 +886,32 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   · Instagram contesta `success`/`platformPostUrl` por red, sin `status`: `leerPublicacion` lo traduce.
   · Asignar al cliente un Instagram de Meta (o vincular otro por PostPeer) libera el anterior: una cuenta por red.
   · NO probado contra PostPeer real: el cuerpo sigue su documentación (/docs/platforms/instagram).
+- **Sin duplicados: lo que se mandó sin respuesta NUNCA se manda a ciegas otra vez** (4-dic-2026, 57DMC
+  p16620ba8d3ce: tres videos iguales en Facebook, YouTube cortado). Lo que había pasado, con los datos de D1: programar
+  tres veces NO sumaba (`planificar` cancela la fila programada de la misma red y variante: 8 canceladas, 4 vivas); la
+  fila viva de Facebook tenía `intentos: 2`. Facebook publica un video en UNA llamada que no vuelve hasta tener el
+  archivo (77 MB, minutos); se cortaba esperando, se reintentaba como pasajero y Facebook, que sí lo tenía, lo publicaba
+  otra vez. Lo que hay ahora:
+  · **Facebook (feed, foto, video):** `carga.facebook.enviadoAt` antes de mandar. Sin respuesta, la vuelta siguiente
+    BUSCA en la página (`recuperarFacebook`: `/videos` o `/published_posts` desde 2 min antes del envío, mismo texto por
+    los primeros 80 caracteres). Una: publicada con ésa. Varias: con la primera y aviso «hay N iguales» en la cola y en
+    la campana. Ninguna: se espera (video 30 min, foto 5); pasado eso, una foto se manda otra vez UNA sola (aparecen al
+    momento) y un video NO (para y avisa). Un 4xx claro suelta el candado. «Reintentar» también lo suelta (el error pide
+    mirar la página antes).
+  · **Historias (tanda):** `tanda.publicando` antes de publicar cada una. Sin respuesta: Instagram dice si el contenedor
+    está PUBLISHED (no se repite) o sigue sin publicar (se manda); Facebook no lo dice y la historia se SALTA con aviso.
+  · **PostPeer:** sin respuesta o 5xx es pasajero y se vuelve a mandar con la MISMA `idempotencyKey` (su documentación:
+    una clave repetida devuelve la publicación original con 200, sin publicar ni cobrar; no caduca). Tope: 3 reenvíos.
+    «Reintentar» tras un envío sin respuesta mantiene la clave; tras un fallo CLARO, clave nueva (con la misma, PostPeer
+    devolvería ese fallo para siempre).
+  · **«Publicar ahora» y «Reintentar»** los publica la bomba (Durable Object), no el `waitUntil` de la petición, que
+    sólo tiene 30 s tras responder: ahí se cortaba el «Reintentar» de YouTube.
+  · **La reserva de una fila es de 15 min** (`RESERVA_MS`), no 5: con 5, la vuelta siguiente la retomaba mientras la
+    primera seguía subiendo.
+  · **Instagram:** un video cuyo contenedor no dice `status_code` se toma por EN PROCESO (antes, por terminado), y a
+    los 45 min sin terminar, error sin publicar. El reel cortado de 57DMC NO tiene causa confirmada (la sospecha: Meta
+    recibió el archivo incompleto mientras Facebook lo descargaba varias veces).
+  · **El registro:** `carga.envios` apunta cada envío a la red; `enviosDe` cuenta los que pueden publicar. Más de uno:
+    aviso en la campana al publicarse y una línea «OJO» en `ver_cola`.
+  · NO probado contra Facebook ni PostPeer reales: la búsqueda en la página depende de que Graph devuelva
+    `created_time` y el texto; la clave repetida de PostPeer, de que cumpla su documentación.

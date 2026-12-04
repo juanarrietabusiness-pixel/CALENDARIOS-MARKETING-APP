@@ -36,8 +36,24 @@ import {
 } from "../lib/postpeer.js";
 import { youtubeConfigurado, urlVueltaYouTube, extraCuentaYouTube } from "../lib/youtube.js";
 import { rutaLotes } from "../lib/programarServidor.js";
+import { despertar } from "../lib/despertar.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
+
+/**
+ * «Publicar ahora» y «Reintentar» (4-dic-2026): lo publica la BOMBA del espacio (su Durable Object), no esta petición.
+ * Con `waitUntil` la petición sólo tiene 30 s después de responder, y subir un video a Facebook o mandarlo a PostPeer
+ * tarda más: se cortaba a medias («no llegó respuesta») y el reintento lo subía otra vez. Sin la bomba (tests, local),
+ * como antes.
+ */
+async function enLaBomba(env, ctx, ownerId, ids) {
+  if (env.HUB) {
+    await despertar(env, ownerId);
+    return;
+  }
+  const tarea = Promise.all(ids.map((id) => procesarPublicacion(env, { id, owner_id: ownerId })));
+  if (ctx?.waitUntil) ctx.waitUntil(tarea); else await tarea;
+}
 
 const cuentaPublica = (c) => ({
   id: c.id, red: c.red, externoId: c.externo_id, nombre: c.nombre, usuario: c.usuario,
@@ -437,10 +453,7 @@ export async function rutasPublicar(req, env, { acceso, usuario, partes, metodo,
       });
       // «Publicar ahora» no espera al cron: arranca en esta misma
       // invocación, después de responder.
-      if (b.ahora) {
-        const tarea = Promise.all(filas.map((f) => procesarPublicacion(env, { id: f.id, owner_id: acceso.ownerId })));
-        if (ctx?.waitUntil) ctx.waitUntil(tarea); else await tarea;
-      }
+      if (b.ahora) await enLaBomba(env, ctx, acceso.ownerId, filas.map((f) => f.id));
       difundir(env, acceso.ownerId, { tipo: "publicacion", calId: b.calendarId, postId: b.postId, por: firma(usuario, req) });
       return json(filas.map(filaPublica), 201);
     } catch (e) {
@@ -499,15 +512,20 @@ export async function rutasPublicar(req, env, { acceso, usuario, partes, metodo,
     // Reintentar es la decisión de una persona: lo apuntado del envío
     // anterior a PostPeer (la guarda contra publicar dos veces) se suelta.
     const carga = leerJSON(fila.carga, {});
+    // PostPeer: si se mandó y nunca llegó respuesta, NO se sabe si la tiene → se vuelve a mandar con LA MISMA clave
+    // contra duplicados (si la tenía, PostPeer devuelve la original y no publica otra). Sólo tras un fallo CLARO
+    // (PostPeer dijo que falló) va con clave nueva: con la misma devolvería ese fallo para siempre.
+    const sinSaber = Boolean(carga.postpeer?.enviadoAt) && !fila.contenedor_id;
     delete carga.postpeer;
-    // Cada reintento con su propia clave contra duplicados (publicador.js, `claveIdempotencia`).
-    carga.reintento = (Number(carga.reintento) || 0) + 1;
+    if (!sinSaber) carga.reintento = (Number(carga.reintento) || 0) + 1;
+    // Facebook: la persona revisó la página (el error se lo pedía): se suelta el candado.
+    delete carga.facebook;
+    delete carga.facebookReenviada;
     await acceso.actualizar("publicaciones_programadas", { id }, {
       estado: "programada", intentos: 0, error: null, siguiente_intento: null, contenedor_id: null,
       programada_para: ahora(), carga: JSON.stringify(carga), updated_at: ahora(),
     });
-    const tarea = procesarPublicacion(env, { id, owner_id: acceso.ownerId });
-    if (ctx?.waitUntil) ctx.waitUntil(tarea); else await tarea;
+    await enLaBomba(env, ctx, acceso.ownerId, [id]);
     difundir(env, acceso.ownerId, { tipo: "publicacion", calId: fila.calendar_id, postId: fila.post_id, por: firma(usuario, req) });
     return json({ ok: true });
   }
