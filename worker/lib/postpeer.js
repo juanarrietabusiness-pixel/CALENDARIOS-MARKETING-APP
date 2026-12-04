@@ -235,7 +235,7 @@ export function problemaConCreador(info, { segundos = null } = {}) {
  * interruptores de comentarios, dúos y stitch siguen lo que la cuenta
  * tiene apagado (si el creador los apagó, no se pueden encender).
  */
-export function cuerpoPublicacion({ texto, accountId, urlVideo, info = {} }) {
+export function cuerpoPublicacion({ texto, accountId, urlVideo, info = {}, clave = "" }) {
   return {
     content: String(texto ?? ""),
     platforms: [{
@@ -251,6 +251,7 @@ export function cuerpoPublicacion({ texto, accountId, urlVideo, info = {} }) {
     }],
     mediaItems: [{ type: "video", url: String(urlVideo) }],
     publishNow: true,
+    ...(clave ? { idempotencyKey: String(clave).slice(0, 200) } : {}),
   };
 }
 
@@ -261,7 +262,7 @@ export function cuerpoPublicacion({ texto, accountId, urlVideo, info = {} }) {
  * pone TikTok (`autoAddMusic`) y la portada es la primera foto. PostPeer
  * descarga cada imagen, la pasa a JPEG y la aloja él. Pura.
  */
-export function cuerpoFotos({ titulo, descripcion, accountId, urls = [], info = {} }) {
+export function cuerpoFotos({ titulo, descripcion, accountId, urls = [], info = {}, clave = "" }) {
   return {
     content: String(titulo ?? ""),
     platforms: [{
@@ -278,6 +279,7 @@ export function cuerpoFotos({ titulo, descripcion, accountId, urls = [], info = 
     }],
     mediaItems: urls.map((url) => ({ type: "image", url: String(url) })),
     publishNow: true,
+    ...(clave ? { idempotencyKey: String(clave).slice(0, 200) } : {}),
   };
 }
 
@@ -358,6 +360,55 @@ export const crearPublicacion = (env, cuerpo) => postpeer(env, "/posts", { metod
 
 /** GET /posts/{postId}. */
 export const consultarPublicacion = (env, postId) => postpeer(env, `/posts/${encodeURIComponent(postId)}`);
+
+/**
+ * GET /posts/ de UNA cuenta desde una fecha, las más nuevas primero (www.postpeer.dev/docs/api/posts/listPosts:
+ * `accountId`, `createdAfter`, `limit` hasta 100, `offset`, `sort`; responde `{ success, total, posts }`). Hasta
+ * `paginas` páginas de 100. Lo usa «Reintentar» para saber si lo que se da por fallido ya salió.
+ */
+export async function publicacionesDeCuenta(env, { accountId, desde, paginas = 3 }) {
+  const todas = [];
+  for (let p = 0; p < paginas; p++) {
+    const r = await postpeer(env, "/posts/", { params: { accountId, createdAfter: desde, limit: 100, offset: p * 100, sort: "desc" } });
+    const d = datosDe(r);
+    const lista = [r?.posts, d?.posts, d?.items, Array.isArray(r?.data) ? r.data : null].find(Array.isArray) ?? [];
+    todas.push(...lista);
+    if (lista.length < 100) break;
+  }
+  return todas;
+}
+
+const textoComparable = (t) => String(t ?? "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 80);
+const urlsDePublicacion = (p) => [...(Array.isArray(p?.mediaItems) ? p.mediaItems : []), ...(Array.isArray(p?.rawRequestBody?.mediaItems) ? p.rawRequestBody.mediaItems : [])]
+  .flatMap((m) => [m?.url, m?.thumbnail]).filter(Boolean).map((u) => String(u).split("?")[0]);
+
+/**
+ * ¿Está ya en PostPeer lo que se va a reintentar? Entre las publicaciones de la cuenta, la que sea de la misma red y:
+ * lleve la clave contra duplicados de la fila (la suya o la de un reintento, `<fila>-rN`), o el mismo archivo (la
+ * dirección firmada termina en el nombre del archivo de R2, que lleva su huella), o el mismo texto (los 80 primeros
+ * caracteres, de al menos 20). Una historia de Instagram sólo casa con una historia, y un post con un post.
+ * → la lectura (`leerPublicacion`) de la mejor: publicada antes que en curso, y en curso antes que fallida; o null. Pura.
+ */
+export function yaEnPostPeer(posts, { red, clave = "", archivos = [], textos = [], historia = false }) {
+  const finales = [...new Set(archivos.filter(Boolean).map((n) => `/${encodeURIComponent(String(n))}`))];
+  const buscados = [...new Set(textos.map(textoComparable).filter((t) => t.length >= 20))];
+  const casa = (p) => {
+    const plataformas = Array.isArray(p?.platforms) ? p.platforms : [];
+    const crudas = Array.isArray(p?.rawRequestBody?.platforms) ? p.rawRequestBody.platforms : [];
+    const deLaRed = [...plataformas, ...crudas].some((x) => String(x?.platform ?? "").toLowerCase() === red);
+    if ((plataformas.length || crudas.length) && !deLaRed) return false;
+    if (red === "instagram") {
+      const esHistoria = crudas.some((x) => x?.platformSpecificData?.contentType === "story");
+      if (esHistoria !== Boolean(historia)) return false;
+    }
+    const k = String(p?.rawRequestBody?.idempotencyKey ?? p?.idempotencyKey ?? "");
+    if (clave && k && (k === clave || k.startsWith(`${clave}-r`))) return true;
+    if (finales.length && urlsDePublicacion(p).some((u) => finales.some((f) => u.endsWith(f)))) return true;
+    return buscados.length > 0 && [p?.content, ...plataformas.map((x) => x?.content)].some((c) => buscados.includes(textoComparable(c)));
+  };
+  const lecturas = (Array.isArray(posts) ? posts : []).filter(casa).map((p) => leerPublicacion({ post: p }, red));
+  return lecturas.find((l) => l.estado === "publicada") ?? lecturas.find((l) => l.estado === "en-curso") ?? lecturas.find((l) => l.estado === "fallida") ?? null;
+}
 
 const ESTADOS_HECHOS = new Set(["published", "success", "completed", "complete", "posted"]);
 const ESTADOS_FALLIDOS = new Set(["failed", "error", "rejected", "cancelled", "canceled"]);

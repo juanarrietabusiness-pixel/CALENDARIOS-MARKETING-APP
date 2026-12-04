@@ -5,7 +5,7 @@ import * as db from "../lib/db";
 import { navegar } from "../lib/rutas";
 import { REDES } from "../lib/publicacion";
 import {
-  fechaHora, TEXTO_ESTADO, asistidasPendientes, pestanasProgramacion, cifraCorta, PESTANAS_PROGRAMACION, FORMATOS_PROGRAMACION,
+  fechaHora, TEXTO_ESTADO, asistidasPendientes, pestanasProgramacion, cifraCorta, PESTANAS_PROGRAMACION, FORMATOS_PROGRAMACION, mensajeReintento,
 } from "../lib/cola";
 import { FORMAT_ICONS } from "../constants";
 import PorProgramar from "../components/PorProgramar";
@@ -111,15 +111,15 @@ export default function Programacion({ clients = [], pulso = 0, onAbrir, onSubir
     setOcupada(fila.id);
     setAviso("");
     try {
-      await fn(fila);
-      setAviso(hecho);
+      const r = await fn(fila);
+      setAviso(typeof hecho === "function" ? hecho(r) : hecho);
       await cargar();
     } catch (e) {
       setAviso(e.message);
     }
     setOcupada("");
   };
-  const reintentar = (f) => accion(f, (x) => db.reintentarPublicacion(x.id), "Reintentando. Si vuelve a fallar, sigue en «No publicadas» con el motivo.");
+  const reintentar = (f) => accion(f, (x) => db.reintentarPublicacion(x.id), mensajeReintento);
   const cancelar = (f, pregunta, hecho = "Quitada de la cola.") => {
     if (!window.confirm(pregunta)) return;
     void accion(f, (x) => db.cancelarPublicacion(x.id), hecho);

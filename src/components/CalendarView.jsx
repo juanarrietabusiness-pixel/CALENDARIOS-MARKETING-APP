@@ -1753,7 +1753,7 @@ export default function CalendarView({
               estadoRedes: redes,
               onPublicar: publicarDesdePanel,
               onCancelar: async (id) => { await cancelarPublicacion(id); recargarCola(); },
-              onReintentar: async (id) => { await reintentarPublicacion(id); recargarCola(); },
+              onReintentar: async (id) => { const r = await reintentarPublicacion(id); recargarCola(); return r; },
             }}
             onUpdate={updatePost}
             onDelete={deletePost}

@@ -227,3 +227,10 @@ export function cifraCorta(n) {
   if (v < 1_000_000) return `${(Math.round(v / 100) / 10).toLocaleString("es-PA")} mil`;
   return `${(Math.round(v / 100_000) / 10).toLocaleString("es-PA")} M`;
 }
+
+/** Lo que se le dice a la persona tras «Reintentar»: si PostPeer ya la tenía, no se volvió a mandar. */
+export function mensajeReintento(r) {
+  if (r?.yaPublicada) return "Ya había salido: PostPeer la tenía publicada. Se marcó como publicada y NO se volvió a mandar.";
+  if (r?.enCurso) return "PostPeer ya la tenía en camino: no se volvió a mandar; se sigue la que ya estaba.";
+  return "Reintentando. Si vuelve a fallar, sigue en «No publicadas» con el motivo.";
+}

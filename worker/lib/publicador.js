@@ -38,7 +38,7 @@ import { ErrorMeta, graph, mensajeMeta, descifrarMeta, urlMedioPublico, urlGraph
 import {
   ErrorPostPeer, mensajePostPeer, postpeerConfigurado, infoCreador, problemaConCreador, cuerpoPublicacion, cuerpoFotos,
   crearPublicacion, consultarPublicacion, leerPublicacion, datosDe, PRIVACIDAD_PUBLICA, cuerpoYouTube, VISIBILIDADES_YOUTUBE,
-  cuerpoInstagram, REDES_POSTPEER,
+  cuerpoInstagram, REDES_POSTPEER, publicacionesDeCuenta, yaEnPostPeer,
 } from "./postpeer.js";
 import {
   ErrorYouTube, mensajeYouTube, tokenYouTube, privacidadDe, recursoDeVideo, abrirSubidaYouTube, subirTrozoYouTube,
@@ -1005,10 +1005,12 @@ async function pasoTikTok(env, { cuenta, origen, carga, guardar, fila: actual })
   const cuerpo = video
     ? cuerpoPublicacion({
       texto: textoPara(post, "tiktok"), accountId: cuenta.externo_id, urlVideo: await urlMedioPublico(env, origen, video.src), info,
+      clave: claveIdempotencia(fila, carga),
     })
     : cuerpoFotos({
       titulo: tituloTikTok(post), descripcion: textoPara(post, "tiktok"), accountId: cuenta.externo_id, info,
       urls: await Promise.all(fotos.map((f) => urlMedioPublico(env, origen, f.src))),
+      clave: claveIdempotencia(fila, carga),
     });
 
   pp.enviadoAt = ahora();
@@ -1211,6 +1213,33 @@ async function categoriaYouTube(env, fila, post) {
 /** La clave contra duplicados de PostPeer: la fila y, si una persona la reintentó, el número de reintento (con la misma
  * clave PostPeer podría devolver el envío que ya falló en vez de intentarlo otra vez). */
 export const claveIdempotencia = (fila, carga) => (Number(carga?.reintento) > 0 ? `${fila.id}-r${Number(carga.reintento)}` : fila.id);
+
+/**
+ * ANTES DE REINTENTAR (4-dic-2026). Lo que quedó en error tras mandarse a PostPeer muchas veces SÍ salió (se perdió la
+ * respuesta, o PostPeer lo dio por fallido y la red lo publicó), y «Reintentar» lo publicaba otra vez: TikTok de Feria
+ * del Lente, dos videos repetidos días después de su fallo. Antes de volver a mandar, se le pregunta a PostPeer qué hay
+ * en esa cuenta desde que se creó la fila (`yaEnPostPeer`: la clave, el archivo o el texto).
+ *   → null: no es de PostPeer (Meta, YouTube por Google): se reintenta como siempre.
+ *   → { lectura: null }: no está: se reintenta.
+ *   → { lectura }: la que está (publicada, en curso o fallida) y la cuenta.
+ * Si PostPeer no contesta, lanza: ante la duda, no se manda.
+ */
+export async function comprobarEnPostPeer(env, acceso, fila) {
+  const cuenta = fila.cuenta_id ? await acceso.leerUno("cuentas_sociales", { id: fila.cuenta_id }) : null;
+  if (!cuenta || !(fila.red === "tiktok" || esDePostPeer(cuenta)) || !cuenta.externo_id) return null;
+  const carga = leerJSON(fila.carga, {});
+  const post = publicacionDeVariante(carga.post ?? {}, fila.variante);
+  const fuentes = [
+    ...mediosDe(post).map((m) => m.src), post.image, post.portada, post.youtube?.miniatura,
+    ...Object.values(post.adaptados ?? {}).map((a) => a?.src),
+  ];
+  const archivos = [...new Set(fuentes.map((s) => String(s ?? "")).filter((s) => s.startsWith("/api/media/clientes/")).map((s) => s.split("/").pop()))];
+  const textos = fila.red === "youtube" ? [descripcionYouTube(post), post.youtube?.descripcion] : [textoPara(post, fila.red), tituloTikTok(post)];
+  // Desde que se creó la fila (antes de cualquier envío), con un margen por relojes.
+  const desde = new Date(Date.parse(fila.created_at ?? "") - 10 * 60_000 || Date.now() - 30 * 24 * 3600_000).toISOString();
+  const posts = await publicacionesDeCuenta(env, { accountId: cuenta.externo_id, desde });
+  return { lectura: yaEnPostPeer(posts, { red: fila.red, clave: fila.id, archivos, textos, historia: fila.variante === "historia" }), cuenta };
+}
 
 /** Cuántas veces se vuelve a mandar a PostPeer, con la misma clave, algo cuya respuesta se perdió. */
 const MAX_RECUPERACIONES = 3;

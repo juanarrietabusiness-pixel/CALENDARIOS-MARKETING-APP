@@ -1429,4 +1429,6 @@ worker/rutas/
 tests/migracion/edicionPantalla.test.js  /api/edicion contra D1: lo que ve cada quien
 tests/migracion/configYouTube.test.js  La «Configuración de YouTube»: lo vacío y lo propio, los huecos que no dejan programar, el
                           cuerpo de PostPeer y las listas del canal
+tests/migracion/reintentarPostPeer.test.js  «Reintentar» pregunta antes a PostPeer: ya salió, en camino, no está, sin
+                          respuesta, fallida; yaEnPostPeer (clave, archivo, texto) y la clave de TikTok
 ```

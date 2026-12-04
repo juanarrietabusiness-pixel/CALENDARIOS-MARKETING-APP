@@ -22,7 +22,7 @@ import SelectorFecha from "../SelectorFecha";
 import HoraSugerida from "./horaSugerida";
 import { TimePicker } from "./primitivas";
 import { REDES, momentoPublicacion, piezasDe, redesDe } from "../../lib/publicacion";
-import { colaDe, clavePieza, fechaHora, TEXTO_ESTADO } from "../../lib/cola";
+import { colaDe, clavePieza, fechaHora, TEXTO_ESTADO, mensajeReintento } from "../../lib/cola";
 import { resumenDestino } from "../../lib/subir";
 import { navegar } from "../../lib/rutas";
 import { esAdmin } from "../../lib/sesionActual";
@@ -71,12 +71,13 @@ export default function CuandoSale({
     setTrabajando(clave);
     setMensaje(null);
     try {
-      await accion();
+      const r = await accion();
       // Con la casilla marcada, la copia en Drive va detrás: si falla, lo
       // programado sigue programado y se dice en el mismo mensaje.
       const copia = clave === "cancelar" || clave.startsWith("r-") ? null : await copiarADrive(post, fecha);
       if (copia?.guardadoDrive) sf("guardadoDrive", copia.guardadoDrive);
-      if (ok || copia) setMensaje({ tipo: "ok", texto: [ok, copia?.texto].filter(Boolean).join(" ") });
+      const dicho = typeof ok === "function" ? ok(r) : ok;
+      if (dicho || copia) setMensaje({ tipo: "ok", texto: [dicho, copia?.texto].filter(Boolean).join(" ") });
       setCambiando(false);
     } catch (e) {
       setMensaje({ tipo: "error", texto: e.message });
@@ -241,7 +242,7 @@ export default function CuandoSale({
             <li key={f.id} className="cola-fila" data-estado="error">
               <span className="cola-red"><Icon name={REDES[f.red]?.icono ?? "globe"} size={14} /> {REDES[f.red]?.nombre ?? f.red}{f.variante === "historia" && " (historia)"}</span>
               <span className="cola-estado">No se publicó</span>
-              <button type="button" className="btn btn-secondary btn-sm" disabled={!!trabajando} onClick={() => hacer(`r-${f.id}`, () => onReintentar(f.id), "Reintentando…")}>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={!!trabajando} onClick={() => hacer(`r-${f.id}`, () => onReintentar(f.id), (r) => (r?.yaPublicada || r?.enCurso ? mensajeReintento(r) : "Reintentando…"))}>
                 <Icon name="refresh" size={14} /> Reintentar
               </button>
               {f.error && <p className="cola-detalle" role="alert">{f.error}</p>}

@@ -915,3 +915,18 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
     aviso en la campana al publicarse y una línea «OJO» en `ver_cola`.
   · NO probado contra Facebook ni PostPeer reales: la búsqueda en la página depende de que Graph devuelva
     `created_time` y el texto; la clave repetida de PostPeer, de que cumpla su documentación.
+- **«Reintentar» en algo de PostPeer pregunta ANTES qué hay en la cuenta** (4-dic-2026, Feria del Lente: dos TikTok en
+  error desde el 2 y el 3-dic —«no llegó respuesta»— que SÍ habían salido; días después, con más publicaciones ya
+  salidas, «Reintentar» los publicó otra vez).
+  · **Lo que faltaba:** TikTok NO mandaba clave contra duplicados (`idempotencyKey` sólo iba en YouTube e Instagram), así
+    que «la misma clave» de la entrega anterior no protegía TikTok. Ahora `cuerpoPublicacion` y `cuerpoFotos` la llevan.
+    Y una clave no basta: un reintento de antes del arreglo ya había cambiado de clave (`-r1`).
+  · **Ahora:** la ruta de reintentar llama a `comprobarEnPostPeer` (publicador.js): GET `/v1/posts/` de la cuenta desde
+    que se creó la fila y `yaEnPostPeer` (postpeer.js, pura) busca la misma red con la clave de la fila (o `<fila>-rN`),
+    el mismo archivo (la dirección firmada termina en el nombre de R2, con su huella) o el mismo texto. Publicada → la
+    fila queda publicada con su enlace y NO se manda; en curso → se sigue esa; fallida → clave nueva; nada → se manda.
+    Si PostPeer no contesta la lista: 502 y no se manda (ante la duda, no publicar).
+  · Una historia de Instagram sólo casa con una historia (`contentType: "story"` del cuerpo crudo).
+  · NO probado contra PostPeer real: que la lista traiga `rawRequestBody` (con la clave y la dirección del archivo) y
+    `platforms[].platformPostUrl` sale de su documentación (www.postpeer.dev/docs/api/posts/listPosts), cuyo ejemplo es
+    de relleno. Si un día no casa nada, el texto es el respaldo.
