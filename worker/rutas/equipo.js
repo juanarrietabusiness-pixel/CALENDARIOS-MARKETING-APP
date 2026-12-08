@@ -40,6 +40,8 @@ const salidaMiembro = (m) => ({
   rol: m.rol,
   soloLectura: m.solo_lectura === 1,
   clientes: clientesPermitidos(m.clientes),
+  // Encender anuncios y gastar: el administrador siempre; los demás, si él se lo dio (y no son de sólo lectura).
+  puedeLanzar: m.rol === "admin" || (m.solo_lectura !== 1 && m.puede_lanzar === 1),
   desde: m.created_at,
 });
 
@@ -88,7 +90,7 @@ export async function rutasEquipo(req, env, ctx) {
     return json({
       miembros: miembros.map(salidaMiembro),
       invitaciones: invitaciones.filter((i) => !i.aceptada_at).map(salidaInvitacion),
-      yo: { userId: usuario.id, rol: usuario.rol, nombre: usuario.nombre, color: usuario.color },
+      yo: { userId: usuario.id, rol: usuario.rol, nombre: usuario.nombre, color: usuario.color, puedeLanzar: Boolean(usuario.puedeLanzar) },
     });
   }
 
@@ -174,6 +176,21 @@ export async function rutasEquipo(req, env, ctx) {
     if (!n) return noEncontrado("Invitación");
     difundir(env, usuario.ownerId, { tipo: "invitacion:fuera", id: subId, por: firma(usuario, req) });
     return sinContenido();
+  }
+
+  // ---- PUT /api/equipo/miembro/:userId/lanzar ---- { puede: bool } dar o quitar el permiso de lanzar anuncios
+  if (sub === "miembro" && partes[3] === "lanzar" && metodo === "PUT") {
+    if (!esAdmin) return error("Sólo quien administra el espacio da el permiso de lanzar anuncios.", 403);
+    const { puede } = (await cuerpo(req)) ?? {};
+    if (typeof puede !== "boolean") return error("Falta decir si puede o no.");
+    const miembro = await acceso.leerUno("memberships", { user_id: subId });
+    if (!miembro) return noEncontrado("Miembro");
+    if (miembro.rol === "admin") return error("Quien administra ya puede lanzar: no hace falta dárselo.", 400);
+    if (miembro.solo_lectura === 1 && puede) return error("Alguien de sólo lectura no puede lanzar: cámbiale antes el papel.", 400);
+    await acceso.actualizar("memberships", { user_id: subId }, { puede_lanzar: puede ? 1 : 0 });
+    const fila = await acceso.leerUno("memberships", { user_id: subId });
+    difundir(env, usuario.ownerId, { tipo: "miembro", miembro: salidaMiembro(fila), por: firma(usuario, req) });
+    return json(salidaMiembro(fila));
   }
 
   // ---- PUT /api/equipo/miembro/:userId ---- cambiar el papel

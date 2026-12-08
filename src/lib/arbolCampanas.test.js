@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { revisar } from "./tresQ.js";
 import { ACCION_MENSAJE } from "./anuncios.js";
 import {
+  mejoresAnuncios,
   armarArbol, cifrasDe, delCanal, tonoDelCosto, vecesElNumero, chip3q, COLUMNAS, columnasPorDefecto, filasVisibles, buscarEnArbol,
   efectoDelInterruptor, canalDeTipo,
 } from "./arbolCampanas.js";
@@ -134,5 +135,23 @@ describe("lo de arriba y lo cambiado desde aquí", () => {
     const b = conEstados(a, { 903: "PAUSED" });
     expect(b[0].conjuntos[0].anuncios[1]).toMatchObject({ encendido: false, status: "PAUSED" });
     expect(a[0].conjuntos[0].anuncios[1].encendido).toBe(true);
+  });
+});
+
+describe("los mejores anuncios (Anuncios → Crear)", () => {
+  const anuncio = (id, resultados, costo, ref = null) => ({
+    id, nivel: "anuncio", nombre: `Anuncio ${id}`, ventanas: { 30: { resultados, costoPorResultado: costo } }, cifras: null,
+    referencia: ref ? { ref } : null, nombreResultado: "mensajes",
+  });
+  it("ordena por veces el número mágico, después por costo; deja fuera los de pocos resultados", () => {
+    const arbol = [
+      { id: "c1", nombre: "WhatsApp", etapa: "c3", conjuntos: [{ anuncios: [anuncio("a", 10, 1.5, 1), anuncio("b", 40, 0.8, 1), anuncio("poco", 2, 0.1, 1)] }], sueltos: [] },
+      { id: "c2", nombre: "Web", conjuntos: [{ anuncios: [anuncio("w", 5, 12)] }], sueltos: [anuncio("x", 8, 9)] },
+    ];
+    const m = mejoresAnuncios(arbol);
+    expect(m.map((x) => x.id)).toEqual(["b", "a", "x", "w"]);
+    expect(m[0]).toMatchObject({ campana: "WhatsApp", etapa: "c3", resultados: 40, costo: 0.8, veces: 0.8 });
+    expect(mejoresAnuncios(arbol, { max: 2 })).toHaveLength(2);
+    expect(mejoresAnuncios([])).toEqual([]);
   });
 });

@@ -341,10 +341,8 @@ export async function mediosDelCliente(acceso, clientId) {
     vistas.add(clave);
     salida.push({ ...m, clave, src: `/api/media/${clave}` });
   };
-  for (const a of archivos) {
-    if (a.borrado_at || !["imagen", "video"].includes(a.tipo)) continue;
-    poner({ origen: "estudio", clave: a.clave, tipo: a.tipo, nombre: String(a.prompt ?? "").slice(0, 80), texto: "" });
-  }
+  // Primero las publicaciones: una imagen del Estudio que ya está en el calendario sale con su texto y su estado
+  // (Anuncios → Crear la ofrece en «Calendario» o en «Publicadas», no como suelta de la galería).
   for (const c of calendarios) {
     for (const d of leerJSON(c.days, [])) {
       for (const p of d?.posts ?? []) {
@@ -352,10 +350,15 @@ export async function mediosDelCliente(acceso, clientId) {
           poner({
             origen: "publicacion", clave: m.src, tipo: m.tipo, nombre: String(p.idea ?? "").slice(0, 80) || d.date,
             texto: String(p.descripcion || p.script || "").slice(0, 2000), fecha: d.date,
+            publicada: p.status === "published", postId: p.id ?? null,
           });
         }
       }
     }
+  }
+  for (const a of archivos) {
+    if (a.borrado_at || !["imagen", "video"].includes(a.tipo)) continue;
+    poner({ origen: "estudio", clave: a.clave, tipo: a.tipo, nombre: String(a.prompt ?? "").slice(0, 80), texto: "" });
   }
   return salida.slice(0, 120);
 }

@@ -93,6 +93,8 @@
 .p3q-metrica-nombre { font-weight: 600; }
 .p3q-mide, .p3q-mejorar { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); }
 .p3q-botones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.p3q-revisar { flex-basis: 100%; display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--accent-line); border-radius: var(--radius-sm); background: var(--accent-soft); }
+.p3q-revisar p { margin: 0; font-size: var(--fs-xs); }
 
 /* ============================================================
    «Columnas»: el diálogo (DialogoColumnas.jsx). Tres columnas en pantalla ancha, una debajo de otra en el teléfono.

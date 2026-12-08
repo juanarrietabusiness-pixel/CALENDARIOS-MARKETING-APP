@@ -626,6 +626,36 @@ export function presupuestoDelBorrador(entrada) {
   return { diario: diario || null, total: total || null };
 }
 
+/**
+ * Cómo se guarda lo que se arma en Anuncios → Crear. «Lanzar» sólo lo tiene quien puede lanzar (el administrador o
+ * quien él dejó en Equipo), y aun así pide escribir ACTIVAR con lo que se va a gastar delante.
+ */
+export const MODOS_GUARDAR = Object.freeze({
+  borrador: { nombre: "Borrador en el calendario", texto: "No toca Meta. Lo sigues cuando quieras, aquí o desde Claude.", boton: "Guardar el borrador" },
+  pausa: { nombre: "Crear en Meta en pausa", texto: "Queda completo en el Ads Manager, sin gastar, para revisarlo o activarlo allí.", boton: "Crear en pausa" },
+  lanzar: { nombre: "Lanzar ya", texto: "Se crea y se enciende: empieza a gastar en cuanto Meta apruebe los anuncios.", boton: "Lanzar" },
+});
+
+/**
+ * Lo que se va a gastar al LANZAR un borrador, para el «escribe ACTIVAR»: al día, en un mes de 30 días (o hasta la
+ * fecha de fin, si llega antes) y lo de los conjuntos con total. Pura: la pantalla lo enseña ANTES de crear nada.
+ */
+export function resumenDeLanzar(entrada, moneda = "USD") {
+  const b = normalizarBorrador(entrada);
+  const { diario, total } = presupuestoDelBorrador(b);
+  const dias = b.fin ? Math.max(1, diasEntre(b.inicio, b.fin)) : null;
+  const enMes = diario ? diario * Math.min(30, dias ?? 30) : 0;
+  const partes = [];
+  if (diario) partes.push(`${formatoMoneda(diario, moneda)} al día`);
+  if (diario) partes.push(`hasta ${formatoMoneda(enMes, moneda)} ${dias != null && dias < 30 ? `en sus ${dias} ${dias === 1 ? "día" : "días"}` : "en 30 días"}`);
+  if (total) partes.push(`${formatoMoneda(total, moneda)} en total de los conjuntos con presupuesto total`);
+  const cuando = b.fin ? `del ${b.inicio} al ${b.fin}` : `desde el ${b.inicio}, sin fecha de fin`;
+  return {
+    diario, total, enMes: enMes || null,
+    texto: `${partes.join(" · ") || "Sin presupuesto"} · ${cuando}`,
+  };
+}
+
 // ------------------------------------------------------------
 // Estadísticas
 // ------------------------------------------------------------

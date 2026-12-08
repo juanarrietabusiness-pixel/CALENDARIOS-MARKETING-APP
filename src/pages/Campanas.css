@@ -182,3 +182,66 @@
   /* El fondo oscuro de la aplicación también se imprimía detrás del informe. */
   html:has(.anu-informes), body:has(.anu-informes) { background: #fff !important; }
 }
+
+/* ---- Anuncios → Crear: el editor en tres columnas (AsistenteCampana) ---- */
+.anu-crear { display: grid; grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(260px, 320px); gap: var(--sp-3); align-items: start; }
+.anu-crear > .card { padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.anu-crear-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); }
+.anu-crear-titulo { font-size: var(--fs-sm); font-weight: 600; margin: 0; }
+.anu-crear-pasos, .anu-crear-lado { position: sticky; top: var(--sp-3); }
+.anu-pasos-v { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
+.anu-pasos-v button {
+  display: flex; gap: var(--sp-2); align-items: flex-start; width: 100%; min-height: var(--tap); text-align: left;
+  padding: var(--sp-2); border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--text); cursor: pointer;
+}
+.anu-pasos-v button > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.anu-pasos-v button:hover { background: var(--surface-2); }
+.anu-pasos-v button[aria-current="step"] { background: var(--accent-soft); border-color: var(--accent-line); }
+.anu-paso-n { display: inline-flex; flex-shrink: 0; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 50%; background: var(--surface-3); font-size: var(--fs-3xs); }
+.anu-pasos-v button[data-hecho] .anu-paso-n { background: var(--success); color: #fff; }
+.anu-pasos-v button[aria-current="step"] .anu-paso-n { background: var(--accent); color: #fff; }
+.anu-crear-nota { display: flex; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); margin: 0; }
+.anu-crear-navegar { display: flex; justify-content: space-between; gap: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid var(--border); }
+.anu-fuente-fuera { display: grid; gap: var(--sp-2); justify-items: start; padding: var(--sp-3); border: 1px dashed var(--border); border-radius: var(--radius-sm); }
+.anu-previa { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-2); }
+.anu-previa-cabeza { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); }
+.anu-previa-avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); border: 1px solid var(--accent-line); flex-shrink: 0; }
+.anu-previa-texto { margin: 0; padding: 0 var(--sp-3) var(--sp-2); font-size: var(--fs-xs); white-space: pre-wrap; max-height: 7.5em; overflow: hidden; }
+.anu-previa-pieza { aspect-ratio: 4 / 5; background: var(--surface-3); display: flex; align-items: center; justify-content: center; }
+.anu-previa-pieza img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.anu-previa-pie { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); font-weight: 600; }
+.anu-previa-boton { padding: var(--sp-1) var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-3); white-space: nowrap; }
+.anu-previa-boton[data-whatsapp] { background: #25d366; color: #0b2e17; }
+.anu-modos { border: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.anu-modo { display: flex; gap: var(--sp-2); align-items: flex-start; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+.anu-modo > span { display: grid; gap: 2px; font-size: var(--fs-xs); }
+.anu-modo input { margin-top: 3px; flex-shrink: 0; width: 18px; height: 18px; accent-color: var(--accent); }
+.anu-modo[data-elegido] { border-color: var(--accent); background: var(--accent-soft); }
+.anu-modo[data-gasta][data-elegido] { border-color: var(--danger); }
+.anu-crear-guardar { width: 100%; justify-content: center; min-height: var(--tap); }
+@media (max-width: 1099px) {
+  .anu-crear { grid-template-columns: minmax(0, 1fr) minmax(260px, 300px); }
+  .anu-crear-pasos { grid-column: 1 / -1; position: static; }
+  .anu-pasos-v { grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); overflow-x: auto; }
+}
+@media (max-width: 759px) {
+  .anu-crear { grid-template-columns: minmax(0, 1fr); }
+  .anu-crear-lado { position: static; }
+  .anu-crear > .card { padding: var(--sp-3); }
+}
+
+/* ---- Anuncios → Crear: borradores y mejores anuncios (CrearAnuncios) ---- */
+.crear-anuncios { display: grid; gap: var(--sp-3); }
+.crear-anuncios-bloque { padding: var(--sp-4); display: grid; gap: var(--sp-3); }
+.crear-anuncios-cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
+.crear-anuncios-titulo { font-size: var(--fs-sm); font-weight: 600; margin: 0; }
+.crear-anuncios-lista, .crear-mejores { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.crear-anuncios-lista li, .crear-mejores li {
+  display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); flex-wrap: wrap;
+}
+.crear-anuncios-lista li > div, .crear-mejores li > div { display: grid; gap: 2px; flex: 1; min-width: 160px; font-size: var(--fs-xs); }
+.crear-anuncios-botones { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+.crear-mejores-n { font-weight: 700; color: var(--text-dim); width: 1.5em; text-align: center; }
+.crear-mejores img, .crear-mejores-sin { width: 48px; height: 60px; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-3); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.crear-mejores-cifras { font-size: var(--fs-3xs); color: var(--text-dim); }
+.crear-mejores-cifras[data-tono="bien"] { color: var(--success); }

@@ -100,18 +100,21 @@ function Q3({ fila, campana, ctx }) {
             <Icon name="pause" size={14} /> Pausar en Meta
           </button>
         )}
-        {subir && ctx.esAdmin && (ctx.confirmarSubir === fila.id ? (
-          <>
-            <span className="hint">{ctx.resumenSubir}. ¿Seguro?</span>
-            <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(ctx.trabajando)} onClick={() => ctx.onSubir(fila, true)}>Sí, subir</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={ctx.onNoSubir}>No</button>
-          </>
+        {subir && ctx.puedeLanzar && (ctx.confirmarSubir === fila.id ? (
+          <div className="p3q-revisar" role="group" aria-label="Revisar el cambio de presupuesto">
+            <p><strong>Revisar y aplicar:</strong> {ctx.resumenSubir}.</p>
+            {ctx.aprendizajeSubir && <p className="hint"><Icon name="info" size={14} /> Un cambio así reinicia el aprendizaje: los resultados pueden empeorar unos días.</p>}
+            <div className="p3q-botones">
+              <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(ctx.trabajando)} onClick={() => ctx.onSubir(fila, true)}>Aplicar en Meta</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={ctx.onNoSubir}>No, dejarlo</button>
+            </div>
+          </div>
         ) : (
           <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(ctx.trabajando)} onClick={() => ctx.onSubir(fila)}>
-            <Icon name="arrowUp" size={14} /> Subir a {formatoMoneda(v.sugerencia.diarioNuevo, ctx.moneda)} al día
+            <Icon name="arrowUp" size={14} /> Subir a {formatoMoneda(v.sugerencia.diarioNuevo, ctx.moneda)} al día: revisar y aplicar
           </button>
         ))}
-        {subir && !ctx.esAdmin && <span className="hint">Subir el presupuesto lo hace el administrador.</span>}
+        {subir && !ctx.puedeLanzar && <span className="hint">Subir el presupuesto lo hace quien tiene permiso para lanzar (Equipo).</span>}
         {producir.map((a) => (
           <button key={a.ir} type="button" className="btn btn-secondary btn-sm" onClick={() => ctx.irA(a, campana)}>
             <Icon name={BOTON_Q3[a.ir][0]} size={14} /> {BOTON_Q3[a.ir][1]}
@@ -124,8 +127,8 @@ function Q3({ fila, campana, ctx }) {
 
 /**
  * @param hallado  { fila, campana, conjunto } (buscarEnArbol)
- * @param ctx      { moneda, ventana, esAdmin, soloLectura, trabajando, onInterruptor(fila, encender), onSubir, onNoSubir,
- *                   confirmarSubir, resumenSubir, irA, puedeEncender }
+ * @param ctx      { moneda, ventana, puedeLanzar, soloLectura, trabajando, onInterruptor(fila, encender), onSubir, onNoSubir,
+ *                   confirmarSubir, resumenSubir, aprendizajeSubir, irA, puedeEncender }
  */
 export default function PanelTresQ({ hallado, ctx, onCerrar }) {
   const ids = useId();

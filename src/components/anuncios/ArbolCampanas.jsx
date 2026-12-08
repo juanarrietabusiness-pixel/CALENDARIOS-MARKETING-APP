@@ -111,7 +111,8 @@ function subtitulo(fila, moneda, nConjuntos) {
  */
 export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {}, onIrACuenta = null }) {
   const clientId = client?.dbId || client?.id;
-  const esAdmin = yo?.rol === "admin";
+  // Encender y cambiar presupuesto: el administrador y quien él dejó lanzar en Equipo (el servidor lo vuelve a mirar).
+  const puedeLanzar = yo?.rol === "admin" || Boolean(yo?.puedeLanzar);
   const soloLectura = Boolean(yo?.soloLectura);
   const [revision, setRevision] = useState(null);
   const [lista, setLista] = useState(null);
@@ -241,8 +242,8 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
 
   const slug = slugCliente || clientId;
   const ctx = {
-    moneda, ventana, esAdmin, soloLectura, trabajando, puedeEncender: esAdmin, onInterruptor,
-    confirmarSubir: subir?.id ?? "", resumenSubir: subir?.resumen ?? "",
+    moneda, ventana, puedeLanzar, soloLectura, trabajando, puedeEncender: puedeLanzar, onInterruptor,
+    confirmarSubir: subir?.id ?? "", resumenSubir: subir?.resumen ?? "", aprendizajeSubir: Boolean(subir?.aprendizaje),
     onSubir: async (fila, confirmado = false) => {
       setTrabajando(fila.id);
       try {
@@ -250,7 +251,7 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
         setSubir(null);
         setAviso(`«${fila.nombre}»: ${r.resumen}.`);
       } catch (e) {
-        if (e.estado === 409 && e.datos?.confirmar) setSubir({ id: fila.id, resumen: e.datos.confirmar.resumen });
+        if (e.estado === 409 && e.datos?.confirmar) setSubir({ id: fila.id, resumen: e.datos.confirmar.resumen, aprendizaje: Boolean(e.datos.confirmar.aprendizaje) });
         else setFallo({ texto: e.message });
       }
       setTrabajando("");
@@ -340,7 +341,7 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
                 const hijos = fila.nivel === "campana" ? (fila.conjuntos?.length ?? 0) + (fila.sueltos?.length ?? 0) : fila.nivel === "conjunto" ? fila.anuncios?.length ?? 0 : 0;
                 const desplegable = fila.nivel === "campana" || (fila.nivel === "conjunto" && hijos > 0);
                 const abiertaFila = abiertas.has(fila.id);
-                const bloqueado = soloLectura || (!fila.encendido && !esAdmin);
+                const bloqueado = soloLectura || (!fila.encendido && !puedeLanzar);
                 return (
                   <tr key={`${fila.nivel}-${fila.id}`} data-nivel={fila.nivel} data-sangria={nivel} aria-current={abierta === fila.id ? "true" : undefined}>
                     <td className="arbol-col-int" data-titulo="Activo">
@@ -348,7 +349,7 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
                         encendido={fila.encendido}
                         ariaLabel={`${fila.encendido ? "Pausar" : "Encender"} ${NIVELES_ARBOL[fila.nivel].toLowerCase()} «${fila.nombre}»`}
                         disabled={bloqueado || trabajando === fila.id}
-                        titulo={!fila.encendido && !esAdmin ? "Encender lo hace el administrador: gasta dinero del cliente." : undefined}
+                        titulo={!fila.encendido && !puedeLanzar ? "Encender gasta dinero del cliente: lo hace quien tiene permiso para lanzar (Equipo)." : undefined}
                         onCambiar={(encender) => void onInterruptor(fila, encender)}
                       />
                     </td>

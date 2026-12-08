@@ -1,4 +1,5 @@
-import { lazy, Suspense, useId } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useState } from "react";
+import * as api from "../../lib/anunciosApi";
 import BarraPestanas from "../BarraPestanas";
 import Icon from "../Icon";
 import { idDePestana, idDelPanel } from "../../lib/pestanas";
@@ -12,6 +13,8 @@ import "../../pages/Campanas.css";
 //
 //   · Campañas       — el árbol campaña › conjunto › anuncio con el veredicto 3Q de cada fila, el interruptor de pausa
 //                      y el panel 3Q (anuncios/ArbolCampanas.jsx).
+//   · Crear          — borradores, «Nueva campaña» (borrador / en Meta en pausa / lanzar) y los mejores anuncios para
+//                      recrearlos (anuncios/CrearAnuncios.jsx). La pestaña dice cuántos borradores hay.
 //   · Números y plan — el plan de campañas del mes de ESTE cliente (pages/PlanCampanas.jsx con el cliente fijo) y, arriba,
 //                      el atajo a sus números del negocio (Marca → Números del negocio).
 //   · Informes       — el informe de anuncios para el cliente (anuncios/InformesAnuncios.jsx, en la página).
@@ -20,28 +23,39 @@ import "../../pages/Campanas.css";
 // ============================================================
 
 const ArbolCampanas = lazy(() => import("../anuncios/ArbolCampanas"));
+const CrearAnuncios = lazy(() => import("../anuncios/CrearAnuncios"));
 const PlanCampanas = lazy(() => import("../../pages/PlanCampanas"));
 const InformesAnuncios = lazy(() => import("../anuncios/InformesAnuncios"));
 
 const SUBPESTANAS = Object.freeze([
   ["campanas", "Campañas", "megaphone"],
+  ["crear", "Crear", "plus"],
   ["numeros", "Números y plan", "calculator"],
   ["informes", "Informes", "file"],
 ]);
 
 /**
- * @param seccion  «campanas» | «numeros» | «informes» | null (la de entrada: campañas)
+ * @param seccion  «campanas» | «crear» | «numeros» | «informes» | null (la de entrada: campañas)
  * @param onIr     (pestaña, sub-sección) → navega
  */
 export default function AnunciosCliente({ client, clients = [], slug = "", seccion = null, pulso = 0, yo = {}, onIr }) {
   const ids = useId();
   const actual = SUBPESTANAS.some(([id]) => id === seccion) ? seccion : "campanas";
   const clientId = client?.dbId || client?.id;
+  // Cuántos borradores hay, para la pestaña «Crear» (y al volver de guardar uno, lo dice Crear).
+  const [nBorradores, setNBorradores] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    api.borradores(clientId).then((l) => vivo && setNBorradores(l.length)).catch(() => {});
+    return () => { vivo = false; };
+  }, [clientId, pulso]);
+  const alContar = useCallback((n) => setNBorradores(n), []);
+  const pestanas = SUBPESTANAS.map((p) => (p[0] === "crear" && nBorradores ? [...p, `${nBorradores} ${nBorradores === 1 ? "borrador" : "borradores"}`] : p));
   return (
     <div className="subseccion anuncios-cliente">
       <BarraPestanas
         etiqueta={`Anuncios de ${client.name}`}
-        pestanas={SUBPESTANAS}
+        pestanas={pestanas}
         actual={actual}
         base={ids}
         clase="subpestanas"
@@ -52,6 +66,9 @@ export default function AnunciosCliente({ client, clients = [], slug = "", secci
         <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
           {actual === "campanas" && (
             <ArbolCampanas key={clientId} client={client} slug={slug} yo={yo} onIrACuenta={() => navegar("/campanas")} />
+          )}
+          {actual === "crear" && (
+            <CrearAnuncios key={clientId} client={client} slug={slug} yo={yo} pulso={pulso} onBorradores={alContar} />
           )}
           {actual === "numeros" && (
             <>

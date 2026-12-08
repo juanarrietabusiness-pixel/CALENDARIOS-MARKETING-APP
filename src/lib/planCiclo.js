@@ -1,7 +1,7 @@
 // ============================================================
 // EL PLAN DE CAMPAÑAS: el ciclo de ventas entero como campañas para montar en el Ads Manager (puro)
 //
-// La agencia MONTA las campañas en el Ads Manager (la creación por la API de la app quedó congelada); el calendario le
+// La agencia monta las campañas en el Ads Manager o desde Anuncios → Crear del cliente (en pausa o lanzadas); el calendario le
 // da la campaña COMPLETA sugerida y una guía para montarla (C.1–C.3 de docs/propuesta-curso-campanas.md). Las ideas del
 // curso de campañas (módulos 5 y 5.7), con palabras propias: la licencia de su método no deja copiar su texto.
 //

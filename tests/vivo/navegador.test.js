@@ -496,7 +496,7 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
     }
   }, 120_000);
 
-  it("Anuncios del cliente: el árbol con su 3Q, el panel de una fila, Números y plan e Informes, también en el teléfono", async () => {
+  it("Anuncios del cliente: crear un borrador, el árbol con su 3Q, el panel de una fila, Números y plan e Informes, también en el teléfono", async () => {
     // La cuenta de Meta no existe aquí (wrangler dev no sale a Meta): la revisión y la lista se contestan desde la página
     // con lo que devolvería el Worker, armado con la misma revisar() que corre en él.
     const fila = (gasto, conv) => ({ spend: String(gasto), impressions: "5000", reach: "2500", clicks: "150", ctr: "3", unique_inline_link_clicks: "100", actions: [{ action_type: ACCION_MENSAJE, value: String(conv) }] });
@@ -537,12 +537,46 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         const cuerpo = ruta_.endsWith("/revision") ? revision : /\/campanas\/\d+$/.test(ruta_) ? detalle : lista;
         return ruta.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(cuerpo) });
       });
+      // Anuncios → Crear: la cuenta asignada, los medios del cliente y subir uno a Meta (los borradores sí van al Worker).
+      await pagina.route((u) => u.pathname === "/api/anuncios/estado", (ruta) => ruta.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ conectado: true, permisos: [], cuentas: [{ id: "x:act_111", externoId: "act_111", nombre: "Cuenta humo", moneda: "USD", zona: "America/Panama", minimoDiario: 100, clientId: CLIENTE.id }] }),
+      }));
+      await pagina.route((u) => /\/api\/anuncios\/clientes\/[^/]+\/medios$/.test(u.pathname), (ruta) => ruta.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify([
+          { origen: "publicacion", clave: "clientes/x/posts/a.png", tipo: "imagen", nombre: "Sofá en la sala", texto: "El sofá que se vuelve cama.", fecha: "2026-12-12", publicada: false, src: "/favicon-32.png" },
+          { origen: "estudio", clave: "clientes/x/estudio/b.png", tipo: "imagen", nombre: "Foto de estudio", texto: "", src: "/favicon-32.png" },
+        ]),
+      }));
+      await pagina.route((u) => /\/api\/anuncios\/clientes\/[^/]+\/medio$/.test(u.pathname), (ruta) => ruta.fulfill({
+        status: 201, contentType: "application/json", body: JSON.stringify({ clave: "clientes/x/posts/a.png", tipo: "imagen", hash: "h1" }),
+      }));
       try {
         await pagina.goto(`${espacio.base}/`);
         await pagina.getByLabel("Correo").fill(ANA.email);
         await pagina.getByLabel("Contraseña").fill("contrasena-de-prueba-larga");
         await pagina.getByRole("button", { name: /Entrar/ }).click();
         await pagina.getByRole("navigation").first().waitFor({ timeout: 20_000 });
+
+        // Crear: un borrador que se guarda en D1 sin tocar Meta, con su pieza del calendario y su vista previa.
+        const nombreBorrador = `Humo · Crear · ${vista.width}`;
+        await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios/crear`);
+        await pagina.getByRole("heading", { name: "Borradores" }).waitFor({ timeout: 30_000 });
+        await pagina.getByRole("button", { name: "Nueva campaña" }).click();
+        await pagina.getByLabel("Nombre de la campaña").fill(nombreBorrador, { timeout: 20_000 });
+        await pagina.getByRole("button", { name: /^Anuncios\s*\d+ anuncio/ }).click();
+        await pagina.getByRole("button", { name: "Calendario (aún sin publicar)" }).waitFor();
+        await pagina.getByRole("button", { name: "Imagen: Sofá en la sala" }).click({ timeout: 20_000 });
+        await pagina.getByText("Listo en Meta.").waitFor({ timeout: 10_000 });
+        await pagina.getByRole("figure", { name: "Vista previa del anuncio" }).getByText("El sofá que se vuelve cama.").waitFor();
+        await pagina.getByRole("radio", { name: /Lanzar ya/ }).waitFor();
+        await pagina.getByRole("button", { name: "Guardar el borrador" }).click();
+        await pagina.getByText(/Borrador guardado/).waitFor({ timeout: 20_000 });
+        await noEnBlanco(pagina);
+        await pagina.getByRole("button", { name: /Cerrar el editor/ }).click();
+        await pagina.getByText(nombreBorrador).waitFor({ timeout: 20_000 });
+        await pagina.getByRole("tab", { name: /Crear.*borrador/ }).waitFor({ timeout: 20_000 });
 
         await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios`);
         await pagina.getByRole("button", { name: "CH · Presentación · Dic", exact: true }).waitFor({ timeout: 30_000 });

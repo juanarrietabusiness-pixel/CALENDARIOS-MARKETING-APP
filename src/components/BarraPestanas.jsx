@@ -36,7 +36,7 @@ export default function BarraPestanas({ etiqueta, pestanas, actual, onElegir, ba
   };
   return (
     <div ref={barra} role="tablist" aria-label={etiqueta} className={clase} onKeyDown={alTeclear}>
-      {pestanas.map(([id, texto, icono]) => (
+      {pestanas.map(([id, texto, icono, insignia]) => (
         <button
           key={id}
           type="button"
@@ -50,6 +50,7 @@ export default function BarraPestanas({ etiqueta, pestanas, actual, onElegir, ba
         >
           {icono && <Icon name={icono} size={16} />}
           <span>{texto}</span>
+          {insignia ? <span className="pestana-insignia">{insignia}</span> : null}
         </button>
       ))}
     </div>

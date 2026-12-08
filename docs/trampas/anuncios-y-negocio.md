@@ -584,3 +584,30 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   conjuntos, «—». Las ventas apuntadas por el enlace semanal son de la CUENTA, no de una campaña: no son columna.
   · **% de visitas de la página y Agregar al carrito** salen de `actions` (`landing_page_view`, `add_to_cart`, sus `omni_`
   primero). No se ha comprobado con una cuenta de Meta real qué tipo trae cada cuenta.
+
+### Anuncios → Crear: tres formas de guardar, y quién puede lanzar (2026-12-08)
+
+La creación por la API vuelve (estaba congelada desde el 14-nov) dentro de la pestaña Anuncios del cliente, con lo que
+la agencia aprobó en el rediseño:
+
+  · **«Puede lanzar» es un permiso por persona** (`memberships.puede_lanzar`, 0086), no un papel. Lo da el administrador
+  en Equipo; el administrador puede siempre; alguien de sólo lectura NUNCA, aunque la columna diga 1 (la sesión calcula
+  `puedeLanzar` mirando las dos, y el PUT de Equipo rechaza dárselo). Lo exigen las TRES rutas que gastan: activar una
+  campaña, encender un conjunto o un anuncio y cambiar un presupuesto. Pausar no lo exige: no gasta.
+  · **Lanzar ya confirma ANTES de crear nada.** `resumenDeLanzar` (src/lib/anuncios.js) dice lo que se gasta al día y en
+  30 días (o hasta la fecha de fin), se escribe ACTIVAR, y entonces se crea en pausa y se activa con `confirmado: true`.
+  Si la activación falla, la campaña YA está en Meta en pausa: se dice así, no como un error de crear.
+  · **El borrador no se valida** (está a medias) y sólo vive en D1: no pide cuenta ni Meta. Se acota a 100 kB. Al crearlo
+  en Meta se borra; si no se puede, se queda (no se pierde nada). Escoger una pieza en el editor SÍ la sube a Meta (hash o
+  video): sin cuenta asignada, el editor no se abre.
+  · **Ir a Lo mejor o a la biblioteca desde «La pieza» guarda antes el borrador**: el editor no vive en la dirección y se
+  perdería al navegar.
+  · **`/medios` pone primero lo del calendario** (con `publicada` y `postId`): una imagen del Estudio que ya está en una
+  publicación sale como de la publicación, que es como la busca quien arma el anuncio.
+  · **Cambiar un presupuesto más de un 20 %** lo dice el resumen del 409 («vuelve a la fase de aprendizaje») y el panel lo
+  enseña en «Revisar y aplicar». El umbral es la regla que Meta publica; no se ha comprobado con una cuenta real cuándo
+  reinicia el aprendizaje exactamente.
+  · **Los mejores anuncios** se ordenan por «veces el número mágico» antes que por dinero: un mensaje y una compra no se
+  comparan en dólares. Sin número mágico, por costo, detrás.
+  · **No probado contra Meta real**: crear y lanzar desde este editor, el aviso de aprendizaje, y que activar la campaña
+  recién creada encienda sus conjuntos y anuncios con la cuenta de un cliente.
