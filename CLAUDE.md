@@ -437,6 +437,11 @@ no aquí.
   `editar-video-grabado`, `guia_de_edicion` y `acta_de_edicion` con lo que aprende, §16) y 5 (la pantalla: Ajustes → Editor de
   video, los estilos en Marca → Kit y voz y las propuestas para aceptar o rechazar, §18) implementadas; kit v0.2.1 (§17). La
   6 (la prueba de punta a punta con Baby Caleb), pendiente.
+- `docs/propuesta-contenido-sin-mi-claude.md` — auditoría (2026-12-08) de por qué el calendario y otro Claude no crean
+  como el Claude de Juan: la IA de texto en Muse/Haiku, el método fuera del calendario (skills personales y
+  `00_Estandares_Agencia/`), el choque del ADN de D'CASA, el estilo de video que nadie impone, sin «publicar ya» por MCP.
+  Propuesta en cuatro fases (ajustes, el método dentro, que el servidor lo imponga, Claude dentro del calendario).
+  Nada implementado.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,
