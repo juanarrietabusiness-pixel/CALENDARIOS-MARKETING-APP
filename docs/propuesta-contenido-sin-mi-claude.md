@@ -13,11 +13,15 @@ La conclusión en cuatro líneas:
 2. **La mitad del método no está en el calendario.** Vive en la cabeza de «mi Claude»: las skills personales
    (`videos-dcasa`, `prompt-maestro`) y `agencia_workspace/00_Estandares_Agencia/`, que el calendario nunca importa. Otro
    Claude con sólo el MCP no lo ve, y en D'CASA ve lo CONTRARIO de lo que aprobó la dueña.
-3. **El estilo de marca en los videos depende de que Claude se acuerde.** Ningún cliente tiene su estilo de video
-   fijado (`identidadVideo.estiloId` vacío en los 10), y paleta y letras no las impone el servidor: las escribe quien
-   crea. La receta `video-animado` ni siquiera manda leer el kit.
-4. **Por MCP no se puede «publicar ya».** Sólo programar; si la hora ya pasó, el servidor lo rechaza y Claude no tiene
-   otra salida. Lo más probable es que eso fuera el «no puedo publicar» del otro Claude.
+3. **Lo que SÍ está guardado se obedece a medias.** (Corregido el 2026-12-08: la primera versión decía que no había
+   nada.) El calendario guarda identidades de video, estilos de video, estilos de edición y pautas de 57DMC, Baby
+   Caleb, Feria del Lente, Rofer y Juancito Ads (§1.7). El servidor impone SOLO la identidad (subtítulos, músicas,
+   efectos); el estilo de video («Lyric híbrido PRO») y las pautas de video entran únicamente si el Claude de turno los
+   pide, porque ningún cliente tiene `identidadVideo.estiloId` y `crear_video` no lee las pautas.
+4. **Por MCP no se puede «publicar ya».** Sólo programar; si la hora ya pasó, el servidor lo rechaza.
+5. **«No puedo subir el video»** no es un permiso del calendario: `subir_a_galeria` necesita o un enlace https público
+   del archivo o que Claude ejecute `curl` contra el calendario. Un Claude sin ejecución de código, o con la red de su
+   entorno cerrada al dominio del calendario, no puede subir un archivo que le pasaron en el chat (§1.5).
 
 La propuesta, en una línea: **meter el método en el calendario (una sola fuente de verdad), hacer que el servidor
 lo imponga en vez de esperar que Claude lo recuerde, y poner un Claude DENTRO del calendario** que trabaje con las
@@ -79,7 +83,7 @@ MCP dicen «no uses métodos de otros skills». **Un Claude nuevo que obedece al
 
 - `crear_video` aplica el estilo de video guardado del cliente **sólo si** el kit tiene `identidadVideo.estiloId`.
   **Ningún cliente lo tiene** (57DMC tiene 4 estilos guardados y Juancito Ads 1, pero ninguno elegido como el de la
-  marca; D'CASA no tiene ninguno).
+  marca; D'CASA no tiene ninguno). El resto de la identidad (subtítulos, músicas, efectos) sí se aplica sola: ver §1.7.
 - La paleta y las letras del guion las escribe quien crea. La descripción de `crear_video` pide «lee antes el kit»;
   es opcional. La receta `video-animado` no menciona `identidad_video`, `estilos_video` ni el kit.
 - El corte de voz no se previene en el motor: las plantillas ponen pausas por defecto y el silencio entra unos 0,1 s
@@ -95,7 +99,13 @@ MCP dicen «no uses métodos de otros skills». **Un Claude nuevo que obedece al
   servidor contesta «Esa fecha y hora ya pasaron… usa Publicar ahora», y ese botón sólo existe en la pantalla.
 - Otras negativas del servidor: la publicación está marcada «la publico yo», falta la cuenta de esa red o no está
   conectada Meta, la imagen no es JPEG o no está subida.
-- Sin el mensaje exacto que dio el otro Claude no se puede asegurar cuál fue; la más probable es la hora pasada.
+- **Subir un archivo** (`subir_a_galeria`, `worker/lib/estudio/subidaClaude.js`) tiene dos caminos: con `url` (un https
+  que el servidor pueda descargar) entra al momento; sin `url`, devuelve un enlace de un solo uso (15 min) al que Claude
+  manda los bytes con `curl -T archivo.mp4 "<enlace>"` y luego `confirmar_subida`. Claude no puede «adjuntar» por MCP:
+  un archivo que la persona le pasó en el chat sólo llega si Claude tiene ejecución de código y su entorno deja salir a
+  la red hacia el dominio del calendario. Juan y Abri suben porque su Claude tiene las dos cosas; el otro Claude creaba
+  y programaba (eso va por MCP puro) pero no podía mandar los bytes. Sin el mensaje exacto no es seguro, pero es lo que
+  encaja con «crea, programa con la descripción y no sube el video».
 
 ### 1.6 Qué se puede hacer hoy sin Claude, en la pantalla
 
@@ -108,6 +118,39 @@ MCP dicen «no uses métodos de otros skills». **Un Claude nuevo que obedece al
 | Editar video grabado | En parte (color, gancho, unir) | La receta completa usa el kit local de Claude |
 | **Video con código** (HTML, Remotion) | **No** | Sólo Claude con su computadora y el kit descargable |
 | Programar y publicar | Sí | — |
+
+### 1.7 Lo que el calendario ya guarda de video, y quién lo obedece (D1, 2026-12-08)
+
+| Cliente | Guardado | Se aplica solo | Sólo si Claude lo pide |
+|---|---|---|---|
+| 57DMC | 4 estilos de video («Lyric híbrido PRO (aprobado)», «Lyric híbrido · grabado B/N + animación», «Lyric bíblico B/N · sin efectos de sonido», «Lyric bíblico en blanco y negro»); 3 estilos de edición aprobados (rap a cappella en vivo, rimas con respuestas bíblicas en vivo, educativo a cámara); pautas «Videos con letra · Lyric híbrido PRO y gancho (obligatorio)» y «Captions sencillos, sin llamados a la acción» | — (no tiene identidad de video) | El estilo de video (`estilo_id` en `crear_video` / `video_con_cancion`, o `aplicar_estilo_video`), el de edición (`guia_de_edicion`) y las pautas (`buscar_cerebro`) |
+| Baby Caleb | Identidad: 3 músicas, efectos de transición, subtítulos en placa abajo; notas del repositorio «Videos con IA — método y lo aprendido» | Músicas, efectos y subtítulos en cada video animado nuevo | El método (está en el cerebro como documento) |
+| Feria del Lente | Identidad: subtítulos en placa abajo; «Locuciones para Reels con la vocera»; «Guiones para videos» | Subtítulos | Locuciones y guiones |
+| Rofer Service | Identidad completa (efectos y subtítulos); estilo de edición «Alex en obra»; 4 actas de edición | Efectos y subtítulos | El estilo de edición |
+| Juancito Ads | Estilo de video «Montaña Rusa · motion oscuro de marca»; pautas «Guion Montaña Rusa»; nota sobre cortes de voz | — | Todo |
+| D'CASA | 5 actas de edición a cámara (sin estilo de edición guardado); nada de video | — | — |
+| COMUNIDAD, KMT, RDV, Tómalo | Nada de video (RDV: la nota de cortes de voz) | — | — |
+
+Las pautas (`tipo = pautas`) las lee SIEMPRE el motor propio del calendario cuando escribe (guiones, ideas, carrusel),
+pero NO entran solas cuando un Claude escribe el guion y llama a `crear_video`: ahí dependen de que lo busque.
+
+### 1.8 El chat del calendario («el director») frente al MCP
+
+El chat de la aplicación (`worker/rutas/chat.js`) corre en el servidor con estas herramientas: TODAS las de video
+animado (`crear_video`, `video_con_cancion`, `renderizar_video`, `escuchar_video`, `sonido_video`, `estilos_video`,
+`aplicar_estilo_video`, `identidad_video`, `publicar_con_musica`, `derivar_video`, `preparar_youtube`…), el reel por
+planos (`crear_reel` … `montar_reel`, `extraer_guion_ugc`, `deconstruir_video`), el Estudio (`crear_en_estudio`,
+`mejorar_video`, voz y música), las recetas, el cerebro (leer), la web, y en la pantalla abierta: crear y editar
+publicaciones, `generar_imagen`, `disenar_piezas`, `corregir_pieza`, `poner_en_publicacion`.
+
+Le falta frente al MCP: `ficha_de_textos` / `escribir_textos`, `guia_de_edicion` / `estilo_de_edicion` / `kit_edicion` /
+`acta_de_edicion`, `guia_de_diseno`, `ver_estudio_mercado`, `programar_publicacion`, `subir_a_galeria`, `recrear` /
+`ver_lo_mejor`, y guardar en el cerebro. Y aunque se le diera, **la edición de video grabado y el video con código
+no caben en el chat**: necesitan la computadora de Claude (Python, ffmpeg, Remotion) para cortar y componer.
+
+Con Opus en Ajustes → IA, el chat haría con la calidad de Claude: videos animados de marca, lyric con canción, reels
+por planos, imágenes, carruseles y correcciones. No haría: editar los clips grabados (UGC, a cámara, el rap en vivo),
+video con código, ni subir un archivo desde fuera (eso se hace en la pantalla, a mano).
 
 ---
 
