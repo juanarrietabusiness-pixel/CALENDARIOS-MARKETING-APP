@@ -140,6 +140,8 @@ export const TABLAS_CON_DUENO = Object.freeze([
   "anuncios_columnas",
   // Las campañas a medio armar que no están en Meta (0086, «Borrador en el calendario»).
   "anuncios_borradores",
+  // El candado de la marca: los cambios de marca que pidió un Claude, a la espera de quien aprueba (0087).
+  "marca_propuestas",
   // Anuncios de Meta: cuentas publicitarias, campañas creadas desde la app
   // y quién activó o pausó qué (worker/lib/anuncios.js).
   "cuentas_anuncios",
@@ -214,6 +216,7 @@ export const TABLAS_CON_CLIENTE = Object.freeze([
   "voz_cliente",
   "edicion_actas", "edicion_propuestas",
   "anuncios_borradores",
+  "marca_propuestas",
 ]);
 
 /** Las que cuelgan de un calendario sin llevar el cliente: se acotan por el calendario. */

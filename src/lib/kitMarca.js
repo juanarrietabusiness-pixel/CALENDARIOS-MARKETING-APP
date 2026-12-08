@@ -43,6 +43,7 @@ import { limpiarEstilosVideo } from "./estilosVideo.js";
 import { limpiarLexico } from "./lexico.js";
 import { limpiarIdentidad } from "./identidadVideo.js";
 import { limpiarEstilosEdicion } from "./estilosEdicion.js";
+import { limpiarEstilosMarca, limpiarTemporadas } from "./estilosMarca.js";
 import { limpiarAnclas, lineaDeAnclas, anclasUsables, MAX_LINEA_ANCLAS } from "./anclasEstilo.js";
 
 /** Los presets, uno por tipo de contenido (los ids de `PILARES`, en pilares.js). `base`: la plantilla sin escribir. */
@@ -307,6 +308,10 @@ export function limpiarKit(guardado) {
     // Las REFERENCIAS DE ESTILO de la marca (src/lib/anclasEstilo.js): película, época, publicación, movimiento, técnica de
     // luz, siempre genéricas. Las lee el director y van en la línea de la marca. Sólo si las hay: un kit de antes no cambia.
     ...(limpiarAnclas(g.anclas).length ? { anclas: limpiarAnclas(g.anclas) } : {}),
+    // Los ESTILOS DE LA MARCA (catálogo por tipo de pieza) y los AJUSTES DE TEMPORADA (src/lib/estilosMarca.js). Sólo los
+    // cambian sus rutas (worker/lib/marca/catalogo.js): el PUT del kit los conserva. Sólo si los hay.
+    ...(limpiarEstilosMarca(g.estilosMarca).length ? { estilosMarca: limpiarEstilosMarca(g.estilosMarca) } : {}),
+    ...(limpiarTemporadas(g.temporadas).length ? { temporadas: limpiarTemporadas(g.temporadas) } : {}),
     ...(g.preparadoAt ? { preparadoAt: String(g.preparadoAt) } : {}),
   };
 }
@@ -769,7 +774,7 @@ export function fundirKit(guardado, propuesto, ahora = new Date().toISOString())
     logoModo: antes.logoModo, logoPosicion: antes.logoPosicion, fuente: antes.fuente, voz: antes.voz, locucion: antes.locucion, musica: antes.musica, ...(antes.personajeVideo ? { personajeVideo: antes.personajeVideo } : {}), plantillas: antes.plantillas, tiposArte: antes.tiposArte,
     // El estilo del video y sus referencias los escribe la agencia: la IA del kit no los toca.
     estiloVideo: antes.estiloVideo, referenciasVideo: antes.referenciasVideo, estilosVideo: antes.estilosVideo, lexico: antes.lexico,
-    identidadVideo: antes.identidadVideo,
+    identidadVideo: antes.identidadVideo, estilosEdicion: antes.estilosEdicion, estilosMarca: antes.estilosMarca, temporadas: antes.temporadas,
     // Las referencias de estilo: las que propone la IA si trae alguna; si no, se quedan las que había.
     anclas: limpiarAnclas(propuesto?.anclas).length ? propuesto.anclas : antes.anclas,
     preparadoAt: ahora,

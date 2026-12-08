@@ -1,7 +1,7 @@
 # Estilos de la marca: el mismo estilo con cualquier Claude
 
 Aprobada por Juan el 2026-12-08. Sale de `docs/propuesta-contenido-sin-mi-claude.md` y de la conversación con el chat
-que produce el contenido de D'CASA. **Estado: Fase 0 (inventario) hecha en este documento; el resto, pendiente.**
+que produce el contenido de D'CASA. **Estado (2026-12-08): Fases 0 a 3 implementadas** — el catálogo de estilos con su método y sus archivos, el candado (`marca_propuestas`, sólo aprueba Juan), las temporadas, `manual_de_pieza` y la puerta en toda herramienta que escribe (worker/lib/marca/). Pendiente: el paquete del motor de D'CASA (se sube como archivos de su estilo), la prueba con un Claude de otra cuenta y las Fases 4–6 (más adelante).
 
 ## El objetivo
 

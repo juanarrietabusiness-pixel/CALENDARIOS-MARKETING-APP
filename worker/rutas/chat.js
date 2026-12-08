@@ -64,6 +64,9 @@ import { kitDe } from "../lib/estudio/kit.js";
 import { manualDelEspacio, correccionesDelCliente } from "../lib/estudio/fichas.js";
 import { leerMercado } from "../lib/mercado.js";
 import { bloqueDeMarca, kitVacio } from "../../src/lib/kitMarca.js";
+import { bloqueDeEstilos } from "../../src/lib/estilosMarca.js";
+import { fechaEnZona } from "../../src/lib/agenda.js";
+import { pideCandado, apruebaMarca, proponer } from "../lib/marca/candado.js";
 import { catalogoParaDisenar } from "../lib/estudio/catalogoDiseno.js";
 import { instruccionDeDiseno, resumenDelKit, lineaDeCorrecciones } from "../../src/lib/director.js";
 import { REGLA_RECETAS } from "../../src/lib/recetas.js";
@@ -190,7 +193,7 @@ export async function rutaChat(req, env, { acceso, ctx, usuario = null } = {}) {
     ]);
     system.push({ type: "text", text: [
       instruccionDeDiseno(manual), resumenDelKit({ kit, marca: bloqueDeMarca(kit), vacio: kitVacio(kit) && !kit.logo, cliente: clienteActual.name }),
-      catalogoParaDisenar(mercado, clienteActual.name), lineaDeCorrecciones(correcciones),
+      bloqueDeEstilos(kit, fechaEnZona()), catalogoParaDisenar(mercado, clienteActual.name), lineaDeCorrecciones(correcciones),
     ].filter(Boolean).join("\n\n") });
   }
   if (typeof body.system === "string" && body.system.trim()) {
@@ -332,6 +335,12 @@ export async function rutaChat(req, env, { acceso, ctx, usuario = null } = {}) {
         const resultados = [];
         for (const b of usos.filter((u) => ejecutor.esDelServidor(u.name))) {
           await emitir({ t: "herramienta", texto: describirUso(b.name, b.input) });
+          // El CANDADO de la marca (worker/lib/marca/candado.js): quien no aprueba la marca, propone.
+          if (usuario && pideCandado(b.name, b.input) && !apruebaMarca(usuario)) {
+            const texto = await proponer(env, acceso, usuario, { nombre: b.name, argumentos: b.input, cliente: clienteActual ?? null });
+            resultados.push({ type: "tool_result", tool_use_id: b.id, content: texto });
+            continue;
+          }
           resultados.push(await ejecutor.ejecutar(b));
         }
         if (resultados.length === usos.length) {

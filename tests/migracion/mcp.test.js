@@ -63,7 +63,27 @@ const mcp = (token, method, params = {}) => pedir("/mcp", {
   headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
   body: JSON.stringify({ jsonrpc: "2.0", id: ++n, method, params }),
 });
-const llamar = async (token, name, args = {}) => (await (await mcp(token, "tools/call", { name, arguments: args })).json()).result;
+const llamarCrudo = async (token, name, args = {}) => (await (await mcp(token, "tools/call", { name, arguments: args })).json()).result;
+
+// La PUERTA del manual (worker/lib/marca/manual.js): las herramientas que escriben contenido piden el código de
+// manual_de_pieza. Estas pruebas miran otra cosa, así que `llamar` lo pide primero (como haría Claude) cuando hace falta.
+const { HERRAMIENTAS_CON_VISTA } = await import("../../worker/rutas/mcp.js");
+const CON_PUERTA = new Set(HERRAMIENTAS_CON_VISTA.filter((h) => h.inputSchema?.required?.includes("codigo_manual")).map((h) => h.name));
+function r2EnMemoria() {
+  const objetos = new Map();
+  return {
+    async get(k) { const v = objetos.get(k); return v === undefined ? null : { text: async () => String(v), arrayBuffer: async () => new TextEncoder().encode(String(v)).buffer }; },
+    async put(k, v) { objetos.set(k, typeof v === "string" ? v : new TextDecoder().decode(v)); },
+    async delete(k) { for (const x of [].concat(k)) objetos.delete(x); },
+  };
+}
+const llamar = async (token, name, args = {}) => {
+  if (!CON_PUERTA.has(name) || "codigo_manual" in args) return llamarCrudo(token, name, args);
+  env.MEDIA ??= r2EnMemoria();
+  const manual = await llamarCrudo(token, "manual_de_pieza", { cliente: "Café Luna", pieza: "post" });
+  const codigo = /CODIGO_MANUAL[^:]*: (\S+)/.exec(manual?.content?.[0]?.text ?? "")?.[1];
+  return llamarCrudo(token, name, { ...args, codigo_manual: codigo });
+};
 
 beforeEach(async () => {
   db = d1EnMemoria();

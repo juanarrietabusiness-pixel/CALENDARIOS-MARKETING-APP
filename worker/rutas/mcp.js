@@ -32,12 +32,15 @@ import { HERRAMIENTAS_MCP, crearHerramientasMCP } from "../lib/mcp.js";
 import { REGLA_RECETAS } from "../../src/lib/recetas.js";
 import { URI_VISTA, MIME_VISTA, conMetaDeVista, conEnlace, metaDeVista } from "../lib/mcpVista/modelo.js";
 import { PAGINA_VISTA } from "../lib/mcpVista/pagina.generada.js";
+import { pideCandado, proponer } from "../lib/marca/candado.js";
+import { pidePuerta, conCodigoManual, comprobarCodigo, textoDePuerta } from "../lib/marca/manual.js";
 
 const VERSIONES = ["2025-06-18", "2025-03-26", "2024-11-05"];
 // El MÉTODO de la agencia (el curso de campañas: estudio de mercado, ángulos, formas de gancho, lenguaje del cliente, regla del
 // anuncio, número mágico, plan de campañas) vive en el CÓDIGO del calendario y sólo se aplica si el trabajo pasa por sus
 // herramientas. Sin esto, Claude escribía los textos a pelo y los guardaba con crear_publicacion: el calendario los guardaba tal cual.
 const METODO = "EL MÉTODO DE LA AGENCIA VIVE EN EL CALENDARIO: no lo reinventes ni uses calculadoras o métodos de otros skills para sus clientes. "
+  + "ANTES DE CREAR, CAMBIAR, SUBIR O PROGRAMAR CONTENIDO DE UN CLIENTE: manual_de_pieza (cliente y tipo de pieza). Da su marca, sus pautas, la temporada, el ESTILO que toca (escogido por el calendario, con ejemplos) y el código que piden las herramientas que escriben (codigo_manual). Sigue ese estilo sin que te lo pidan; si no hay, pregunta. Los cambios de la marca (voz, léxico, identidad, estilos, notas del cerebro) quedan PROPUESTOS para que los apruebe quien lleva la agencia: dilo así. "
   + "PIENSAS Y ESCRIBES TÚ: la agencia trabaja contigo por su membresía de Claude y no quiere que el calendario piense por ti. "
   + "TEXTOS de un cliente (ideas, texto de la pieza, captions, guiones, hashtags): por defecto los escribes TÚ. Pide ficha_de_textos (el método del calendario: lo que el código ya decidió para cada pieza, el estudio, el lenguaje del cliente, la regla del anuncio), síguela al pie de la letra y guarda cada campo con editar_publicacion (con forma_gancho y angulo); lo que guardes vuelve con los AVISOS del calendario: corrígelos. escribir_textos (el motor del calendario escribe solo) sólo si la persona te lo pide. No escribas textos sueltos con crear_publicacion. "
   + "Un MES: la estrategia la propones tú con lo que lees y la guardas con estrategia_del_mes (guardar; proponer sólo si la persona lo pide) → preparar_mes → ficha_de_textos con cliente y mes y guardar con editar_publicacion (repite hasta que no queden) → revisar_mes → disenar_piezas. "
@@ -148,7 +151,7 @@ function sinAutorizar(req) {
 // ------------------------------------------------------------
 
 /** Las herramientas como las ve un cliente MCP: las de imagen con su vista, las de la vista escondidas al modelo. */
-export const HERRAMIENTAS_CON_VISTA = Object.freeze(HERRAMIENTAS_MCP.map(conMetaDeVista));
+export const HERRAMIENTAS_CON_VISTA = Object.freeze(HERRAMIENTAS_MCP.map(conCodigoManual).map(conMetaDeVista));
 
 const RECURSO_VISTA = Object.freeze({
   uri: URI_VISTA,
@@ -173,7 +176,8 @@ async function servidorMCP(req, env) {
   const mensaje = await cuerpo(req);
   if (!mensaje || typeof mensaje !== "object") return conCors(rpcError(null, -32700, "JSON no válido"), 400);
   const lote = Array.isArray(mensaje) ? mensaje : [mensaje];
-  const herramientas = crearHerramientasMCP({ env, acceso: crearAcceso(env.DB, usuario.ownerId, { clientes: usuario.clientes }), usuario, origen: origenDe(req) });
+  const acceso = crearAcceso(env.DB, usuario.ownerId, { clientes: usuario.clientes });
+  const herramientas = crearHerramientasMCP({ env, acceso, usuario, origen: origenDe(req) });
 
   const respuestas = [];
   for (const m of lote) {
@@ -221,9 +225,29 @@ async function servidorMCP(req, env) {
           respuestas.push(rpc(m.id, { content: [{ type: "text", text: "Tu papel es de sólo lectura: puedo consultar, pero no cambiar nada." }], isError: true }));
           break;
         }
+        const args = m.params?.arguments ?? {};
+        // El CANDADO de la marca (worker/lib/marca/candado.js): lo que cambiaría la marca no se hace, se PROPONE, y lo
+        // aprueba quien lleva la agencia en la pantalla. Vale para todo Claude, también el de quien aprueba.
+        if (pideCandado(nombre, args)) {
+          const cliente = await herramientas.clienteDe(args);
+          const texto = await proponer(env, acceso, usuario, { nombre, argumentos: args, cliente });
+          respuestas.push(rpc(m.id, { content: [{ type: "text", text: texto }] }));
+          break;
+        }
+        // La PUERTA del manual (worker/lib/marca/manual.js): lo que escribe contenido pide el código de manual_de_pieza.
+        let entrada = args;
+        if (pidePuerta(herramienta)) {
+          const cliente = await herramientas.clienteDe(args);
+          const r = await comprobarCodigo(env, acceso, args.codigo_manual, { clienteId: cliente?.id ?? null });
+          if (!r.ok) {
+            respuestas.push(rpc(m.id, { content: [{ type: "text", text: textoDePuerta(nombre, r.motivo) }], isError: true }));
+            break;
+          }
+        }
+        if (entrada && typeof entrada === "object" && "codigo_manual" in entrada) entrada = Object.fromEntries(Object.entries(entrada).filter(([k]) => k !== "codigo_manual"));
         // La vista sabe abrir el Estudio del cliente en ESTA aplicación (la dirección del conector), y los audios y
         // videos llevan su dirección firmada completa (en la vista y en el texto que lee Claude).
-        respuestas.push(rpc(m.id, conEnlace(await herramientas.llamar(nombre, m.params?.arguments ?? {}), origenDe(req))));
+        respuestas.push(rpc(m.id, conEnlace(await herramientas.llamar(nombre, entrada), origenDe(req))));
         break;
       }
       default:

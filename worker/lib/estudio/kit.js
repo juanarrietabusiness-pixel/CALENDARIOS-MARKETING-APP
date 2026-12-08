@@ -59,8 +59,19 @@ export async function guardarLexico(env, acceso, cliente, lexico) {
  * worker/lib/estudio/estilosEdicion.js): en lo demás se
  * conservan los guardados, así el kit abierto en otra pestaña antes de guardar un estilo no se lo lleva al guardarse.
  */
-export async function guardarKit(env, acceso, cliente, entrada, { conEstilos = false, conLexico = false, conIdentidad = false, conEdicion = false } = {}) {
+export async function guardarKit(env, acceso, cliente, entrada, { conEstilos = false, conLexico = false, conIdentidad = false, conEdicion = false, conCatalogo = false } = {}) {
   const kit = limpiarKit(entrada);
+  // Los estilos de la marca y las temporadas, igual: sólo los cambian sus rutas (worker/lib/marca/manual.js, rutas/marca.js).
+  if (!conCatalogo) {
+    const k = kitDe(cliente);
+    for (const campo of ["estilosMarca", "temporadas"]) {
+      if (k[campo]?.length) kit[campo] = k[campo];
+      else delete kit[campo];
+    }
+  } else if (kit.estilosMarca?.length) {
+    // Los archivos de un estilo, sólo de ESTE cliente.
+    kit.estilosMarca = kit.estilosMarca.map((e) => ({ ...e, archivos: (e.archivos ?? []).filter((a) => a.clave.startsWith(`clientes/${cliente.id}/estilos/`)) }));
+  }
   if (!conEstilos) {
     const guardados = kitDe(cliente).estilosVideo;
     if (guardados?.length) kit.estilosVideo = guardados;

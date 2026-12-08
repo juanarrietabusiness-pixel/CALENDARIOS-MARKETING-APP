@@ -28,6 +28,7 @@ import { limpiarCatalogo } from "../../src/lib/estudioMercado.js";
 import { paletaDelKit } from "../../src/lib/motorVideo.js";
 import { limpiarIdentidad } from "../../src/lib/identidadVideo.js";
 import { limpiarEstilosEdicion } from "../../src/lib/estilosEdicion.js";
+import { limpiarEstilosMarca } from "../../src/lib/estilosMarca.js";
 import { sonidoParaVideo } from "./estudio/sonidos.js";
 
 const USO = "kit-zip";
@@ -106,6 +107,14 @@ export async function planDelKit(acceso, cliente) {
     p.imagenes.forEach((c, i) => poner(`personajes/${nombreSeguro(p.nombre, 30) || "personaje"}/${String(i + 1).padStart(2, "0")}.${extension(c, "png")}`, c));
   }
 
+  // Los archivos de los ESTILOS DE LA MARCA (src/lib/estilosMarca.js: el motor de un estilo hecho con código, sus fondos,
+  // sus letras): quien produce fuera con terminal los usa tal cual, sin rehacerlos.
+  const estilosMarca = limpiarEstilosMarca(crudo.estilosMarca);
+  for (const e of estilosMarca) {
+    const carpeta = nombreSeguro(e.nombre, 40) || e.id;
+    for (const a of e.archivos ?? []) poner(`estilos/${carpeta}/${nombreSeguro(a.nombre.replace(/\.[a-z0-9]{1,5}$/i, ""), 60) || "archivo"}.${extension(a.nombre || a.clave, "bin")}`, a.clave);
+  }
+
   // Las fotos de los productos, al final: si no caben en el tope de archivos, se quedan fuera (y se dice).
   let omitidos = 0;
   const productos = [];
@@ -145,11 +154,20 @@ export async function planDelKit(acceso, cliente) {
   if (estilosEdicion.length) {
     textos.push({ ruta: "estilos-edicion.json", texto: JSON.stringify({ estilos: estilosEdicion, nota: "Las REGLAS con que se editan los videos grabados de la marca. Lo que no dicen sale del manual del editor (guia_de_edicion) y de los números del oficio." }, null, 2) });
   }
-  textos.push({ ruta: "LEEME.txt", texto: leeme(cliente.name, { logo, letra, musica, productos, personajes: kit.personajes.length, omitidos, musicasIdentidad, estilosEdicion }) });
+  if (estilosMarca.length) {
+    textos.push({
+      ruta: "estilos.json",
+      texto: JSON.stringify({
+        estilos: estilosMarca.map(({ archivos: arch, ...e }) => ({ ...e, archivos: (arch ?? []).map((a) => a.nombre) })),
+        nota: "Los ESTILOS de la marca por tipo de pieza: cuándo va cada uno, su método y sus reglas. Sus archivos, en estilos/<estilo>/. El de cada pieza lo escoge manual_de_pieza.",
+      }, null, 2),
+    });
+  }
+  textos.push({ ruta: "LEEME.txt", texto: leeme(cliente.name, { logo, letra, musica, productos, personajes: kit.personajes.length, omitidos, musicasIdentidad, estilosEdicion, estilosMarca }) });
   return { archivos, textos, omitidos, productos, logo, letra, musica, musicasIdentidad, estilosEdicion };
 }
 
-function leeme(nombre, { logo, letra, musica, productos, personajes, omitidos, musicasIdentidad = [], estilosEdicion = [] }) {
+function leeme(nombre, { logo, letra, musica, productos, personajes, omitidos, musicasIdentidad = [], estilosEdicion = [], estilosMarca = [] }) {
   return [
     `Kit de marca de ${nombre} (Juancito Ads).`,
     "",
@@ -158,6 +176,7 @@ function leeme(nombre, { logo, letra, musica, productos, personajes, omitidos, m
     `Música: ${musica ? `musica/ (${musica.de === "agencia" ? "la de la agencia: el cliente no tiene una favorita" : "la de la marca"})` : "ninguna marcada como favorita."}`,
     musicasIdentidad.length ? `Músicas de su identidad de video: ${musicasIdentidad.length} (musica/identidad/; en kit.json, musicasIdentidad). Los videos de la marca usan una de éstas.` : "",
     estilosEdicion.length ? `Estilos de edición de sus videos grabados: ${estilosEdicion.map((e) => `«${e.nombre}»`).join(", ")} (estilos-edicion.json).` : "",
+    estilosMarca.length ? `Estilos de la marca: ${estilosMarca.map((e) => `«${e.nombre}»`).join(", ")} (estilos.json; sus archivos, en estilos/).` : "",
     `Productos: ${productos.length} (fotos en productos/<producto>/; precios en kit.json: úsalos tal cual, nunca otros).`,
     personajes ? `Personajes: ${personajes} (personajes/).` : "",
     omitidos ? `OJO: ${omitidos} fotos de productos no cupieron en el ZIP (tope de ${MAX_ARCHIVOS_ZIP} archivos).` : "",

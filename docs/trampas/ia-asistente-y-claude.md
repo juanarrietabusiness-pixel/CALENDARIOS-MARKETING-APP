@@ -393,3 +393,14 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **La papelera y las carpetas por MCP no tenían IDs** (`recuperar_de_papelera`, `borrar_carpeta` y `vaciar_papelera` decían
   «de ver_estudio», que filtraba lo borrado y no listaba carpetas). Ahora `ver_estudio` trae CARPETAS (con cuántas piezas) y
   PAPELERA (las 15 últimas, con los días que les quedan).
+- **La PUERTA del manual cubre TODA herramienta MCP que escribe** (docs/propuesta-estilos-de-marca.md, Fase 3). Una
+  herramienta nueva sin `readOnlyHint` pide `codigo_manual` sola (`pidePuerta` en worker/lib/marca/manual.js); si no
+  debe —no es contenido, es una salida de emergencia o es libre—, va a `EXENTAS_PUERTA`, y si cambia la marca, a
+  `CANDADO` (worker/lib/marca/candado.js). tests/migracion/estilosMarca.test.js recorre todas. El código es por cliente
+  y lleva la huella del kit, las pautas y la temporada activa: si la marca cambia, caduca y Claude vuelve a pedir el
+  manual. Las pruebas que llaman herramientas que escriben lo piden primero (`llamar` de tests/migracion/mcp.test.js).
+- **El candado vale también para el Claude de quien aprueba.** Por MCP NADA de la marca se cambia directo: se propone
+  (`marca_propuestas`) y se aprueba en Marca → Kit y voz → Estilos; aprobar ejecuta la MISMA herramienta con
+  `crearHerramientasMCP(...).llamar`, que no pasa por rutas/mcp.js (allí viven el candado y la puerta). En el chat de la
+  aplicación el candado sólo frena a quien no aprueba, y sólo en las herramientas del servidor: las del navegador
+  escriben por sus rutas de siempre. Sin probar todavía con un Claude de otra cuenta (la prueba final de la propuesta).

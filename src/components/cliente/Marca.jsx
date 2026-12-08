@@ -40,6 +40,8 @@ const IdentidadVideo = lazy(() => import("../IdentidadVideo"));
 // Los ESTILOS DE EDICIÓN de sus videos grabados (el editor de video grabado: src/lib/estilosEdicion.js).
 const EstilosEdicion = lazy(() => import("../EstilosEdicion"));
 const LexicoMarca = lazy(() => import("../LexicoMarca"));
+// Los ESTILOS DE LA MARCA por tipo de pieza, las temporadas y los cambios de marca propuestos (src/lib/estilosMarca.js).
+const EstilosMarca = lazy(() => import("../EstilosMarca"));
 // La biblioteca de sonido del cliente: su música (Suno, subidas) y sus efectos, con «Usar de la agencia».
 const BibliotecaSonido = lazy(() => import("../BibliotecaSonido"));
 // Las canciones de Instagram que le van (para lo que se publica a mano con su música: src/lib/cancionesInstagram.js).
@@ -75,6 +77,9 @@ function KitYVoz({ client, estudio, lectura, onCambio, onError }) {
   if (!estudio) return <p role="status" className="hint">Cargando el kit…</p>;
   return (
     <div className="marca-kit">
+      <section className="card" aria-label="Estilos de la marca">
+        <EstilosMarca key={client.id} client={client} lectura={lectura} />
+      </section>
       <section className="card" aria-label="Voz de la marca">
         <VozDeMarca client={client} kit={estudio.kit} lectura={lectura} onGuardar={guardar} />
       </section>

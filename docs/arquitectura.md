@@ -1456,3 +1456,30 @@ tests/migracion/configYouTube.test.js  La «Configuración de YouTube»: lo vac�
 tests/migracion/reintentarPostPeer.test.js  «Reintentar» pregunta antes a PostPeer: ya salió, en camino, no está, sin
                           respuesta, fallida; yaEnPostPeer (clave, archivo, texto) y la clave de TikTok
 ```
+
+### Los estilos de la marca, el candado y el manual de la pieza (docs/propuesta-estilos-de-marca.md, Fases 1–3)
+
+```
+src/lib/
+  estilosMarca.js         Los ESTILOS DE LA MARCA por tipo de pieza (método, cuándo, reglas, ejemplos, archivos, lo técnico) y
+                          los AJUSTES DE TEMPORADA (puro): limpiar, el catálogo completo (con lo que ya estaba en el kit como
+                          «del kit»), resolver el estilo de una pieza, las temporadas activas, los textos y el bloque del chat
+  marcaApi.js             Cliente de /api/marca
+src/components/
+  EstilosMarca.jsx        Marca → Kit y voz → «Estilos de la marca» (lazy): el catálogo (editar si aprueba, proponer si no), los
+                          archivos de cada estilo, las temporadas y los CAMBIOS PROPUESTOS con Aprobar / Rechazar (#propuestas)
+worker/lib/marca/
+  candado.js              El CANDADO: qué llamadas cambian la marca (CANDADO), proponerlas (marca_propuestas + aviso), listarlas y
+                          decidirlas (aprobar ejecuta la misma herramienta; sólo quien fundó el espacio)
+  manual.js               `manual_de_pieza` (kit, pautas, temporada, el estilo que toca con ejemplos, lo publicado, lo que
+                          funcionó, el camino y el CÓDIGO), la PUERTA (pidePuerta, EXENTAS_PUERTA, el código firmado con la
+                          versión de la marca), `estilos_de_marca`, `guardar_estilo`, `quitar_estilo` y `temporada`
+worker/rutas/
+  marca.js                /api/marca: los estilos de un cliente (GET, PUT, proponer, archivos a R2) y las propuestas (ver, decidir)
+  mcp.js                  (cambia) tools/call: el candado propone y la puerta pide codigo_manual; tools/list lo declara
+  chat.js                 (cambia) el bloque de estilos y temporada en el sistema; el candado para quien no aprueba
+worker/lib/kitDescargable.js  (cambia) estilos.json y los archivos de cada estilo en estilos/<estilo>/
+migraciones/d1/0087_marca_propuestas.sql  marca_propuestas: los cambios de marca propuestos (con dueño y cliente)
+tests/migracion/estilosMarca.test.js  Lo puro, que la puerta cubra TODA herramienta que escribe salvo las exentas, el manual y el
+                          código (otro cliente, caducado) contra D1, el candado (Abri propone, Juan aprueba una vez) y /api/marca
+```
