@@ -31,6 +31,7 @@ export const GLOSARIO = Object.freeze({
   formato: "Video, imagen o carrusel. Meta le da más dinero al formato que mejor le funciona; si casi todo va a uno, no se sabe si los otros venderían más barato.",
   pocosDatos: "Con pocos resultados, un anuncio puede parecer bueno o malo por suerte. Hacen falta unos 50 resultados para concluir con confianza; antes, lo que dice la revisión es una pista.",
   semanaAnterior: "Los 7 días anteriores a los últimos 7: se compara con un periodo del mismo largo para no confundir un mes entero con una semana.",
+  pixel: "El código de Meta en la web que le avisa cada visita, carrito y compra. Sin él (o si deja de avisar) Meta no sabe qué anuncio vende: no puede buscar compradores y las compras de la revisión salen en cero aunque se venda.",
 });
 
 /** Cómo se nombra cada término en la pantalla (para el «¿Qué es…?»). */
@@ -40,5 +41,5 @@ export const NOMBRE_TERMINO = Object.freeze({
   tasa3s: "la tasa de 3 segundos", tiempoVideo: "el tiempo de reproducción", frecuencia: "la frecuencia", cpm: "el CPM",
   cbo: "el presupuesto de campaña", roas: "el ROAS", etapa: "la etapa", margen: "el margen", bruto: "«en bruto»",
   ritmo: "el ritmo de gasto", destino: "el destino", cansado: "un anuncio cansado", formato: "el formato",
-  pocosDatos: "«pocos datos»", semanaAnterior: "«7 días antes»",
+  pocosDatos: "«pocos datos»", semanaAnterior: "«7 días antes»", pixel: "el píxel",
 });

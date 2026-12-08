@@ -154,3 +154,7 @@
 .nn-palancas { padding: var(--sp-3); background: var(--surface-2); border-radius: var(--radius-sm); }
 .nn-palancas ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); font-size: var(--fs-sm); display: flex; flex-direction: column; gap: var(--sp-1); }
 .nn-fraccion { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); color: var(--accent-alt); }
+
+/* Los dos canales: la tabla de cada canal se lee de izquierda a derecha y el número mágico puede ser largo. */
+.nn-canales-tabla .nn-tabla td { text-align: left; white-space: normal; }
+.nn-alarma-chica { color: var(--danger); font-weight: 600; }

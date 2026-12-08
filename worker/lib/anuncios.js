@@ -265,6 +265,15 @@ export async function crearSimilar(env, token, cuenta, { origenId, pais = "PA", 
   return { id: String(r.id), nombre: `Similar ${Math.round(ratio * 100)} % ${pais} · ${origen.nombre}`, tipo: "LOOKALIKE", similar: true, tamano: null };
 }
 
+/**
+ * Los píxeles de la cuenta con cuándo avisaron por última vez (`ultimo`, ISO): para la salud del píxel de los clientes
+ * que venden por la web (src/lib/alertas3q.js, `alertasDelPixel`). Una llamada.
+ */
+export async function pixelesConSalud(env, token, cuenta) {
+  const r = await graph(env, token, `/${cuenta.externo_id}/adspixels`, { params: { fields: "id,name,last_fired_time", limit: 50 } });
+  return (r?.data ?? []).map((p) => ({ id: String(p.id), nombre: p.name ?? "", ultimo: p.last_fired_time ?? null }));
+}
+
 /** Los píxeles de la cuenta (clientes potenciales y ventas en la web). */
 export async function pixelesDeLaCuenta(env, token, cuenta) {
   const r = await graph(env, token, `/${cuenta.externo_id}/adspixels`, { params: { fields: "id,name", limit: 50 } });

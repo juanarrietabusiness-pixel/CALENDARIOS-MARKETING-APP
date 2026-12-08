@@ -353,6 +353,31 @@ export function AlertasDelDia({ d }) {
   );
 }
 
+/** Lo real de unas campañas en 30, 14 y 7 días frente al número mágico (la Q1 de la cuenta o de un canal). */
+function TablaQ1({ q, dinero }) {
+  return (
+    <div className="r3q-tabla-marco">
+      <table className="r3q-tabla">
+        <caption className="sr-only">Lo real en 30, 14 y 7 días, sólo de las campañas que buscan {q.resultado}{q.tendencia === "empeora" ? "; la última semana empeoró" : q.tendencia === "mejora" ? "; la última semana mejoró" : ""}</caption>
+        <thead><tr><th scope="col">Campañas que buscan {q.resultado}</th>{VENTANAS.map((w) => <th key={w} scope="col">{w} días</th>)}</tr></thead>
+        <tbody>
+          <tr><th scope="row">Gasto</th>{VENTANAS.map((w) => <td key={w}>{dinero(q.ventanas[w].gasto)}</td>)}</tr>
+          <tr><th scope="row">{q.resultado.charAt(0).toUpperCase() + q.resultado.slice(1)}</th>{VENTANAS.map((w) => <td key={w}>{q.ventanas[w][q.resultado] ?? 0}</td>)}</tr>
+          <tr><th scope="row">{q.metrica}</th>{VENTANAS.map((w) => <td key={w}>{dinero(q.ventanas[w].real)}</td>)}</tr>
+          {q.canal === "web" && <tr><th scope="row">ROAS</th>{VENTANAS.map((w) => <td key={w}>{q.ventanas[w].roas > 0 ? `${coma(Math.round(q.ventanas[w].roas * 100) / 100)}×` : "—"}</td>)}</tr>}
+          <tr>
+            <th scope="row">Frente al número mágico</th>
+            {VENTANAS.map((w) => {
+              const e = ESTADOS_Q1[q.ventanas[w].estado];
+              return <td key={w}><span className="r3q-estado" data-tono={e?.tono}>{e?.corto ?? "—"}</span></td>;
+            })}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** El número mágico del cliente (el MISMO de la ficha, el plan y el aviso diario), de dónde sale y lo real de la cuenta. */
 function NumeroMagico({ d, irANegocio }) {
   const q = d.q1Cuenta;
@@ -375,7 +400,7 @@ function NumeroMagico({ d, irANegocio }) {
             Puede pagar hasta <strong>{dinero(n.valor)}</strong> por {que}
             {n.roasEquilibrio && q.metrica === "Costo por compra" ? <> y tiene que vender al menos <strong>{coma(n.roasEquilibrio)} veces</strong> lo invertido</> : null}.
           </p>
-          <p className="hint" style={{ margin: 0 }}>Sale {n.de}. Es el mismo para todas las campañas y todas las etapas.</p>
+          <p className="hint" style={{ margin: 0 }}>Sale {n.de}. {d.q1Canales ? "Es el de WhatsApp; el de la web, abajo. Cada uno vale para todas las campañas de su canal y todas las etapas." : "Es el mismo para todas las campañas y todas las etapas."}</p>
           {n.explicacion?.length > 0 && (
             <details className="r3q-tecnico">
               <summary>Cómo sale esta cifra, con sus números</summary>
@@ -388,25 +413,33 @@ function NumeroMagico({ d, irANegocio }) {
       {n.alarma && <p className="notice notice-error">{n.textoAlarma}</p>}
       <QueEs termino="numeroMagico" />
       <QueEs termino="equilibrio" />
-      <h3 className="r3q-subtitulo">Lo real de la cuenta {q.tendencia === "empeora" ? "(la última semana empeoró)" : q.tendencia === "mejora" ? "(la última semana mejoró)" : ""}</h3>
-      <div className="r3q-tabla-marco">
-        <table className="r3q-tabla">
-          <caption className="sr-only">Lo real de la cuenta en 30, 14 y 7 días, sólo de las campañas que buscan {q.resultado}</caption>
-          <thead><tr><th scope="col">Campañas que buscan {q.resultado}</th>{VENTANAS.map((w) => <th key={w} scope="col">{w} días</th>)}</tr></thead>
-          <tbody>
-            <tr><th scope="row">Gasto</th>{VENTANAS.map((w) => <td key={w}>{dinero(q.ventanas[w].gasto)}</td>)}</tr>
-            <tr><th scope="row">{q.resultado.charAt(0).toUpperCase() + q.resultado.slice(1)}</th>{VENTANAS.map((w) => <td key={w}>{q.ventanas[w][q.resultado] ?? 0}</td>)}</tr>
-            <tr><th scope="row">{q.metrica}</th>{VENTANAS.map((w) => <td key={w}>{dinero(q.ventanas[w].real)}</td>)}</tr>
-            <tr>
-              <th scope="row">Frente al número mágico</th>
-              {VENTANAS.map((w) => {
-                const e = ESTADOS_Q1[q.ventanas[w].estado];
-                return <td key={w}><span className="r3q-estado" data-tono={e?.tono}>{e?.corto ?? "—"}</span></td>;
-              })}
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      {d.q1Canales ? (
+        <>
+          <h3 className="r3q-subtitulo">Cada canal, con su número y sus campañas</h3>
+          <p className="hint" style={{ margin: 0 }}>Vende por WhatsApp y por la web: cada campaña se juzga con el número de su canal (las de mensajes, por conversación; las de ventas en la web, por compra) y los costos fijos van repartidos entre los dos.</p>
+          {(d.canales ?? []).map((c) => {
+            const qc = d.q1Canales[c.canal];
+            if (!qc) return null;
+            const unidad = c.canal === "web" ? "compra" : "conversación";
+            return (
+              <div key={c.canal} className="r3q-canal">
+                <h4 className="r3q-subtitulo">{qc.nombre}</h4>
+                <p style={{ margin: 0 }}>
+                  {c.numero?.valor ? <>Puede pagar hasta <strong>{dinero(c.numero.valor)}</strong> por {unidad}</> : <>Sin número mágico{c.numero?.falta?.[0] ? `: ${c.numero.falta[0].texto}` : ""}</>}
+                  {c.presupuesto ? <> · lleva el {coma(c.pct)} % de la pauta ({dinero(c.presupuesto)} al mes) y {dinero(c.fijos)} de los costos fijos</> : null}.
+                </p>
+                {c.numero?.alarma && <p className="notice notice-error">Lo que se decidió invertir en {qc.nombre} pasa del equilibrio: con esa meta se pierde dinero.</p>}
+                <TablaQ1 q={qc} dinero={dinero} />
+              </div>
+            );
+          })}
+        </>
+      ) : (
+        <>
+          <h3 className="r3q-subtitulo">Lo real de la cuenta {q.tendencia === "empeora" ? "(la última semana empeoró)" : q.tendencia === "mejora" ? "(la última semana mejoró)" : ""}</h3>
+          <TablaQ1 q={q} dinero={dinero} />
+        </>
+      )}
       <p className="hint" style={{ margin: 0 }}>Se juzga con el mes (30 días); 14 y 7 dicen si va mejorando o empeorando.</p>
     </section>
   );

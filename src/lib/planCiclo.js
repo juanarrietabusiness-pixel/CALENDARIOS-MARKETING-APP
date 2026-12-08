@@ -30,7 +30,7 @@ import { ETAPAS_CICLO, etapaCiclo, idEtapaCiclo, nombreEtapaCiclo, tipoNegocioDe
 import { cicloDe } from "./cicloNegocio.js";
 import { tipoArteDe, limpiarTiposArte, tipoArteDePost } from "./tiposArte.js";
 import { maletasQueFaltan, avisoDeMaletas } from "./maletas.js";
-import { objetivo as objetivoDelNegocio, limpiarNegocio, numero } from "./numerosNegocio.js";
+import { objetivo as objetivoDelNegocio, limpiarNegocio, numero, alCanal, canalesDe } from "./numerosNegocio.js";
 import { limpiarManual, nombreConPlantilla } from "./estratega.js";
 import { limpiarReparto, limpiarAnunciosPorConjunto, repartoDelCliente } from "./manualCiclo.js";
 import { nivelesParaHuecos, cuentaDeNiveles, esNivelFrio, NIVELES_DE_ETAPA } from "./textosNivel.js";
@@ -392,9 +392,12 @@ export function repartoDelPlan(reparto, cuenta, soloIds = null) {
  */
 export function planDelCiclo({
   negocio = null, numeros = {}, manual = null, reparto: repartoPropio = null, mes = "", hoy = "", calendario = null, kit = null, estudio = null,
-  estudioAprobado, catalogo = null, temporada = null, ajustes = {}, cliente = {}, moneda = "USD",
+  estudioAprobado, catalogo = null, temporada = null, ajustes = {}, cliente = {}, moneda = "USD", canal = "",
 } = {}) {
-  const n = limpiarNegocio(negocio);
+  // Con los dos canales (WhatsApp y web), un ciclo por canal: el de `canal` (si no, el principal) con SUS números y su
+  // parte de los costos fijos. Con uno, el negocio tal cual.
+  const todo = limpiarNegocio(negocio);
+  const n = alCanal(todo, { destino: canal, tasaDefecto: numeros?.tasaDefecto });
   const m = limpiarManual(manual ?? {});
   const que = limpiarQue(ajustes?.que);
   const avisos = [];
@@ -595,6 +598,8 @@ export function planDelCiclo({
   return {
     v: 1, mes, nombreMes: nombreDelMes(mes), cliente: corto(cliente?.nombre, 80), moneda,
     tipo: ciclo.tipo, destino: ciclo.destino, cuenta, objetivo: ciclo.objetivo, nombreObjetivo: ciclo.nombreObjetivo,
+    // Con los dos canales: de cuál es este ciclo y cuáles hay (la pantalla los ofrece para cambiar de uno a otro).
+    dosCanales: Boolean(todo.dosCanales), canal: todo.dosCanales ? n.destino : "", canales: canalesDe(todo),
     inversion, inversionDe, reparto, anunciosPorConjunto: anuncios, nomenclaturaAnuncio: m.nomenclatura.anuncio,
     // El reparto de las cuatro etapas (el del cliente a mano o el del Manual): lo que enseña «Repartir a mano».
     repartoBase: delCliente.reparto, repartoAMano: delCliente.aMano,
@@ -612,7 +617,18 @@ export function planDelCiclo({
 }
 
 /** El id del plan de un cliente y un mes en `planes_campana` («ciclo-<cliente>-AAAA-MM»). Pura. */
-export const idDelPlanDelMes = (clientId, mes) => `ciclo-${clientId}-${mes}`;
+export const idDelPlanDelMes = (clientId, mes, canal = "") => `ciclo-${clientId}-${mes}${canal === "web" || canal === "whatsapp" ? `-${canal}` : ""}`;
+
+/**
+ * El canal SEGUNDO de un negocio que vende por los dos (el que no es su destino): su plan se guarda aparte
+ * (`idDelPlanDelMes` con el canal). "" si el pedido es el principal o el negocio vende por uno solo. Pura.
+ */
+export function canalSegundo(negocio, pedido = "") {
+  const n = limpiarNegocio(negocio);
+  if (!n.dosCanales) return "";
+  const principal = n.destino === "web" ? "web" : "whatsapp";
+  return pedido === "web" || pedido === "whatsapp" ? (pedido === principal ? "" : pedido) : "";
+}
 
 /**
  * El PRESUPUESTO del mes para las campañas, el MISMO que pone el plan (la inversión de los números del negocio —o la
@@ -622,8 +638,18 @@ export const idDelPlanDelMes = (clientId, mes) => `ciclo-${clientId}-${mes}`;
  */
 export function presupuestoDelMes(entrada = {}) {
   const p = planDelCiclo({ ...entrada, catalogo: null, estudio: null, estudioAprobado: null, kit: null });
-  if (!(p.total?.mes > 0)) return null;
-  return { total: p.total.mes, ciclo: p.total.ciclo, temporada: p.total.temporada, de: p.inversionDe ?? "" };
+  // Con los dos canales, el ritmo se mide contra los DOS ciclos: el segundo con lo escrito en su plan
+  // (`inversionSegundo`) y sin temporada (la temporada va en el ciclo del principal).
+  const otro = p.dosCanales ? p.canales.find((c) => c !== p.canal) : "";
+  const q = otro
+    ? planDelCiclo({ ...entrada, canal: otro, numeros: { ...(entrada.numeros ?? {}), inversion: entrada.inversionSegundo }, temporada: null, catalogo: null, estudio: null, estudioAprobado: null, kit: null })
+    : null;
+  const total = r2((p.total?.mes ?? 0) + (q?.total?.mes ?? 0));
+  if (!(total > 0)) return null;
+  return {
+    total, ciclo: r2((p.total?.ciclo ?? 0) + (q?.total?.ciclo ?? 0)), temporada: p.total?.temporada ?? 0, de: p.inversionDe ?? q?.inversionDe ?? "",
+    ...(q ? { canales: { [p.canal]: p.total?.mes ?? 0, [otro]: q.total?.mes ?? 0 } } : {}),
+  };
 }
 
 /** El total del mes dicho en una línea: «$1053 en total: $1000 del ciclo y $53 de la temporada» (`formato`: el de la pantalla). Pura. */

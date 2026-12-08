@@ -55,3 +55,4 @@
 .vs-editor h4 span { font-weight: 400; color: var(--text-dim); font-size: var(--fs-xs); margin-left: var(--sp-1); }
 .vs-editor-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-3); }
 .vs-editor-acciones { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.vs-subtitulo { margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-md); }

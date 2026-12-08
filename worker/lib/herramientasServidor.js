@@ -170,7 +170,10 @@ export const DEFINICIONES_DE_LECTURA = Object.freeze([
       "piezas repetidas para Meta). Sólo lectura: la aplicación no crea campañas; las monta la agencia en el Ads Manager con su guía.",
     input_schema: {
       type: "object",
-      properties: { ...clienteOpcional, mes: { type: "string", description: "AAAA-MM. Si se omite, el de este mes." } },
+      properties: {
+        ...clienteOpcional, mes: { type: "string", description: "AAAA-MM. Si se omite, el de este mes." },
+        canal: { type: "string", enum: ["whatsapp", "web"], description: "Sólo si el cliente vende por WhatsApp Y por la web: de qué canal es el ciclo. Sin él, el del canal principal." },
+      },
     },
   },
 ]);
@@ -401,11 +404,11 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
     return textoDeRevision(await revisionDelCliente(env, acceso, c.id));
   };
 
-  acciones.plan_de_campanas = async ({ cliente, mes }) => {
+  acciones.plan_de_campanas = async ({ cliente, mes, canal }) => {
     const c = await resolverCliente(cliente);
     // En el momento: planCampanas.js llega a mercado.js, que importa este archivo (sería el ciclo de siempre).
     const { planDeCampanasEnTexto } = await import("./planCampanas.js");
-    return planDeCampanasEnTexto(env, acceso, c, mes);
+    return planDeCampanasEnTexto(env, acceso, c, mes, { canal });
   };
 
   if (estudio) Object.assign(acciones, crearHerramientasEstudio({ env, acceso, resolverCliente, ...estudio }));

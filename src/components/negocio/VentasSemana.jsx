@@ -306,6 +306,7 @@ export default function VentasSemana({ clientId, cliente = null, lectura = false
       <p className="hint">
         Cada semana de ventas se cruza con las conversaciones de la semana anterior: quien escribe un jueves suele
         comprar la semana siguiente. La tasa se mide sobre las últimas {SEMANAS_TASA} semanas apuntadas.
+        {datos.meta?.dosCanales ? " Vende también por la web: la pauta de esta tabla es sólo la de las campañas de WhatsApp; la web va aparte, abajo." : ""}
       </p>
 
       <div className="vs-tabla-caja">
@@ -362,6 +363,8 @@ export default function VentasSemana({ clientId, cliente = null, lectura = false
         </table>
       </div>
 
+      {Array.isArray(datos.web) && <VentasWeb semanas={datos.web} nombres={new Map(datos.semanas.map((s) => [s.semana, s]))} moneda={moneda} />}
+
       {semanaEditada && (
         <EditorSemana
           key={semanaEditada.semana}
@@ -375,5 +378,45 @@ export default function VentasSemana({ clientId, cliente = null, lectura = false
         />
       )}
     </section>
+  );
+}
+
+/** Con los dos canales: lo de la web por semana, como lo ve el píxel (las ventas de la web no se apuntan a mano). */
+function VentasWeb({ semanas, nombres, moneda }) {
+  const total = semanas.reduce((t, s) => ({ gasto: t.gasto + s.gasto, compras: t.compras + s.compras, valor: t.valor + s.valor }), { gasto: 0, compras: 0, valor: 0 });
+  const roas = (s) => (s.gasto > 0 && s.valor > 0 ? `${(s.valor / s.gasto).toFixed(1).replace(".", ",")}×` : "—");
+  return (
+    <>
+      <h4 className="vs-subtitulo">La web: lo que ve el píxel</h4>
+      <p className="hint">
+        Las ventas de la web las cuenta Meta con el píxel, así que no se apuntan. En {semanas.length} semanas: {dinero(total.gasto, moneda)} de pauta,
+        {" "}{total.compras} {total.compras === 1 ? "compra" : "compras"} y {dinero(total.valor, moneda)} vendidos (ROAS {roas(total)}). Si la web vende y aquí sale en cero, revisa el píxel.
+      </p>
+      <div className="vs-tabla-caja">
+        <table className="vs-tabla">
+          <caption className="sr-only">Lo de la web en las últimas {semanas.length} semanas</caption>
+          <thead>
+            <tr>
+              <th scope="col">Semana</th>
+              <th scope="col" className="vs-num">Pauta</th>
+              <th scope="col" className="vs-num">Compras</th>
+              <th scope="col" className="vs-num">Vendido</th>
+              <th scope="col" className="vs-num">ROAS</th>
+            </tr>
+          </thead>
+          <tbody>
+            {semanas.map((s) => (
+              <tr key={s.semana}>
+                <th scope="row" className="vs-semana">{nombres.get(s.semana)?.nombre ?? s.semana}<span>{nombres.get(s.semana)?.etiqueta ?? ""}</span></th>
+                <td className="vs-num" data-etiqueta="Pauta">{dinero(s.gasto, moneda)}</td>
+                <td className="vs-num" data-etiqueta="Compras">{s.compras}</td>
+                <td className="vs-num" data-etiqueta="Vendido">{dinero(s.valor, moneda)}</td>
+                <td className="vs-num" data-etiqueta="ROAS">{roas(s)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

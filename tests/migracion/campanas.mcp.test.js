@@ -309,6 +309,31 @@ describe("guardar_numeros_negocio", () => {
     expect(r.texto).toMatch(/¿Quisiste decir 15 %\?/);
     expect(negocioGuardado().ticket.valor).toBe(20);
   });
+
+  it("los dos canales: guarda lo propio de la web con el sí, y numeros_del_negocio da un número mágico por canal", async () => {
+    const datos = { dosCanales: true, canales: { web: { ticket: 30, presupuesto: 80 } }, repartoFijos: 70 };
+    const sin = await llamar("guardar_numeros_negocio", { cliente: "Dcasa", datos });
+    expect(sin.texto.startsWith("NO SE GUARDÓ NADA.")).toBe(true);
+    expect(sin.texto).toContain("· Vende por: un canal → WhatsApp y web");
+    expect(sin.texto).toMatch(/· Ticket promedio de la web: el del negocio → 30/);
+    expect(sin.texto).toContain("· Costos fijos de WhatsApp: su parte de la pauta → 70 %");
+    expect(sin.texto).not.toMatch(/No se entendió/);
+    expect(negocioGuardado()).toEqual(NEGOCIO);
+    const con = await llamar("guardar_numeros_negocio", { cliente: "Dcasa", datos, antes: "", confirmado: true });
+    expect(con.error).toBe(false);
+    const n = negocioGuardado();
+    expect(n.dosCanales).toBe(true);
+    expect(n.canales.web.ticket).toEqual({ valor: 30, origen: "agencia" });
+    expect(n.repartoFijos).toEqual({ valor: 70, origen: "agencia" });
+    const { texto } = await llamar("numeros_del_negocio", { cliente: "Dcasa" });
+    expect(texto).toMatch(/LOS DOS CANALES/);
+    expect(texto).toMatch(/· WhatsApp: pauta .* número mágico /);
+    expect(texto).toMatch(/· Web: pauta .*costos fijos .*\(30 %\)/);
+    expect(texto).toMatch(/propio: ticket promedio 30/);
+    // Un canal que no existe es un error, no un dato perdido.
+    const mal = await llamar("guardar_numeros_negocio", { cliente: "Dcasa", datos: { canales: { tienda: { ticket: 1 } } } });
+    expect(mal.error).toBe(true);
+  });
 });
 
 describe("escribir_textos_anuncios", () => {

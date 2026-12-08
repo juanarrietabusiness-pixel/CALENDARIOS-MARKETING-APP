@@ -41,7 +41,7 @@ import { preferenciasDelCliente } from "./enPauta.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
   planDelCiclo, conPiezas, candidatasDelCalendario, temporadaDelMes, guiaDeMontaje, limpiarProgreso, avanceDeGuia, planATextoCiclo,
-  mesDelPlan, anunciosQueFuncionaron, MESES_DE_PIEZAS, idDelPlanDelMes, claveAngulo,
+  mesDelPlan, anunciosQueFuncionaron, MESES_DE_PIEZAS, idDelPlanDelMes, claveAngulo, canalSegundo,
 } from "../../src/lib/planCiclo.js";
 import {
   limpiarQue, limpiarAnunciosPlan, fundirAnunciosPlan, casillaDeTextos, pedidoDeTextosPlan, leerTextosPlan, rellenarAnuncioDelPost,
@@ -79,8 +79,8 @@ function mesesHasta(mes, n) {
 }
 
 /** Lo guardado del plan de un mes: { progreso, ajustes, actualizado, por }. */
-export async function leerGuardado(acceso, clientId, mes) {
-  const f = await acceso.leerUno("planes_campana", { id: idDelCiclo(clientId, mes) });
+export async function leerGuardado(acceso, clientId, mes, canal = "") {
+  const f = await acceso.leerUno("planes_campana", { id: idDelCiclo(clientId, mes, canal) });
   const d = leerJSON(f?.datos, {});
   return {
     progreso: limpiarProgreso(d.progreso),
@@ -113,14 +113,14 @@ export function limpiarAjustes(a) {
  * calendarios (el del mes y los de antes) más los de las publicaciones escogidas a mano o que ya funcionaron como
  * anuncio (de cualquier mes), la cola publicada y las métricas. → { plan, guardado, avance, candidatas, mercado }
  */
-async function armarCiclo(env, acceso, cliente, mes, { cuenta = null } = {}) {
+async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = "" } = {}) {
   const hoy = fechaEnZona();
   const meses = new Set(mesesHasta(mes, MESES_DE_PIEZAS));
   const [negocio, manual, mercado, guardado, cals, cola, metricas, aprendido, filaAnuncios] = await Promise.all([
     leerNegocio(acceso, cliente.id),
     leerManual(acceso),
     leerMercado(acceso, cliente.id),
-    leerGuardado(acceso, cliente.id, mes),
+    leerGuardado(acceso, cliente.id, mes, canal),
     acceso.leerColumnas("calendars", ["id", "year", "month", "days", "offers", "promo_code", "campaign", "opciones"], { client_id: cliente.id }, "year desc, month desc", 8).catch(() => []),
     acceso.leerColumnas("publicaciones_programadas", ["calendar_id", "post_id", "red", "estado", "variante", "externo_id", "enlace"], { client_id: cliente.id, estado: "publicada" }, "created_at desc", 600).catch(() => []),
     acceso.leerColumnas("metricas_publicacion", ["id", "cuenta_id", "red", "externo_id", "interacciones", "guardados", "compartidos"], { client_id: cliente.id }, "publicada_at desc", 3000).catch(() => []),
@@ -150,8 +150,10 @@ async function armarCiclo(env, acceso, cliente, mes, { cuenta = null } = {}) {
   const delMes = calendarios.find((c) => c.mes === mes && !c.soloClaves) ?? null;
   const kit = leerJSON(cliente.kit_marca, {});
   const estudio = mercado.estudio ?? mercado.borrador;
-  const temporada = temporadaDelMes({ mes, calendario: delMes, fechasEspeciales: leerJSON(cliente.fechas_especiales, null), hoy });
+  // La temporada va en el ciclo del canal principal: con dos canales, el segundo no la repite (se pagaría dos veces).
+  const temporada = canal ? null : temporadaDelMes({ mes, calendario: delMes, fechasEspeciales: leerJSON(cliente.fechas_especiales, null), hoy });
   const base = planDelCiclo({
+    canal,
     negocio, numeros: { tasaDefecto: manual.tasaCierre, inversion: guardado.ajustes.inversion }, manual, reparto: filaAnuncios?.reparto ?? null, mes, hoy,
     // Los ángulos de venta de cada hueco salen SÓLO del estudio aprobado (un borrador no se prueba con dinero).
     calendario: delMes, kit: { tiposArte: limpiarTiposArte(kit?.tiposArte) }, estudio, estudioAprobado: mercado.estudio ?? null,
@@ -164,7 +166,7 @@ async function armarCiclo(env, acceso, cliente, mes, { cuenta = null } = {}) {
   const progreso = limpiarProgreso(guardado.progreso, guia);
   // EL número mágico del cliente (lib/numerosNegocio.js): la MISMA cifra de la ficha, la revisión, el aviso diario y el
   // estratega, para todas las etapas del plan (decisión del 14-nov).
-  const numeroMagico = numeroMagicoDelCliente(negocio, { tasaDefecto: manual.tasaCierre, nombre: cliente.name ?? "", moneda: cuenta?.moneda || "USD" });
+  const numeroMagico = numeroMagicoDelCliente(negocio, { destino: base.canal, tasaDefecto: manual.tasaCierre, nombre: cliente.name ?? "", moneda: cuenta?.moneda || "USD" });
   return { plan, guardado: { ...guardado, progreso }, avance: avanceDeGuia(guia, progreso), candidatas, mercado, numeroMagico };
 }
 
@@ -178,8 +180,8 @@ export async function cicloDelCliente(env, acceso, cliente, mes, opciones = {}) 
  * Guarda lo marcado (fundido con lo de antes), los ajustes del plan de un mes y lo decidido de sus anuncios (fundido
  * hueco a hueco). Sólo ids con forma de paso; lo desmarcado se quita. → lo guardado.
  */
-export async function guardarCiclo(acceso, cliente, mes, { marcar = null, ajustes = undefined, anuncios = undefined } = {}, usuario = null) {
-  const id = idDelCiclo(cliente.id, mes);
+export async function guardarCiclo(acceso, cliente, mes, { marcar = null, ajustes = undefined, anuncios = undefined, canal = "" } = {}, usuario = null) {
+  const id = idDelCiclo(cliente.id, mes, canal);
   const previa = await acceso.leerUno("planes_campana", { id });
   const d = leerJSON(previa?.datos, {});
   const progreso = limpiarProgreso(d.progreso);
@@ -198,7 +200,7 @@ export async function guardarCiclo(acceso, cliente, mes, { marcar = null, ajuste
     ajustes: ajustes === undefined ? limpiarAjustes(d.ajustes) : limpiarAjustes(ajustes),
     anuncios: anuncios === undefined ? limpiarAnunciosPlan(d.anuncios) : fundirAnunciosPlan(d.anuncios, anuncios, { por, at: t }),
   };
-  const fila = { nombre: `Plan de campañas · ${mes}`, datos: JSON.stringify(datos), creado_por: por || null, updated_at: t };
+  const fila = { nombre: `Plan de campañas · ${mes}${canal ? ` · ${canal === "web" ? "web" : "WhatsApp"}` : ""}`, datos: JSON.stringify(datos), creado_por: por || null, updated_at: t };
   if (previa) await acceso.actualizar("planes_campana", { id }, fila);
   else await acceso.insertar("planes_campana", { id, client_id: cliente.id, ...fila, created_at: t });
   return { progreso: llenos, ajustes: datos.ajustes, anuncios: datos.anuncios, actualizado: t, por: por || null };
@@ -293,8 +295,8 @@ function conTextosDelPlan(post, textos, { reemplazar = false, etapa = "", como =
  * que tenía el hueco: los textos son de ESA publicación) y en `post.anuncio` sin pisar lo que ya tenía. Lo que una
  * persona escribió en el plan no se reescribe salvo con `reescribir`. → { escritos, enPublicaciones, modelo, aviso }.
  */
-export async function escribirTextosDelPlan(env, acceso, cliente, mes, slots = [], { cuenta = null, reescribir = false, usuario = null, por = null } = {}) {
-  const { plan, guardado, candidatas, mercado } = await armarCiclo(env, acceso, cliente, mes, { cuenta });
+export async function escribirTextosDelPlan(env, acceso, cliente, mes, slots = [], { cuenta = null, reescribir = false, usuario = null, por = null, canal = "" } = {}) {
+  const { plan, guardado, candidatas, mercado } = await armarCiclo(env, acceso, cliente, mes, { cuenta, canal });
   const pedidos = [...new Set((Array.isArray(slots) ? slots : []).filter((s) => huecoDeId(s)))].slice(0, MAX_TEXTOS_POR_LLAMADA);
   const todos = plan.campanas.flatMap((c) => c.anuncios.map((a) => ({ a, c })));
   const elegidos = todos.filter(({ a }) => pedidos.includes(a.slot) && (reescribir || !guardado.anuncios[a.slot]?.editado));
@@ -343,7 +345,7 @@ export async function escribirTextosDelPlan(env, acceso, cliente, mes, slots = [
     const angulo = a.angulo ? { productoId: a.angulo.productoId, id: a.angulo.id, nombre: a.angulo.nombre } : undefined;
     cambios[a.slot] = { ...(a.pieza ? { pieza: { calendarId: a.pieza.calendarId, postId: a.pieza.postId } } : { nuevo: true }), como: a.como, textos: t, ia: true, ...(angulo ? { angulo } : {}) };
   }
-  await guardarCiclo(acceso, cliente, mes, { anuncios: cambios }, usuario);
+  await guardarCiclo(acceso, cliente, mes, { anuncios: cambios, canal }, usuario);
   // Y en la publicación, sin pisar lo que ya tenía.
   const enPublicaciones = await cambiarPublicaciones(env, acceso, cliente.id, elegidos.filter(({ a }) => a.pieza && leidos.has(a.slot)).map(({ a, c }) => ({
     calendarId: a.pieza.calendarId, postId: a.pieza.postId,
@@ -372,10 +374,12 @@ async function textosDePersonaAlPost(env, acceso, cliente, plan, cambios, por) {
  * cuánto de la guía va marcado. Lleva el HUECO de cada anuncio y el ID de su publicación (`ids`): es lo que nombran las
  * herramientas que lo cambian (worker/lib/herramientasCampanas.js). Lo que se COPIA en la pantalla va sin ellos.
  */
-export async function planDeCampanasEnTexto(env, acceso, cliente, mes) {
+export async function planDeCampanasEnTexto(env, acceso, cliente, mes, { canal = "" } = {}) {
   const { cuenta } = await clienteYCuenta(acceso, cliente.id, { exigirCuenta: false });
-  const { plan, avance } = await cicloDelCliente(env, acceso, cliente, mesPedido(mes), { cuenta });
-  return textoDelPlan(plan, avance);
+  const segundo = canalSegundo(await leerNegocio(acceso, cliente.id), canal);
+  const { plan, avance } = await cicloDelCliente(env, acceso, cliente, mesPedido(mes), { cuenta, canal: segundo });
+  const otro = plan.dosCanales ? plan.canales.find((c) => c !== plan.canal) : "";
+  return textoDelPlan(plan, avance) + (otro ? `\n\nEste cliente vende también por ${otro === "web" ? "la web" : "WhatsApp"}: su ciclo va aparte (pídelo con canal: "${otro}").` : "");
 }
 
 /** El texto de `planDeCampanasEnTexto` de un plan ya armado (con sus huecos e IDs) y su avance. Pura. */
@@ -391,7 +395,10 @@ export function textoDelPlan(plan, avance) {
 export async function rutasCiclo(req, env, { acceso, usuario, clientId, metodo }) {
   const { cliente, cuenta } = await clienteYCuenta(acceso, clientId, { exigirCuenta: false });
   const url = new URL(req.url);
-  if (metodo === "GET") return json(await cicloDelCliente(env, acceso, cliente, mesPedido(url.searchParams.get("mes")), { cuenta }));
+  // Con los dos canales, `canal` escoge el ciclo; "" es el del canal principal (el de siempre).
+  const negocio = await leerNegocio(acceso, cliente.id);
+  const canalDe = (pedido) => canalSegundo(negocio, pedido);
+  if (metodo === "GET") return json(await cicloDelCliente(env, acceso, cliente, mesPedido(url.searchParams.get("mes")), { cuenta, canal: canalDe(url.searchParams.get("canal")) }));
   // Sin pestaña: también la que lo pidió relee lo que cambió en sus calendarios.
   const sinPestana = { ...firma(usuario, req), tab: null };
   if (metodo === "POST") {
@@ -400,9 +407,10 @@ export async function rutasCiclo(req, env, { acceso, usuario, clientId, metodo }
     if (!mes) return error("Escoge el mes del plan.");
     if (!Array.isArray(b.escribir) || !b.escribir.length) return error("Escoge qué anuncios escribir.");
     try {
-      const r = await escribirTextosDelPlan(env, acceso, cliente, mes, b.escribir, { cuenta, reescribir: b.reescribir === true, usuario, por: sinPestana });
+      const canal = canalDe(b.canal);
+      const r = await escribirTextosDelPlan(env, acceso, cliente, mes, b.escribir, { cuenta, reescribir: b.reescribir === true, usuario, por: sinPestana, canal });
       difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
-      return json({ ...r, ...(await cicloDelCliente(env, acceso, cliente, mes, { cuenta })) });
+      return json({ ...r, ...(await cicloDelCliente(env, acceso, cliente, mes, { cuenta, canal })) });
     } catch (e) {
       if (e?.estado) return error(e.message, e.estado);
       throw e;
@@ -412,6 +420,7 @@ export async function rutasCiclo(req, env, { acceso, usuario, clientId, metodo }
     const b = (await cuerpo(req)) ?? {};
     const mes = mesDelPlan(b.mes)?.texto;
     if (!mes) return error("Escoge el mes del plan.");
+    const canal = canalDe(b.canal);
     const conAjustes = b.ajustes !== undefined;
     const conAnuncios = b.anuncios && typeof b.anuncios === "object";
     const conReparto = b.reparto !== undefined;
@@ -422,12 +431,12 @@ export async function rutasCiclo(req, env, { acceso, usuario, clientId, metodo }
     }
     if (conReparto) await guardarReparto(acceso, cliente.id, b.reparto);
     const guardado = conAjustes || conAnuncios || b.marcar
-      ? await guardarCiclo(acceso, cliente, mes, { marcar: b.marcar ?? null, ajustes: conAjustes ? b.ajustes : undefined, anuncios: conAnuncios ? b.anuncios : undefined }, usuario)
+      ? await guardarCiclo(acceso, cliente, mes, { marcar: b.marcar ?? null, ajustes: conAjustes ? b.ajustes : undefined, anuncios: conAnuncios ? b.anuncios : undefined, canal }, usuario)
       : null;
     // Lo marcado lo ve todo el equipo: el aviso «anuncios» sube el pulso de las demás pestañas, que releen.
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
     if (conAjustes || conAnuncios || conReparto) {
-      const r = await cicloDelCliente(env, acceso, cliente, mes, { cuenta });
+      const r = await cicloDelCliente(env, acceso, cliente, mes, { cuenta, canal });
       // Los textos que escribió una persona van también a su publicación (los reemplaza: los escribió ella).
       const enPublicaciones = conAnuncios ? await textosDePersonaAlPost(env, acceso, cliente, r.plan, b.anuncios, sinPestana).catch(() => 0) : 0;
       return json({ ...r, enPublicaciones });

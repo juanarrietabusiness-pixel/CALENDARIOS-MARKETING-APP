@@ -42,7 +42,7 @@ import { json, error, cuerpo, noEncontrado } from "./respuesta.js";
 import { difundir, firma } from "./vivo.js";
 import { ahora, uuid } from "./ids.js";
 import { graph, ErrorMeta, metaConfigurado } from "./meta.js";
-import { ErrorAnuncios, conexionMeta, clienteYCuenta, mensajeAnuncios } from "./anuncios.js";
+import { ErrorAnuncios, conexionMeta, clienteYCuenta, mensajeAnuncios, pixelesConSalud } from "./anuncios.js";
 import { crearAcceso, clientesPorAlertar, NO_NULO } from "./acceso.js";
 import { avisar } from "./equipo.js";
 import { llamarIA } from "./cerebro/ia.js";
@@ -51,12 +51,12 @@ import { creativoDe } from "../../src/lib/enPauta.js";
 import { fechaEnZona, sumarDias, diasEntre } from "../../src/lib/agenda.js";
 import { deMenores } from "../../src/lib/anuncios.js";
 import { limpiarManual } from "../../src/lib/estratega.js";
-import { limpiarNegocio, numeroMagicoDelCliente } from "../../src/lib/numerosNegocio.js";
+import { limpiarNegocio, numeroMagicoDelCliente, repartoDeCanales, NOMBRE_CANAL } from "../../src/lib/numerosNegocio.js";
 import {
   revisar, q1DeCuenta, alertasGraves, comoDiagnostico, pedidoRevisionIA, limpiarEtapas, etapaDeNombre, rankingsDe,
   sumarFilas, cifras3q, agenciaDelInforme, VENTANAS, PRESET_VENTANA, ETAPAS_REVISION, DIAS_PARA_REVISAR,
 } from "../../src/lib/tresQ.js";
-import { alertasDelDia, alertasGravesDiarias, desdeDeLaSerie, DIAS_SERIE } from "../../src/lib/alertas3q.js";
+import { alertasDelDia, alertasGravesDiarias, alertasDelPixel, desdeDeLaSerie, DIAS_SERIE } from "../../src/lib/alertas3q.js";
 import { presupuestoDelMes, temporadaDelMes, idDelPlanDelMes } from "../../src/lib/planCiclo.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
@@ -102,8 +102,17 @@ export function numerosDe(negocioGuardado, { tasaDefecto, gasto = 0, lectura = n
   const cliente = numeroMagicoDelCliente(negocio, { ...op, objetivoCampana: "clientes" });
   const compra = numeroMagicoDelCliente(negocio, { ...op, objetivoCampana: "ventas" });
   const clic = numeroMagicoDelCliente(negocio, { ...op, objetivoCampana: "trafico" });
+  // Con los dos canales cada tipo de campaña ya sale del suyo (`numeroMagicoDelCliente` lo escoge): la conversación de
+  // WhatsApp y la compra de la web. `destino: "ambos"` le dice a la revisión que juzgue cada campaña por su canal.
+  const canales = negocio.dosCanales
+    ? repartoDeCanales(negocio, { tasaDefecto }).map((r) => {
+      const m = numeroMagicoDelCliente(negocio, { ...op, destino: r.canal, objetivoCampana: r.canal === "web" ? "ventas" : "mensajes" });
+      return { ...r, numero: { ...corto(m), metrica: m.nombreMetrica, resultado: m.resultado, falta: m.falta, alarma: m.alarma } };
+    })
+    : null;
   return {
-    destino: negocio.destino,
+    destino: negocio.dosCanales ? "ambos" : negocio.destino,
+    canales,
     numeros: { conversacion: corto(conversacion), cliente: corto(cliente), compra: corto(compra), clic: corto(clic) },
     // EL número del cliente (el de su destino), con todo lo que la pantalla explica.
     numero: {
@@ -167,9 +176,13 @@ async function serieDiaria(env, token, act, nivel, desde, hasta) {
 async function presupuestoDelCliente(acceso, cliente, fila, manual, hoy) {
   try {
     const mes = hoy.slice(0, 7);
-    const [plan, cals] = await Promise.all([
+    const negocio = limpiarNegocio(leerJSON(fila?.negocio ?? "", {}));
+    // Con los dos canales, el plan del segundo se guarda aparte: su inversión escrita también cuenta.
+    const segundo = negocio.dosCanales ? (negocio.destino === "web" ? "whatsapp" : "web") : "";
+    const [plan, cals, planSegundo] = await Promise.all([
       acceso.leerUno("planes_campana", { id: idDelPlanDelMes(cliente.id, mes) }),
       acceso.leerColumnas("calendars", ["offers", "promo_code", "campaign"], { client_id: cliente.id, year: Number(mes.slice(0, 4)), month: Number(mes.slice(5, 7)) - 1 }, "created_at asc", 1),
+      segundo ? acceso.leerUno("planes_campana", { id: idDelPlanDelMes(cliente.id, mes, segundo) }) : null,
     ]);
     const ajustes = leerJSON(plan?.datos ?? "", {})?.ajustes ?? {};
     const calendario = cals[0] ? { offers: cals[0].offers ?? "", promoCode: cals[0].promo_code ?? "", campaign: cals[0].campaign ?? "" } : null;
@@ -177,6 +190,7 @@ async function presupuestoDelCliente(acceso, cliente, fila, manual, hoy) {
     return presupuestoDelMes({
       negocio: leerJSON(fila?.negocio ?? "", {}), numeros: { tasaDefecto: manual.tasaCierre, inversion: ajustes.inversion }, manual,
       reparto: leerJSON(fila?.reparto ?? "", null), mes, hoy, calendario, temporada, ajustes,
+      inversionSegundo: leerJSON(planSegundo?.datos ?? "", {})?.ajustes?.inversion,
     });
   } catch (e) {
     console.error("revisión 3Q: el presupuesto del mes", cliente?.id, e);
@@ -185,7 +199,8 @@ async function presupuestoDelCliente(acceso, cliente, fila, manual, hoy) {
 }
 
 /** Qué cuenta como resultado de la cuenta para las alertas del día a día: la compra en la web, la conversación si no. */
-const resultadoDeLaCuenta = (destino) => (destino === "web" ? { tipo: "compra", nombreResultado: "compras" } : { tipo: "conversacion", nombreResultado: "conversaciones" });
+const resultadoDeLaCuenta = (destino) => (destino === "web" ? { tipo: "compra", nombreResultado: "compras" }
+  : destino === "ambos" ? { tipo: "ambos", nombreResultado: "conversaciones" } : { tipo: "conversacion", nombreResultado: "conversaciones" });
 
 /** Una lista de lo encendido de la cuenta. Si Meta rechaza algo (#100), otra vez sin el filtro y sin `extra`. */
 async function listaEncendida(env, token, ruta, campos, extra = "") {
@@ -326,7 +341,7 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
   const presupuesto = await presupuestoDelCliente(acceso, cliente, fila, manual, hoy);
   const etapas = limpiarEtapas(leerJSON(fila?.etapas, {}));
   const total30 = cifras3q(sumarFilas(meta.filas.campaign[30]));
-  const { destino, numeros, numero } = numerosDe(leerJSON(fila?.negocio, {}), {
+  const { destino, numeros, numero, canales } = numerosDe(leerJSON(fila?.negocio, {}), {
     tasaDefecto: manual.tasaCierre, gasto: total30?.gasto ?? 0, lectura: { pctMensajes: total30?.pctMensajes ?? null }, nombre: cliente.name ?? "", moneda: cuenta.moneda,
   });
   const escrito = Number(costoMax) > 0 ? Number(costoMax) : 0;
@@ -339,7 +354,12 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
     hoy,
     numero,
     numeros,
-    q1Cuenta: q1DeCuenta(meta.filas.campaign, { destino, numeros }),
+    q1Cuenta: q1DeCuenta(meta.filas.campaign, { destino: destino === "ambos" ? "whatsapp" : destino, numeros, mixto: destino === "ambos" }),
+    // Con los dos canales: la Q1 de cada uno (sólo con sus campañas) y lo que le toca a cada uno del presupuesto.
+    ...(destino === "ambos" ? {
+      q1Canales: Object.fromEntries(["whatsapp", "web"].map((c) => [c, { ...q1DeCuenta(meta.filas.campaign, { destino: c, numeros, mixto: true }), nombre: NOMBRE_CANAL[c] }])),
+      canales,
+    } : {}),
     ...r,
     etapas: ETAPAS_REVISION,
     revisadaAntes: fila?.revisada_at ?? null,
@@ -363,6 +383,18 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
   salida.alertasDia = alertasDelDia({
     campanasDia: meta.diario.campanas, anunciosDia: meta.diario.anuncios, revision: salida, presupuesto, hoy, moneda: cuenta.moneda, ...resultadoDeLaCuenta(destino),
   });
+  // La salud del píxel, si vende por la web (una llamada más): que exista, que avise y que registre compras.
+  if (destino === "web" || destino === "ambos") {
+    const qWeb = destino === "ambos" ? salida.q1Canales?.web : salida.q1Cuenta;
+    try {
+      const pixeles = await pixelesConSalud(env, token, cuenta);
+      salida.pixel = { pixeles, leido: true };
+      const delPixel = alertasDelPixel({ web: true, pixeles, web7: { gasto: qWeb?.ventanas?.[7]?.gasto ?? 0, compras: qWeb?.ventanas?.[7]?.compras ?? 0 }, costoCompra: numeros.compra?.valor ?? 0, moneda: cuenta.moneda });
+      salida.alertasDia = [...delPixel, ...salida.alertasDia];
+    } catch (e) {
+      salida.pixel = { pixeles: [], leido: false, error: mensajeAnuncios(e) };
+    }
+  }
   salida.avisoDia = meta.diario.campanas === null ? "Meta no dio la serie de cada día: sin las alertas del día a día (el ritmo de gasto, el destino, el CPM)." : "";
   if (conIA) {
     try {
@@ -533,6 +565,16 @@ export async function alertasDelCliente(env, acceso, clientId, { hoy = fechaEnZo
     if (Array.isArray(diaCampanas) && diaCampanas.length) {
       const presupuesto = await presupuestoDelCliente(acceso, cliente, fila, manual, hoy);
       graves.push(...alertasGravesDiarias({ filas: diaCampanas, presupuesto, hoy, moneda: cuenta.moneda, nombre: cliente.name ?? "", ...resultadoDeLaCuenta(destino) }));
+    }
+    // El píxel que no existe o se calló, si vende por la web (una llamada; si falla, lo demás sigue).
+    if (destino === "web" || destino === "ambos") {
+      try {
+        for (const a of alertasDelPixel({ web: true, pixeles: await pixelesConSalud(env, token, cuenta) }).filter((x) => x.grave)) {
+          graves.push({ clave: a.clave, tipo: a.tipo, texto: `${cliente.name ?? "Un cliente"}: ${a.titulo.charAt(0).toLowerCase()}${a.titulo.slice(1)}. ${a.pasos[0]}` });
+        }
+      } catch (e) {
+        console.error("revisión 3Q, cron: el píxel", clientId, e?.message ?? e);
+      }
     }
     // Lo que ya se avisó la última vez no se repite cada día: sigue en la revisión.
     const yaAvisadas = new Set(Array.isArray(previas.claves) ? previas.claves : []);
