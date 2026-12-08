@@ -1,37 +1,43 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "../Icon";
 import SelectorFecha from "../SelectorFecha";
-import { useDialogA11y } from "../../hooks/useDialogA11y";
+import DialogoActivar from "./DialogoActivar";
 import * as api from "../../lib/anunciosApi";
+import { navegar } from "../../lib/rutas";
 import {
   OBJETIVOS, CATEGORIAS_ESPECIALES, BOTONES, PAISES, EDAD_MIN, EDAD_MAX, RADIO_MIN_ESPECIAL_KM, MAX_TEXTO,
   DESTINOS, TIPOS_CONJUNTO, MAX_CONJUNTOS, MAX_ANUNCIOS, MAX_TARJETAS, PASOS_CAMPANA,
   borradorVacio, normalizarBorrador, conjuntoVacio, anuncioVacio, tarjetaVacia, validarBorrador, erroresDelPaso,
-  formatoMoneda, nombrePais, diasEntre, deMenores, destinoDe, presupuestoDelBorrador,
+  formatoMoneda, nombrePais, diasEntre, deMenores, destinoDe, presupuestoDelBorrador, MODOS_GUARDAR, resumenDeLanzar,
 } from "../../lib/anuncios";
 import { fechaEnZona } from "../../lib/agenda";
 
 // ============================================================
-// «Nueva campaña»: el asistente de cuatro pasos
+// Anuncios → Crear: el editor de una campaña, en tres columnas
 //
-//   1. Objetivo, a dónde lleva (web o WhatsApp), categoría especial, píxel
-//      y fechas
-//   2. Públicos: de 1 a 3 conjuntos —intereses, Advantage+, similares o
-//      abierto—, cada uno con su presupuesto
-//   3. Anuncios: de 1 a 6, cada uno imagen, video o carrusel; van en
-//      TODOS los conjuntos
-//   4. Revisión y crear — EN PAUSA
+//   izquierda — los pasos (objetivo, públicos, anuncios, revisar), con lo
+//               escogido en cada uno; se salta a cualquiera
+//   centro    — el paso: objetivo y fechas · de 1 a 3 conjuntos · de 1 a 6
+//               anuncios, con la pieza de cinco sitios (lo del calendario
+//               sin publicar, la galería, lo publicado, Lo mejor y la
+//               biblioteca de anuncios) · la revisión
+//   derecha   — la vista previa del anuncio y «¿Cómo lo guardo?»:
+//               · Borrador en el calendario (D1, 0086; no toca Meta)
+//               · Crear en Meta en pausa
+//               · Lanzar ya — sólo quien puede lanzar; antes de crear nada,
+//                 lo que se va a gastar y escribir ACTIVAR (DialogoActivar).
+//                 El servidor vuelve a exigir el permiso y `confirmado`.
 //
 // Cada paso se valida con `validarBorrador()`, la misma función que usa el
 // servidor antes de crear: lo que aquí se deja pasar y allí no, es un
-// fallo de esta pantalla.
+// fallo de esta pantalla. El borrador se guarda SIN validar: está a medias.
 //
 // El medio se sube a Meta al escogerlo (imagen → hash; video → Meta lo
 // descarga y lo procesa, y aquí se espera a que esté listo). Así «Crear»
 // es una sola llamada.
 //
-// `inicial` abre el asistente con un borrador ya escrito (el del estratega
-// de campañas): se revisa paso a paso igual.
+// `inicial` abre el editor con un borrador ya escrito (uno guardado, el del
+// plan de campañas o el del estratega): se revisa paso a paso igual.
 // ============================================================
 
 const ESPERA_VIDEO_MS = 4000;
@@ -203,6 +209,24 @@ function BuscarEnMeta({ id, etiqueta, placeholder, buscar, onElegir, pintar, yaE
 
 const millones = (n) => (n ? ` · ${n >= 1e6 ? `${Math.round(n / 1e5) / 10} M` : `${Math.round(n / 1e3)} mil`}` : "");
 
+/** Públicos de la cuenta como chips que se encienden y apagan (aria-pressed). */
+function ChipsPublicos({ etiqueta, publicos, elegidos, onCambiar, deshabilitados = [] }) {
+  if (publicos === null) return <p className="hint" role="status">Cargando los públicos de la cuenta…</p>;
+  const lista = (publicos ?? []).filter((p) => !p.similar);
+  if (!lista.length) return <p className="hint">Esta cuenta no tiene públicos personalizados. Créalos en el Administrador de anuncios y vuelve.</p>;
+  const on = (p) => elegidos.some((x) => String(x.id) === String(p.id));
+  return (
+    <div className="anu-chips" role="group" aria-label={etiqueta}>
+      {lista.map((p) => (
+        <button key={p.id} type="button" className="filter-chip" aria-pressed={on(p)} disabled={!on(p) && deshabilitados.includes(String(p.id))}
+          onClick={() => onCambiar(on(p) ? elegidos.filter((x) => String(x.id) !== String(p.id)) : [...elegidos, { id: String(p.id), nombre: p.nombre }])}>
+          {p.nombre}{p.tamano ? ` · ${p.tamano.toLocaleString("es")}` : ""}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function EditorConjunto({ c, i, especial, cuenta, ids, clientId, ponerC, publicos, onPublicos }) {
   const pub = c.publico;
   const ponerPub = (cambios) => ponerC({ publico: { ...pub, ...cambios } });
@@ -334,6 +358,31 @@ function EditorConjunto({ c, i, especial, cuenta, ids, clientId, ponerC, publico
         </div>
       )}
 
+      {c.tipo === "personalizados" && (
+        <fieldset className="anu-fieldset">
+          <legend className="label">Públicos de la cuenta (quién lo ve)</legend>
+          <ChipsPublicos etiqueta="Públicos incluidos" publicos={publicos} elegidos={pub.personalizados ?? []}
+            deshabilitados={(pub.excluidos ?? []).map((x) => String(x.id))} onCambiar={(l) => ponerPub({ personalizados: l })} />
+        </fieldset>
+      )}
+
+      <fieldset className="anu-fieldset">
+        <legend className="label">Excluir (que no lo vean, opcional)</legend>
+        <ChipsPublicos etiqueta="Públicos excluidos" publicos={publicos} elegidos={pub.excluidos ?? []}
+          deshabilitados={(c.tipo === "personalizados" ? pub.personalizados ?? [] : []).map((x) => String(x.id))} onCambiar={(l) => ponerPub({ excluidos: l })} />
+      </fieldset>
+
+      {c.delPlan && (
+        <div className="anu-del-plan">
+          <p><Icon name="info" size={14} /> <strong>Del plan:</strong> {c.delPlan.texto || "—"}</p>
+          {c.delPlan.incluye?.length > 0 && <p className="hint">Públicos del plan: {c.delPlan.incluye.join(", ")}</p>}
+          {c.delPlan.excluye?.length > 0 && <p className="hint">Excluir según el plan: {c.delPlan.excluye.join(", ")}</p>}
+          {c.delPlan.sinCuenta?.length > 0 && (
+            <p className="hint">No los encontré en la cuenta (escógelos a mano o créalos en el Ads Manager): {c.delPlan.sinCuenta.join(", ")}</p>
+          )}
+        </div>
+      )}
+
       <fieldset className="anu-fieldset">
         <legend className="label">Países</legend>
         <div className="anu-chips" role="group" aria-label="Países">
@@ -406,12 +455,11 @@ function PasoPublicos({ b, poner, ids, clientId, cuenta }) {
   const i = Math.min(activo, b.conjuntos.length - 1);
   const c = b.conjuntos[i];
   const ponerC = (cambios) => poner((p) => ({ conjuntos: p.conjuntos.map((x, j) => (j === i ? { ...x, ...cambios } : x)) }));
-  const necesitaPublicos = b.conjuntos.some((x) => x.tipo === "similares");
-
+  // Siempre: excluir vale con cualquier tipo de conjunto.
   useEffect(() => {
-    if (!necesitaPublicos || publicos !== null) return;
+    if (publicos !== null) return;
     api.publicos(clientId).then(setPublicos).catch(() => setPublicos([]));
-  }, [necesitaPublicos, publicos, clientId]);
+  }, [publicos, clientId]);
 
   const anadir = () => {
     // El que sigue en la receta de la agencia: intereses, Advantage+, similares.
@@ -450,10 +498,48 @@ function PasoPublicos({ b, poner, ids, clientId, cuenta }) {
 // 3. Anuncios
 // ------------------------------------------------------------
 
-function Galeria({ lista, elegido, subiendo, onEscoger, soloImagen = false }) {
+/** De dónde sale la pieza de un anuncio (la maqueta de «La pieza»). Las dos últimas llevan a otra pantalla. */
+const FUENTES_PIEZA = Object.freeze([
+  ["calendario", "Calendario (aún sin publicar)"],
+  ["galeria", "Galería"],
+  ["publicadas", "Publicadas en Instagram y Facebook"],
+  ["lomejor", "Lo mejor"],
+  ["biblioteca", "Recrear de la biblioteca"],
+]);
+
+const deLaFuente = (lista, fuente) => (lista ?? []).filter((m) => (
+  fuente === "galeria" ? m.origen === "estudio"
+    : fuente === "publicadas" ? m.origen === "publicacion" && m.publicada
+      : m.origen === "publicacion" && !m.publicada
+));
+
+const VACIO_FUENTE = {
+  calendario: "No hay piezas del calendario sin publicar con imagen o video en los últimos tres meses.",
+  galeria: "La galería del Estudio de este cliente está vacía.",
+  publicadas: "Todavía no hay publicaciones publicadas con imagen o video.",
+};
+
+function Galeria({ lista, elegido, subiendo, onEscoger, soloImagen = false, fuente = "calendario", onSalir = null }) {
+  if (fuente === "lomejor" || fuente === "biblioteca") {
+    const lomejor = fuente === "lomejor";
+    return (
+      <div className="anu-fuente-fuera">
+        <p className="hint">
+          {lomejor
+            ? "Lo que mejor funciona (de la competencia, la inspiración y lo propio) se recrea con la marca del cliente en «Lo mejor»; lo recreado cae en la Galería y se escoge aquí."
+            : "En la biblioteca de anuncios buscas lo que corre en Meta y lo recreas con la marca del cliente; lo recreado cae en la Galería y se escoge aquí."}
+        </p>
+        {onSalir && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onSalir(lomejor ? "lomejor" : "biblioteca")}>
+            <Icon name="external" size={14} /> {lomejor ? "Ir a Lo mejor" : "Ir a la biblioteca"} (guardo el borrador antes)
+          </button>
+        )}
+      </div>
+    );
+  }
   if (lista === null) return <p className="hint" role="status">Cargando…</p>;
-  const visibles = soloImagen ? lista.filter((m) => m.tipo === "imagen") : lista;
-  if (!visibles.length) return <p className="hint">Este cliente aún no tiene {soloImagen ? "imágenes" : "imágenes ni videos"} en el Estudio ni en sus publicaciones.</p>;
+  const visibles = deLaFuente(lista, fuente).filter((m) => !soloImagen || m.tipo === "imagen");
+  if (!visibles.length) return <p className="hint">{VACIO_FUENTE[fuente]}</p>;
   return (
     <ul className="anu-medios">
       {visibles.map((m) => (
@@ -461,7 +547,7 @@ function Galeria({ lista, elegido, subiendo, onEscoger, soloImagen = false }) {
           <button type="button" className="anu-medio" aria-pressed={elegido === m.clave} disabled={subiendo}
             aria-label={`${m.tipo === "video" ? "Video" : "Imagen"}${m.nombre ? `: ${m.nombre}` : ""}`} onClick={() => onEscoger(m)}>
             {m.tipo === "video" ? <span className="anu-medio-video"><Icon name="video" size={24} /></span> : <img src={m.src} alt="" loading="lazy" />}
-            <span className="anu-medio-origen">{m.origen === "estudio" ? "Estudio" : "Publicación"}</span>
+            <span className="anu-medio-origen">{m.origen === "estudio" ? "Galería" : m.publicada ? "Publicada" : m.fecha ? `Sale el ${Number(m.fecha.slice(8, 10))}` : "Calendario"}</span>
           </button>
         </li>
       ))}
@@ -469,7 +555,18 @@ function Galeria({ lista, elegido, subiendo, onEscoger, soloImagen = false }) {
   );
 }
 
-function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, ponerA }) {
+/** Las cinco fuentes, como chips (aria-pressed). */
+function Fuentes({ fuente, onFuente }) {
+  return (
+    <div className="anu-chips" role="group" aria-label="De dónde sale la pieza">
+      {FUENTES_PIEZA.map(([id, nombre]) => (
+        <button key={id} type="button" className="filter-chip" aria-pressed={fuente === id} onClick={() => onFuente(id)}>{nombre}</button>
+      ))}
+    </div>
+  );
+}
+
+function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, ponerA, fuente, onFuente, onSalir }) {
   const id = `${ids}-a${i}`;
   const [tarjeta, setTarjeta] = useState(0);
   const t = Math.min(tarjeta, Math.max(0, a.tarjetas.length - 1));
@@ -502,7 +599,8 @@ function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, ponerA }) 
             nombreDe={(x, k) => `Tarjeta ${k + 1}${x.medio?.hash ? "" : " · sin imagen"}`} />
           {a.tarjetas[t] && (
             <>
-              <Galeria lista={lista} soloImagen elegido={a.tarjetas[t].medio?.clave} subiendo={subiendo}
+              <Fuentes fuente={fuente} onFuente={onFuente} />
+              <Galeria lista={lista} soloImagen fuente={fuente} onSalir={onSalir} elegido={a.tarjetas[t].medio?.clave} subiendo={subiendo}
                 onEscoger={(m) => subir(m, (medio) => ponerA((x) => ({ tarjetas: x.tarjetas.map((y, k) => (k === t ? { ...y, medio } : y)) })))} />
               <p className="hint" role="status">{estado(a.tarjetas[t].medio)}</p>
               <div className="anu-fechas">
@@ -534,11 +632,24 @@ function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, ponerA }) 
         </fieldset>
       ) : (
         <fieldset className="anu-fieldset">
-          <legend className="label">Imagen o video</legend>
-          <p className="hint">Del Estudio o de una publicación del cliente. El video lo descarga Meta y tarda uno o dos minutos en procesarlo.</p>
-          <Galeria lista={lista} elegido={a.medio?.clave} subiendo={subiendo}
+          <legend className="label">La pieza</legend>
+          {a.piezaPostId && !a.medio && (() => {
+            const delPlan = (lista ?? []).find((m) => m.postId === a.piezaPostId);
+            return delPlan ? (
+              <div className="anu-del-plan">
+                <p><Icon name="info" size={14} /> El plan escogió una publicación para este anuncio: «{delPlan.nombre}».</p>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={subiendo}
+                  onClick={() => subir(delPlan, (medio) => ponerA((x) => ({ medio, ...(delPlan.texto && !x.texto ? { texto: delPlan.texto.slice(0, MAX_TEXTO) } : {}) })))}>
+                  <Icon name="upload" size={14} /> Usar la pieza del plan
+                </button>
+              </div>
+            ) : lista ? <p className="hint">La publicación que escogió el plan ya no tiene imagen ni video en los últimos tres meses: escoge otra pieza.</p> : null;
+          })()}
+          <Fuentes fuente={fuente} onFuente={onFuente} />
+          <Galeria lista={lista} fuente={fuente} onSalir={onSalir} elegido={a.medio?.clave} subiendo={subiendo}
             onEscoger={(m) => subir(m, (medio) => ponerA((x) => ({ medio, ...(m.texto && !x.texto ? { texto: m.texto.slice(0, MAX_TEXTO) } : {}) })))} />
           {a.medio && <p className="hint" role="status">{estado(a.medio)}</p>}
+          <p className="hint">El video lo descarga Meta y tarda uno o dos minutos en procesarlo.</p>
         </fieldset>
       )}
 
@@ -578,9 +689,9 @@ function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, ponerA }) 
   );
 }
 
-function PasoAnuncios({ b, poner, ids, clientId }) {
-  const [activo, setActivo] = useState(0);
+function PasoAnuncios({ b, poner, ids, clientId, activo, setActivo, onSalir }) {
   const [lista, setLista] = useState(null);
+  const [fuente, setFuente] = useState("calendario");
   const [subiendo, setSubiendo] = useState(false);
   const [fallo, setFallo] = useState("");
   const i = Math.min(activo, b.anuncios.length - 1);
@@ -591,7 +702,12 @@ function PasoAnuncios({ b, poner, ids, clientId }) {
 
   useEffect(() => {
     let vivo = true;
-    api.medios(clientId).then((l) => vivo && setLista(l)).catch((e) => vivo && (setLista([]), setFallo(e.message)));
+    api.medios(clientId).then((l) => {
+      if (!vivo) return;
+      setLista(l);
+      // Si no hay nada del calendario sin publicar, se abre la galería.
+      if (!deLaFuente(l, "calendario").length && deLaFuente(l, "galeria").length) setFuente((f) => (f === "calendario" ? "galeria" : f));
+    }).catch((e) => vivo && (setLista([]), setFallo(e.message)));
     return () => { vivo = false; };
   }, [clientId]);
 
@@ -619,7 +735,8 @@ function PasoAnuncios({ b, poner, ids, clientId }) {
       <Selector etiqueta="Anuncios" lista={b.anuncios} activo={i} onActivo={setActivo} max={MAX_ANUNCIOS} textoAnadir="Añadir anuncio"
         onAnadir={() => { poner((p) => ({ anuncios: [...p.anuncios, { ...anuncioVacio(), texto: p.anuncios[i]?.texto ?? "", enlace: p.anuncios[i]?.enlace ?? "", boton: p.anuncios[i]?.boton ?? "LEARN_MORE" }] })); setActivo(b.anuncios.length); }}
         nombreDe={(x, k) => x.nombre || `${k + 1}. ${x.formato === "carrusel" ? "Carrusel" : x.medio?.tipo === "video" ? "Video" : "Imagen"}`} />
-      <EditorAnuncio key={i} a={b.anuncios[i]} i={i} ids={ids} whatsapp={whatsapp} lista={lista} subir={subir} subiendo={subiendo} ponerA={ponerA} />
+      <EditorAnuncio key={i} a={b.anuncios[i]} i={i} ids={ids} whatsapp={whatsapp} lista={lista} subir={subir} subiendo={subiendo} ponerA={ponerA}
+        fuente={fuente} onFuente={setFuente} onSalir={onSalir} />
       {fallo && <p className="hint" role="alert">{fallo}</p>}
       {b.anuncios.length > 1 && (
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => { poner((p) => ({ anuncios: p.anuncios.filter((_, j) => j !== i) })); setActivo(0); }}>
@@ -658,7 +775,9 @@ function PasoRevisar({ b, cuenta }) {
             <strong>{c.nombre || TIPOS_CONJUNTO[c.tipo]?.nombre}</strong> · {formatoMoneda(Number(c.presupuesto.monto), cuenta.moneda)} {c.presupuesto.tipo === "total" ? "en total" : "al día"}
             <span className="hint"> · {lugares(c.publico)} · {c.publico.edadMin}–{c.publico.edadMax === EDAD_MAX ? `${EDAD_MAX}+` : c.publico.edadMax} años
               {c.publico.intereses.length ? ` · ${c.publico.intereses.map((x) => x.nombre).join(", ")}` : ""}
-              {c.tipo === "similares" && c.publico.similares[0] ? ` · ${c.publico.similares[0].nombre}` : ""}</span>
+              {c.tipo === "similares" && c.publico.similares[0] ? ` · ${c.publico.similares[0].nombre}` : ""}
+              {c.tipo === "personalizados" && c.publico.personalizados?.length ? ` · ${c.publico.personalizados.map((x) => x.nombre).join(", ")}` : ""}
+              {c.publico.excluidos?.length ? ` · sin ${c.publico.excluidos.map((x) => x.nombre).join(", ")}` : ""}</span>
           </li>
         ))}
       </ul>
@@ -678,30 +797,83 @@ function PasoRevisar({ b, cuenta }) {
           );
         })}
       </ul>
-      <p className="notice notice-ok" role="note">
-        <Icon name="pause" size={16} /> Se crea <strong>en pausa</strong>: la campaña, sus conjuntos y sus anuncios. No gasta nada hasta que el administrador la active.
+      <p className="hint" role="note">
+        <Icon name="info" size={14} /> «¿Cómo lo guardo?», a la derecha: de borrador, en Meta en pausa (no gasta) o lanzada (gasta, y pide confirmarlo).
       </p>
     </>
   );
 }
 
-export default function AsistenteCampana({ clientId, cuenta, inicial = null, onClose, onCreada }) {
+/** El anuncio como se vería (aproximado): la pieza, el texto, el título y el botón. */
+function VistaPrevia({ a, cliente, whatsapp }) {
+  if (!a) return null;
+  const src = a.formato === "carrusel" ? a.tarjetas[0]?.medio?.src : a.medio?.tipo !== "video" ? a.medio?.src : null;
+  const video = a.formato !== "carrusel" && a.medio?.tipo === "video";
+  const boton = whatsapp ? "WhatsApp" : BOTONES.find((x) => x.id === a.boton)?.nombre ?? "Más información";
+  const titulo = a.formato === "carrusel" ? a.tarjetas[0]?.titulo : a.titulo;
+  return (
+    <figure className="anu-previa" aria-label="Vista previa del anuncio">
+      <div className="anu-previa-cabeza"><span className="anu-previa-avatar" aria-hidden="true" /> <strong>{cliente}</strong> <span className="hint">· Publicidad</span></div>
+      {a.texto && <p className="anu-previa-texto">{a.texto}</p>}
+      <div className="anu-previa-pieza">
+        {src ? <img src={src} alt="" /> : video && a.medio?.miniatura ? <img src={a.medio.miniatura} alt="" />
+          : <span className="anu-medio-video"><Icon name={video ? "video" : "image"} size={28} /></span>}
+      </div>
+      <figcaption className="anu-previa-pie">
+        <span>{titulo || " "}</span>
+        <span className="anu-previa-boton" data-whatsapp={whatsapp || undefined}>{boton}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Lo escogido en cada paso, para la columna de la izquierda. */
+function resumenDelPaso(n, b, moneda) {
+  if (n === 1) {
+    const obj = OBJETIVOS[b.objetivo]?.nombre ?? "";
+    const { diario, total } = presupuestoDelBorrador(b);
+    const dinero = diario ? `${formatoMoneda(diario, moneda)}/día` : total ? `${formatoMoneda(total, moneda)} en total` : "";
+    return [obj, destinoDe(b) === "whatsapp" ? "WhatsApp" : "", dinero].filter(Boolean).join(" · ");
+  }
+  if (n === 2) return b.conjuntos.map((c) => c.nombre || TIPOS_CONJUNTO[c.tipo]?.nombre).filter(Boolean).join(" · ");
+  if (n === 3) {
+    const listos = b.anuncios.filter((a) => (a.formato === "carrusel" ? a.tarjetas.every((t) => t.medio) : a.medio)).length;
+    return `${b.anuncios.length} ${b.anuncios.length === 1 ? "anuncio" : "anuncios"}${listos < b.anuncios.length ? ` · ${b.anuncios.length - listos} sin pieza` : ""}`;
+  }
+  return "Avisos y costo";
+}
+
+/**
+ * @param inicial      borrador para empezar (uno guardado, el del plan o el del estratega)
+ * @param borradorId   si viene de «Borrador en el calendario»: se actualiza ese y, al crear en Meta, se borra
+ * @param origen       de dónde salió ("plan", "estratega"…), para la nota de la izquierda
+ * @param onGuardado   ({ modo, borrador?, campana?, aviso }) → el padre recarga o cierra
+ */
+export default function AsistenteCampana({
+  clientId, cuenta, cliente = "", inicial = null, borradorId: borradorInicial = null, origen = "", puedeLanzar = false,
+  rutaLoMejor = "", onCerrar, onGuardado,
+}) {
   const ids = useId();
   const hoy = useMemo(() => fechaEnZona(new Date(), cuenta.zona || "America/Panama"), [cuenta.zona]);
   const [b, setB] = useState(() => normalizarBorrador(inicial ? { ...borradorVacio(hoy), ...inicial, inicio: inicial.inicio && inicial.inicio >= hoy ? inicial.inicio : hoy } : borradorVacio(hoy)));
   const [paso, setPaso] = useState(1);
+  const [activo, setActivo] = useState(0);
   const [intentado, setIntentado] = useState(false);
   const [creando, setCreando] = useState(false);
   const [fallo, setFallo] = useState("");
+  const [aviso, setAviso] = useState("");
+  const [modo, setModo] = useState("borrador");
+  const [borradorId, setBorradorId] = useState(borradorInicial);
+  const [confirmar, setConfirmar] = useState(null);
   const [pixelesCuenta, setPixeles] = useState(null);
   const cuerpoRef = useRef(null);
-  const ref = useDialogA11y(() => { if (!creando) onClose(); });
 
   // Estable: el sondeo de los videos depende de ella y no debe reiniciarse con cada tecla.
   const poner = useCallback((cambios) => setB((p) => ({ ...p, ...(typeof cambios === "function" ? cambios(p) : cambios) })), []);
   const errores = validarBorrador(b, { moneda: cuenta.moneda, minimoDiario: cuenta.minimoDiario, hoy });
   const delPaso = paso < PASOS_CAMPANA.length ? erroresDelPaso(errores, paso) : errores;
   const necesitaPixel = destinoDe(b) === "web" && Boolean(OBJETIVOS[b.objetivo]?.pixel);
+  const whatsapp = destinoDe(b) === "whatsapp";
 
   useEffect(() => {
     if (!necesitaPixel || pixelesCuenta !== null) return;
@@ -732,67 +904,141 @@ export default function AsistenteCampana({ clientId, cuenta, inicial = null, onC
     return () => { vivo = false; clearInterval(t); };
   }, [clavePendientes, clientId, poner]);
 
-  const ir = (n) => { setPaso(n); setIntentado(false); cuerpoRef.current?.scrollTo?.(0, 0); };
+  const ir = (n) => { setPaso(n); setIntentado(false); cuerpoRef.current?.scrollIntoView?.({ block: "nearest" }); };
   const siguiente = () => {
     if (delPaso.length) { setIntentado(true); return; }
     ir(paso + 1);
   };
-  const crear = async () => {
-    if (errores.length) { setIntentado(true); return; }
-    setCreando(true);
-    setFallo("");
-    try {
-      const r = await api.crearCampana(clientId, b);
-      onCreada(r);
-    } catch (e) {
-      setFallo(e.message);
-      setCreando(false);
-    }
+
+  /** «Borrador en el calendario»: sin validar (está a medias). Devuelve el borrador guardado. */
+  const guardarBorrador = async () => {
+    const datos = { borrador: b, nombre: b.nombre, origen };
+    const r = borradorId ? await api.cambiarBorrador(clientId, borradorId, datos) : await api.guardarBorrador(clientId, datos);
+    setBorradorId(r.id);
+    return r;
   };
 
+  const crearEnMeta = async () => {
+    const r = await api.crearCampana(clientId, b);
+    // Ya está en Meta: el borrador sobra. Si no se puede borrar, se queda (no se pierde nada).
+    if (borradorId) await api.borrarBorrador(clientId, borradorId).catch(() => {});
+    return r;
+  };
+
+  const guardar = async () => {
+    setFallo("");
+    setAviso("");
+    if (modo !== "borrador" && errores.length) {
+      setIntentado(true);
+      setPaso(PASOS_CAMPANA.length);
+      setFallo("Falta algo para llevarla a Meta: está en la lista de la revisión. Como borrador sí se puede guardar.");
+      return;
+    }
+    if (modo === "lanzar") {
+      setConfirmar({ campana: b.nombre || "la campaña", resumen: resumenDeLanzar(b, cuenta.moneda).texto });
+      return;
+    }
+    setCreando(true);
+    try {
+      if (modo === "borrador") {
+        const r = await guardarBorrador();
+        setAviso("Borrador guardado. Lo sigues cuando quieras, aquí o desde Claude.");
+        onGuardado?.({ modo, borrador: r, cerrar: false });
+      } else {
+        const r = await crearEnMeta();
+        onGuardado?.({ modo, campana: r, cerrar: true, aviso: `«${r.nombre}» está en Meta, en pausa. No gasta hasta activarla.` });
+      }
+    } catch (e) { setFallo(e.message); }
+    setCreando(false);
+  };
+
+  /** Lanzar ya: ya se confirmó lo que se gasta. Se crea en pausa y se enciende con `confirmado`. */
+  const lanzar = async () => {
+    const r = await crearEnMeta();
+    try {
+      await api.activarCampana(clientId, r.id, true);
+    } catch (e) {
+      setConfirmar(null);
+      onGuardado?.({ modo: "pausa", campana: r, cerrar: true, aviso: `«${r.nombre}» se creó en Meta, pero NO se pudo encender (${e.message}). Está en pausa: actívala desde Campañas.` });
+      return;
+    }
+    setConfirmar(null);
+    onGuardado?.({ modo, campana: r, cerrar: true, aviso: `«${r.nombre}» está lanzada. Meta revisa los anuncios antes de empezar a mostrarlos.` });
+  };
+
+  /** Antes de irse a otra pantalla (Lo mejor, la biblioteca), se guarda lo escrito como borrador. */
+  const salir = async (adonde) => {
+    try {
+      await guardarBorrador();
+      navegar(adonde === "biblioteca" ? "/biblioteca" : rutaLoMejor || "/lo-mejor");
+    } catch (e) { setFallo(e.message); }
+  };
+
+  const modos = Object.entries(MODOS_GUARDAR).filter(([id]) => id !== "lanzar" || puedeLanzar);
+  const anuncioPrevio = b.anuncios[Math.min(activo, b.anuncios.length - 1)];
+
   return (
-    // Sin cerrar al pulsar el fondo: un toque de más perdería todo lo escrito. Escape y la X sí cierran.
-    <div className="overlay overlay-sheet">
-      <div ref={ref} className="sheet anu-asistente" role="dialog" aria-modal="true" aria-labelledby={`${ids}-t`}>
-        <div className="sheet-header">
-          <div>
-            <h2 id={`${ids}-t`} className="anu-asistente-titulo"><Icon name="megaphone" size={20} /> Nueva campaña</h2>
-            <p className="hint">Paso {paso} de {PASOS_CAMPANA.length}: {PASOS_CAMPANA[paso - 1]} · cuenta {cuenta.nombre} ({cuenta.moneda})</p>
-          </div>
-          <button type="button" className="btn-icon" onClick={onClose} disabled={creando} aria-label="Cerrar el asistente">
+    <section className="anu-crear" aria-labelledby={`${ids}-t`}>
+      <aside className="anu-crear-pasos card">
+        <div className="anu-crear-cabeza">
+          <h2 id={`${ids}-t`} className="anu-asistente-titulo">{b.nombre || "Nueva campaña"}</h2>
+          <button type="button" className="btn-icon" onClick={onCerrar} disabled={creando} aria-label="Cerrar el editor (lo no guardado se pierde)">
             <Icon name="close" size={18} />
           </button>
         </div>
-        <ol className="anu-pasos" aria-label="Pasos">
+        <p className="hint">Cuenta publicitaria: {cuenta.nombre} ({cuenta.moneda})</p>
+        <ol className="anu-pasos-v">
           {PASOS_CAMPANA.map((nombre, i) => (
-            <li key={nombre} aria-current={paso === i + 1 ? "step" : undefined} data-hecho={i + 1 < paso || undefined}>
-              <span aria-hidden="true">{i + 1}</span> {nombre}
+            <li key={nombre}>
+              <button type="button" aria-current={paso === i + 1 ? "step" : undefined} data-hecho={i + 1 < paso || undefined} onClick={() => ir(i + 1)}>
+                <span className="anu-paso-n" aria-hidden="true">{i + 1}</span>
+                <span><strong>{nombre}</strong><span className="hint">{resumenDelPaso(i + 1, b, cuenta.moneda)}</span></span>
+              </button>
             </li>
           ))}
         </ol>
-        <div className="sheet-body anu-asistente-cuerpo" ref={cuerpoRef}>
-          {paso === 1 && <PasoObjetivo b={b} poner={poner} ids={ids} pixelesCuenta={pixelesCuenta} />}
-          {paso === 2 && <PasoPublicos b={b} poner={poner} ids={ids} clientId={clientId} cuenta={cuenta} />}
-          {paso === 3 && <PasoAnuncios b={b} poner={poner} ids={ids} clientId={clientId} />}
-          {paso === 4 && <PasoRevisar b={b} cuenta={cuenta} />}
-          {(intentado || paso === PASOS_CAMPANA.length) && <Errores lista={delPaso} />}
-          {fallo && <p role="alert" className="notice notice-error">{fallo}</p>}
-        </div>
-        <div className="sheet-footer">
-          <button type="button" className="btn btn-secondary" onClick={() => (paso > 1 ? ir(paso - 1) : onClose())} disabled={creando}>
-            {paso > 1 ? "Atrás" : "Cancelar"}
-          </button>
-          {paso < PASOS_CAMPANA.length ? (
-            <button type="button" className="btn btn-primary" onClick={siguiente}>
-              Siguiente <Icon name="chevronRight" size={16} />
-            </button>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={crear} disabled={creando || errores.length > 0}>
-              <Icon name="pause" size={16} /> {creando ? "Creando en Meta…" : "Crear en pausa"}
-            </button>
+        {origen === "plan" && (
+          <p className="anu-crear-nota"><Icon name="info" size={14} /> Sale del plan de campañas del mes: públicos, exclusiones, presupuesto y nombres ya vienen puestos. Todo se puede cambiar.</p>
+        )}
+      </aside>
+
+      <div className="anu-crear-cuerpo card" ref={cuerpoRef}>
+        <h3 className="anu-crear-titulo">Paso {paso} de {PASOS_CAMPANA.length}: {PASOS_CAMPANA[paso - 1]}</h3>
+        {paso === 1 && <PasoObjetivo b={b} poner={poner} ids={ids} pixelesCuenta={pixelesCuenta} />}
+        {paso === 2 && <PasoPublicos b={b} poner={poner} ids={ids} clientId={clientId} cuenta={cuenta} />}
+        {paso === 3 && <PasoAnuncios b={b} poner={poner} ids={ids} clientId={clientId} activo={activo} setActivo={setActivo} onSalir={salir} />}
+        {paso === 4 && <PasoRevisar b={b} cuenta={cuenta} />}
+        {(intentado || paso === PASOS_CAMPANA.length) && <Errores lista={delPaso} />}
+        <div className="anu-crear-navegar">
+          <button type="button" className="btn btn-secondary" onClick={() => ir(paso - 1)} disabled={paso === 1}>Atrás</button>
+          {paso < PASOS_CAMPANA.length && (
+            <button type="button" className="btn btn-primary" onClick={siguiente}>Siguiente <Icon name="chevronRight" size={16} /></button>
           )}
         </div>
       </div>
-    </div>
+
+      <aside className="anu-crear-lado card">
+        <h3 className="anu-crear-titulo">Vista previa</h3>
+        <VistaPrevia a={anuncioPrevio} cliente={cliente} whatsapp={whatsapp} />
+        <fieldset className="anu-modos">
+          <legend className="anu-crear-titulo">¿Cómo lo guardo?</legend>
+          {modos.map(([id, m]) => (
+            <label key={id} className="anu-modo" data-elegido={modo === id || undefined} data-gasta={id === "lanzar" || undefined}>
+              <input type="radio" name={`${ids}-modo`} value={id} checked={modo === id} onChange={() => setModo(id)} />
+              <span><strong>{m.nombre}</strong><span className="hint">{m.texto}</span></span>
+            </label>
+          ))}
+          {!puedeLanzar && <p className="hint">Lanzar (gastar) lo hace quien administra o quien él deje en Equipo.</p>}
+        </fieldset>
+        {fallo && <p role="alert" className="notice notice-error">{fallo}</p>}
+        {aviso && <p role="status" className="notice notice-ok">{aviso}</p>}
+        <button type="button" className={`btn ${modo === "lanzar" ? "btn-danger" : "btn-primary"} anu-crear-guardar`} onClick={guardar} disabled={creando}>
+          <Icon name={modo === "borrador" ? "bookmark" : modo === "pausa" ? "pause" : "rocket"} size={16} />
+          {creando ? (modo === "borrador" ? "Guardando…" : "Creando en Meta…") : MODOS_GUARDAR[modo].boton}
+        </button>
+      </aside>
+
+      {confirmar && <DialogoActivar confirmar={confirmar} onConfirmar={lanzar} onClose={() => setConfirmar(null)} />}
+    </section>
   );
 }

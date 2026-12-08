@@ -126,6 +126,7 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/cliente/<slug>/referencias` · `/referencias/ideas` · `/inspiracion` · `/competencia` | Referencias: el banco de ideas, «Lo mejor» del cliente (`?pieza=<clave>` la señala) y la competencia del estudio de mercado |
 | `/cliente/<slug>/marca` · `/marca/ficha` · `/kit` · `/sonido` · `/negocio` · `/whatsapp` · `/cerebro` · `/plan` · `/fechas` · `/drive` | Marca: ficha, kit y voz, música y efectos (la biblioteca de sonido), números del negocio, el kit de WhatsApp y la voz de los clientes, cerebro (con el estudio de mercado), plan semanal, fechas especiales y la carpeta de Drive, con el semáforo del kit arriba |
 | `/cliente/<slug>/resultados` · `/resultados/redes` · `/resultados/anuncios` | Resultados del cliente: redes y la revisión 3Q de sus anuncios |
+| `/cliente/<slug>/anuncios` · `/anuncios/crear` · `/anuncios/numeros` · `/anuncios/informes` | Anuncios del cliente: el árbol de campañas del Ads Manager con el 3Q de cada fila y el interruptor de pausa, crear (borradores, en pausa o lanzar, y los mejores anuncios para recrear), el plan de campañas de ese cliente y sus informes de anuncios |
 | `/cliente/<slug>/tareas` | Todas las tareas del cliente (con las que se repiten). Ya no es pestaña: su cabecera lleva a Mi día por empresa |
 | `/cliente/<slug>/estudio` · `/diseno` · `/ideas` · `/inspiracion` · `/cerebro` · `/ficha` · `/contenido` | Las pestañas de antes: abren la nueva en su sub-sección (Crear → Galería / Director, Referencias → Ideas / Lo mejor, Marca → Cerebro / Ficha / Drive) sin reescribir la dirección, así `?lote=`, `?receta=` y `?pieza=` siguen |
 | `/tareas` | Mi día (`?empresa=<id>`: la vista por empresa con la de ese cliente) |
@@ -137,7 +138,8 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/auditorias` | Auditorías de perfil de clientes y prospectos |
 | `/biblioteca` | Anuncios → Biblioteca de anuncios: todos por Scrape Creators (con llave) o los de política por la API de Meta; filtros guardados, CSV |
 | `/lo-mejor` | «Lo mejor del momento»: lo que mejor funciona de la competencia, la inspiración, los anuncios y lo propio, para recrearlo (`?pieza=<clave>` la señala) |
-| `/campanas` | Anuncios → Campañas de Meta: cifras y crear (en pausa) |
+| `/anuncios` | Anuncios de la agencia: el resumen de todos los clientes (número mágico, gasto de 7 días y lo grave del repaso diario, sólo D1), que lleva a la pestaña Anuncios de cada uno |
+| `/campanas` | Anuncios → Cuentas y campañas: asignar la cuenta publicitaria, las campañas de Meta y el estratega |
 | `/plan-campanas?cliente=<id>&mes=AAAA-MM` | Anuncios → Plan de campañas: el ciclo de un cliente y un mes para montarlo en el Ads Manager |
 | `/auditoria?t=<testigo>` | Auditoría compartida (sin sesión) |
 | `/conectar-claude?…` | El permiso de Claude (OAuth: `authorization_endpoint`) |

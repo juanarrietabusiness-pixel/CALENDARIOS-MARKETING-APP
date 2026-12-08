@@ -1,0 +1,202 @@
+/* ============================================================
+   Anuncios → Campañas: el árbol como el Ads Manager y el panel 3Q
+   ============================================================ */
+
+.arbol { display: flex; flex-direction: column; gap: var(--sp-3); }
+
+.arbol-tarjetas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-3); }
+.arbol-tarjeta { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.arbol-tarjeta[data-tono="ok"] { border-left: 3px solid var(--success); }
+.arbol-tarjeta[data-tono="mal"] { border-color: var(--danger-line); border-left: 3px solid var(--danger); }
+.arbol-tarjeta[data-tono="espera"] { border-left: 3px solid var(--accent-alt); }
+.arbol-tarjeta-titulo { font-size: var(--fs-3xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim); }
+.arbol-tarjeta-valor { font-size: var(--fs-md); }
+.arbol-tarjeta-detalle { font-size: var(--fs-xs); color: var(--text-dim); }
+
+.arbol-barra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.arbol-avisos:empty { display: none; }
+.arbol-frase { margin: 0; font-weight: 600; }
+.arbol-pie { margin: 0; }
+
+.arbol-marco { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.arbol-tabla { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+.arbol-tabla th, .arbol-tabla td { padding: var(--sp-2); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }
+.arbol-tabla thead th { font-size: var(--fs-3xs); font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--text-dim); background: var(--surface-2); white-space: nowrap; position: sticky; top: 0; }
+.arbol-tabla tbody tr:last-child > * { border-bottom: 0; }
+.arbol-tabla tbody tr[data-nivel="campana"] { background: var(--surface); }
+.arbol-tabla tbody tr[data-nivel="conjunto"] { background: var(--surface-2); }
+.arbol-tabla tbody tr[data-nivel="anuncio"] { background: var(--surface-2); }
+.arbol-tabla tbody tr[aria-current="true"] > * { background: var(--accent-soft); }
+.arbol-tabla tbody th { font-weight: 400; }
+.arbol-col-int { width: 1%; white-space: nowrap; }
+.arbol-col-nombre { min-width: 260px; }
+.arbol-tabla tr[data-sangria="1"] .arbol-nombre { padding-left: var(--sp-5); }
+.arbol-tabla tr[data-sangria="2"] .arbol-nombre { padding-left: calc(var(--sp-5) * 2); }
+
+.arbol-nombre { display: flex; align-items: center; gap: var(--sp-2); }
+.arbol-desplegar { flex-shrink: 0; }
+.arbol-hueco { width: var(--tap-sm); flex-shrink: 0; }
+.arbol-mini { width: 36px; height: 36px; object-fit: cover; border-radius: var(--radius-sm); flex-shrink: 0; }
+.arbol-nombre-texto { display: flex; flex-direction: column; min-width: 0; }
+.arbol-abrir {
+  background: none; border: 0; padding: 0; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+  min-height: var(--tap-sm); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px;
+}
+.arbol-abrir:hover, .arbol-abrir:focus-visible { text-decoration-color: currentColor; color: var(--accent); }
+.arbol-sub { display: block; font-size: var(--fs-3xs); color: var(--text-dim); font-weight: 400; }
+.arbol-numero { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.arbol-numero[data-tono="bien"] { color: var(--success); }
+.arbol-numero[data-tono="caro"] { color: var(--accent-alt); }
+.arbol-numero[data-tono="pierde"] { color: var(--danger); font-weight: 700; }
+.arbol-vacio { color: var(--text-dim); }
+
+/* En el teléfono la tabla es una lista de tarjetas: cada fila, sus cifras en dos columnas con su nombre delante. */
+@media (max-width: 719px) {
+  .arbol-marco { border: 0; background: none; overflow: visible; }
+  .arbol-tabla, .arbol-tabla tbody { display: block; }
+  .arbol-tabla thead { display: none; }
+  /* Como la maqueta del teléfono: interruptor, nombre y 3Q en una línea; las cifras debajo, de tres en tres. Seis
+     columnas: las de los lados se ajustan al interruptor y al chip, y cada cifra ocupa dos. */
+  .arbol-tabla tbody tr {
+    display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)) auto; gap: var(--sp-2) var(--sp-2); padding: var(--sp-3);
+    border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--sp-2); background: var(--surface);
+  }
+  .arbol-tabla tr[aria-current="true"] { border-color: var(--accent-line); }
+  .arbol-tabla tr[data-sangria="1"] { margin-left: var(--sp-3); }
+  .arbol-tabla tr[data-sangria="2"] { margin-left: var(--sp-5); }
+  .arbol-tabla tr[data-sangria] .arbol-nombre { padding-left: 0; }
+  .arbol-tabla th, .arbol-tabla td { border: 0; padding: 0; }
+  .arbol-tabla .arbol-col-int { grid-column: 1; order: -3; width: auto; align-self: start; }
+  .arbol-tabla .arbol-col-int .interruptor-estado { display: none; }
+  .arbol-tabla .arbol-col-nombre { grid-column: 2 / 6; order: -2; min-width: 0; }
+  .arbol-tabla td[data-col="tresq"] { grid-column: 6; order: -1; justify-self: end; align-self: start; }
+  .arbol-tabla td[data-col]:not([data-col="tresq"]) { grid-column: span 2; min-width: 0; font-size: var(--fs-sm); }
+  .arbol-tabla td[data-col]:not([data-col="tresq"])::before { content: attr(data-titulo); display: block; font-size: var(--fs-3xs); color: var(--text-dim); }
+}
+
+/* ---- El panel 3Q ---- */
+.p3q-velo { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: calc(var(--z-panel) - 1); }
+.p3q { width: 520px; }
+.p3q-nombre { margin: 0; font-size: var(--fs-md); line-height: 1.3; }
+.p3q-camino { margin: 2px 0 0; }
+.p3q-cuerpo { display: flex; flex-direction: column; gap: var(--sp-4); }
+.p3q-estado { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.p3q-efecto { margin: 0; flex: 1 1 200px; }
+.p3q-miniatura { width: 100%; max-height: 260px; object-fit: contain; border-radius: var(--radius); background: var(--surface-2); }
+.p3q-veredicto { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3); border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border); }
+.p3q-veredicto[data-tono="mal"] { border-color: var(--danger-line); }
+.p3q-veredicto p { margin: 0; }
+.p3q-veredicto-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.p3q-frase { font-weight: 700; }
+.p3q-seccion { display: flex; flex-direction: column; gap: var(--sp-2); }
+.p3q-titulo { margin: 0; font-size: var(--fs-sm); display: flex; align-items: center; gap: var(--sp-2); }
+.p3q-q { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 24px; padding: 0 var(--sp-1); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); font-size: var(--fs-3xs); font-weight: 800; }
+.p3q-numero { margin: 0; }
+.p3q-metricas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.p3q-metricas li { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-2); border-left: 3px solid var(--success); }
+.p3q-metricas li[data-mal="true"] { border-left-color: var(--danger); }
+.p3q-metrica-cabeza { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+.p3q-metrica-nombre { font-weight: 600; }
+.p3q-mide, .p3q-mejorar { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); }
+.p3q-botones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.p3q-revisar { flex-basis: 100%; display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--accent-line); border-radius: var(--radius-sm); background: var(--accent-soft); }
+.p3q-revisar p { margin: 0; font-size: var(--fs-xs); }
+
+/* ============================================================
+   «Columnas»: el diálogo (DialogoColumnas.jsx). Tres columnas en pantalla ancha, una debajo de otra en el teléfono.
+   ============================================================ */
+.dialog.dcol {
+  max-width: min(1120px, 96vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.dcol-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-3); }
+.dcol-cuerpo { display: grid; grid-template-columns: 200px minmax(0, 1fr) 270px; gap: var(--sp-4); align-items: start; }
+.dcol-grupo {
+  margin: var(--sp-3) 0 var(--sp-2);
+  font-size: var(--fs-3xs);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.dcol-lista ul, .dcol-ordenados { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dcol-item {
+  width: 100%;
+  min-height: var(--tap-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.dcol-item:hover { background: var(--surface-2); color: var(--text); }
+.dcol-item[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.dcol-marca {
+  margin-left: auto;
+  font-size: var(--fs-3xs);
+  color: var(--text-dim);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.dcol-grupos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--sp-4); }
+.dcol-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.dcol-casilla {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap-sm);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.dcol-casilla input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.dcol-formula {
+  margin-top: var(--sp-4);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.dcol-formula-titulo { margin: 0; font-weight: 700; }
+.dcol-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.dcol-umbral { gap: var(--sp-2); }
+.dcol-fx { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.dcol-ejemplo { margin: 0; font-size: var(--fs-xs); color: var(--text-muted); min-height: 1.4em; }
+.dcol-error { color: var(--danger); }
+.dcol-ordenados li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap-sm);
+  padding-left: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+}
+.dcol-ordenados li.dcol-fijo { color: var(--text-dim); }
+.dcol-ordenado-nombre { flex: 1; min-width: 0; display: flex; gap: var(--sp-2); align-items: center; }
+.dcol-mover { width: var(--tap-sm); height: var(--tap-sm); }
+.dcol-botones { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.dcol-guardar { margin-top: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+
+@media (max-width: 899px) {
+  .dcol-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .dcol-lista ul { flex-direction: row; flex-wrap: wrap; }
+  .dcol-item { width: auto; border: 1px solid var(--border); }
+}
+@media (max-width: 559px) {
+  .dialog.dcol { max-width: 100vw; max-height: 100dvh; border-radius: 0; }
+  .dcol-grupos, .dcol-dos { grid-template-columns: minmax(0, 1fr); }
+}

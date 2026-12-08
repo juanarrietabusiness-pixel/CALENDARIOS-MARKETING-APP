@@ -22,7 +22,7 @@ export function buscarEnEspacio({ clients = [], client = null, texto = "", meses
     { clave: "auditorias", titulo: "Auditar un perfil de Instagram", icono: "search", accion: { tipo: "ruta", ruta: "/auditorias" } },
     { clave: "programacion", titulo: "Producción: lo por producir, lo que sale y lo que falló", icono: "clock", accion: { tipo: "ruta", ruta: "/produccion" } },
     { clave: "lo-mejor", titulo: "Lo mejor del momento", icono: "trending", accion: { tipo: "ruta", ruta: "/lo-mejor" } },
-    { clave: "anuncios", titulo: "Anuncios: campañas y Biblioteca de anuncios", icono: "megaphone", accion: { tipo: "ruta", ruta: "/campanas" } },
+    { clave: "anuncios", titulo: "Anuncios: el resumen de los clientes, campañas y Biblioteca de anuncios", icono: "megaphone", accion: { tipo: "ruta", ruta: "/anuncios" } },
     // Las pestañas del cliente abierto (fase 7), con lo que tienen dentro para que se encuentren por su nombre de antes.
     ...(client ? [
       { clave: "crear", titulo: `Crear para ${client.name}: director, galería, Estudio`, icono: "sparkles", accion: { tipo: "pestana", pestana: "crear" } },

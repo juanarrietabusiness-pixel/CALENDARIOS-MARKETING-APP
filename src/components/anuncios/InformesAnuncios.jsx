@@ -58,7 +58,8 @@ function meses() {
   return salida;
 }
 
-export default function InformesAnuncios({ clientId, cliente, soloLectura = false, onCerrar }) {
+/** `enLinea`: dentro de la pestaña Anuncios del cliente (Informes), sin diálogo ni botón de cerrar. */
+export default function InformesAnuncios({ clientId, cliente, soloLectura = false, onCerrar = () => {}, enLinea = false }) {
   const ids = useId();
   const opciones = meses();
   const [datos, setDatos] = useState(null); // { ajustes, tieneCuenta, informes }
@@ -67,7 +68,7 @@ export default function InformesAnuncios({ clientId, cliente, soloLectura = fals
   const [abierto, setAbierto] = useState(null); // el informe entero
   const [trabajando, setTrabajando] = useState("");
   const [aviso, setAviso] = useState(null);
-  const ref = useDialogA11y(() => { if (!trabajando) onCerrar(); });
+  const ref = useDialogA11y(() => { if (!trabajando) onCerrar(); }, { activo: !enLinea });
   const vistaRef = useRef(null);
 
   const cargar = useCallback(async () => {
@@ -162,15 +163,14 @@ export default function InformesAnuncios({ clientId, cliente, soloLectura = fals
   // La vista previa es lo que ve el cliente: sin el costo, si así se compartirá.
   const paraCliente = a ? { ...a.contenido, cifras: a.mostrarCosto ? a.contenido?.cifras : sinCosto(a.contenido?.cifras) } : null;
 
-  return (
-    <div className="overlay overlay-sheet">
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={`${ids}-t`} className="sheet anu-informes" tabIndex={-1}>
+  const contenido = (
+    <>
         <div className="sheet-header no-imprimir">
           <div>
             <h2 id={`${ids}-t`} className="anu-asistente-titulo"><Icon name="file" size={18} /> Informe de anuncios{cliente?.name ? ` · ${cliente.name}` : ""}</h2>
             <p className="hint" style={{ margin: 0 }}>Lo que logró la publicidad del mes, fácil de leer: para mandárselo al cliente con un enlace o en PDF.</p>
           </div>
-          <button type="button" className="btn-icon" onClick={onCerrar} disabled={Boolean(trabajando)} aria-label="Cerrar"><Icon name="close" /></button>
+          {!enLinea && <button type="button" className="btn-icon" onClick={onCerrar} disabled={Boolean(trabajando)} aria-label="Cerrar"><Icon name="close" /></button>}
         </div>
         <div className="sheet-body">
           {datos && !datos.tieneCuenta && (
@@ -286,6 +286,16 @@ export default function InformesAnuncios({ clientId, cliente, soloLectura = fals
             </section>
           )}
         </div>
+    </>
+  );
+
+  if (enLinea) {
+    return <section ref={ref} aria-labelledby={`${ids}-t`} className="anu-informes anu-informes-linea" tabIndex={-1}>{contenido}</section>;
+  }
+  return (
+    <div className="overlay overlay-sheet">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={`${ids}-t`} className="sheet anu-informes" tabIndex={-1}>
+        {contenido}
       </div>
     </div>
   );

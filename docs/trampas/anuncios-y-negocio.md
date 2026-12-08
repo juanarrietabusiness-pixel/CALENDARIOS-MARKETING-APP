@@ -518,3 +518,148 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   que importa herramientasServidor.js (el ciclo de siempre si mcp.js los cargara de una vez). Nada toca Meta ni crea campañas.
   · **Nada de esto se ha probado contra la IA ni Meta reales**: tests/migracion/campanas.mcp.test.js usa una D1 de verdad y `fetch`
   de mentira.
+
+- **Un negocio que vende por WhatsApp Y por la web a la vez** (`dosCanales`, en `src/lib/numerosNegocio.js`). Antes, «¿dónde
+  cierra la venta?» era UNA respuesta: un cliente con tienda web y WhatsApp tenía un número mágico, un ciclo y unas alertas
+  pensados para uno solo, y la mitad de su pauta se medía con la vara equivocada (las compras de la web contaban como «0
+  conversaciones» y la campaña salía en rojo).
+  · **El destino sigue siendo el canal PRINCIPAL** y la ficha plana sigue siendo la suya: todo lo de antes (y lo que no sabe de
+  canales) lee lo mismo que leía. Lo del otro canal va en `canales.<canal>` y sólo lo que CAMBIA; lo vacío se hereda
+  (`canalSinFijos`), salvo la META y el PRESUPUESTO, que son de cada canal (heredarlos duplicaría la pauta). La web no tiene
+  tasa de cierre (la compra es el resultado). `limpiarNegocio` sólo guarda `canales` y `repartoFijos` con `dosCanales: true`:
+  un negocio de un canal sale idéntico al de antes (un test lo vigila).
+  · **Los costos fijos se reparten, no se duplican** (`repartoDeCanales`): el % escrito en `repartoFijos` (lo que carga
+  WhatsApp), si no la parte de la pauta de cada uno, si no 50/50. Sin esto cada canal cargaba los fijos enteros y el equilibrio
+  de los dos salía el doble de exigente.
+  · **Qué canal es cada campaña** lo dice `canalDeCampana` (tresQ.js): interacción → WhatsApp; ventas → WhatsApp si tiene más
+  mensajes que compras, si no la web. Es una deducción: una campaña de ventas a WhatsApp SIN resultados todavía se lee como web.
+  La revisión 3Q (Q1 por canal, alertas con su propio resultado), el informe y las ventas de la semana (lectura por CAMPAÑA con
+  `time_increment: 7`, sólo si hay dos canales: una petición más) usan esa misma función.
+  · **El plan de campañas tiene un ciclo por canal**: el id del plan guardado lleva `-web`/`-whatsapp` SÓLO para el secundario
+  (`idDelPlanDelMes`), así el plan de antes sigue siendo el del principal. La campaña de temporada va sólo en el principal.
+  `presupuestoDelMes` suma los dos ciclos.
+  · **El píxel** (`alertasDelPixel`): sin píxel, callado más de 48 h o con gasto en ventas y ninguna compra en 7 días. Lee
+  `last_fired_time` de los AdsPixel de la cuenta (`pixelesConSalud`).
+  · **Por MCP**: `numeros_del_negocio` dice «LOS DOS CANALES» (pauta, fijos y número mágico de cada uno) y
+  `guardar_numeros_negocio` acepta `dosCanales`, `canales` y `repartoFijos` con el mismo «sin confirmado no se guarda nada»;
+  `plan_de_campanas`, `escribir_textos_anuncios` y `ajustar_plan_campanas` aceptan `canal`.
+  · **Nada de esto se ha probado contra Meta real**: ni el `last_fired_time` del píxel, ni la lectura semanal por campaña, ni la
+  clasificación con campañas de verdad. Los tests usan `fetch` de mentira; las pantallas se abrieron en Chromium con `wrangler dev`.
+
+### La pestaña Anuncios del cliente: el árbol junta DOS lecturas, y encender un conjunto o un anuncio gasta (2026-12-08)
+
+`/cliente/<slug>/anuncios` pinta el árbol del Ads Manager (`src/lib/arbolCampanas.js`, `ArbolCampanas.jsx`). Lo que no se ve:
+  · **La revisión 3Q sólo trae lo ACTIVO** (campañas, conjuntos y anuncios encendidos, con su veredicto). Lo que está en pausa
+  sale de la lista de campañas (`/campanas`) y, al desplegar una, de su detalle (`/campanas/:id`), leído UNA vez. `armarArbol`
+  junta las tres sin repetir: lo revisado manda. Una fila sin revisar lleva sus cifras de la lista y el chip «En pausa» o
+  «Sin revisar», nunca un veredicto inventado.
+  · **La ventana de 14 días no es un `date_preset` de Meta**: va con `desde`/`hasta` (`fechaEnZona` y `sumarDias`). La revisión
+  trae 30, 14 y 7 a la vez; cambiar de ventana sólo vuelve a pedir la lista.
+  · **El interruptor**: pausar va al momento y lo puede cualquiera que no sea de sólo lectura (pausar un anuncio no reinicia el
+  aprendizaje del conjunto). Encender, sólo el administrador por ahora (el permiso «puede lanzar» es del paso 5), y la ruta
+  nueva `POST /objetos/:id/activar` contesta 409 con lo que va a gastar (`resumenDeActivar`: el presupuesto del conjunto o el
+  de la campaña, y si el padre sigue en pausa) hasta que llegue `confirmado: true`. Lo cambiado se ve al momento con un estado
+  optimista (`conEstados`) porque Meta tarda en volver a contarlo; «Volver a leer» lo borra.
+  · **El panel de una fila** no se cierra tocando el fondo (un `div` con `onClick` lo caza un test): con «Cerrar» o Escape.
+  · **No se ha probado contra Meta real**: ni encender un conjunto o un anuncio (`objetoParaActivar` pide `adset{…}` y
+  `campaign{…}` según el nivel), ni el árbol con una cuenta de verdad. La prueba de Chromium (`tests/vivo/navegador.test.js`)
+  contesta la revisión y la lista desde la página con lo que devolvería el Worker.
+
+### Las columnas y las métricas propias de Anuncios → Campañas (2026-12-08)
+
+`src/lib/columnasAnuncios.js`, `DialogoColumnas.jsx`, tabla `anuncios_columnas` (0085), rutas `/api/anuncios/columnas`.
+  · **La fórmula NO se evalúa como código**: la interpreta un analizador propio (corchetes, números con coma o punto, + − × ÷,
+  paréntesis). Un nombre entre corchetes que no esté en `VARIABLES_FORMULA` es un error en español. Una cifra que falta o una
+  división entre cero dan «—», nunca un número inventado. El Worker vuelve a validar todo lo que se guarda (`limpiarMetrica`,
+  `limpiarColumnas`).
+  · **La tasa de cierre entra en tanto por uno** (5 % → 0,05), para que «gasto ÷ (conversaciones × tasa)» dé el costo por venta.
+  Sale de `revision.numero.tasaCierre` (la del negocio, o la medida por el enlace de ventas). El número mágico, de la fila.
+  · **«Sólo para mí»** es `user_id` con la persona: no lo ve nadie más del espacio, ni lo puede cambiar ni borrar (404). Lo de
+  toda la agencia, cualquiera que pueda escribir.
+  · **Lo escogido se recuerda en el navegador** (localStorage, con try/catch): el conjunto si es tal cual, o las columnas
+  sueltas («(cambiado)»). Un conjunto cambiado se sigue: si alguien edita «Dueña», quien lo usa ve el cambio al recargar.
+  · **Borrar una métrica que usa un conjunto** deja su id en el conjunto; `columnaDe` devuelve null y la tabla la salta.
+  · **Nivel de consciencia y ángulo de venta** son del ANUNCIO, de la pieza del calendario que usa (lo guardado de «en pauta»:
+  `enPautaPublico` ahora expone `post.nivel` y `post.angulo`). Se leen sólo si esas columnas están a la vista. En campañas y
+  conjuntos, «—». Las ventas apuntadas por el enlace semanal son de la CUENTA, no de una campaña: no son columna.
+  · **% de visitas de la página y Agregar al carrito** salen de `actions` (`landing_page_view`, `add_to_cart`, sus `omni_`
+  primero). No se ha comprobado con una cuenta de Meta real qué tipo trae cada cuenta.
+
+### Anuncios → Crear: tres formas de guardar, y quién puede lanzar (2026-12-08)
+
+La creación por la API vuelve (estaba congelada desde el 14-nov) dentro de la pestaña Anuncios del cliente, con lo que
+la agencia aprobó en el rediseño:
+
+  · **«Puede lanzar» es un permiso por persona** (`memberships.puede_lanzar`, 0086), no un papel. Lo da el administrador
+  en Equipo; el administrador puede siempre; alguien de sólo lectura NUNCA, aunque la columna diga 1 (la sesión calcula
+  `puedeLanzar` mirando las dos, y el PUT de Equipo rechaza dárselo). Lo exigen las TRES rutas que gastan: activar una
+  campaña, encender un conjunto o un anuncio y cambiar un presupuesto. Pausar no lo exige: no gasta.
+  · **Lanzar ya confirma ANTES de crear nada.** `resumenDeLanzar` (src/lib/anuncios.js) dice lo que se gasta al día y en
+  30 días (o hasta la fecha de fin), se escribe ACTIVAR, y entonces se crea en pausa y se activa con `confirmado: true`.
+  Si la activación falla, la campaña YA está en Meta en pausa: se dice así, no como un error de crear.
+  · **El borrador no se valida** (está a medias) y sólo vive en D1: no pide cuenta ni Meta. Se acota a 100 kB. Al crearlo
+  en Meta se borra; si no se puede, se queda (no se pierde nada). Escoger una pieza en el editor SÍ la sube a Meta (hash o
+  video): sin cuenta asignada, el editor no se abre.
+  · **Ir a Lo mejor o a la biblioteca desde «La pieza» guarda antes el borrador**: el editor no vive en la dirección y se
+  perdería al navegar.
+  · **`/medios` pone primero lo del calendario** (con `publicada` y `postId`): una imagen del Estudio que ya está en una
+  publicación sale como de la publicación, que es como la busca quien arma el anuncio.
+  · **Cambiar un presupuesto más de un 20 %** lo dice el resumen del 409 («vuelve a la fase de aprendizaje») y el panel lo
+  enseña en «Revisar y aplicar». El umbral es la regla que Meta publica; no se ha comprobado con una cuenta real cuándo
+  reinicia el aprendizaje exactamente.
+  · **Los mejores anuncios** se ordenan por «veces el número mágico» antes que por dinero: un mensaje y una compra no se
+  comparan en dólares. Sin número mágico, por costo, detrás.
+  · **No probado contra Meta real**: crear y lanzar desde este editor, el aviso de aprendizaje, y que activar la campaña
+  recién creada encienda sus conjuntos y anuncios con la cuenta de un cliente.
+
+### Del plan de campañas al borrador, y los públicos de la cuenta (2026-12-08)
+
+«Armar en Anuncios → Crear» (en cada campaña del plan) guarda un borrador con origen `plan` y abre el editor con él
+(`?borrador=<id>`, que se quita de la dirección al abrirlo). Lo que convierte es `src/lib/planABorrador.js`:
+
+  · **Los públicos del plan son TIPOS, no públicos de una cuenta** («Interactuaron · 30 días», «Lista de clientes»). Se
+  buscan entre los de la cuenta del cliente: el nombre igual primero, después por palabras (`PALABRAS`). Puede escoger
+  uno que no es si la cuenta los nombra raro: por eso el conjunto enseña «Del plan» y lo que NO encontró, y la persona
+  revisa antes de crear. Nada se crea en Meta al convertir.
+  · **Tipo nuevo de conjunto: «Públicos de la cuenta»** (`personalizados` → `custom_audiences`). Y **«Excluir» vale con
+  cualquier tipo** (`excluidos` → `excluded_custom_audiences`), que es como el plan saca de una etapa a quien ya está en
+  otra. Un mismo público incluido y excluido no pasa la validación.
+  · **El presupuesto va siempre por conjunto** en el borrador: si el plan lo pone en la campaña (Advantage+), se reparte por
+  igual y se avisa. Quien quiera el de campaña lo monta en el Ads Manager.
+  · **La pieza del hueco NO se sube sola**: va como `piezaPostId` y el editor ofrece «Usar la pieza del plan», que la sube
+  a Meta como cualquier otra. Si la publicación ya no tiene imagen en los últimos tres meses de `/medios`, se dice.
+  · **No probado contra Meta real**: `custom_audiences` y `excluded_custom_audiences` desde este editor, ni la búsqueda de
+  públicos por nombre con las cuentas de los clientes.
+
+### Los anuncios por MCP: lo que gasta, con el sí y con permiso (2026-12-08)
+
+`worker/lib/herramientasAnuncios.js` le da a Claude el Ads Manager de un cliente: ver el árbol, pausar, encender, el
+presupuesto de un conjunto y crear una campaña desde un borrador.
+
+  · **Las mismas puertas que la pantalla**: encender, cambiar el presupuesto y lanzar exigen `puedeLanzar` (el de la sesión
+  del token MCP, `usuarioDeTokenMCP`) Y `confirmado: true`. Sin `confirmado`, la respuesta empieza por «NO SE …» y dice lo
+  que se gasta; las instrucciones del servidor le piden a Claude enseñárselo a la persona antes del sí. Pausar y crear EN
+  PAUSA no piden poder lanzar (no gastan); crear sí pide `confirmado` porque escribe en la cuenta del cliente.
+  · **Lo que comparten la ruta y el MCP vive en `worker/lib/anuncios.js`** (`cambioDePresupuesto`, `resumenDeCampana`,
+  `campanaPublica`, `detallePublico`, `exigirPermisos`): si cambia el umbral del 20 % o el texto de lo que se gasta, cambia
+  en los dos.
+  · **Crear desde un borrador valida con `validarBorrador` ANTES de enseñar el resumen**: Claude no completa borradores (el
+  editor está en la pantalla); dice lo que falta y que se termine en Anuncios → Crear.
+  · **El árbol de `ver_anuncios` es `armarArbol` sin la revisión**: estado, presupuesto y cifras de 30 días; el veredicto 3Q
+  es de `revisar_campanas`. Un anuncio sin `adset_id` no sale (Meta lo trae siempre; el Meta falso de los tests, no).
+  · **No probado contra Meta real**: ninguna de estas herramientas se ha llamado con la cuenta de un cliente.
+
+### «Anuncios» de la agencia: el resumen sale de D1, no de Meta (2026-12-08)
+
+La barra lateral abre `/anuncios`: cada cliente con cuenta publicitaria (o con números del negocio), su número mágico, lo
+gastado en 7 días y lo grave, lo peor arriba, con el enlace a su pestaña Anuncios. Lo de antes conserva su dirección y
+queda en pestañas: «Cuentas y campañas» (`/campanas`, donde se asigna la cuenta y vive el estratega), «Plan de campañas»
+y la Biblioteca.
+
+  · **No lee Meta**: con diez clientes serían cientos de llamadas por abrir una página. Lee lo que deja el repaso diario
+  del cron (`alertasDelCliente` → `anuncios_clientes.alertas`), que desde hoy guarda también los TEXTOS de lo grave y el
+  gasto de 7 días. Hasta que el cron pase por un cliente, su fila dice cuántos avisos hubo pero no cuáles, y el gasto «—».
+  · **Lo grave es el del último repaso**: si se arregló en el Ads Manager después, sigue en rojo hasta el repaso de
+  mañana. La revisión del cliente (su pestaña) sí lee Meta en el momento.
+  · **El árbol en el teléfono** es una tarjeta por fila: interruptor, nombre y 3Q arriba; las cifras de tres en tres
+  (`td[data-col]`, una rejilla de seis columnas en ArbolCampanas.css). Una columna nueva cae sola en la rejilla.

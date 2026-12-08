@@ -17,9 +17,10 @@ export const asignarCuenta = (cuentaId, clientId) =>
 /** «Conceder permisos de anuncios»: el mismo OAuth de Meta, con los permisos extra. */
 export const urlConcederPermisos = () => "/api/redes/meta/conectar?para=anuncios";
 
-export const campanas = (clientId, rango) => pedir(deCliente(clientId, `/campanas${conRango(rango)}`));
-export const detalleCampana = (clientId, campanaId, rango) =>
-  pedir(deCliente(clientId, `/campanas/${encodeURIComponent(campanaId)}${conRango(rango)}`));
+export const campanas = (clientId, rango, { desde = "", hasta = "" } = {}) =>
+  pedir(deCliente(clientId, `/campanas${conRango(rango)}${desde && hasta ? `&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}` : ""}`));
+export const detalleCampana = (clientId, campanaId, rango, { desde = "", hasta = "" } = {}) =>
+  pedir(deCliente(clientId, `/campanas/${encodeURIComponent(campanaId)}${conRango(rango)}${desde && hasta ? `&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}` : ""}`));
 export const estadisticas = (clientId, rango) => pedir(deCliente(clientId, `/estadisticas${conRango(rango)}`));
 export const historial = (clientId) => pedir(deCliente(clientId, "/historial"));
 
@@ -50,6 +51,9 @@ export const borrarPlan = (id) => pedir(`/anuncios/planes/${encodeURIComponent(i
 // El diagnóstico de las campañas activas y lo que propone.
 export const diagnostico = (clientId, { costoMax = 0, conIA = false } = {}) => pedir(deCliente(clientId, "/diagnostico"), post({ costoMax, conIA }));
 export const pausarObjeto = (clientId, id) => pedir(deCliente(clientId, `/objetos/${encodeURIComponent(id)}/pausar`), post());
+/** Encender un conjunto o un anuncio. Sin `confirmado`, el servidor contesta 409 con lo que va a gastar. */
+export const activarObjeto = (clientId, id, nivel, confirmado = false) =>
+  pedir(deCliente(clientId, `/objetos/${encodeURIComponent(id)}/activar`), post({ nivel, ...(confirmado ? { confirmado: true } : {}) }));
 /** Sin `confirmado`, el servidor contesta 409 con el resumen («De 10 a 12 al día»). */
 export const presupuestoConjunto = (clientId, id, diario, confirmado = false) =>
   pedir(deCliente(clientId, `/conjuntos/${encodeURIComponent(id)}/presupuesto`), post({ diario, ...(confirmado ? { confirmado: true } : {}) }));
@@ -64,3 +68,20 @@ export const compartirInformeAnuncios = (clientId, mes, cambios) => pedir(deClie
 export const borrarInformeAnuncios = (clientId, mes) => pedir(deCliente(clientId, `/informes/${encodeURIComponent(mes)}`), { method: "DELETE" });
 /** El enlace que abre el cliente sin cuenta. */
 export const enlaceInformeAnuncios = (testigo) => `${window.location.origin}/informe-anuncios?t=${testigo}`;
+
+/** Anuncios → Campañas: los conjuntos de columnas y las métricas propias guardados → { conjuntos, metricas }. */
+export const columnasGuardadas = () => pedir("/anuncios/columnas");
+/** { tipo: "conjunto", nombre, columnas, soloYo } o { tipo: "metrica", nombre, formula, formato, decimales, mejor, umbral }. */
+export const guardarColumnas = (datos) => pedir("/anuncios/columnas", post(datos));
+export const cambiarColumnas = (id, datos) => pedir(`/anuncios/columnas/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(datos) });
+export const borrarColumnas = (id) => pedir(`/anuncios/columnas/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+// Borradores de campaña (0086): «Borrador en el calendario», todavía no en Meta.
+export const borradores = (clientId) => pedir(deCliente(clientId, "/borradores"));
+export const guardarBorrador = (clientId, { borrador, nombre, origen }) => pedir(deCliente(clientId, "/borradores"), post({ borrador, nombre, origen }));
+export const cambiarBorrador = (clientId, id, { borrador, nombre, origen }) =>
+  pedir(deCliente(clientId, `/borradores/${encodeURIComponent(id)}`), { method: "PUT", body: JSON.stringify({ borrador, nombre, origen }) });
+export const borrarBorrador = (clientId, id) => pedir(deCliente(clientId, `/borradores/${encodeURIComponent(id)}`), { method: "DELETE" });
+
+// «Anuncios» de la agencia: cada cliente, su número mágico y lo grave del repaso diario (sólo D1).
+export const resumenAgencia = () => pedir("/anuncios/revision/agencia");

@@ -36,7 +36,7 @@ import { graph, urlGraph, urlGraphVideo, ErrorMeta, mensajeMeta, descifrarMeta, 
 import {
   permisosAnunciosQueFaltan, CAMPOS_INSIGHTS, modificadorInsights, validarBorrador,
   cuerpoCampana, cuerpoConjunto, cuerpoCreativo, cuerpoAnuncio, normalizarBorrador, presupuestoDelBorrador,
-  MAX_CONJUNTOS, MAX_ANUNCIOS,
+  MAX_CONJUNTOS, MAX_ANUNCIOS, deMenores, aMenores, formatoMoneda, resumenPresupuesto,
 } from "../../src/lib/anuncios.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { claveDelCliente } from "./estudio/archivos.js";
@@ -205,6 +205,45 @@ export async function objetoDeLaCuenta(env, token, cuenta, id) {
 /** Pausa un conjunto o un anuncio (no gasta: sólo deja de salir). */
 export const pausarObjeto = (env, token, id) => graph(env, token, `/${id}`, { metodo: "POST", params: { status: "PAUSED" } });
 
+/** Enciende un conjunto o un anuncio. Gasta (dentro del presupuesto de su conjunto o campaña): se confirma antes. */
+export const activarObjeto = (env, token, id) => graph(env, token, `/${id}`, { metodo: "POST", params: { status: "ACTIVE" } });
+
+const PRESUPUESTO_PADRE = "id,name,status,daily_budget,lifetime_budget";
+
+/**
+ * Un conjunto o un anuncio con lo que hace falta para decir qué se va a gastar al encenderlo: su presupuesto o el de
+ * quien lo lleva (el conjunto del anuncio, o la campaña si reparte ella) y si lo de arriba está en pausa. Sólo si es de
+ * ESTA cuenta (si no, null). Los campos dependen del nivel: pedirle `adset` a un conjunto es un #100 de Meta.
+ */
+export async function objetoParaActivar(env, token, cuenta, id, nivel) {
+  if (!ID_META.test(String(id ?? "")) || !["conjunto", "anuncio"].includes(nivel)) return null;
+  const fields = nivel === "anuncio"
+    ? `id,name,account_id,status,adset{${PRESUPUESTO_PADRE}},campaign{${PRESUPUESTO_PADRE}}`
+    : `id,name,account_id,status,daily_budget,lifetime_budget,campaign{${PRESUPUESTO_PADRE}}`;
+  const o = await graph(env, token, `/${id}`, { params: { fields } })
+    .catch((e) => { if (e instanceof ErrorMeta && e.codigo === 100) return null; throw e; });
+  if (!o || `act_${o.account_id}` !== cuenta.externo_id) return null;
+  return o;
+}
+
+/** «Vuelve a salir dentro de «Intereses»: 6,67 $ al día» y, si algo de arriba está en pausa, que todavía no gasta. */
+export function resumenDeActivar(o, nivel, moneda) {
+  const dinero = (p) => (p?.daily_budget ? `${formatoMoneda(deMenores(p.daily_budget, moneda), moneda)} al día`
+    : p?.lifetime_budget ? `${formatoMoneda(deMenores(p.lifetime_budget, moneda), moneda)} en total` : "");
+  const enPausa = (p) => String(p?.status ?? "").toUpperCase() === "PAUSED";
+  const partes = [];
+  if (nivel === "anuncio") {
+    const quien = o.adset?.daily_budget || o.adset?.lifetime_budget ? o.adset : o.campaign;
+    partes.push(`Vuelve a salir dentro de «${quien === o.adset ? o.adset?.name ?? "su conjunto" : o.campaign?.name ?? "su campaña"}»${dinero(quien) ? `: ${dinero(quien)}` : ""}, sin subir el presupuesto`);
+    if (enPausa(o.adset)) partes.push("su conjunto está en pausa: no gasta hasta encenderlo");
+  } else {
+    const quien = o.daily_budget || o.lifetime_budget ? o : o.campaign;
+    partes.push(dinero(quien) ? `Gasta ${dinero(quien)}${quien === o.campaign ? ` (el presupuesto de la campaña, repartido entre sus conjuntos)` : ""}` : "Gasta dentro del presupuesto de su campaña");
+  }
+  if (enPausa(o.campaign)) partes.push("la campaña está en pausa: no gasta hasta encenderla");
+  return partes.join("; ");
+}
+
 /** Cambia el presupuesto diario de un conjunto (en unidades MENORES). */
 export const presupuestoDeConjunto = (env, token, id, menores) => graph(env, token, `/${id}`, { metodo: "POST", params: { daily_budget: String(menores) } });
 
@@ -265,6 +304,15 @@ export async function crearSimilar(env, token, cuenta, { origenId, pais = "PA", 
   return { id: String(r.id), nombre: `Similar ${Math.round(ratio * 100)} % ${pais} · ${origen.nombre}`, tipo: "LOOKALIKE", similar: true, tamano: null };
 }
 
+/**
+ * Los píxeles de la cuenta con cuándo avisaron por última vez (`ultimo`, ISO): para la salud del píxel de los clientes
+ * que venden por la web (src/lib/alertas3q.js, `alertasDelPixel`). Una llamada.
+ */
+export async function pixelesConSalud(env, token, cuenta) {
+  const r = await graph(env, token, `/${cuenta.externo_id}/adspixels`, { params: { fields: "id,name,last_fired_time", limit: 50 } });
+  return (r?.data ?? []).map((p) => ({ id: String(p.id), nombre: p.name ?? "", ultimo: p.last_fired_time ?? null }));
+}
+
 /** Los píxeles de la cuenta (clientes potenciales y ventas en la web). */
 export async function pixelesDeLaCuenta(env, token, cuenta) {
   const r = await graph(env, token, `/${cuenta.externo_id}/adspixels`, { params: { fields: "id,name", limit: 50 } });
@@ -293,10 +341,8 @@ export async function mediosDelCliente(acceso, clientId) {
     vistas.add(clave);
     salida.push({ ...m, clave, src: `/api/media/${clave}` });
   };
-  for (const a of archivos) {
-    if (a.borrado_at || !["imagen", "video"].includes(a.tipo)) continue;
-    poner({ origen: "estudio", clave: a.clave, tipo: a.tipo, nombre: String(a.prompt ?? "").slice(0, 80), texto: "" });
-  }
+  // Primero las publicaciones: una imagen del Estudio que ya está en el calendario sale con su texto y su estado
+  // (Anuncios → Crear la ofrece en «Calendario» o en «Publicadas», no como suelta de la galería).
   for (const c of calendarios) {
     for (const d of leerJSON(c.days, [])) {
       for (const p of d?.posts ?? []) {
@@ -304,10 +350,15 @@ export async function mediosDelCliente(acceso, clientId) {
           poner({
             origen: "publicacion", clave: m.src, tipo: m.tipo, nombre: String(p.idea ?? "").slice(0, 80) || d.date,
             texto: String(p.descripcion || p.script || "").slice(0, 2000), fecha: d.date,
+            publicada: p.status === "published", postId: p.id ?? null,
           });
         }
       }
     }
+  }
+  for (const a of archivos) {
+    if (a.borrado_at || !["imagen", "video"].includes(a.tipo)) continue;
+    poner({ origen: "estudio", clave: a.clave, tipo: a.tipo, nombre: String(a.prompt ?? "").slice(0, 80), texto: "" });
   }
   return salida.slice(0, 120);
 }
@@ -468,6 +519,74 @@ export async function apuntar(acceso, { clientId, campanaId, accion, usuario, de
   } catch (e) {
     console.error("historial de anuncios:", e);
   }
+}
+
+/** El token de Meta, si el espacio concedió los permisos de anuncios (si no, 409 con lo que falta). */
+export async function exigirPermisos(conexion) {
+  if (conexion.faltan?.length) {
+    throw new ErrorAnuncios(`Faltan los permisos de anuncios (${conexion.faltan.join(", ")}). El administrador tiene que pulsar «Conceder permisos de anuncios».`, 409, { faltan: conexion.faltan });
+  }
+  return conexion.token();
+}
+
+const miniatura = (u) => (u ? `/api/metricas/miniatura?u=${encodeURIComponent(u)}` : "");
+
+/** Una campaña de Meta como la pinta la pantalla (y la lee el MCP). */
+export function campanaPublica(c, moneda, registro = null) {
+  const p = presupuestoDe(c);
+  const f = fechasDe(c);
+  return {
+    id: String(c.id), nombre: c.name ?? "", status: c.status ?? "", estado: c.effective_status ?? c.status ?? "",
+    objetivo: c.objective ?? "", creada: c.created_time ?? null,
+    presupuesto: { diario: deMenores(p.diario, moneda), total: deMenores(p.total, moneda) },
+    inicio: f.inicio, fin: f.fin, insights: c.insights ?? null,
+    desdeApp: registro ? {
+      creadoPor: registro.creado_nombre, creadoAt: registro.created_at, activadaAt: registro.activada_at, activadaPor: registro.activada_por,
+    } : null,
+  };
+}
+
+/** Los conjuntos y anuncios de `detalleCampana` como los pinta la pantalla. */
+export function detallePublico(d, moneda) {
+  return {
+    conjuntos: (d?.conjuntos ?? []).map((s) => ({
+      id: String(s.id), nombre: s.name ?? "", estado: s.effective_status ?? s.status ?? "", status: s.status ?? "", optimizacion: s.optimization_goal ?? "",
+      presupuesto: { diario: deMenores(s.daily_budget, moneda), total: deMenores(s.lifetime_budget, moneda) },
+      inicio: s.start_time ?? "", fin: s.end_time ?? "", insights: s.insights,
+    })),
+    anuncios: (d?.anuncios ?? []).map((a) => ({
+      id: String(a.id), nombre: a.name ?? "", estado: a.effective_status ?? a.status ?? "", status: a.status ?? "", conjuntoId: String(a.adset_id ?? ""),
+      titulo: a.creative?.title ?? "", texto: a.creative?.body ?? "", boton: a.creative?.call_to_action_type ?? "",
+      miniatura: miniatura(a.creative?.thumbnail_url), insights: a.insights,
+    })),
+  };
+}
+
+/** Lo que se confirma al activar una campaña: su presupuesto y sus fechas. */
+export function resumenDeCampana(c, moneda) {
+  const p = presupuestoDe(c);
+  const f = fechasDe(c);
+  return resumenPresupuesto({ diario: deMenores(p.diario, moneda), total: deMenores(p.total, moneda), inicio: f.inicio, fin: f.fin, moneda });
+}
+
+/**
+ * Subir o bajar el presupuesto diario de un conjunto (`o`, de objetoDeLaCuenta): el nuevo en unidades menores y el
+ * resumen que se confirma. Un cambio de más del 20 % reinicia el aprendizaje del conjunto (Meta lo trata como una
+ * edición importante): se dice en el resumen, para que el sí no sea a ciegas. Lo usan la ruta y el MCP.
+ */
+export function cambioDePresupuesto(o, diario, cuenta) {
+  if (!o?.daily_budget) throw new ErrorAnuncios("Ese conjunto no tiene presupuesto diario propio (lo lleva la campaña o es un total): cámbialo en el Administrador de anuncios.", 409);
+  const nuevo = Number(diario);
+  if (!(nuevo > 0)) throw new ErrorAnuncios("Escribe el presupuesto diario nuevo.");
+  const antes = deMenores(o.daily_budget, cuenta.moneda);
+  const menores = aMenores(nuevo, cuenta.moneda);
+  if (cuenta.minimo_diario && menores < cuenta.minimo_diario) {
+    throw new ErrorAnuncios(`El mínimo diario de la cuenta es ${formatoMoneda(deMenores(cuenta.minimo_diario, cuenta.moneda), cuenta.moneda)}.`);
+  }
+  const aprendizaje = antes > 0 && Math.abs(nuevo - antes) / antes > 0.2;
+  const resumen = `De ${formatoMoneda(antes, cuenta.moneda)} a ${formatoMoneda(nuevo, cuenta.moneda)} al día`
+    + (aprendizaje ? " (más del 20 %: el conjunto vuelve a la fase de aprendizaje)" : "");
+  return { antes, nuevo, menores, resumen, aprendizaje };
 }
 
 /** Presupuesto de una campaña leída de Meta, en unidades MENORES: el suyo o la suma de sus conjuntos. */

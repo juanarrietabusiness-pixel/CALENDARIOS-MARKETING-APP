@@ -3,10 +3,11 @@ import { useCallback, useEffect, useId, useState } from "react";
 import Icon from "../components/Icon";
 import { Avatar } from "../components/Presencia";
 import CargaEquipo from "../components/CargaEquipo";
+import { Interruptor } from "../components/Interruptor";
 import { navegar } from "../lib/rutas";
 import {
   cargarEquipo, invitar, retirarInvitacion, sacarMiembro,
-  guardarMiPerfil, enlaceDeInvitacion, cambiarPapel, papelDe, PAPELES, cambiarMiContrasena, restablecerContrasenaDe,
+  guardarMiPerfil, enlaceDeInvitacion, cambiarPapel, cambiarLanzar, papelDe, PAPELES, cambiarMiContrasena, restablecerContrasenaDe,
 } from "../lib/equipo";
 
 const NOMBRE_PAPEL = Object.fromEntries(PAPELES.map(([k, n]) => [k, n]));
@@ -118,6 +119,37 @@ function PapelMiembro({ m, clients, onGuardado, onError }) {
         <ElegirClientes clients={clients} valor={clientes} onCambiar={setClientes} etiqueta={`Clientes de ${m.nombre}`} />
       )}
       {cambiado && <button type="button" className="btn btn-primary btn-sm" onClick={guardar}>Guardar papel</button>}
+    </div>
+  );
+}
+
+/**
+ * «Puede lanzar anuncios»: encender campañas, conjuntos y anuncios y cambiar su presupuesto —gasta dinero del
+ * cliente—. El administrador puede siempre; a quien sólo mira no se le puede dar (cámbiale antes el papel).
+ */
+function LanzarMiembro({ m, onGuardado, onError }) {
+  const ids = useId();
+  const [guardando, setGuardando] = useState(false);
+  const lectura = papelDe(m) === "lectura";
+  const cambiar = async (puede) => {
+    setGuardando(true);
+    try {
+      await cambiarLanzar(m.userId, puede);
+      onGuardado(puede ? `${m.nombre} ya puede lanzar anuncios.` : `${m.nombre} ya no puede lanzar anuncios.`);
+    } catch (e) { onError(e.message); } finally { setGuardando(false); }
+  };
+  return (
+    <div className="lanzar-miembro">
+      <span id={`${ids}-l`} style={{ fontSize: "var(--fs-xs)" }}>Puede lanzar anuncios</span>
+      <Interruptor
+        encendido={m.puedeLanzar && !lectura}
+        onCambiar={cambiar}
+        disabled={guardando || lectura}
+        etiquetadoPor={`${ids}-l`}
+        descritoPor={`${ids}-d`}
+        titulo={lectura ? "Alguien de sólo lectura no puede lanzar" : undefined}
+      />
+      <span id={`${ids}-d`} className="sr-only">Encender campañas y cambiar su presupuesto gasta dinero del cliente; siempre pide confirmar.</span>
     </div>
   );
 }
@@ -286,6 +318,12 @@ export default function Equipo({ presentes = [], yo, pulso = 0, onVolver, client
                     </p>
                     {esAdmin && m.userId !== yo?.id && m.userId !== yo?.ownerId && (
                       <PapelMiembro m={m} clients={clients} onGuardado={(t) => { setAviso(t); void recargar(); }} onError={setError} />
+                    )}
+                    {esAdmin && m.rol !== "admin" && m.userId !== yo?.id && (
+                      <LanzarMiembro m={m} onGuardado={(t) => { setAviso(t); void recargar(); }} onError={setError} />
+                    )}
+                    {!esAdmin && m.puedeLanzar && m.rol !== "admin" && (
+                      <p style={{ fontSize: "var(--fs-3xs)", color: "var(--text-faint)" }}>Puede lanzar anuncios</p>
                     )}
                   </div>
                   {esAdmin && m.userId !== yo?.id && m.userId !== yo?.ownerId && (

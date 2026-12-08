@@ -47,7 +47,7 @@ function d1Falsa({ users = [], memberships = [], invitaciones = [], sessions = [
       return { id: u.id, email: u.email, owner_id: m?.owner_id ?? null, rol: m?.rol ?? null, nombre: m?.nombre ?? null, color: m?.color ?? null };
     }
 
-    if (s.startsWith("select owner_id, rol, nombre, color, solo_lectura, clientes from memberships")) {
+    if (s.startsWith("select owner_id, rol, nombre, color, solo_lectura, clientes, puede_lanzar from memberships")) {
       return tablas.memberships.find((x) => x.user_id === binds[0]) ?? null;
     }
 
@@ -203,7 +203,7 @@ describe("de quién es este espacio", () => {
     });
     expect(await perfilDeUsuario(db, "u1", "ana@a.com")).toEqual({
       id: "u1", email: "ana@a.com", ownerId: "u9", rol: "editor", nombre: "Ana", color: "#123456",
-      soloLectura: false, clientes: null,
+      soloLectura: false, clientes: null, puedeLanzar: false,
     });
   });
 

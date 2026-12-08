@@ -26,10 +26,11 @@ import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
   CAMPOS_NEGOCIO, ORIGENES_DATO, MODOS_EQUILIBRIO, MAX_COSTOS, limpiarNegocio, valoresDe, objetivo, equilibrio, numeroMagicoDelCliente,
   repartoPorEtapas, palancasDelEquilibrio, conTasaMedida, avisoDeFraccion, dineroCorto, origenDe,
+  CANALES, CAMPOS_POR_CANAL, repartoDeCanales,
 } from "../../src/lib/numerosNegocio.js";
 import { TIPOS_NEGOCIO, DESTINOS_NEGOCIO, CUENTA_NEGOCIO, ETAPAS_CICLO } from "../../src/lib/cicloVentas.js";
 import { CAMPANAS_DEL_PLAN, MODOS_PRODUCTOS, MAX_TEXTOS_POR_LLAMADA, huecoDeId, idDeHueco, limpiarQue, faltanTextos, textosATexto } from "../../src/lib/anunciosPlan.js";
-import { mesDelPlan, anuncioEn, claveAngulo, nombreDeEtapaDelPlan, textoDeLaPieza } from "../../src/lib/planCiclo.js";
+import { mesDelPlan, anuncioEn, claveAngulo, nombreDeEtapaDelPlan, textoDeLaPieza, canalSegundo } from "../../src/lib/planCiclo.js";
 import { REPARTO_POR_DEFECTO } from "../../src/lib/manualCiclo.js";
 import { nombreDeNivel } from "../../src/lib/consciencia.js";
 
@@ -39,6 +40,7 @@ export class ErrorCampanas extends Error {}
 const soloLectura = { readOnlyHint: true, openWorldHint: false };
 const escribe = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const clienteP = { type: "string", description: "Nombre del cliente (o su id). Basta con parte del nombre." };
+const canalP = { type: "string", enum: ["whatsapp", "web"], description: "Sólo si el cliente vende por WhatsApp Y por la web: de qué canal es el ciclo (cada uno tiene el suyo). Sin él, el del canal principal." };
 const mesP = { type: "string", description: "AAAA-MM. Si se omite, el de este mes." };
 const sinTildes = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const n2 = (v, d = 2) => String(Math.round(Number(v) * 10 ** d) / 10 ** d).replace(".", ",");
@@ -115,6 +117,16 @@ export const DEFINICIONES_CAMPANAS = Object.freeze([
             cuenta: { type: "string", enum: CUENTA_NEGOCIO.map((c) => c.id), description: "La cuenta publicitaria: nueva o con historial." },
             modo: { type: "string", enum: MODOS_EQUILIBRIO.map((m) => m.id), description: "Cómo se mide el equilibrio: negocio (todo el negocio) o plataforma (sólo la pauta)." },
             ...Object.fromEntries(CAMPOS_NEGOCIO.map((c) => [c.id, datoP(`${c.nombre}${c.unidad === "%" ? " (%)" : ""}: ${c.ayuda}`)])),
+            dosCanales: { type: "boolean", description: "true: vende por WhatsApp Y por la web a la vez (cada canal con sus números, su ciclo y su número mágico); false: sólo por su destino." },
+            canales: {
+              type: "object",
+              description: "Con dosCanales: lo PROPIO de cada canal (sólo lo que cambia; null lo quita). Lo que no tenga, lo toma del negocio, salvo la meta y el presupuesto del canal que no es el destino.",
+              properties: Object.fromEntries(CANALES.map((k) => [k, {
+                type: "object",
+                properties: Object.fromEntries(CAMPOS_POR_CANAL[k].map((id) => [id, datoP(`${CAMPO[id].nombre} de ${k === "web" ? "la web" : "WhatsApp"}`)])),
+              }])),
+            },
+            repartoFijos: datoP("Con dosCanales: el % de los costos fijos que carga WhatsApp (la web, el resto). Sin él, lo mismo que su parte de la pauta."),
             costos: {
               type: "array",
               description: `Los costos variables en % de la venta neta (hasta ${MAX_COSTOS}): reemplazan la lista entera; [] la vacía.`,
@@ -143,7 +155,7 @@ export const DEFINICIONES_CAMPANAS = Object.freeze([
     inputSchema: {
       type: "object",
       properties: {
-        cliente: clienteP, mes: mesP,
+        cliente: clienteP, mes: mesP, canal: canalP,
         campana: { type: "string", enum: CAMPANAS_DEL_PLAN, description: "Sólo los anuncios de esa campaña." },
         hueco: { type: "string", description: "Sólo ese anuncio: su hueco de plan_de_campanas (p. ej. presentacion:a2)." },
         reescribir: { type: "boolean", description: "true: escribe otra vez los que ya tienen textos (también los de una persona). Con hueco o campana." },
@@ -164,7 +176,7 @@ export const DEFINICIONES_CAMPANAS = Object.freeze([
     inputSchema: {
       type: "object",
       properties: {
-        cliente: clienteP, mes: mesP,
+        cliente: clienteP, mes: mesP, canal: canalP,
         que: {
           type: "object",
           description: "«¿Qué vas a hacer?». Sólo lo que cambia: lo demás se queda como estaba.",
@@ -233,6 +245,16 @@ function fichaEnTexto(cliente, ficha, { medida = null } = {}) {
     l.push("· Todavía no hay número mágico: sin él no se juzga ninguna campaña contra una cifra inventada. Lo que falta:");
     for (const f of m?.falta ?? []) l.push(`  - ${f.texto}`);
     l.push("  Pídeselo a la persona, o llama con proponer: true para que la IA proponga lo que falta (estimado, sin guardar).");
+  }
+
+  if (n.dosCanales) {
+    l.push("", "LOS DOS CANALES (vende por WhatsApp y por la web: cada canal con sus números, su ciclo y su número mágico)");
+    for (const r of repartoDeCanales(n, op)) {
+      const mc = numeroMagicoDelCliente(n, { ...op, destino: r.canal, objetivoCampana: r.canal === "web" ? "ventas" : "mensajes", nombre: cliente.name, moneda });
+      const propio = CAMPOS_POR_CANAL[r.canal].filter((id) => n.canales?.[r.canal]?.[id]).map((id) => `${CAMPO[id].nombre.toLowerCase()} ${n2(n.canales[r.canal][id].valor)}`);
+      l.push(`· ${r.nombre}: pauta ${r.presupuesto ? dineroCorto(r.presupuesto, moneda) : "—"} (${pct(r.pct, 0)} del total${r.de === "meta-ventas" ? ", la que pide su meta" : ""}) · costos fijos ${dineroCorto(r.fijos, moneda)} (${pct(r.pctFijos, 0)}) · número mágico ${mc.valor > 0 ? magicoDicho(mc, moneda) : `sin calcular (${mc.falta?.[0]?.texto ?? "faltan números"})`}${mc.alarma ? " [!] con esa meta se pierde dinero" : ""}${propio.length ? ` · propio: ${propio.join(", ")}` : ""}`);
+    }
+    l.push("· El resto de esta ficha es la del canal principal (su destino). El plan de campañas tiene un ciclo por canal (plan_de_campanas con canal).");
   }
 
   l.push("", "EL PERFIL");
@@ -374,6 +396,13 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
       throw e;
     }
   };
+  /** El canal del ciclo que se pide: "" (el principal) o el segundo de un cliente que vende por WhatsApp y por la web. */
+  async function canalDelCliente(c, pedido) {
+    if (!pedido) return "";
+    const { leerNegocio } = await import("./negocio.js");
+    return canalSegundo(await leerNegocio(acceso, c.id), pedido);
+  }
+
   async function cuentaDe(c) {
     const { clienteYCuenta } = await import("./anuncios.js");
     return (await clienteYCuenta(acceso, c.id, { exigirCuenta: false })).cuenta;
@@ -438,6 +467,26 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
           junto[k] = d;
           const aviso = avisoDeFraccion(k, d.valor);
           if (aviso) avisos.push(`${CAMPO[k].nombre}: ${aviso}`);
+        } else if (k === "dosCanales") {
+          if (typeof v !== "boolean") throw new ErrorCampanas("«dosCanales» es true o false.");
+          junto.dosCanales = v;
+        } else if (k === "repartoFijos") {
+          if (v === null) delete junto.repartoFijos;
+          else junto.repartoFijos = v && typeof v === "object" ? { ...v, origen: v.origen ?? origen } : { valor: v, origen };
+        } else if (k === "canales") {
+          if (!v || typeof v !== "object" || Array.isArray(v)) throw new ErrorCampanas("«canales» es { whatsapp: { … }, web: { … } }.");
+          const canales = { ...(junto.canales ?? {}) };
+          for (const [canal, campos] of Object.entries(v)) {
+            if (!CANALES.includes(canal)) throw new ErrorCampanas(`Los canales son: ${CANALES.join(", ")}.`);
+            const propio = { ...(canales[canal] ?? {}) };
+            for (const [id, d] of Object.entries(campos ?? {})) {
+              if (!CAMPOS_POR_CANAL[canal].includes(id)) throw new ErrorCampanas(`En ${canal} van: ${CAMPOS_POR_CANAL[canal].join(", ")}.`);
+              if (d === null) delete propio[id];
+              else propio[id] = d && typeof d === "object" ? { ...d, origen: d.origen ?? origen } : { valor: d, origen };
+            }
+            canales[canal] = propio;
+          }
+          junto.canales = canales;
         } else if (k === "costos") {
           if (!Array.isArray(v)) throw new ErrorCampanas("«costos» es una lista: [{ nombre, pct }].");
           if (v.length > MAX_COSTOS) throw new ErrorCampanas(`Como mucho ${MAX_COSTOS} costos variables.`);
@@ -465,9 +514,20 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
         cambios.push(`· ${campo.nombre}: ${datoDicho(actual, campo, { moneda, tasaDefecto })} → ${datoDicho(nuevo, campo, { moneda, tasaDefecto })}`);
       }
       if (JSON.stringify(actual.costos) !== JSON.stringify(nuevo.costos)) cambios.push(`· Costos variables: ${costosDichos(actual)} → ${costosDichos(nuevo)}`);
+      if (Boolean(actual.dosCanales) !== Boolean(nuevo.dosCanales)) cambios.push(`· Vende por: ${actual.dosCanales ? "WhatsApp y web" : "un canal"} → ${nuevo.dosCanales ? "WhatsApp y web" : "un canal (lo propio de cada canal se quita)"}`);
+      if (nuevo.dosCanales && JSON.stringify(actual.canales ?? {}) !== JSON.stringify(nuevo.canales ?? {})) {
+        for (const k of CANALES) {
+          for (const id of CAMPOS_POR_CANAL[k]) {
+            const a = actual.canales?.[k]?.[id];
+            const b = nuevo.canales?.[k]?.[id];
+            if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) cambios.push(`· ${CAMPO[id].nombre} de ${k === "web" ? "la web" : "WhatsApp"}: ${a ? n2(a.valor) : "el del negocio"} → ${b ? n2(b.valor) : "el del negocio"}`);
+          }
+        }
+      }
+      if (nuevo.dosCanales && JSON.stringify(actual.repartoFijos ?? null) !== JSON.stringify(nuevo.repartoFijos ?? null)) cambios.push(`· Costos fijos de WhatsApp: ${actual.repartoFijos ? pct(actual.repartoFijos.valor) : "su parte de la pauta"} → ${nuevo.repartoFijos ? pct(nuevo.repartoFijos.valor) : "su parte de la pauta"}`);
       const extra = [
         ...avisos.map((a) => `· [!] ${a}`),
-        ignorados.length ? `· No se entendió (no se guarda): ${ignorados.join(", ")}. Los campos son: tipo, destino, cuenta, modo, ${CAMPOS_NEGOCIO.map((x) => x.id).join(", ")} y costos.` : "",
+        ignorados.length ? `· No se entendió (no se guarda): ${ignorados.join(", ")}. Los campos son: tipo, destino, cuenta, modo, ${CAMPOS_NEGOCIO.map((x) => x.id).join(", ")}, costos, dosCanales, canales y repartoFijos.` : "",
       ].filter(Boolean);
       if (!cambios.length) return [`No cambia nada en los números de ${c.name}: ya está así.`, ...extra].join("\n");
 
@@ -500,13 +560,14 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
       ].join("\n");
     },
 
-    async escribir_textos_anuncios({ cliente, mes, campana, hueco, reescribir = false } = {}) {
+    async escribir_textos_anuncios({ cliente, mes, campana, hueco, reescribir = false, canal: canalPedido = "" } = {}) {
       const c = await resolverCliente(cliente);
       const m = mesDe(mes);
       if (campana && !CAMPANAS_DEL_PLAN.includes(campana)) throw new ErrorCampanas(`«campana» es una de: ${CAMPANAS_DEL_PLAN.join(", ")}.`);
       const cuenta = await cuentaDe(c);
+      const canal = await canalDelCliente(c, canalPedido);
       const { cicloDelCliente, escribirTextosDelPlan } = await import("./planCampanas.js");
-      const { plan } = await cicloDelCliente(env, acceso, c, m, { cuenta });
+      const { plan } = await cicloDelCliente(env, acceso, c, m, { cuenta, canal });
       const enPlan = (id) => plan.campanas.find((x) => x.id === id);
       if (campana && !enPlan(campana)) throw new ErrorCampanas(`La campaña de ${nombreDeEtapaDelPlan(campana).toLowerCase()} no está en el plan de ${m}. Están: ${plan.campanas.map((x) => x.id).join(", ")}.`);
       const campanas = campana ? [enPlan(campana)] : plan.campanas;
@@ -537,10 +598,10 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
       }
 
       const tanda = slots.slice(0, MAX_TEXTOS_POR_LLAMADA);
-      const r = await conErrores(() => escribirTextosDelPlan(env, acceso, c, m, tanda, { cuenta, reescribir: reescribir === true, usuario: quien, por: firma }));
+      const r = await conErrores(() => escribirTextosDelPlan(env, acceso, c, m, tanda, { cuenta, reescribir: reescribir === true, usuario: quien, por: firma, canal }));
       difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: c.id, por: firma });
 
-      const { plan: nuevo } = await cicloDelCliente(env, acceso, c, m, { cuenta });
+      const { plan: nuevo } = await cicloDelCliente(env, acceso, c, m, { cuenta, canal });
       const deTanda = nuevo.campanas.flatMap((x) => x.anuncios.filter((a) => tanda.includes(a.slot)).map((a) => ({ x, a })));
       const escritos = deTanda.filter(({ a }) => !faltanTextos(a)).map(({ x, a }) => anuncioEnTexto(x, a));
       // Lo que la IA no devolvió se dice: volver a llamar lo reintenta (y no se confunde con «quedan»).
@@ -561,7 +622,7 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
       ].filter((x, i, t) => x !== "" || t[i - 1] !== "").join("\n").trim();
     },
 
-    async ajustar_plan_campanas({ cliente, mes, que, anuncio, anuncios, reparto, confirmado = false } = {}) {
+    async ajustar_plan_campanas({ cliente, mes, que, anuncio, anuncios, reparto, confirmado = false, canal: canalPedido = "" } = {}) {
       const c = await resolverCliente(cliente);
       const m = mesDe(mes);
       const conReparto = reparto !== undefined;
@@ -571,14 +632,15 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
       const cuenta = await cuentaDe(c);
       const moneda = cuenta?.moneda || "USD";
       const { cicloDelCliente, leerGuardado, guardarCiclo, guardarReparto, errorDeReparto, textoDelPlan } = await import("./planCampanas.js");
-      const { plan } = await cicloDelCliente(env, acceso, c, m, { cuenta });
+      const canal = await canalDelCliente(c, canalPedido);
+      const { plan } = await cicloDelCliente(env, acceso, c, m, { cuenta, canal });
       const lineas = [];
 
       // «¿Qué vas a hacer?»: sólo cambia lo que se nombra.
       let ajustes;
       if (que !== undefined) {
         if (!que || typeof que !== "object") throw new ErrorCampanas("«que» es { campanas, productos, producto_ids, logro }.");
-        const guardado = await leerGuardado(acceso, c.id, m);
+        const guardado = await leerGuardado(acceso, c.id, m, canal);
         const antesQue = limpiarQue(guardado.ajustes.que);
         const x = { ...antesQue };
         if (que.campanas !== undefined) {
@@ -680,9 +742,9 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
         lineas.unshift(linea);
       }
       if (ajustes || Object.keys(cambiosAnuncios).length) {
-        await guardarCiclo(acceso, c, m, { ...(ajustes ? { ajustes } : {}), ...(Object.keys(cambiosAnuncios).length ? { anuncios: cambiosAnuncios } : {}) }, quien);
+        await guardarCiclo(acceso, c, m, { canal, ...(ajustes ? { ajustes } : {}), ...(Object.keys(cambiosAnuncios).length ? { anuncios: cambiosAnuncios } : {}) }, quien);
       }
-      const despues = await cicloDelCliente(env, acceso, c, m, { cuenta });
+      const despues = await cicloDelCliente(env, acceso, c, m, { cuenta, canal });
       const texto = textoDelPlan(despues.plan, despues.avance);
       if (!lineas.length) return `No cambia nada en el plan de ${c.name} de ${m}: ya está así.\n\n${texto}`;
       difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: c.id, por: firma });

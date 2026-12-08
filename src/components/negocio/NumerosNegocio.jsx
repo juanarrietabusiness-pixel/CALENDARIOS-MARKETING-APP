@@ -5,7 +5,7 @@ import {
   CAMPOS_NEGOCIO, COSTOS_SUGERIDOS, MAX_COSTOS, MODOS_EQUILIBRIO, OBJETIVOS_CAMPANA, MODOS_SIMULADOR, CAMPOS_SIMULADOR,
   ORIGENES_DATO, limpiarNegocio, modoDe, origenDe, objetivo, equilibrio, numeroMagico, aUnRoas, tablaUtilidad,
   escenarios, entradasDelSimulador, conTasaMedida, repartoPorEtapas, modoSimuladorDe, numero, palancasDelEquilibrio,
-  avisoDeFraccion, NOTA_BRUTO,
+  avisoDeFraccion, NOTA_BRUTO, CANALES, CAMPOS_POR_CANAL, NOMBRE_CANAL, repartoDeCanales, numeroMagicoDelCliente,
 } from "../../lib/numerosNegocio";
 import QueEs from "../anuncios/QueEs";
 import { leerNegocio, guardarNegocio, proponerNegocio } from "../../lib/negocioApi";
@@ -70,15 +70,31 @@ function formDe(negocio) {
   const costos = n.costos.length
     ? n.costos.map((c) => ({ nombre: c.nombre, texto: aTexto(c.pct), origen: c.origen, nota: c.nota ?? "" }))
     : COSTOS_SUGERIDOS.map((nombre) => ({ nombre, texto: "", origen: null, nota: "" }));
-  return { tipo: n.tipo, destino: n.destino, cuenta: n.cuenta, modo: n.modo, campos, costos };
+  // Los dos canales: lo propio de cada uno como texto; su modo y sus costos propios (si los tiene) pasan sin tocarse.
+  const texto = (d) => (d ? { texto: aTexto(d.valor), origen: d.origen, nota: d.nota ?? "" } : { texto: "", origen: null, nota: "" });
+  const canales = Object.fromEntries(CANALES.map((c) => {
+    const propio = n.canales?.[c] ?? {};
+    return [c, {
+      campos: Object.fromEntries(CAMPOS_POR_CANAL[c].map((id) => [id, texto(propio[id])])),
+      resto: { ...(propio.modo ? { modo: propio.modo } : {}), ...(propio.costos?.length ? { costos: propio.costos } : {}) },
+    }];
+  }));
+  return { tipo: n.tipo, destino: n.destino, cuenta: n.cuenta, modo: n.modo, campos, costos, dosCanales: Boolean(n.dosCanales), canales, repartoFijos: texto(n.repartoFijos) };
 }
 
 function negocioDe(f) {
   const datos = {};
   for (const [id, c] of Object.entries(f.campos)) datos[id] = c.texto.trim() ? { valor: c.texto, origen: c.origen ?? "agencia", nota: c.nota } : null;
+  const dato = (c) => (c?.texto?.trim() ? { valor: c.texto, origen: c.origen ?? "agencia", nota: c.nota } : null);
   return limpiarNegocio({
     tipo: f.tipo, destino: f.destino, cuenta: f.cuenta, modo: f.modo, ...datos,
     costos: f.costos.map((c) => ({ nombre: c.nombre, pct: c.texto, origen: c.origen ?? "agencia", nota: c.nota })),
+    dosCanales: Boolean(f.dosCanales),
+    canales: Object.fromEntries(CANALES.map((c) => [c, {
+      ...(f.canales?.[c]?.resto ?? {}),
+      ...Object.fromEntries(Object.entries(f.canales?.[c]?.campos ?? {}).map(([id, v]) => [id, dato(v)])),
+    }])),
+    repartoFijos: dato(f.repartoFijos),
   });
 }
 
@@ -395,6 +411,9 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
         </div>
       </section>
 
+      {/* ---- Los dos canales ---- */}
+      <DosCanales ids={ids} form={form} negocio={negocio} puede={puede} quien={quien} moneda={moneda} f={f} opciones={opciones} setForm={setForm} datos={datos} />
+
       {/* ---- Los números ---- */}
       <section className="card" aria-labelledby={`${ids}-numeros`}>
         <div className="nn-cabecera">
@@ -700,5 +719,95 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
         <p className="hint">Conservador: {filasSim[0].como}. Optimista: {filasSim[2].como}.</p>
       </section>
     </div>
+  );
+}
+
+/**
+ * Los DOS CANALES (WhatsApp y web a la vez): cada canal con su ticket, su meta, su % a invertir y su presupuesto (los
+ * del canal principal son los de «Los números»; los del segundo, aquí), cuánto lleva cada uno de la pauta y de los
+ * costos fijos, y el número mágico de cada uno. Se guarda con «Guardar los números».
+ */
+function DosCanales({ ids, form, negocio, puede, quien, moneda, f, opciones, setForm, datos }) {
+  const principal = form.destino === "web" ? "web" : "whatsapp";
+  const segundo = principal === "web" ? "whatsapp" : "web";
+  const reparto = useMemo(() => (form.dosCanales ? repartoDeCanales(negocio, opciones) : []), [form.dosCanales, negocio, opciones]);
+  const magicos = useMemo(() => (form.dosCanales
+    ? Object.fromEntries(CANALES.map((c) => [c, numeroMagicoDelCliente(negocio, { ...opciones, destino: c, objetivoCampana: c === "web" ? "ventas" : "mensajes", moneda })]))
+    : {}), [form.dosCanales, negocio, opciones, moneda]);
+  const setCanal = (c, id, texto) => setForm((x) => ({
+    ...x, canales: { ...x.canales, [c]: { ...x.canales[c], campos: { ...x.canales[c].campos, [id]: { texto, origen: quien, nota: "" } } } },
+  }));
+  const heredado = (id) => (["ticket", "invertir", "tasaCierre"].includes(id) ? form.campos[id]?.texto || "" : "");
+  const pctW = reparto.find((r) => r.canal === "whatsapp")?.pct;
+  return (
+    <section className="card" aria-labelledby={`${ids}-canales`}>
+      <h3 id={`${ids}-canales`} className="crear-titulo">Por dónde vende</h3>
+      <Opciones legend="Canales de venta" nombre={`${ids}-dos`} deshabilitado={!puede}
+        opciones={[{ id: "uno", nombre: `Sólo por ${principal === "web" ? "la web" : "WhatsApp"}` }, { id: "dos", nombre: "Por WhatsApp y por la web" }]}
+        valor={form.dosCanales ? "dos" : "uno"} onCambiar={(v) => setForm((x) => ({ ...x, dosCanales: v === "dos" }))}
+        ayuda={form.dosCanales
+          ? `Cada canal con sus números, su ciclo de campañas y su número mágico; los costos fijos se reparten entre los dos. «Dónde cierra la venta» (${NOMBRE_CANAL[principal]}) es el principal: sus números son los de abajo.`
+          : "Si el negocio vende por WhatsApp y también en su web, escoge los dos: cada canal se mide con su número."} />
+      {form.dosCanales && (
+        <>
+          <p className="label" style={{ marginBottom: 0 }}>Los números de {segundo === "web" ? "la web" : "WhatsApp"}</p>
+          <p className="hint" style={{ marginTop: 0 }}>Lo que quede vacío toma el del canal principal (salvo la meta y el presupuesto, que son de cada canal).</p>
+          <div className="nn-campos">
+            {CAMPOS_POR_CANAL[segundo].map((id) => {
+              const c = CAMPOS_NEGOCIO.find((x) => x.id === id);
+              const v = form.canales[segundo].campos[id];
+              const idc = `${ids}-c2-${id}`;
+              return (
+                <div key={id} className="nn-campo">
+                  <label className="label" htmlFor={idc}>{c.nombre} · {NOMBRE_CANAL[segundo]}</label>
+                  <div className="nn-entrada">
+                    {c.unidad === "dinero" && <span className="nn-unidad" aria-hidden="true">{moneda}</span>}
+                    <input id={idc} className="input" type="text" inputMode="decimal" autoComplete="off" value={v.texto} readOnly={!puede}
+                      placeholder={heredado(id)} aria-describedby={`${idc}-o`} onChange={(ev) => setCanal(segundo, id, ev.target.value)} />
+                    {c.unidad === "%" && <span className="nn-unidad" aria-hidden="true">%</span>}
+                  </div>
+                  <div id={`${idc}-o`} className="nn-campo-pie">
+                    {v.texto.trim() ? <Origen origen={v.origen ?? quien} /> : heredado(id) ? <span className="hint">El del canal principal</span> : null}
+                  </div>
+                </div>
+              );
+            })}
+            <div className="nn-campo">
+              <label className="label" htmlFor={`${ids}-rf`}>Costos fijos que carga WhatsApp</label>
+              <div className="nn-entrada">
+                <input id={`${ids}-rf`} className="input" type="text" inputMode="decimal" autoComplete="off" value={form.repartoFijos.texto} readOnly={!puede}
+                  placeholder={pctW != null ? aTexto(pctW) : ""} aria-describedby={`${ids}-rf-o`}
+                  onChange={(ev) => setForm((x) => ({ ...x, repartoFijos: { texto: ev.target.value, origen: quien, nota: "" } }))} />
+                <span className="nn-unidad" aria-hidden="true">%</span>
+              </div>
+              <p id={`${ids}-rf-o`} className="hint" style={{ margin: 0 }}>Vacío: lo mismo que su parte de la pauta. La web carga el resto.</p>
+            </div>
+          </div>
+          <div className="nn-tabla-caja nn-canales-tabla">
+            <table className="nn-tabla">
+              <caption className="sr-only">Cada canal: su pauta, sus costos fijos y su número mágico</caption>
+              <thead><tr><th scope="col">Canal</th><th scope="col">Pauta del mes</th><th scope="col">De la pauta</th><th scope="col">Costos fijos</th><th scope="col">Número mágico</th></tr></thead>
+              <tbody>
+                {reparto.map((r) => {
+                  const m = magicos[r.canal];
+                  return (
+                    <tr key={r.canal}>
+                      <th scope="row">{r.nombre}{r.canal === principal ? " (principal)" : ""}</th>
+                      <td>{r.presupuesto ? f.dinero(r.presupuesto) : "—"}{r.de === "meta-ventas" ? <span className="hint"> · lo que pide su meta</span> : null}</td>
+                      <td>{f.pct(r.pct)}</td>
+                      <td>{f.dinero(r.fijos)}{datos?.negocio?.fijos || form.campos.fijos?.texto ? <span className="hint"> · {f.pct(r.pctFijos)}</span> : null}</td>
+                      <td>
+                        {m?.valor ? <>{f.dinero(m.valor)} por {m.resultado}{m.roasEquilibrio && r.canal === "web" ? <span className="hint"> · ROAS de equilibrio {f.veces(m.roasEquilibrio)}</span> : null}</> : <span className="hint">{m?.falta?.[0]?.texto ?? "Faltan números"}</span>}
+                        {m?.alarma && <span className="nn-alarma-chica"> · pierde dinero con esa meta</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

@@ -18,6 +18,8 @@ import { nombreDeNivel } from "../lib/consciencia";
 import { tipoNegocioDe, ETAPAS_CICLO } from "../lib/cicloVentas";
 import { formatoMoneda } from "../lib/anuncios";
 import { construirRuta, navegar } from "../lib/rutas";
+import { publicos as publicosDeLaCuenta, guardarBorrador } from "../lib/anunciosApi";
+import { borradorDelPlan } from "../lib/planABorrador";
 import { fechaEnZona } from "../lib/agenda";
 import "./PlanCampanas.css";
 
@@ -25,7 +27,7 @@ import "./PlanCampanas.css";
 // Anuncios → Plan de campañas (entrega 6 del curso de campañas: C.1–C.3 de docs/propuesta-curso-campanas.md)
 //
 // EL sitio donde se elabora TODA la estrategia de anuncios de un cliente para un mes, para montarla en el Ads Manager
-// (la app no crea campañas: la creación por la API quedó congelada; decisión de la agencia del 14 de noviembre). Arriba,
+// (o, desde el plan del rediseño de Anuncios, en Anuncios → Crear del cliente: borrador, en pausa o lanzada). Arriba,
 // «¿Qué vas a hacer?» (qué campañas, qué productos y lo que se quiere lograr), el presupuesto con el total del mes (el
 // ciclo y la temporada aparte), «Repartir a mano» y lo que falta antes de montar; luego cada campaña —para qué sirve, su
 // presupuesto, sus conjuntos (públicos y exclusiones) y SUS ANUNCIOS: la publicación sugerida o la que se escoja, cómo
@@ -73,17 +75,24 @@ async function copiar(texto, avisar) {
   }
 }
 
-export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClienteNuevo = null }) {
+/**
+ * `clienteFijo`: dentro de la pestaña Anuncios de un cliente (Números y plan) el cliente ya está escogido: no hay
+ * selector y la dirección no se toca (es la del cliente).
+ */
+export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClienteNuevo = null, clienteFijo = "" }) {
   const ids = useId();
   const soloLectura = Boolean(yo?.soloLectura);
   const hoy = fechaEnZona();
   const meses = useMemo(() => mesesDeLaLista(hoy), [hoy]);
   const inicial = useMemo(() => new URLSearchParams(window.location.search), []);
   const [clienteId, setClienteId] = useState(() => {
+    if (clienteFijo) return clienteFijo;
     const pedido = inicial.get("cliente") || leerClienteGuardado();
     return clients.some((c) => c.id === pedido) ? pedido : clients[0]?.id ?? "";
   });
   const [mes, setMes] = useState(() => (meses.includes(inicial.get("mes")) ? inicial.get("mes") : hoy.slice(0, 7)));
+  // Con un cliente que vende por WhatsApp y por la web, cada canal tiene su ciclo: "" es el del canal principal.
+  const [canal, setCanal] = useState(() => (["whatsapp", "web"].includes(inicial.get("canal")) ? inicial.get("canal") : ""));
   const [datos, setDatos] = useState(null);
   const [fallo, setFallo] = useState("");
   const [aviso, setAviso] = useState(null);
@@ -94,20 +103,21 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
   const [ocupado, setOcupado] = useState("");
   const pedido = useRef(0);
 
-  useEffect(() => { if (!clienteId && clients[0]) setClienteId(clients[0].id); }, [clients, clienteId]);
+  useEffect(() => { if (!clienteFijo && !clienteId && clients[0]) setClienteId(clients[0].id); }, [clients, clienteId, clienteFijo]);
+  useEffect(() => { if (clienteFijo) setClienteId(clienteFijo); }, [clienteFijo]);
   // La dirección dice qué se mira: así se puede mandar el enlace del plan de un cliente y un mes.
   useEffect(() => {
-    if (!clienteId) return;
-    const q = new URLSearchParams({ cliente: clienteId, mes });
+    if (!clienteId || clienteFijo) return;
+    const q = new URLSearchParams({ cliente: clienteId, mes, ...(canal ? { canal } : {}) });
     window.history.replaceState(window.history.state, "", `${construirRuta({ vista: "plan-campanas" })}?${q}`);
-  }, [clienteId, mes]);
+  }, [clienteId, mes, canal, clienteFijo]);
 
   const cargar = useCallback(async () => {
     if (!clienteId) return;
     const n = ++pedido.current;
     setFallo("");
     try {
-      const r = await leerCiclo(clienteId, mes);
+      const r = await leerCiclo(clienteId, mes, canal);
       if (n !== pedido.current) return;
       setDatos(r);
       setDiarioTemporada(r.guardado?.ajustes?.temporada?.diario ? String(r.guardado.ajustes.temporada.diario) : "");
@@ -115,7 +125,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
     } catch (e) {
       if (n === pedido.current) { setFallo(e.message); setDatos(null); }
     }
-  }, [clienteId, mes]);
+  }, [clienteId, mes, canal]);
   useEffect(() => { void cargar(); }, [cargar, pulso]);
 
   const plan = datos?.plan ?? null;
@@ -126,7 +136,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
   const dinero = (n) => (n === null || n === undefined ? "—" : formatoMoneda(n, moneda));
   const cliente = clients.find((c) => c.id === clienteId) ?? null;
 
-  const elegirCliente = (id) => { setClienteId(id); guardarCliente(id); setDatos(null); setAviso(null); };
+  const elegirCliente = (id) => { setClienteId(id); guardarCliente(id); setCanal(""); setDatos(null); setAviso(null); };
 
   const marcar = async (paso, hecho) => {
     // Al momento en la pantalla; el servidor lo funde con lo de los demás y devuelve lo de todos.
@@ -138,7 +148,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
       return { ...d, guardado: { ...d.guardado, progreso: p } };
     });
     try {
-      const { guardado } = await marcarPasos(clienteId, mes, { [paso]: hecho });
+      const { guardado } = await marcarPasos(clienteId, mes, { [paso]: hecho }, canal);
       setDatos((d) => (d ? { ...d, guardado: { ...d.guardado, progreso: guardado.progreso } } : d));
     } catch (e) {
       setAviso({ ok: false, texto: `No se guardó lo marcado: ${e.message}` });
@@ -151,7 +161,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
     setAviso(null);
     try {
       const actuales = datos?.guardado?.ajustes ?? {};
-      const r = await guardarAjustesCiclo(clienteId, mes, { ...actuales, ...cambios, temporada: { ...(actuales.temporada ?? {}), ...(cambios.temporada ?? {}) } });
+      const r = await guardarAjustesCiclo(clienteId, mes, { ...actuales, ...cambios, temporada: { ...(actuales.temporada ?? {}), ...(cambios.temporada ?? {}) } }, canal);
       setDatos(r);
       setAviso({ ok: true, texto: "Plan rehecho con los ajustes." });
     } catch (e) {
@@ -164,7 +174,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
   const guardarAnuncio = async (slot, cambio) => {
     setAviso(null);
     try {
-      const r = await guardarAnunciosCiclo(clienteId, mes, { [slot]: cambio });
+      const r = await guardarAnunciosCiclo(clienteId, mes, { [slot]: cambio }, canal);
       setDatos(r);
       setAviso({ ok: true, texto: cambio?.textos ? `Textos guardados${r.enPublicaciones ? " (también en la publicación)" : ""}.` : cambio === null ? "Vuelve a lo que sugiere el plan." : "Anuncio cambiado." });
       return true;
@@ -182,7 +192,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
       let r = null;
       let escritos = 0;
       for (let i = 0; i < slots.length; i += 8) {
-        r = await escribirTextosCiclo(clienteId, mes, slots.slice(i, i + 8), { reescribir });
+        r = await escribirTextosCiclo(clienteId, mes, slots.slice(i, i + 8), { reescribir, canal });
         escritos += r.escritos ?? 0;
       }
       if (r) setDatos({ plan: r.plan, guardado: r.guardado, avance: r.avance, numeroMagico: r.numeroMagico ?? null });
@@ -196,7 +206,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
   const guardarReparto = async (reparto) => {
     setAviso(null);
     try {
-      setDatos(await guardarRepartoCiclo(clienteId, mes, reparto));
+      setDatos(await guardarRepartoCiclo(clienteId, mes, reparto, canal));
       setAviso({ ok: true, texto: reparto ? "Reparto a mano guardado: se queda para los meses siguientes." : "Vuelve al reparto estándar del Manual." });
       return true;
     } catch (e) {
@@ -231,6 +241,22 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
     navegar(direccionDelLote(construirRuta({ cliente: clienteId, pestana: "crear", seccion: "galeria" }), c.faltan, pide));
   };
 
+  // La campaña del plan, como borrador de Anuncios → Crear: se guarda y se abre allí para seguirla.
+  const [armando, setArmando] = useState("");
+  const armar = async (c) => {
+    setArmando(c.id);
+    setAviso(null);
+    try {
+      const publicos = await publicosDeLaCuenta(clienteId).catch(() => []);
+      const { borrador } = borradorDelPlan(c, { hoy: fechaEnZona(), publicos });
+      const guardado = await guardarBorrador(clienteId, { borrador, nombre: c.nombre, origen: "plan" });
+      navegar(`${construirRuta({ cliente: clienteId, pestana: "anuncios", seccion: "crear" })}?borrador=${encodeURIComponent(guardado.id)}`);
+    } catch (e) {
+      setAviso({ ok: false, texto: `No se armó el borrador: ${e.message}` });
+      setArmando("");
+    }
+  };
+
   const grupos = useMemo(() => {
     const salida = [];
     for (const p of guia) {
@@ -248,7 +274,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
       <div className="page-header">
         <div className="page-header-top">
           <div>
-            <h1 className="page-title">Plan de campañas</h1>
+            {clienteFijo ? <h2 className="page-title">Plan de campañas</h2> : <h1 className="page-title">Plan de campañas</h1>}
             <p className="hint">
               Toda la estrategia de anuncios de un cliente para un mes, lista para montarla en el Ads Manager: qué campañas, su
               presupuesto, sus públicos, qué anuncio va en cada conjunto y sus textos. La aplicación no crea las campañas: las
@@ -272,13 +298,15 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
       </div>
 
       <div className="plan-barra">
-        <div className="field">
-          <label className="label" htmlFor={`${ids}-c`}>Cliente</label>
-          <select id={`${ids}-c`} className="input" value={clienteId} onChange={(e) => elegirCliente(e.target.value)}>
-            {clients.length === 0 && <option value="">Sin clientes</option>}
-            {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
+        {!clienteFijo && (
+          <div className="field">
+            <label className="label" htmlFor={`${ids}-c`}>Cliente</label>
+            <select id={`${ids}-c`} className="input" value={clienteId} onChange={(e) => elegirCliente(e.target.value)}>
+              {clients.length === 0 && <option value="">Sin clientes</option>}
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+        )}
         <div className="field">
           <label className="label" htmlFor={`${ids}-m`}>Mes</label>
           <select id={`${ids}-m`} className="input" value={mes} onChange={(e) => { setMes(e.target.value); setDatos(null); }}>
@@ -294,7 +322,18 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
       {plan && (
         <>
           <section className="plan-tarjeta" aria-labelledby={`${ids}-resumen`}>
-            <h2 id={`${ids}-resumen`}>{plan.cliente} · {plan.nombreMes}</h2>
+            <h2 id={`${ids}-resumen`}>{plan.cliente} · {plan.nombreMes}{plan.dosCanales ? ` · ${plan.canal === "web" ? "web" : "WhatsApp"}` : ""}</h2>
+            {plan.dosCanales && (
+              <div className="plan-canales" role="group" aria-label="Canal del ciclo">
+                {plan.canales.map((c) => (
+                  <button key={c} type="button" className={`btn btn-sm ${plan.canal === c ? "btn-primary" : "btn-secondary"}`} aria-pressed={plan.canal === c}
+                    onClick={() => { if (plan.canal !== c) { setCanal(c); setDatos(null); } }}>
+                    {c === "web" ? "Ciclo de la web" : "Ciclo de WhatsApp"}
+                  </button>
+                ))}
+                <p className="hint" style={{ margin: 0 }}>Vende por los dos canales: cada uno tiene su ciclo, con su presupuesto y su número mágico. La campaña de temporada va sólo en el del canal principal.</p>
+              </div>
+            )}
             <dl className="plan-resumen">
               <div><dt>Negocio</dt><dd>{tipoNegocioDe(plan.tipo)?.nombre ?? "Productos"} {DESTINO[plan.destino] ?? ""}</dd></div>
               <div><dt>Cuenta</dt><dd>{CUENTA[plan.cuenta] ?? plan.cuenta}</dd></div>
@@ -365,7 +404,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
             <h2 id={`${ids}-camp`} className="plan-subtitulo">Las campañas</h2>
             {plan.campanas.map((c) => (
               <Campana key={c.id} c={c} plan={plan} cliente={cliente} dinero={dinero} soloLectura={soloLectura} ocupado={ocupado}
-                onProducir={() => producir(c)} onCopiar={(t) => void copiar(t, setAviso)} onGuardarAnuncio={guardarAnuncio} onEscribir={escribir} />
+                armando={armando === c.id} onArmar={() => void armar(c)} onProducir={() => producir(c)} onCopiar={(t) => void copiar(t, setAviso)} onGuardarAnuncio={guardarAnuncio} onEscribir={escribir} />
             ))}
           </section>
 
@@ -532,7 +571,7 @@ function RepartoAMano({ plan, dinero, soloLectura, onGuardar }) {
 }
 
 /** Una campaña del plan: para qué sirve, presupuesto, conjuntos y sus anuncios con sus textos. */
-function Campana({ c, plan, cliente, dinero, soloLectura, ocupado, onProducir, onCopiar, onGuardarAnuncio, onEscribir }) {
+function Campana({ c, plan, cliente, dinero, soloLectura, ocupado, armando, onArmar, onProducir, onCopiar, onGuardarAnuncio, onEscribir }) {
   const ids = useId();
   const enCampana = c.presupuesto.en === "campana";
   return (
@@ -583,6 +622,11 @@ function Campana({ c, plan, cliente, dinero, soloLectura, ocupado, onProducir, o
       {c.faltan && !soloLectura && (
         <button type="button" className="btn btn-secondary btn-sm plan-producir" onClick={onProducir}>
           <Icon name="wand" size={16} /> Producir {c.faltan.n === 1 ? "el anuncio que falta" : `los ${c.faltan.n} anuncios que faltan`}
+        </button>
+      )}
+      {!soloLectura && (
+        <button type="button" className="btn btn-secondary btn-sm plan-producir" disabled={armando || ocupado} onClick={onArmar}>
+          <Icon name="megaphone" size={16} /> {armando ? "Armando el borrador…" : "Armar en Anuncios → Crear"}
         </button>
       )}
     </article>

@@ -8,7 +8,7 @@
 //   GET  /clientes/:c/campanas/:id?rango=30        Conjuntos, anuncios y día a día
 //   GET  /clientes/:c/estadisticas?rango=30        La cuenta: total y día a día
 //   POST /clientes/:c/campanas { borrador }        Crear, TODO en pausa
-//   POST /clientes/:c/campanas/:id/activar         Sólo admin, y con { confirmado: true }
+//   POST /clientes/:c/campanas/:id/activar         Quien puede lanzar (admin o permiso en Equipo), con { confirmado: true }
 //   POST /clientes/:c/campanas/:id/pausar          Cualquiera que pueda escribir
 //   GET  /clientes/:c/ciudades?q=&pais=            Buscar ciudades para el público
 //   GET  /clientes/:c/pixeles                      Píxeles de la cuenta
@@ -18,10 +18,13 @@
 //   GET|POST /clientes/:c/revision { conIA? }       La revisión 3Q de lo que corre en el Ads Manager (worker/lib/revision3q.js)
 //   PUT  /clientes/:c/etapas { campanaId, etapa }  La etapa de una campaña cuyo nombre no la dice
 //   GET  /revision/pendientes                      Mi día: los clientes con cuenta sin revisar hace 6 días o más
+//   GET  /revision/agencia                         «Anuncios» de la agencia: cada cliente, su número mágico y lo grave (sólo D1)
 //   POST /clientes/:c/diagnostico { costoMax?, conIA? }   El de antes: la misma revisión con la forma de entonces.
 //                                                  Sin costoMax, el número mágico de los números del negocio
 //   POST /clientes/:c/objetos/:id/pausar           Pausar un conjunto o un anuncio de la cuenta del cliente
-//   POST /clientes/:c/conjuntos/:id/presupuesto { diario, confirmado }  Subir o bajar (admin, confirmando)
+//   POST /clientes/:c/conjuntos/:id/presupuesto { diario, confirmado }  Subir o bajar (quien puede lanzar, confirmando)
+//   GET|POST /clientes/:c/borradores · PUT|DELETE /clientes/:c/borradores/:id   Borradores de campaña (0086)
+//   GET  /columnas · POST /columnas · PUT|DELETE /columnas/:id   Conjuntos de columnas y métricas propias (0085)
 //   GET  /manual · PUT /manual                     El «Manual de campañas de la agencia» (el estratega lo lee)
 //   POST /estratega { clientId?, externo?, … }     El plan de una campaña (IA; no toca Meta)
 //   GET  /planes?cliente= · POST /planes · DELETE /planes/:id   Los planes guardados
@@ -42,22 +45,23 @@
 //
 // ACTIVAR ES DEL SERVIDOR, NO DE LA PANTALLA. La pantalla enseña un
 // diálogo con el presupuesto y las fechas y pide escribir ACTIVAR; aquí
-// se exige el papel de administrador (403) y `confirmado: true` —el
+// se exige poder lanzar —el administrador, o quien él dejó en Equipo— (403) y `confirmado: true` —el
 // booleano, no algo que lo parezca— (409, con el resumen para el
 // diálogo). Un asistente, un MCP o una petición a mano tampoco se lo saltan.
 // ============================================================
 
 import { json, error, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import { difundir, firma } from "../lib/vivo.js";
-import { ahora } from "../lib/ids.js";
+import { ahora, uuid } from "../lib/ids.js";
 import { ErrorMeta, metaConfigurado } from "../lib/meta.js";
 import {
   ErrorAnuncios, mensajeAnuncios, conexionMeta, cuentaPublica, sincronizarCuentasAnuncios, clienteYCuenta,
   listarCampanas, campanaDeLaCuenta, detalleCampana, estadisticasCuenta, buscarCiudades, pixelesDeLaCuenta,
-  mediosDelCliente, prepararMedio, estadoVideo, crearCampana, apuntar, presupuestoDe, fechasDe, cambiarEstado,
-  buscarIntereses, publicosDeLaCuenta, crearSimilar, objetoDeLaCuenta, pausarObjeto, presupuestoDeConjunto,
+  mediosDelCliente, prepararMedio, estadoVideo, crearCampana, apuntar, cambiarEstado,
+  buscarIntereses, publicosDeLaCuenta, crearSimilar, objetoDeLaCuenta, pausarObjeto, presupuestoDeConjunto, activarObjeto, objetoParaActivar, resumenDeActivar,
+  campanaPublica, detallePublico, cambioDePresupuesto, exigirPermisos, resumenDeCampana,
 } from "../lib/anuncios.js";
-import { rangoInsights, RANGOS, deMenores, aMenores, formatoMoneda, resumenPresupuesto, permisosAnunciosQueFaltan } from "../../src/lib/anuncios.js";
+import { rangoInsights, RANGOS, permisosAnunciosQueFaltan } from "../../src/lib/anuncios.js";
 import { ErrorIA } from "../lib/cerebro/ia.js";
 import { ErrorEstratega, leerManual, guardarManual, armarPlan, listarPlanes, guardarPlan, borrarPlan } from "../lib/estratega.js";
 import { fechaEnZona, sumarDias } from "../../src/lib/agenda.js";
@@ -69,9 +73,10 @@ import { rutasNegocio } from "../lib/negocio.js";
 import { rutasRevision, rutasRevisionGlobal, rutaDiagnostico } from "../lib/revision3q.js";
 import { rutasCiclo } from "../lib/planCampanas.js";
 import { rutasEnPauta } from "../lib/enPauta.js";
+import { COLUMNAS } from "../../src/lib/arbolCampanas.js";
+import { ErrorFormula, limpiarMetrica, limpiarColumnas } from "../../src/lib/columnasAnuncios.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
-const miniatura = (u) => (u ? `/api/metricas/miniatura?u=${encodeURIComponent(u)}` : "");
 
 /** El rango pedido y las fechas que cubre (para rellenar los días sin gasto). */
 function rangoDe(url, cuenta) {
@@ -85,28 +90,6 @@ function rangoDe(url, cuenta) {
   // `last_Nd` son los N días anteriores a hoy, sin hoy, en la zona de la cuenta.
   const hoy = fechaEnZona(new Date(), cuenta?.zona_horaria || "America/Panama");
   return { r, periodo: { desde: sumarDias(hoy, -dias), hasta: sumarDias(hoy, -1) } };
-}
-
-/** Una campaña de Meta como la pinta la pantalla. */
-function campanaPublica(c, moneda, registro = null) {
-  const p = presupuestoDe(c);
-  const f = fechasDe(c);
-  return {
-    id: String(c.id), nombre: c.name ?? "", status: c.status ?? "", estado: c.effective_status ?? c.status ?? "",
-    objetivo: c.objective ?? "", creada: c.created_time ?? null,
-    presupuesto: { diario: deMenores(p.diario, moneda), total: deMenores(p.total, moneda) },
-    inicio: f.inicio, fin: f.fin, insights: c.insights ?? null,
-    desdeApp: registro ? {
-      creadoPor: registro.creado_nombre, creadoAt: registro.created_at, activadaAt: registro.activada_at, activadaPor: registro.activada_por,
-    } : null,
-  };
-}
-
-async function exigirPermisos(conexion) {
-  if (conexion.faltan?.length) {
-    throw new ErrorAnuncios(`Faltan los permisos de anuncios (${conexion.faltan.join(", ")}). El administrador tiene que pulsar «Conceder permisos de anuncios».`, 409, { faltan: conexion.faltan });
-  }
-  return conexion.token();
 }
 
 export async function rutasAnuncios(req, env, { acceso, usuario, partes, metodo }) {
@@ -166,6 +149,7 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   // ---- El estratega: no toca Meta (no hace falta cuenta publicitaria) ----
   // El manual lo escriben quienes ven toda la agencia (admin, o editor sin clientes asignados).
   const editaAgencia = esAdmin || (usuario?.rol === "editor" && !Array.isArray(usuario?.clientes));
+  if (grupo === "columnas") return await rutasColumnas(req, env, { acceso, usuario, id, metodo });
   if (grupo === "manual" && metodo === "GET") return json(await leerManual(acceso));
   if (grupo === "manual" && metodo === "PUT") {
     if (!editaAgencia) return error("El manual de campañas lo cambian el administrador y los editores de la agencia.", 403);
@@ -198,13 +182,21 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
 
   if (grupo !== "clientes" || !id) return noEncontrado("Ruta");
 
-  // Activar, antes de nada: el papel no depende ni del cliente ni de lo que diga Meta.
-  if (sub === "campanas" && accion === "activar" && metodo === "POST" && !esAdmin) {
-    return error("Sólo el administrador activa campañas: activar empieza a gastar dinero del cliente.", 403);
+  // Activar, antes de nada: el permiso no depende ni del cliente ni de lo que diga Meta. Lo tiene el
+  // administrador y quien él haya dejado lanzar en Equipo (`puede_lanzar`, 0086); nunca alguien de sólo lectura.
+  const puedeLanzar = Boolean(usuario?.puedeLanzar) || esAdmin;
+  if (sub === "campanas" && accion === "activar" && metodo === "POST" && !puedeLanzar) {
+    return error("No tienes permiso para lanzar anuncios: activar empieza a gastar dinero del cliente. Pídeselo a quien administra (Equipo).", 403);
   }
-  if (sub === "conjuntos" && accion === "presupuesto" && metodo === "POST" && !esAdmin) {
-    return error("Sólo el administrador cambia el presupuesto: es dinero del cliente.", 403);
+  if (sub === "objetos" && accion === "activar" && metodo === "POST" && !puedeLanzar) {
+    return error("No tienes permiso para encender conjuntos y anuncios: encender gasta dinero del cliente. Pídeselo a quien administra (Equipo).", 403);
   }
+  if (sub === "conjuntos" && accion === "presupuesto" && metodo === "POST" && !puedeLanzar) {
+    return error("No tienes permiso para cambiar el presupuesto: es dinero del cliente. Pídeselo a quien administra (Equipo).", 403);
+  }
+
+  // ---- Los borradores de campaña (0086): viven en D1, no piden cuenta ni Meta ----
+  if (sub === "borradores") return await rutasBorradores(req, env, { acceso, usuario, clientId: id, borradorId: subId, metodo });
 
   // ---- El informe de anuncios: se puede abrir (y ajustar) sin cuenta asignada todavía ----
   if (sub === "informes" || sub === "ajustes-informe") return await rutasInforme(req, env, { acceso, usuario, clientId: id, sub, mes: subId, accion, metodo });
@@ -257,20 +249,7 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     if (!c) return noEncontrado("Campaña");
     const { r, periodo } = rangoDe(url, cuenta);
     const d = await detalleCampana(env, token, c.id, r);
-    return json({
-      periodo,
-      conjuntos: d.conjuntos.map((s) => ({
-        id: String(s.id), nombre: s.name ?? "", estado: s.effective_status ?? s.status ?? "", optimizacion: s.optimization_goal ?? "",
-        presupuesto: { diario: deMenores(s.daily_budget, cuenta.moneda), total: deMenores(s.lifetime_budget, cuenta.moneda) },
-        inicio: s.start_time ?? "", fin: s.end_time ?? "", insights: s.insights,
-      })),
-      anuncios: d.anuncios.map((a) => ({
-        id: String(a.id), nombre: a.name ?? "", estado: a.effective_status ?? a.status ?? "", conjuntoId: String(a.adset_id ?? ""),
-        titulo: a.creative?.title ?? "", texto: a.creative?.body ?? "", boton: a.creative?.call_to_action_type ?? "",
-        miniatura: miniatura(a.creative?.thumbnail_url), insights: a.insights,
-      })),
-      dias: d.dias,
-    });
+    return json({ periodo, ...detallePublico(d, cuenta.moneda), dias: d.dias });
   }
 
   if (sub === "campanas" && !subId && metodo === "POST") {
@@ -285,11 +264,7 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     const activar = accion === "activar";
     const c = await campanaDeLaCuenta(env, token, cuenta, subId);
     if (!c) return noEncontrado("Campaña");
-    const p = presupuestoDe(c);
-    const f = fechasDe(c);
-    const resumen = resumenPresupuesto({
-      diario: deMenores(p.diario, cuenta.moneda), total: deMenores(p.total, cuenta.moneda), inicio: f.inicio, fin: f.fin, moneda: cuenta.moneda,
-    });
+    const resumen = resumenDeCampana(c, cuenta.moneda);
     const b = (await cuerpo(req)) ?? {};
     if (activar && b.confirmado !== true) {
       return json({
@@ -319,19 +294,29 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     return json({ ok: true });
   }
 
+  // ---- Encender un conjunto o un anuncio (el interruptor del árbol de Anuncios): sin `confirmado`, lo que va a gastar ----
+  if (sub === "objetos" && subId && accion === "activar" && metodo === "POST") {
+    const b = (await cuerpo(req)) ?? {};
+    const nivel = b.nivel === "anuncio" ? "anuncio" : "conjunto";
+    const o = await objetoParaActivar(env, token, cuenta, subId, nivel);
+    if (!o) return noEncontrado(nivel === "anuncio" ? "Anuncio" : "Conjunto");
+    const resumen = resumenDeActivar(o, nivel, cuenta.moneda);
+    if (b.confirmado !== true) {
+      return json({ error: "Encender gasta dinero: confirma el presupuesto.", confirmar: { campana: o.name ?? "", resumen, moneda: cuenta.moneda } }, 409);
+    }
+    await activarObjeto(env, token, o.id);
+    await apuntar(acceso, { clientId: cliente.id, campanaId: o.id, accion: "activar", usuario, detalle: { nombre: o.name ?? "", resumen } });
+    difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
+    return json({ ok: true, estado: "ACTIVE" });
+  }
+
   if (sub === "conjuntos" && subId && accion === "presupuesto" && metodo === "POST") {
     const o = await objetoDeLaCuenta(env, token, cuenta, subId);
     if (!o) return noEncontrado("Conjunto");
-    if (!o.daily_budget) return error("Ese conjunto no tiene presupuesto diario propio (lo lleva la campaña o es un total): cámbialo en el Administrador de anuncios.", 409);
     const b = (await cuerpo(req)) ?? {};
-    const nuevo = Number(b.diario);
-    const antes = deMenores(o.daily_budget, cuenta.moneda);
-    if (!(nuevo > 0)) return error("Escribe el presupuesto diario nuevo.");
-    const menores = aMenores(nuevo, cuenta.moneda);
-    if (cuenta.minimo_diario && menores < cuenta.minimo_diario) return error(`El mínimo diario de la cuenta es ${formatoMoneda(deMenores(cuenta.minimo_diario, cuenta.moneda), cuenta.moneda)}.`);
-    const resumen = `De ${formatoMoneda(antes, cuenta.moneda)} a ${formatoMoneda(nuevo, cuenta.moneda)} al día`;
+    const { menores, resumen, aprendizaje } = cambioDePresupuesto(o, b.diario, cuenta);
     if (b.confirmado !== true) {
-      return json({ error: "Cambiar el presupuesto es dinero: confírmalo.", confirmar: { conjunto: o.name ?? "", resumen, moneda: cuenta.moneda } }, 409);
+      return json({ error: "Cambiar el presupuesto es dinero: confírmalo.", confirmar: { conjunto: o.name ?? "", resumen, moneda: cuenta.moneda, aprendizaje } }, 409);
     }
     await presupuestoDeConjunto(env, token, o.id, menores);
     await apuntar(acceso, { clientId: cliente.id, campanaId: o.id, accion: "presupuesto", usuario, detalle: { nombre: o.name ?? "", resumen } });
@@ -423,5 +408,138 @@ async function rutasInforme(req, env, { acceso, usuario, clientId, sub, mes, acc
     return json(resumenInformeAnuncios({ ...fila, ...cambios }));
   }
 
+  return noEncontrado("Ruta");
+}
+
+// ------------------------------------------------------------
+// Los conjuntos de columnas y las métricas propias (src/lib/columnasAnuncios.js)
+// ------------------------------------------------------------
+
+/** Una fila como la ve la pantalla. `mia`: la guardó quien pregunta «sólo para mí». */
+function columnaPublica(f, usuario) {
+  return {
+    id: f.id, tipo: f.tipo, nombre: f.nombre, ...leerJSON(f.datos, {}),
+    soloYo: Boolean(f.user_id), mia: f.user_id ? f.user_id === usuario.id : false, creadoPor: f.creado_por ?? null,
+  };
+}
+
+/** Lo que se guarda de una fila, limpio. `metricas`: las del espacio (un conjunto sólo puede usar las que existen). */
+function datosDeColumna(tipo, b, metricas) {
+  if (tipo === "metrica") {
+    const { nombre, ...datos } = limpiarMetrica(b);
+    return { nombre, datos };
+  }
+  const nombre = String(b?.nombre ?? "").trim().slice(0, 60);
+  if (!nombre) throw new ErrorFormula("Ponle un nombre al conjunto de columnas.");
+  return { nombre, datos: { columnas: limpiarColumnas(b?.columnas, { conocidas: Object.keys(COLUMNAS), metricas }) } };
+}
+
+async function rutasColumnas(req, env, { acceso, usuario, id, metodo }) {
+  // Lo de toda la agencia y lo «sólo para mí» de quien pregunta; lo personal de los demás no se ve.
+  const visibles = async () => (await acceso.leer("anuncios_columnas", {}, "nombre collate nocase asc"))
+    .filter((f) => !f.user_id || f.user_id === usuario.id);
+  const avisar = () => difundir(env, acceso.ownerId, { tipo: "anuncios", por: firma(usuario, req) });
+  try {
+    if (!id && metodo === "GET") {
+      const filas = (await visibles()).map((f) => columnaPublica(f, usuario));
+      return json({ conjuntos: filas.filter((f) => f.tipo === "conjunto"), metricas: filas.filter((f) => f.tipo === "metrica") });
+    }
+    if (!id && metodo === "POST") {
+      const b = (await cuerpo(req)) ?? {};
+      const tipo = b.tipo === "metrica" ? "metrica" : "conjunto";
+      const metricas = (await visibles()).filter((f) => f.tipo === "metrica");
+      const { nombre, datos } = datosDeColumna(tipo, b, metricas);
+      const momento = ahora();
+      const fila = await acceso.insertar("anuncios_columnas", {
+        id: uuid(), user_id: b.soloYo ? usuario.id : null, tipo, nombre, datos: JSON.stringify(datos),
+        creado_por: usuario.nombre || usuario.email || null, created_at: momento, updated_at: momento,
+      });
+      avisar();
+      return json(columnaPublica(fila, usuario), 201);
+    }
+    if (id) {
+      const fila = await acceso.leerUno("anuncios_columnas", { id });
+      // Lo «sólo para mí» de otra persona no existe para quien pregunta.
+      if (!fila || (fila.user_id && fila.user_id !== usuario.id)) return noEncontrado("Columnas");
+      if (metodo === "DELETE") {
+        await acceso.borrar("anuncios_columnas", { id });
+        avisar();
+        return json({ ok: true });
+      }
+      if (metodo === "PUT") {
+        const b = (await cuerpo(req)) ?? {};
+        const metricas = (await visibles()).filter((f) => f.tipo === "metrica" && f.id !== id);
+        const { nombre, datos } = datosDeColumna(fila.tipo, b, metricas);
+        const cambios = { nombre, datos: JSON.stringify(datos), updated_at: ahora() };
+        await acceso.actualizar("anuncios_columnas", { id }, cambios);
+        avisar();
+        return json(columnaPublica({ ...fila, ...cambios }, usuario));
+      }
+    }
+    return noEncontrado("Ruta");
+  } catch (e) {
+    if (e instanceof ErrorFormula) return error(e.message, 400);
+    throw e;
+  }
+}
+
+// ---- Borradores de campaña (0086): «Borrador en el calendario» ----
+// Una campaña a medio armar que todavía NO está en Meta. Se guarda la forma del asistente (src/lib/anuncios.js)
+// tal cual: el servidor no la valida —eso lo hace crearCampana al llevarla a Meta—, sólo la acota en tamaño.
+const MAX_BORRADOR = 100_000;
+
+const borradorPublico = (f) => ({
+  id: f.id, clientId: f.client_id, nombre: f.nombre, origen: f.origen || "",
+  borrador: leerJSON(f.borrador, {}), creadoPor: f.creado_por || null, cambiadoPor: f.cambiado_por || null,
+  creado: f.created_at, cambiado: f.updated_at,
+});
+
+function datosDeBorrador(b) {
+  const borrador = b?.borrador && typeof b.borrador === "object" && !Array.isArray(b.borrador) ? b.borrador : null;
+  if (!borrador) throw new ErrorAnuncios("Falta el borrador.", 400);
+  const texto = JSON.stringify(borrador);
+  if (texto.length > MAX_BORRADOR) throw new ErrorAnuncios("El borrador es demasiado grande para guardarlo.", 400);
+  const nombre = String(b.nombre ?? borrador.nombre ?? "").trim().slice(0, 200) || "Campaña sin nombre";
+  const origen = String(b.origen ?? "").trim().slice(0, 60);
+  return { nombre, texto, origen };
+}
+
+async function rutasBorradores(req, env, { acceso, usuario, clientId, borradorId, metodo }) {
+  if (!(await acceso.leerUno("clients", { id: clientId }))) return noEncontrado("Cliente");
+  const firmante = usuario?.nombre || usuario?.email || null;
+  const avisar = () => difundir(env, acceso.ownerId, { tipo: "anuncios", por: firma(usuario, req) });
+
+  if (!borradorId && metodo === "GET") {
+    const filas = await acceso.leer("anuncios_borradores", { client_id: clientId }, "updated_at desc", 100);
+    return json(filas.map(borradorPublico));
+  }
+  if (!borradorId && metodo === "POST") {
+    const { nombre, texto, origen } = datosDeBorrador(await cuerpo(req));
+    const momento = ahora();
+    const fila = await acceso.insertar("anuncios_borradores", {
+      id: uuid(), client_id: clientId, nombre, borrador: texto, origen,
+      creado_por: firmante, cambiado_por: firmante, created_at: momento, updated_at: momento,
+    });
+    avisar();
+    return json(borradorPublico(fila), 201);
+  }
+  if (borradorId) {
+    const fila = await acceso.leerUno("anuncios_borradores", { id: borradorId, client_id: clientId });
+    if (!fila) return noEncontrado("Borrador");
+    if (metodo === "GET") return json(borradorPublico(fila));
+    if (metodo === "DELETE") {
+      await acceso.borrar("anuncios_borradores", { id: borradorId });
+      avisar();
+      return json({ ok: true });
+    }
+    if (metodo === "PUT") {
+      const b = (await cuerpo(req)) ?? {};
+      const { nombre, texto, origen } = datosDeBorrador(b);
+      const cambios = { nombre, borrador: texto, origen: b.origen === undefined ? fila.origen : origen, cambiado_por: firmante, updated_at: ahora() };
+      await acceso.actualizar("anuncios_borradores", { id: borradorId }, cambios);
+      avisar();
+      return json(borradorPublico({ ...fila, ...cambios }));
+    }
+  }
   return noEncontrado("Ruta");
 }

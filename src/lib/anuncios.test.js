@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  resumenDeLanzar, MODOS_GUARDAR,
   PERMISOS_ANUNCIOS, permisosAnunciosQueFaltan, OBJETIVOS, borradorVacio, validarBorrador, erroresDelPaso,
   cuerpoCampana, cuerpoConjunto, cuerpoCreativo, cuerpoAnuncio, segmentacion, ESTADO_AL_CREAR,
   aMenores, deMenores, factorMoneda, rangoInsights, modificadorInsights, resultadosDe, resumenInsights,
@@ -124,6 +125,16 @@ describe("el público", () => {
     const t = segmentacion({ paises: [], ciudades: [{ key: "123", radio: 17 }], edadMin: 18, edadMax: 65, sexo: "todos" });
     expect(t).not.toHaveProperty("genders");
     expect(t.geo_locations.cities).toEqual([{ key: "123", radius: 17, distance_unit: "kilometer" }]);
+  });
+
+  it("públicos de la cuenta: custom_audiences; excluir vale con cualquier tipo", () => {
+    const pub = { paises: ["PA"], personalizados: [{ id: "111", nombre: "Escribieron" }], excluidos: [{ id: "222", nombre: "Clientes" }] };
+    const t = segmentacion(pub, { tipo: "personalizados" });
+    expect(t.custom_audiences).toEqual([{ id: "111" }]);
+    expect(t.excluded_custom_audiences).toEqual([{ id: "222" }]);
+    const abierto = segmentacion(pub, { tipo: "abierto" });
+    expect(abierto).not.toHaveProperty("custom_audiences");
+    expect(abierto.excluded_custom_audiences).toEqual([{ id: "222" }]);
   });
 });
 
@@ -408,5 +419,24 @@ describe("varios conjuntos y anuncios, WhatsApp y carrusel", () => {
     expect(resultadosDe(fila, "OUTCOME_ENGAGEMENT")).toBe(12);
     expect(resultadosDe(fila, "OUTCOME_SALES")).toBe(12);
     expect(resultadosDe({ actions: [{ action_type: "purchase", value: "3" }, { action_type: ACCION_MENSAJE, value: "9" }] }, "OUTCOME_SALES")).toBe(3);
+  });
+});
+
+describe("lanzar desde Anuncios → Crear: lo que se va a gastar", () => {
+  const conPresupuesto = (montos, extra = {}) => {
+    const b = borradorVacio("2026-12-08");
+    return { ...b, ...extra, conjuntos: montos.map(([tipo, monto]) => ({ ...b.conjuntos[0], presupuesto: { tipo, monto } })) };
+  };
+  it("al día y en 30 días, o hasta la fecha de fin si llega antes", () => {
+    const r = resumenDeLanzar(conPresupuesto([["diario", 4], ["diario", 6]]), "USD");
+    expect(r).toMatchObject({ diario: 10, enMes: 300 });
+    expect(r.texto).toMatch(/10,00.*al día.*300,00.*en 30 días.*sin fecha de fin/);
+    const corta = resumenDeLanzar(conPresupuesto([["diario", 5]], { fin: "2026-12-17" }), "USD");
+    expect(corta.enMes).toBe(50);
+    expect(corta.texto).toMatch(/en sus 10 días · del 2026-12-08 al 2026-12-17/);
+    expect(resumenDeLanzar(conPresupuesto([["total", 90]]), "USD").texto).toMatch(/90,00.*en total/);
+  });
+  it("tres formas de guardar; sólo una gasta", () => {
+    expect(Object.keys(MODOS_GUARDAR)).toEqual(["borrador", "pausa", "lanzar"]);
   });
 });

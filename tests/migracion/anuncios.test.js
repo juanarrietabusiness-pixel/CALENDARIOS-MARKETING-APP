@@ -5,6 +5,8 @@ import { COOKIE } from "../../worker/lib/sesion.js";
 import { sha256 } from "../../worker/lib/ids.js";
 import { cifrarMeta } from "../../worker/lib/meta.js";
 import { borradorVacio } from "../../src/lib/anuncios.js";
+import { crearAcceso } from "../../worker/lib/acceso.js";
+import { crearHerramientasMCP } from "../../worker/lib/mcp.js";
 
 // ============================================================
 // /api/anuncios contra una D1 de verdad y una Meta de mentira
@@ -117,7 +119,7 @@ async function meta(entrada, init = {}) {
       : respuesta({ error: { message: "Unsupported get request", code: 100 } }, 400);
   }
   if (/^\d+$/.test(id) && ruta.endsWith("/adsets")) return respuesta({ data: [{ id: "901", name: "Conjunto", status: "PAUSED", daily_budget: "1000" }] });
-  if (/^\d+$/.test(id) && ruta.endsWith("/ads")) return respuesta({ data: [{ id: "903", name: "Anuncio", status: "PAUSED", creative: { title: "2x1", body: "Ven", thumbnail_url: "https://scontent.fbcdn.net/t.jpg" } }] });
+  if (/^\d+$/.test(id) && ruta.endsWith("/ads")) return respuesta({ data: [{ id: "903", name: "Anuncio", status: "PAUSED", adset_id: "901", creative: { title: "2x1", body: "Ven", thumbnail_url: "https://scontent.fbcdn.net/t.jpg" } }] });
   if (/^\d+$/.test(id) && ruta.endsWith("/insights")) return respuesta({ data: [{ date_start: "2026-09-30", spend: "3" }] });
   if (/^\d+$/.test(id) && metodo === "POST") {
     if (campanasMeta[id]) campanasMeta[id] = { ...campanasMeta[id], status: cuerpo.status, effective_status: cuerpo.status };
@@ -419,11 +421,12 @@ describe("los medios del anuncio", () => {
     db.sqlite.prepare("insert into calendars (id, client_id, owner_id, month, year, days) values (?,?,?,?,?,?)")
       .run("cal1", "c1", JEFE, 9, 2026, JSON.stringify([{ date: "2026-10-03", posts: [{ id: "p1", idea: "Reel del latte", descripcion: "El mejor latte", medios: [{ src: "/api/media/clientes/c1/posts/reel.mp4", tipo: "video" }] }] }]));
     const lista = await (await pedir(JEFE, "/clientes/c1/medios")).json();
+    // Primero lo del calendario (Anuncios → Crear lo separa en «sin publicar» y «publicadas»), después la galería.
     expect(lista.map((m) => [m.origen, m.tipo, m.clave])).toEqual([
-      ["estudio", "imagen", "clientes/c1/estudio/foto.png"],
       ["publicacion", "video", "clientes/c1/posts/reel.mp4"],
+      ["estudio", "imagen", "clientes/c1/estudio/foto.png"],
     ]);
-    expect(lista[1].texto).toBe("El mejor latte");
+    expect(lista[0]).toMatchObject({ texto: "El mejor latte", publicada: false, postId: "p1" });
   });
 
   it("una imagen sube a /adimages por partes y devuelve el hash", async () => {
@@ -630,6 +633,18 @@ describe("el diagnóstico de las campañas activas", () => {
     expect((await pedir(EDITOR, "/clientes/c1/objetos/7777/pausar", { method: "POST" })).status).toBe(404);
   });
 
+  it("encender un conjunto: sólo el administrador, y confirmando con lo que va a gastar", async () => {
+    await conDiagnostico();
+    expect((await pedir(EDITOR, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(403);
+    const sin = await pedir(JEFE, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset" } });
+    expect(sin.status).toBe(409);
+    expect((await sin.json()).confirmar.resumen).toMatch(/10,00/);
+    expect(llamadas.filter((l) => l.metodo === "POST")).toHaveLength(0);
+    expect((await pedir(JEFE, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(200);
+    expect(llamadas.filter((l) => l.metodo === "POST").map((l) => [l.ruta, l.cuerpo.status])).toEqual([["/9012", "ACTIVE"]]);
+    expect((await pedir(JEFE, "/clientes/c1/objetos/7777/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(404);
+  });
+
   it("subir el presupuesto: sólo el administrador, y confirmando", async () => {
     await conDiagnostico();
     expect((await pedir(EDITOR, "/clientes/c1/conjuntos/9012/presupuesto", { method: "POST", body: { diario: 12, confirmado: true } })).status).toBe(403);
@@ -641,5 +656,229 @@ describe("el diagnóstico de las campañas activas", () => {
     expect(llamadas.filter((l) => l.metodo === "POST").map((l) => [l.ruta, l.cuerpo.daily_budget])).toEqual([["/9012", "1200"]]);
     const h = await (await pedir(JEFE, "/clientes/c1/historial")).json();
     expect(h[0]).toMatchObject({ accion: "presupuesto" });
+  });
+
+  it("un cambio de presupuesto de más del 20 % avisa de que reinicia el aprendizaje", async () => {
+    await conDiagnostico();
+    const poco = await (await pedir(JEFE, "/clientes/c1/conjuntos/9012/presupuesto", { method: "POST", body: { diario: 11 } })).json();
+    expect(poco.confirmar).toMatchObject({ aprendizaje: false });
+    expect(poco.confirmar.resumen).not.toMatch(/aprendizaje/);
+    const mucho = await (await pedir(JEFE, "/clientes/c1/conjuntos/9012/presupuesto", { method: "POST", body: { diario: 15 } })).json();
+    expect(mucho.confirmar).toMatchObject({ aprendizaje: true });
+    expect(mucho.confirmar.resumen).toMatch(/fase de aprendizaje/);
+  });
+
+  it("puede lanzar: el administrador se lo da a un editor en Equipo; nunca a alguien de sólo lectura", async () => {
+    await conDiagnostico();
+    const equipo = (quien, ruta, body) => worker.fetch(new Request(`https://calendarios.test/api/equipo${ruta}`, {
+      method: "PUT", headers: { Cookie: `${COOKIE}=${TESTIGO[quien]}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }), env);
+    // El editor no puede dárselo a sí mismo, y sin el permiso no enciende.
+    expect((await equipo(EDITOR, `/miembro/${EDITOR}/lanzar`, { puede: true })).status).toBe(403);
+    expect((await pedir(EDITOR, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(403);
+    // Al administrador no hace falta dárselo; el cuerpo tiene que ser un booleano.
+    expect((await equipo(JEFE, `/miembro/${JEFE}/lanzar`, { puede: true })).status).toBe(400);
+    expect((await equipo(JEFE, `/miembro/${EDITOR}/lanzar`, { puede: "sí" })).status).toBe(400);
+
+    const dado = await equipo(JEFE, `/miembro/${EDITOR}/lanzar`, { puede: true });
+    expect(dado.status).toBe(200);
+    expect(await dado.json()).toMatchObject({ userId: EDITOR, puedeLanzar: true });
+    const yo = await (await worker.fetch(new Request("https://calendarios.test/api/yo", { headers: { Cookie: `${COOKIE}=${TESTIGO[EDITOR]}` } }), env)).json();
+    expect(yo.usuario.puedeLanzar).toBe(true);
+    // Con el permiso, enciende y cambia el presupuesto; también confirmando.
+    expect((await pedir(EDITOR, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset" } })).status).toBe(409);
+    expect((await pedir(EDITOR, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(200);
+    expect((await pedir(EDITOR, "/clientes/c1/conjuntos/9012/presupuesto", { method: "POST", body: { diario: 12, confirmado: true } })).status).toBe(200);
+
+    // De sólo lectura: el permiso guardado no cuenta, y no se le puede volver a dar.
+    db.sqlite.prepare("update memberships set solo_lectura = 1 where user_id = ?").run(EDITOR);
+    expect((await pedir(EDITOR, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(403);
+    expect((await equipo(JEFE, `/miembro/${EDITOR}/lanzar`, { puede: true })).status).toBe(400);
+    expect((await equipo(JEFE, `/miembro/${EDITOR}/lanzar`, { puede: false })).status).toBe(200);
+  });
+});
+
+describe("las columnas de Anuncios → Campañas: conjuntos y métricas propias", () => {
+  it("una métrica con fórmula se valida en el servidor; un conjunto sólo usa columnas que existen", async () => {
+    const mal = await pedir(EDITOR, "/columnas", { method: "POST", body: { tipo: "metrica", nombre: "Rota", formula: "[Importe gastado] ÷ [Ventas mágicas]" } });
+    expect(mal.status).toBe(400);
+    expect((await mal.json()).error).toMatch(/Ventas mágicas/);
+    const m = await pedir(EDITOR, "/columnas", { method: "POST", body: { tipo: "metrica", nombre: "Costo por venta real", formula: "[Importe gastado] ÷ ([Conversaciones iniciadas] × [Tasa de cierre])", formato: "dinero", umbral: "20" } });
+    expect(m.status).toBe(201);
+    const metrica = await m.json();
+    expect(metrica).toMatchObject({ tipo: "metrica", formato: "dinero", mejor: "menos", umbral: 20, soloYo: false });
+    const c = await pedir(EDITOR, "/columnas", { method: "POST", body: { tipo: "conjunto", nombre: "Dueña", columnas: ["tresq", `m:${metrica.id}`, "inventada", "gasto", "gasto"] } });
+    expect(c.status).toBe(201);
+    expect((await c.json()).columnas).toEqual(["tresq", `m:${metrica.id}`, "gasto"]);
+    // Lo de la agencia lo ve todo el espacio; en otro espacio no existe.
+    expect((await (await pedir(JEFE, "/columnas")).json()).conjuntos.map((x) => x.nombre)).toEqual(["Dueña"]);
+    expect((await (await pedir(OTRA, "/columnas")).json()).conjuntos).toEqual([]);
+  });
+
+  it("«sólo para mí» no lo ve nadie más, ni lo puede borrar", async () => {
+    const r = await pedir(EDITOR, "/columnas", { method: "POST", body: { tipo: "conjunto", nombre: "Mío", columnas: ["gasto"], soloYo: true } });
+    const mio = await r.json();
+    expect(mio).toMatchObject({ soloYo: true, mia: true });
+    expect((await (await pedir(JEFE, "/columnas")).json()).conjuntos).toEqual([]);
+    expect((await pedir(JEFE, `/columnas/${mio.id}`, { method: "DELETE" })).status).toBe(404);
+    expect((await pedir(EDITOR, `/columnas/${mio.id}`, { method: "PUT", body: { nombre: "Mío", columnas: ["gasto", "cpm"] } })).status).toBe(200);
+    expect((await (await pedir(EDITOR, "/columnas")).json()).conjuntos[0].columnas).toEqual(["gasto", "cpm"]);
+    expect((await pedir(EDITOR, `/columnas/${mio.id}`, { method: "DELETE" })).status).toBe(200);
+    expect((await (await pedir(EDITOR, "/columnas")).json()).conjuntos).toEqual([]);
+  });
+});
+
+describe("los borradores de campaña (Anuncios → Crear)", () => {
+  const borrador = () => ({ ...borradorVacio("2026-12-08"), nombre: "Diciembre · Ventas · Cuna" });
+
+  it("se guardan sin validar y sin Meta, los ve el equipo, se siguen y se borran", async () => {
+    // Sin cuenta asignada y sin conexión a Meta: el borrador vive en D1.
+    const vacio = await pedir(EDITOR, "/clientes/c1/borradores", { method: "POST", body: {} });
+    expect(vacio.status).toBe(400);
+    const r = await pedir(EDITOR, "/clientes/c1/borradores", { method: "POST", body: { borrador: borrador(), origen: "plan" } });
+    expect(r.status).toBe(201);
+    const creado = await r.json();
+    expect(creado).toMatchObject({ clientId: "c1", nombre: "Diciembre · Ventas · Cuna", origen: "plan", creadoPor: "Ana" });
+    expect(llamadas).toHaveLength(0);
+
+    const lista = await (await pedir(JEFE, "/clientes/c1/borradores")).json();
+    expect(lista.map((d) => d.id)).toEqual([creado.id]);
+    expect(lista[0].borrador.nombre).toBe("Diciembre · Ventas · Cuna");
+
+    const cambiado = await pedir(JEFE, `/clientes/c1/borradores/${creado.id}`, { method: "PUT", body: { borrador: { ...borrador(), nombre: "Otro nombre" } } });
+    expect(cambiado.status).toBe(200);
+    expect(await cambiado.json()).toMatchObject({ nombre: "Otro nombre", origen: "plan", cambiadoPor: "Juan", creadoPor: "Ana" });
+
+    // Otro cliente, otro espacio: no existe.
+    expect((await pedir(JEFE, `/clientes/c2/borradores/${creado.id}`)).status).toBe(404);
+    expect((await pedir(OTRA, `/clientes/c1/borradores`)).status).toBe(404);
+
+    expect((await pedir(EDITOR, `/clientes/c1/borradores/${creado.id}`, { method: "DELETE" })).status).toBe(200);
+    expect(await (await pedir(JEFE, "/clientes/c1/borradores")).json()).toEqual([]);
+  });
+
+  it("uno demasiado grande no se guarda", async () => {
+    const r = await pedir(EDITOR, "/clientes/c1/borradores", { method: "POST", body: { borrador: { ...borrador(), notas: "x".repeat(120_000) } } });
+    expect(r.status).toBe(400);
+  });
+});
+
+describe("por MCP (Claude): ver, pausar, encender, presupuesto y crear desde un borrador", () => {
+  const PERFIL = {
+    [JEFE]: { id: JEFE, ownerId: JEFE, rol: "admin", nombre: "Juan", puedeLanzar: true },
+    [EDITOR]: { id: EDITOR, ownerId: JEFE, rol: "editor", nombre: "Ana", puedeLanzar: false },
+  };
+  const claude = (quien) => crearHerramientasMCP({ env, acceso: crearAcceso(db, JEFE), usuario: PERFIL[quien] });
+  const llamar = async (quien, nombre, entrada) => {
+    const r = await claude(quien).llamar(nombre, entrada);
+    return { texto: r.content.map((x) => x.text).join("\n"), error: Boolean(r.isError) };
+  };
+  const posts = () => llamadas.filter((l) => l.metodo === "POST").map((l) => [l.ruta, l.cuerpo.status ?? l.cuerpo.daily_budget ?? ""]);
+
+  beforeEach(async () => {
+    await conCuenta();
+    // Un conjunto de la cuenta (para el presupuesto y encenderlo) y uno de otra cuenta.
+    const original = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (e, init = {}) => {
+      const ruta = new URL(String(e)).pathname.replace(/^\/v[\d.]+/, "");
+      if ((init.method ?? "GET") === "GET" && ruta === "/9012") {
+        return respuesta({ id: "9012", name: "Abierto", account_id: "111", status: "PAUSED", daily_budget: "1000", campaign: { id: "800", name: "Septiembre", status: "ACTIVE" } });
+      }
+      if ((init.method ?? "GET") === "GET" && ruta === "/7777") return respuesta({ id: "7777", name: "Ajeno", account_id: "999", daily_budget: "1000" });
+      return original(e, init);
+    }));
+  });
+
+  it("ver_anuncios: las campañas con su id y sus cifras; con campana, sus conjuntos y anuncios. Sólo lee", async () => {
+    const todo = await llamar(EDITOR, "ver_anuncios", { cliente: "Café" });
+    expect(todo.error).toBe(false);
+    expect(todo.texto).toMatch(/\[campaña 800\] «Septiembre» — Activa · 5,00.* al día · gastó 12,50/);
+    const una = await llamar(EDITOR, "ver_anuncios", { cliente: "Café", campana: "800" });
+    expect(una.texto).toMatch(/\[conjunto 901\] «Conjunto»/);
+    expect(una.texto).toMatch(/\[anuncio 903\] «Anuncio»/);
+    expect((await llamar(EDITOR, "ver_anuncios", { cliente: "Café", campana: "123" })).error).toBe(true);
+    expect(posts()).toEqual([]);
+  });
+
+  it("pausar no pide confirmación ni permiso de lanzar; lo de otra cuenta no existe", async () => {
+    const r = await llamar(EDITOR, "pausar_anuncios", { cliente: "Café", id: "800", nivel: "campana" });
+    expect(r.texto).toMatch(/Pausada la campaña «Septiembre»/);
+    expect(posts()).toEqual([["/800", "PAUSED"]]);
+    expect((await llamar(EDITOR, "pausar_anuncios", { cliente: "Café", id: "7777", nivel: "conjunto" })).error).toBe(true);
+    const h = await (await pedir(JEFE, "/clientes/c1/historial")).json();
+    expect(h[0]).toMatchObject({ accion: "pausar", nombre: "Claude (Ana)" });
+  });
+
+  it("encender: sin permiso de lanzar, no; sin confirmado, sólo dice lo que gasta; con el sí, enciende", async () => {
+    const editor = await llamar(EDITOR, "activar_anuncios", { cliente: "Café", id: "800", nivel: "campana", confirmado: true });
+    expect(editor.error).toBe(true);
+    expect(editor.texto).toMatch(/no tiene permiso/);
+    const sin = await llamar(JEFE, "activar_anuncios", { cliente: "Café", id: "9012", nivel: "conjunto" });
+    expect(sin.texto).toMatch(/^NO SE ENCENDIÓ NADA\./);
+    expect(sin.texto).toMatch(/10,00/);
+    expect(posts()).toEqual([]);
+    const si = await llamar(JEFE, "activar_anuncios", { cliente: "Café", id: "9012", nivel: "conjunto", confirmado: true });
+    expect(si.texto).toMatch(/Encendido el conjunto «Abierto»/);
+    expect(posts()).toEqual([["/9012", "ACTIVE"]]);
+  });
+
+  it("el presupuesto: sin confirmado dice de qué a qué (y el aprendizaje); con el sí, lo cambia", async () => {
+    expect((await llamar(EDITOR, "cambiar_presupuesto_anuncios", { cliente: "Café", conjunto: "9012", diario: 15, confirmado: true })).error).toBe(true);
+    const sin = await llamar(JEFE, "cambiar_presupuesto_anuncios", { cliente: "Café", conjunto: "9012", diario: 15 });
+    expect(sin.texto).toMatch(/NO SE CAMBIÓ NADA/);
+    expect(sin.texto).toMatch(/De 10,00.*a 15,00.*fase de aprendizaje/);
+    expect(posts()).toEqual([]);
+    await llamar(JEFE, "cambiar_presupuesto_anuncios", { cliente: "Café", conjunto: "9012", diario: 15, confirmado: true });
+    expect(posts()).toEqual([["/9012", "1500"]]);
+  });
+
+  it("crear desde un borrador: el resumen sin confirmado; en pausa con el sí; lanzar, sólo quien puede", async () => {
+    const guardado = await (await pedir(EDITOR, "/clientes/c1/borradores", { method: "POST", body: { borrador: borrador(), nombre: "Octubre" } })).json();
+    const lista = await llamar(EDITOR, "borradores_de_anuncios", { cliente: "Café" });
+    expect(lista.texto).toContain(`[borrador ${guardado.id}] «Octubre»`);
+    const uno = await llamar(EDITOR, "borradores_de_anuncios", { cliente: "Café", borrador: guardado.id });
+    expect(uno.texto).toMatch(/Está completo/);
+
+    expect((await llamar(EDITOR, "crear_campana_anuncios", { cliente: "Café", borrador: guardado.id, lanzar: true, confirmado: true })).error).toBe(true);
+    const sin = await llamar(EDITOR, "crear_campana_anuncios", { cliente: "Café", borrador: guardado.id });
+    expect(sin.texto).toMatch(/^NO SE CREÓ NADA\./);
+    expect(sin.texto).toMatch(/EN PAUSA: no gasta/);
+    expect(posts()).toEqual([]);
+
+    const pausa = await llamar(EDITOR, "crear_campana_anuncios", { cliente: "Café", borrador: guardado.id, confirmado: true });
+    expect(pausa.texto).toMatch(/Creada EN PAUSA .*\[campaña 900\]/);
+    expect(posts().filter(([, s]) => s === "ACTIVE")).toEqual([]);
+    expect(await (await pedir(JEFE, "/clientes/c1/borradores")).json()).toEqual([]);
+  });
+
+  it("lanzar: el resumen dice lo que gasta; con el sí, se crea y se enciende", async () => {
+    const guardado = await (await pedir(JEFE, "/clientes/c1/borradores", { method: "POST", body: { borrador: borrador() } })).json();
+    const sin = await llamar(JEFE, "crear_campana_anuncios", { cliente: "Café", borrador: guardado.id, lanzar: true });
+    expect(sin.texto).toMatch(/se ENCENDERÍA: gasta 10,00.* al día/);
+    const si = await llamar(JEFE, "crear_campana_anuncios", { cliente: "Café", borrador: guardado.id, lanzar: true, confirmado: true });
+    expect(si.texto).toMatch(/Creada y ENCENDIDA/);
+    expect(posts().filter(([, s]) => s === "ACTIVE").map(([r]) => r)).toEqual(["/903", "/901", "/900"]);
+  });
+});
+
+describe("«Anuncios» de la agencia: el resumen de todos los clientes", () => {
+  it("cada cliente con cuenta o números, lo grave del repaso diario arriba; sólo D1, y cada colaborador ve los suyos", async () => {
+    await conCuenta();
+    const s = db.sqlite;
+    s.prepare("insert into anuncios_clientes (id, owner_id, client_id, negocio, revisada_at, alertas) values (?,?,?,?,?,?)").run(
+      "ac1", JEFE, "c1", "{}", "2026-09-30T15:00:00.000Z",
+      JSON.stringify({ fecha: "2026-10-01", claves: ["a", "b"], textos: ["Café Luna: la campaña «Septiembre» gasta sin resultados."], gasto7: 42.5 }),
+    );
+    s.prepare("insert into anuncios_clientes (id, owner_id, client_id, negocio) values (?,?,?,?)").run(
+      "ac2", JEFE, "c2", JSON.stringify({ v: 1, tipo: "productos", destino: "whatsapp", ticket: { valor: 20, origen: "cliente" } }),
+    );
+    const r = await (await pedir(EDITOR, "/revision/agencia")).json();
+    expect(r.clientes.map((c) => [c.nombre, c.estado])).toEqual([["Café Luna", "mal"], ["Dcasa", "sin-cuenta"]]);
+    expect(r.clientes[0]).toMatchObject({ cuenta: { nombre: "Café Luna Ads", moneda: "USD" }, gasto7: 42.5, diasSinRevisar: 1, repaso: { graves: 2 } });
+    expect(r.clientes[0].repaso.textos[0]).toMatch(/gasta sin resultados/);
+    expect(llamadas).toHaveLength(0);
+    // El colaborador sólo ve Dcasa; otro espacio, nada.
+    expect((await (await pedir(COLAB, "/revision/agencia")).json()).clientes.map((c) => c.nombre)).toEqual(["Dcasa"]);
+    expect((await (await pedir(OTRA, "/revision/agencia")).json()).clientes).toEqual([]);
   });
 });

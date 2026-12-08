@@ -51,6 +51,8 @@ const Equipo = lazy(() => import("./pages/Equipo"));
 const Ajustes = lazy(() => import("./pages/Ajustes"));
 // Resultados de un cliente: Redes (pages/Resultados.jsx) y Anuncios (la revisión 3Q), como sub-secciones.
 const Resultados = lazy(() => import("./components/cliente/ResultadosCliente"));
+// Anuncios de un cliente: Campañas (el árbol con la 3Q), Números y plan, Informes.
+const AnunciosCliente = lazy(() => import("./components/cliente/AnunciosCliente"));
 const Programacion = lazy(() => import("./pages/Programacion"));
 const Bandeja = lazy(() => import("./pages/Bandeja"));
 const ResumenAgencia = lazy(() => import("./pages/Resultados").then((m) => ({ default: m.ResumenAgencia })));
@@ -1628,7 +1630,7 @@ function Workspace({ session, ruta }) {
               <Suspense fallback={<Cargando />}>
                 <LoMejor clients={clients} pulso={pulso} yo={yo} />
               </Suspense>
-            ) : ruta.vista === "campanas" || ruta.vista === "biblioteca" || ruta.vista === "plan-campanas" ? (
+            ) : ["anuncios", "campanas", "biblioteca", "plan-campanas"].includes(ruta.vista) ? (
               <Suspense fallback={<Cargando />}>
                 <Anuncios vista={ruta.vista} clients={clients} pulso={pulso} yo={yo} onClienteNuevo={async (datos) => {
                   // El estratega guarda como cliente a alguien de fuera: se crea y se mete en la lista (el eco propio se ignora).
@@ -1777,6 +1779,10 @@ function Workspace({ session, ruta }) {
 
                 {pestana === "resultados" && (
                   <Resultados client={client} seccion={ruta.seccion} pulso={pulso} yo={yo} onIr={(p, seccion) => irAPestana(p, seccion)} onPersistClient={persistClient} />
+                )}
+
+                {pestana === "anuncios" && (
+                  <AnunciosCliente client={client} clients={clients} slug={slugCliente} seccion={ruta.seccion} pulso={pulso} yo={yo} onIr={(p, seccion) => irAPestana(p, seccion)} />
                 )}
                 </Suspense>
 

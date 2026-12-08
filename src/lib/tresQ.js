@@ -167,9 +167,12 @@ const primeraDe = (lista, tipos) => {
   return 0;
 };
 const suma = (lista) => (Array.isArray(lista) ? lista.reduce((s, a) => s + num(a?.value), 0) : num(lista));
-const TIPOS_COMPRA = ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase"];
+export const TIPOS_COMPRA = ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase"];
 
 const TIPOS_CLIENTE = ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"];
+/** Visitas de la página de destino y «agregar al carrito» (el primero que traiga la fila, como las compras). */
+const TIPOS_VISITA = ["omni_landing_page_view", "landing_page_view"];
+const TIPOS_CARRITO = ["omni_add_to_cart", "add_to_cart", "offsite_conversion.fb_pixel_add_to_cart"];
 
 /**
  * Una fila de /insights con todo lo que mira la revisión. `null` donde el campo no llegó (Meta rechazó los nuevos y se
@@ -197,6 +200,7 @@ export function cifras3q(fila, objetivo = null, { tipo = "" } = {}) {
   const rep3s = accion(fila.actions, "video_view");
   const tiempo = fila.video_avg_time_watched_actions != null ? suma(fila.video_avg_time_watched_actions) : null;
   const frecuencia = num(fila.frequency) || (r.alcance ? r.impresiones / r.alcance : 0);
+  const visitas = primeraDe(fila.actions, TIPOS_VISITA);
   return {
     gasto: r2(r.gasto),
     impresiones: r.impresiones,
@@ -221,6 +225,9 @@ export function cifras3q(fila, objetivo = null, { tipo = "" } = {}) {
     tiempoVideo: tiempo > 0 ? r1(tiempo) : null,
     thruplays: fila.video_thruplay_watched_actions != null ? suma(fila.video_thruplay_watched_actions) : null,
     frecuencia: r1(frecuencia),
+    visitasPagina: visitas,
+    pctVisitas: visitas > 0 && clicsUnicos > 0 ? r1((visitas / clicsUnicos) * 100) : null,
+    carritos: primeraDe(fila.actions, TIPOS_CARRITO),
   };
 }
 
@@ -277,7 +284,8 @@ export function tipoDeResultado(fila, objetivo, destino = "", optimizaciones = [
     return "interaccion";
   }
   // Sin acciones todavía: lo que se espera de ese objetivo.
-  if (odax === "OUTCOME_SALES") return destino === "web" ? "compra" : "conversacion";
+  // Con los dos canales, una de ventas que no optimiza mensajes (eso ya salió arriba) es la de la web.
+  if (odax === "OUTCOME_SALES") return destino === "web" || destino === "ambos" ? "compra" : "conversacion";
   return { OUTCOME_ENGAGEMENT: "conversacion", OUTCOME_LEADS: "cliente", OUTCOME_TRAFFIC: "clic" }[odax] ?? "";
 }
 
@@ -1063,13 +1071,29 @@ export function revisar(campanas = [], opciones = {}) {
 const OBJETIVOS_DE_CONVERSACION = new Set(["OUTCOME_ENGAGEMENT", "OUTCOME_SALES"]);
 
 /**
+ * El CANAL de una campaña de un cliente que vende por los dos (WhatsApp y web): las de interacción y las de ventas
+ * que empiezan conversaciones van a WhatsApp; las de ventas sin conversaciones, a la web. `filas`: sus filas de
+ * /insights (una o varias, con `actions`). "" si no busca ninguno de los dos (alcance, tráfico, clientes potenciales). Pura.
+ */
+export function canalDeCampana(objective, filas = []) {
+  const odax = objetivoODAX(objective);
+  const lista = Array.isArray(filas) ? filas : [filas];
+  if (odax === "OUTCOME_ENGAGEMENT") return "whatsapp";
+  if (odax !== "OUTCOME_SALES") return "";
+  // Lo que más hace: conversaciones o compras (sin ninguna de las dos, la web: es lo que busca una de ventas).
+  const mensajes = lista.reduce((t, f) => t + accion(f?.actions, ACCION_MENSAJE), 0);
+  const compras = lista.reduce((t, f) => t + primeraDe(f?.actions, TIPOS_COMPRA), 0);
+  return mensajes > 0 && mensajes >= compras ? "whatsapp" : "web";
+}
+
+/**
  * La Q1 del cliente: lo real de la cuenta en cada ventana frente al número mágico. WhatsApp → costo por conversación;
  * web → costo por compra y, con valor de compra, el ROAS frente al de equilibrio. El costo «real» sale SÓLO de las
  * campañas que buscan ese resultado (Interacción o Ventas; en la web, Ventas): una de tráfico o de alcance no busca
  * conversaciones y su gasto las encarecía de mentira. Las filas sin `objective` (lecturas de antes) cuentan todas.
  * `estado` es el del MES (30 días); `tendencia`, la última semana frente al mes. Pura.
  */
-export function q1DeCuenta(filasPorVentana = {}, { destino = "", numeros = null } = {}) {
+export function q1DeCuenta(filasPorVentana = {}, { destino = "", numeros = null, mixto = false } = {}) {
   const web = destino === "web";
   const n = web ? numeros?.compra : numeros?.conversacion;
   const obj = Number(n?.objetivo) > 0 ? r2(n.objetivo) : null;
@@ -1077,7 +1101,12 @@ export function q1DeCuenta(filasPorVentana = {}, { destino = "", numeros = null 
   const valor = Number(n?.valor) > 0 ? r2(n.valor) : obj && eq ? Math.min(obj, eq) : obj ?? eq;
   const roasEquilibrio = Number(n?.roasEquilibrio) > 0 ? r2(n.roasEquilibrio) : null;
   const roasObjetivo = Number(n?.roasObjetivo) > 0 ? r2(n.roasObjetivo) : null;
-  const busca = (f) => !f?.objective || (web ? objetivoODAX(f.objective) === "OUTCOME_SALES" : OBJETIVOS_DE_CONVERSACION.has(objetivoODAX(f.objective)));
+  // Con los dos canales (`mixto`), cada campaña cuenta sólo en el suyo (`canalDeCampana`, con lo de sus 30 días).
+  const canalDe = new Map();
+  if (mixto) for (const f of filasPorVentana[30] ?? []) canalDe.set(String(f.campaign_id), canalDeCampana(f.objective, f));
+  const busca = mixto
+    ? (f) => (canalDe.get(String(f.campaign_id)) ?? canalDeCampana(f.objective, f)) === (web ? "web" : "whatsapp")
+    : (f) => !f?.objective || (web ? objetivoODAX(f.objective) === "OUTCOME_SALES" : OBJETIVOS_DE_CONVERSACION.has(objetivoODAX(f.objective)));
   const ventanas = {};
   for (const w of VENTANAS) {
     const todas = filasPorVentana[w] ?? [];
@@ -1104,6 +1133,7 @@ export function q1DeCuenta(filasPorVentana = {}, { destino = "", numeros = null 
     else if (m.real > 0 && s.real > 0) tendencia = s.real > m.real * 1.3 ? "empeora" : s.real < m.real * 0.77 ? "mejora" : "";
   }
   return {
+    canal: web ? "web" : "whatsapp",
     metrica: web ? "Costo por compra" : "Costo por conversación",
     resultado: web ? "compras" : "conversaciones",
     objetivo: obj, equilibrio: eq, valor, roasEquilibrio, roasObjetivo,
@@ -1147,14 +1177,15 @@ export function alertasGraves({ campanas = [], anuncios = [], semana = [], numer
     const como = String(a.effective_status).toUpperCase() === "DISAPPROVED" ? "rechazó" : "marca con problemas";
     salida.push({ clave: `rechazado:${a.id}`, tipo: "rechazado", texto: `Meta ${como} el anuncio «${a.name ?? a.id}» de «${c.name ?? c.id}»${cliente}: el motivo está en el Ads Manager.` });
   }
+  const mixto = destino === "ambos";
   const web = destino === "web";
   for (const f of semana) {
     const c = encendidas.get(String(f.campaign_id ?? ""));
     if (!c) continue;
     const odax = objetivoODAX(c.objective);
-    // Qué resultado busca esta campaña (y con qué número se juzga).
+    // Qué resultado busca esta campaña (y con qué número se juzga). Con los dos canales, el de su canal.
     const que = odax === "OUTCOME_LEADS" ? "cliente"
-      : odax === "OUTCOME_SALES" ? (web ? "compra" : "conversacion")
+      : odax === "OUTCOME_SALES" ? (mixto ? (canalDeCampana(c.objective, f) === "web" ? "compra" : "conversacion") : web ? "compra" : "conversacion")
         : odax === "OUTCOME_ENGAGEMENT" && !web ? "conversacion" : "";
     if (!que) continue;
     const ref = Number(numeros?.[que]?.valor) > 0 ? Number(numeros[que].valor) : Number(numeros?.conversacion?.valor) > 0 && que === "cliente" ? Number(numeros.conversacion.valor) : Number(numero);
@@ -1296,6 +1327,13 @@ export function pedidoRevisionIA({ marca, revision }) {
  * /insights; `numeros`: { conversacion, compra }. null si la fila no trae lo nuevo. Pura.
  */
 export function agenciaDelInforme(fila, { numeros = null, destino = "", umbrales = UMBRALES_3Q, campanas = null } = {}) {
+  // Con los dos canales: lo de WhatsApp arriba (como siempre) y cada canal aparte, sólo con SUS campañas.
+  if (destino === "ambos") {
+    const de = (canal) => (Array.isArray(campanas) ? campanas.filter((x) => canalDeCampana(x?.objective, x?.insights ?? {}) === canal) : null);
+    const wa = agenciaDelInforme(fila, { numeros, destino: "whatsapp", umbrales, campanas: de("whatsapp") });
+    if (!wa) return null;
+    return { ...wa, canales: { whatsapp: wa, web: agenciaDelInforme(fila, { numeros, destino: "web", umbrales, campanas: de("web") }) } };
+  }
   const c = cifras3q(fila);
   if (!c || (c.clicsUnicos == null && c.ctrUnico == null)) return null;
   const u = { ...UMBRALES_3Q, ...umbrales };

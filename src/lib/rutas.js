@@ -85,7 +85,7 @@ export function slugsUnicos(items = [], porDefecto = "sin-nombre", reservados = 
 }
 
 /**
- * Las pestañas de un cliente: CINCO (fase 7, docs/propuesta-lo-mejor-y-creacion.md). Eran diez —Calendario, Tareas,
+ * Las pestañas de un cliente: SEIS —las cinco de la fase 7 y Anuncios— (fase 7, docs/propuesta-lo-mejor-y-creacion.md). Eran diez —Calendario, Tareas,
  * Contenido, Ideas, Inspiración, Resultados, Estudio, Diseño, Cerebro, Ficha— que en el teléfono se desplazaban de
  * lado, y varias eran dos puertas para lo mismo. Ninguna función se quitó: se agruparon. [id, nombre, icono].
  */
@@ -95,6 +95,8 @@ export const PESTANAS_DEL_CLIENTE = Object.freeze([
   ["referencias", "Referencias", "bulb"],
   ["marca", "Marca", "palette"],
   ["resultados", "Resultados", "chart"],
+  // Los anuncios de Meta del cliente como el Ads Manager (docs/trampas/anuncios-y-negocio.md, «La pestaña Anuncios»).
+  ["anuncios", "Anuncios", "megaphone"],
 ]);
 
 /**
@@ -107,6 +109,7 @@ export const SECCIONES_DEL_CLIENTE = Object.freeze({
   referencias: ["ideas", "inspiracion", "competencia"],
   marca: ["ficha", "kit", "sonido", "negocio", "whatsapp", "cerebro", "plan", "fechas", "drive"],
   resultados: ["redes", "anuncios"],
+  anuncios: ["campanas", "crear", "numeros", "informes"],
 });
 
 /**
@@ -208,6 +211,8 @@ export function analizarRuta(url = window.location) {
   if (["produccion", "programacion", "tablero"].includes(partes[0])) return { vista: "programacion" };
   if (partes[0] === "bandeja") return { vista: "bandeja" };
   if (partes[0] === "biblioteca") return { vista: "biblioteca" };
+  // «Anuncios» de la agencia: el resumen de todos los clientes; sus otras pestañas conservan su dirección.
+  if (partes[0] === "anuncios") return { vista: "anuncios" };
   if (partes[0] === "campanas") return { vista: "campanas" };
   if (partes[0] === "plan-campanas") return { vista: "plan-campanas" };
   if (partes[0] === "lo-mejor") return { vista: "lo-mejor" };
@@ -222,7 +227,7 @@ export function analizarRuta(url = window.location) {
 
 /** La dirección de una vista. El inverso exacto de `analizarRuta`. */
 /** Las vistas que son una dirección fija (la de Producción se llama distinto que su vista, por su nombre de antes). */
-const DIRECTAS = ["equipo", "tareas", "ajustes", "resultados", "bandeja", "campanas", "plan-campanas", "auditorias", "biblioteca", "lo-mejor"];
+const DIRECTAS = ["equipo", "tareas", "ajustes", "resultados", "bandeja", "anuncios", "campanas", "plan-campanas", "auditorias", "biblioteca", "lo-mejor"];
 
 export function construirRuta({ vista = "panel", cliente = null, calendario = null, pestana = "calendario", seccion = null, testigo = "", publicacion = null } = {}) {
   if (DIRECTAS.includes(vista)) return `/${vista}`;

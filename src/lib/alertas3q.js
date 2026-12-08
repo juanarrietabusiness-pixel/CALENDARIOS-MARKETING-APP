@@ -24,9 +24,9 @@
 // campañas y de cómo Meta reparte el presupuesto, dichas con palabras propias.
 // ============================================================
 
-import { cifras3q, SEMAFOROS, POCOS_RESULTADOS } from "./tresQ.js";
+import { cifras3q, canalDeCampana, SEMAFOROS, POCOS_RESULTADOS } from "./tresQ.js";
 import { formatoMoneda, objetivoODAX } from "./anuncios.js";
-import { sumarDias } from "./agenda.js";
+import { sumarDias, fechaEnZona } from "./agenda.js";
 
 /** Los umbrales de las alertas diarias (los de la agencia; cambiarlos aquí los cambia en la revisión y el cron). */
 export const UMBRALES_DIARIOS = Object.freeze({
@@ -175,7 +175,7 @@ export function ritmoDeGasto({ filas = [], presupuesto = null, hoy = "", moneda 
  * el CTR estable → el problema está en el destino, no en el anuncio. `filas`: las diarias por campaña (con
  * `campaign_id`, `campaign_name` y `objective`); `tipo`: lo que cuenta como resultado. Pura.
  */
-export function alertasDeDestino({ filas = [], hoy = "", tipo = "conversacion", moneda = "USD", nombreResultado = "conversaciones", u = UMBRALES_DIARIOS } = {}) {
+export function alertasDeDestino({ filas = [], hoy = "", tipo = "conversacion", moneda = "USD", nombreResultado: nombreBase = "conversaciones", u = UMBRALES_DIARIOS } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(hoy)) return [];
   const ayer = sumarDias(hoy, -1);
   const ultimos = dias(sumarDias(ayer, -(u.destinoDias - 1)), ayer);
@@ -187,13 +187,19 @@ export function alertasDeDestino({ filas = [], hoy = "", tipo = "conversacion", 
   }
   const d = (n) => formatoMoneda(n, moneda);
   const salida = [];
+  // Con los dos canales (`tipo: "ambos"`), cada campaña se mide por lo que busca la suya: conversaciones o compras.
+  const mixto = tipo === "ambos";
   for (const [id, nombre] of campanas) {
-    const serie = porDia(filas, tipo, (f) => String(f.campaign_id) === id);
+    const deEsta = (filas ?? []).filter((f) => String(f.campaign_id) === id);
+    const canal = mixto ? canalDeCampana(deEsta[0]?.objective, deEsta) : "";
+    const tipoC = !mixto ? tipo : canal === "web" ? "compra" : objetivoODAX(deEsta[0]?.objective) === "OUTCOME_LEADS" ? "cliente" : "conversacion";
+    const nombreResultado = !mixto ? nombreBase : { compra: "compras", cliente: "clientes potenciales" }[tipoC] ?? "conversaciones";
+    const serie = porDia(deEsta, tipoC);
     const recientes = ultimos.map((x) => serie.get(x)).filter(Boolean);
     if (recientes.length < u.destinoDias || recientes.some((x) => x.clics < u.minClicsDia)) continue;
     const r = sumar(recientes);
     const base = sumar(antes.map((x) => serie.get(x)).filter(Boolean));
-    const enlace = { campanaId: id, campana: nombre, nivel: "campana" };
+    const enlace = { campanaId: id, campana: nombre, nivel: "campana", nombreResultado, ...(canal ? { canal } : {}) };
     if (recientes.every((x) => x.resultados === 0) && base.resultados > 0) {
       salida.push({
         ...enlace, id: `destino-roto:${id}`, clave: `destino-roto:${id}`, tipo: "destino-roto", termino: "destino", grave: true, semaforo: semaforo("mala"),
@@ -445,7 +451,7 @@ export function alertasGravesDiarias({ filas = null, presupuesto = null, hoy = "
   const salida = [];
   for (const a of alertasDeDestino({ filas, hoy, tipo, moneda, nombreResultado })) {
     if (a.tipo !== "destino-roto") continue;
-    salida.push({ clave: a.clave, tipo: a.tipo, texto: `«${a.campana}»${cliente}: ${a.cifras.clics} clics y ninguna ${singular(nombreResultado)} en ${a.cifras.dias} días (${formatoMoneda(a.cifras.gasto, moneda)} gastados). Revisa el destino: el WhatsApp o la web.` });
+    salida.push({ clave: a.clave, tipo: a.tipo, texto: `«${a.campana}»${cliente}: ${a.cifras.clics} clics y ninguna ${singular(a.nombreResultado ?? nombreResultado)} en ${a.cifras.dias} días (${formatoMoneda(a.cifras.gasto, moneda)} gastados). Revisa el destino: ${a.canal === "web" ? "la web y el píxel" : a.canal === "whatsapp" ? "el WhatsApp" : "el WhatsApp o la web"}.` });
   }
   const ritmo = ritmoDeGasto({ filas, presupuesto, hoy, moneda });
   if (ritmo?.grave) {
@@ -463,3 +469,55 @@ export function desdeDeLaSerie(hoy, diasAtras = DIAS_SERIE) {
 
 /** ¿Pocos resultados para concluir fuerte? (menos de `POCOS_RESULTADOS`). Pura. */
 export const pocosDatos = (resultados) => !(Number(resultados) >= POCOS_RESULTADOS);
+
+// ------------------------------------------------------------
+// La salud del píxel (los clientes que venden por la web)
+// ------------------------------------------------------------
+
+/** Sin un aviso del píxel en tantas horas, se dice que dejó de registrar. */
+export const HORAS_PIXEL_CALLADO = 48;
+/** Con un gasto en la web de más de tantos números mágicos de compra en 7 días y ninguna compra, se sospecha del evento. */
+export const PIXEL_GASTO_SIN_COMPRAS = 3;
+
+/**
+ * Cómo está el píxel de la cuenta: que exista, que siga avisando y que registre compras cuando la web gasta. Sólo para
+ * los clientes que venden por la web (si no, []). `pixeles`: [{ id, nombre, ultimo }] (`ultimo`, el `last_fired_time`
+ * de Meta, ISO); `ahora`: el momento (ms o Date); `web7`: lo de las campañas de la web en 7 días ({ gasto, compras });
+ * `costoCompra`: el número mágico por compra. Con la forma de las alertas del día. Pura.
+ */
+export function alertasDelPixel({ web = false, pixeles = null, ahora = Date.now(), web7 = null, costoCompra = 0, moneda = "USD" } = {}) {
+  if (!web || !Array.isArray(pixeles)) return [];
+  const base = { termino: "pixel", nivel: "cuenta", donde: "En el Administrador de eventos de Meta: Orígenes de datos → el píxel de la web" };
+  if (!pixeles.length) {
+    return [{
+      ...base, id: "pixel:sin", clave: "pixel:sin", tipo: "pixel-sin", grave: true, semaforo: semaforo("mala"),
+      titulo: "La cuenta no tiene píxel: las ventas de la web no se pueden medir",
+      porque: "Sin píxel, Meta no se entera de quién compra en la web: no puede buscar compradores y la revisión no ve ninguna compra.",
+      pasos: ["Crea el píxel en el Administrador de eventos y ponlo en la web (o conéctala por la integración de la tienda).", "Comprueba que registre la compra (Purchase) con su valor."],
+      cifras: {},
+    }];
+  }
+  const t = ahora instanceof Date ? ahora.getTime() : Number(ahora);
+  const ultimos = pixeles.map((p) => Date.parse(p.ultimo ?? "")).filter(Number.isFinite);
+  const ultimo = ultimos.length ? Math.max(...ultimos) : null;
+  const salida = [];
+  if (ultimo === null || t - ultimo > HORAS_PIXEL_CALLADO * 3600 * 1000) {
+    const horas = ultimo === null ? null : Math.floor((t - ultimo) / 3600000);
+    salida.push({
+      ...base, id: "pixel:callado", clave: `pixel:callado:${ultimo === null ? "nunca" : fechaEnZona(new Date(ultimo))}`, tipo: "pixel-callado", grave: true, semaforo: semaforo("mala"),
+      titulo: ultimo === null ? "El píxel nunca ha registrado nada" : `El píxel no registra nada desde hace ${horas >= 48 ? `${Math.floor(horas / 24)} días` : `${horas} horas`}`,
+      porque: "Si el píxel no avisa, Meta deja de saber qué anuncio vende y la campaña de ventas aprende a ciegas. Suele ser un cambio en la web (tema, plantilla, la tienda) que quitó el código.",
+      pasos: ["Abre la web y haz una visita de prueba con la extensión Meta Pixel Helper.", "Si no aparece, vuelve a poner el código o reconecta la integración de la tienda."],
+      cifras: { horas },
+    });
+  } else if (web7 && num(web7.gasto) > 0 && !(num(web7.compras) > 0) && num(costoCompra) > 0 && num(web7.gasto) >= PIXEL_GASTO_SIN_COMPRAS * num(costoCompra)) {
+    salida.push({
+      ...base, id: "pixel:sin-compras", clave: "pixel:sin-compras", tipo: "pixel-sin-compras", grave: false, semaforo: semaforo("vigilar"),
+      titulo: "La web gastó y el píxel no registró ninguna compra en 7 días",
+      porque: `Las campañas de la web gastaron ${formatoMoneda(num(web7.gasto), moneda)} en 7 días (más de ${PIXEL_GASTO_SIN_COMPRAS} veces lo que puede costar una compra) y Meta no vio ni una. Puede que no se venda, o que el evento de compra no se esté enviando.`,
+      pasos: ["Pregunta al cliente si hubo ventas en la web esta semana.", "Si las hubo, prueba una compra y mira en el Administrador de eventos que llegue «Purchase» con su valor."],
+      cifras: { gasto: r1(num(web7.gasto)), compras: 0 },
+    });
+  }
+  return salida;
+}

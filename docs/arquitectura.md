@@ -302,6 +302,10 @@ src/
                           número mágico (30/14/7 días), Q2 con umbrales, Q3 (qué hacer y a dónde ir), efecto desglose,
                           aprendizaje, cuándo se pausa, la etapa de cada campaña, lo grave del cron (puro; también el Worker)
     umbrales3q.js         Los umbrales de la revisión 3Q (los del Manual de campañas) y su limpieza (puro, pequeño)
+    columnasAnuncios.js   Las columnas de Anuncios → Campañas (puro, también el Worker): los conjuntos de la casa, los
+                          grupos y las MÉTRICAS PROPIAS (la fórmula con su analizador propio, sin eval; limpiar lo guardado)
+    arbolCampanas.js      El árbol de Anuncios → Campañas (puro): junta la revisión 3Q con la lista y el detalle (lo que
+                          está en pausa), el chip 3Q, el tono del costo frente al número mágico, las columnas y las tarjetas
     alertas3q.js          LO QUE SE VE DÍA A DÍA en la revisión 3Q, sobre la serie diaria de Meta: el ritmo de gasto frente al
                           plan del mes, el destino que falla (clics sin conversaciones, o menos por clic con el CTR igual), el CPM
                           fuera de lo normal (de fuera o suyo), el anuncio que se cansa y el formato que se lleva casi todo; lo
@@ -318,6 +322,9 @@ src/
     anunciosPlan.js       Los ANUNCIOS del plan de campañas: «¿Qué vas a hacer?» (campañas, productos, lo que se quiere lograr), lo
                           decidido de cada hueco de anuncio (publicación escogida o «anuncio nuevo», cómo se monta, sus textos), el
                           pedido de sus textos a la IA y su lectura, «Cambiar» (cualquier publicación del cliente) (puro)
+    planABorrador.js      Una campaña del plan de campañas → borrador de Anuncios → Crear: los públicos del plan buscados entre
+                          los de la cuenta por su nombre, el presupuesto por conjunto, los anuncios de cada hueco con su pieza
+                          (`piezaPostId`) y sus textos; lo que no está en la cuenta, dicho en `delPlan` (puro)
     textosNivel.js        Cómo se le habla a cada NIVEL de consciencia en un anuncio y la regla de 100 (qué nivel lleva cada anuncio
                           de una campaña; el tipo de lo que se produce para un nivel) (puro; también el Worker)
     xlsx.js               Un .xlsx sin librería: SpreadsheetML mínimo sobre lib/zip.js (puro)
@@ -718,8 +725,13 @@ src/
                           partir de un plan de la agencia); el diálogo de la barra, el asistente del mes y la ficha lo usan (lazy)
     calendario/fechasEspeciales.jsx  Escoger las fechas de un cliente (importante, ocultar, propias, IA)
     CalendarView.jsx      Vista de lista y de rejilla, filtros, generación, envío
-    anuncios/AsistenteCampana.jsx  «Nueva campaña» por API (objetivo, públicos, anuncios): YA NO SE ABRE desde ningún sitio (decisión del 14-nov:
-                          las campañas se montan en el Ads Manager); se conserva por si vuelve
+    anuncios/AsistenteCampana.jsx  El editor de Anuncios → Crear, en tres columnas: los pasos, el paso (objetivo, públicos, anuncios
+                          con la pieza de cinco sitios, revisar) y la vista previa con «¿Cómo lo guardo?» (borrador / en
+                          pausa / lanzar, éste con DialogoActivar ANTES de crear nada) (lazy)
+    anuncios/CrearAnuncios.jsx  Anuncios → Crear del cliente: los borradores (0086), «Nueva campaña» y los mejores anuncios con
+                          «Recrear» (al lote de anuncios del Estudio) (lazy)
+    anuncios/ResumenAnuncios.jsx  «Anuncios» de la agencia (/anuncios): cada cliente con su número mágico, el gasto de 7 días y lo
+                          grave del repaso diario (sólo D1, `resumenDeLaAgencia`), lo peor arriba, y el enlace a su pestaña (lazy)
     anuncios/DialogoActivar.jsx    Activar: el presupuesto y las fechas, y escribir ACTIVAR
     anuncios/Estratega.jsx         El estratega: para un cliente o alguien de fuera, el plan, ajustarlo, guardarlo y llevarlo
                           a «Nueva campaña» (lazy)
@@ -744,6 +756,13 @@ src/
                           textos aparte, para copiar (lazy)
     cliente/ResultadosCliente.jsx  Resultados de un cliente: Redes (pages/Resultados) y Anuncios (la revisión 3Q), sub-secciones
     anuncios/Revision3Q.jsx  La revisión 3Q en pantalla (Resultados → Anuncios y el diálogo de Anuncios → Campañas) (lazy)
+    anuncios/ArbolCampanas.jsx  Anuncios → Campañas del cliente: el árbol campaña › conjunto › anuncio del Ads Manager con el 3Q
+                          de cada fila, el interruptor (pausar al momento; encender confirma lo que gasta), ventana y canal (lazy)
+    anuncios/DialogoColumnas.jsx  «Columnas» de Anuncios → Campañas: los conjuntos (de la casa y guardados), las casillas por
+                          grupo, el orden y las métricas propias con su fórmula y «Así daría en…» (lazy)
+    anuncios/PanelTresQ.jsx  El panel lateral de una fila del árbol: veredicto, Q1 (30/14/7), Q2 (mide / mejorar), Q3 (lazy)
+    cliente/AnunciosCliente.jsx  La pestaña Anuncios del cliente: Campañas (el árbol), Crear (con cuántos borradores), Números y
+                          plan, Informes (lazy)
     anuncios/RevisarCampanasDia.jsx  Mi día: «Revisar las campañas de <cliente>» cada 6 días
     anuncios/ManualCiclo.jsx  El reparto por etapa y los anuncios por conjunto en Ajustes → Manual de campañas
     anuncios/AnunciosDelPlan.jsx  Los anuncios de cada campaña del plan de campañas: la publicación sugerida o escogida («Cambiar»), cómo
@@ -753,7 +772,7 @@ src/
     calendario/enPautaPublicacion.jsx  «En pauta · Presentación · 0,80 US$ por conversación» en la pestaña Idea (sólo D1)
   pages/
     Login.jsx             Acceso
-    Equipo.jsx            Quién entra en el espacio; invitar y sacar
+    Equipo.jsx            Quién entra en el espacio; invitar y sacar; papeles y «Puede lanzar anuncios» (0086)
     Invitacion.jsx        Lo que ve quien abre un enlace de invitación
     Aprobar.jsx           Página pública que ve el cliente final
     Tareas.jsx            «Mi día»: la semana (por defecto), la lista Atrasadas/Hoy/Próximas y la vista por empresa (`?empresa=`)
@@ -858,6 +877,9 @@ worker/
                           guardar), guardar_numeros_negocio (de → a y el número mágico; con confirmado), escribir_textos_anuncios
                           (los textos del plan por el motor, de 8 en 8 con «Quedan N») y ajustar_plan_campanas («¿Qué vas a
                           hacer?», un hueco de anuncio y el reparto a mano, éste con confirmado)
+    herramientasAnuncios.js  El Ads Manager por MCP: ver_anuncios (el árbol con los ids y las cifras de 30 días), pausar_anuncios,
+                          activar_anuncios y cambiar_presupuesto_anuncios (con confirmado y quien puede lanzar), borradores_de_anuncios
+                          y crear_campana_anuncios (desde un borrador de Anuncios → Crear: en pausa o lanzándola, con confirmado)
     plantillasPlan.js     Las plantillas de plan del espacio leídas de D1 (la ruta /api/plantillas-plan y preparar_mes)
     mercado.js            El estudio de mercado: catálogo (y su nota de cifras), el estudio por pasos con búsqueda
                           web, aprobar (notas del cerebro + documento en Drive), referencias de la competencia
@@ -1407,6 +1429,8 @@ worker/lib/estudio/
   herramientasEdicion.js  (+ guia_de_edicion y acta_de_edicion)
 migraciones/d1/0083_edicion_actas.sql  edicion_actas y edicion_propuestas (con dueño y cliente: la capa las acota)
 migraciones/d1/0084_galeria_proyectos.sql  estudio_carpetas.proyecto_id: el proyecto donde va un carrusel o un reel
+migraciones/d1/0085_anuncios_columnas.sql  anuncios_columnas: conjuntos de columnas y métricas propias de Anuncios → Campañas (de la agencia o «sólo para mí»)
+migraciones/d1/0086_lanzar_y_borradores.sql  memberships.puede_lanzar (Equipo) y anuncios_borradores («Borrador en el calendario» de Anuncios → Crear)
 tests/migracion/edicionGuiaActa.test.js  La guía (el contacto de Rofer y sus avisos), el acta, el sí, aplicar al manual y al estilo,
                           un colaborador y la receta
 ```
