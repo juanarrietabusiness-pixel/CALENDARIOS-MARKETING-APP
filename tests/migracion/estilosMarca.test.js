@@ -48,6 +48,14 @@ describe("el catálogo de estilos (puro)", () => {
     expect(resolverEstilo(kit, { pieza: "post", estiloId: "Azul y amarillo" }).motivo).toBe("el que se pidió");
   });
 
+  it("un estilo «sólo si se pide» nunca lo escoge el calendario solo (Montaña Rusa de Juancito)", () => {
+    const kit = limpiarKit({ estilosMarca: [{ id: "em-montana01", nombre: "Montaña Rusa", piezas: ["video-animado"], metodo: "calendario", soloSiSePide: true }] });
+    const solo = resolverEstilo(kit, { pieza: "video-animado" });
+    expect(solo.estilo).toBeNull();
+    expect(solo.otros.map((e) => e.nombre)).toEqual(["Montaña Rusa"]);
+    expect(resolverEstilo(kit, { pieza: "video-animado", estiloId: "Montaña Rusa" }).estilo.nombre).toBe("Montaña Rusa");
+  });
+
   it("lo que ya estaba en el kit entra como estilo «del kit» sin migrar", () => {
     const todos = catalogoCompleto({ estilosVideo: [{ id: "ev-rofer", nombre: "Letra Rofer", uso: "cancion" }] });
     expect(todos).toHaveLength(1);

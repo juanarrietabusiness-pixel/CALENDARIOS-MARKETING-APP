@@ -94,6 +94,8 @@ export function limpiarEstiloMarca(e) {
       .slice(0, MAX_ARCHIVOS_ESTILO),
     tecnico,
     porDefecto: e.porDefecto === true,
+    // Sólo si se pide por su nombre (un tipo de guion, una pieza especial): nunca lo escoge el calendario solo.
+    soloSiSePide: e.soloSiSePide === true,
     actualizado: linea(e.actualizado, 40),
     por: linea(e.por, 80),
   };
@@ -184,8 +186,9 @@ export function resolverEstilo(kit, { pieza = "", pauta = null, producto = "", t
     const pedido = todos.find((e) => e.id === estiloId || norm(e.nombre) === norm(estiloId));
     if (pedido) return { estilo: pedido, otros: todos.filter((e) => e !== pedido && e.piezas.includes(pieza)), motivo: "el que se pidió" };
   }
-  const deLaPieza = todos.filter((e) => e.piezas.includes(pieza));
-  if (!deLaPieza.length) return { estilo: null, otros: [], motivo: "" };
+  const deLaPieza = todos.filter((e) => e.piezas.includes(pieza) && !e.soloSiSePide);
+  const aPedido = todos.filter((e) => e.piezas.includes(pieza) && e.soloSiSePide);
+  if (!deLaPieza.length) return { estilo: null, otros: aPedido, motivo: "" };
   const t = norm(`${tema} ${producto}`);
   const puntuar = (e) => {
     let p = 0;
@@ -203,7 +206,7 @@ export function resolverEstilo(kit, { pieza = "", pauta = null, producto = "", t
   };
   const orden = deLaPieza.map(puntuar).sort((a, b) => b.p - a.p);
   const [mejor] = orden;
-  return { estilo: mejor.e, otros: orden.slice(1).map((x) => x.e), motivo: mejor.motivos.join(", ") || "el único o el primero de ese tipo" };
+  return { estilo: mejor.e, otros: [...orden.slice(1).map((x) => x.e), ...aPedido], motivo: mejor.motivos.join(", ") || "el único o el primero de ese tipo" };
 }
 
 /** Un estilo en texto, para el manual y el chat. Pura. */
@@ -214,6 +217,7 @@ export function textoDelEstilo(e, { conReglas = true } = {}) {
     `«${e.nombre}» (${e.piezas.map((p) => PIEZAS_ESTILO[p] ?? p).join(", ")}; id ${e.id})`,
     e.cuando?.texto ? `Cuándo: ${e.cuando.texto}` : "",
     e.cuando?.productos?.length ? `Productos: ${e.cuando.productos.join(", ")}` : "",
+    e.soloSiSePide ? "Sólo si la persona lo pide por su nombre." : "",
     e.cuando?.pauta === "si" ? "Para lo que va a pauta." : e.cuando?.pauta === "no" ? "Para lo orgánico (no pauta)." : "",
     `Método: ${m?.nombre ?? e.metodo}`,
     e.paleta ? `Paleta: ${e.paleta}` : "",
@@ -255,7 +259,7 @@ export function bloqueDeEstilos(kit, hoy) {
   const porPieza = IDS_PIEZA.map((p) => {
     const suyos = todos.filter((e) => e.piezas.includes(p));
     if (!suyos.length) return "";
-    return `· ${PIEZAS_ESTILO[p]}: ${suyos.map((e) => `«${e.nombre}»${e.porDefecto ? " (por defecto)" : ""}${e.cuando.texto ? ` — ${e.cuando.texto}` : ""}${e.cuando.pauta === "si" ? " [pauta]" : ""}`).join("; ")}`;
+    return `· ${PIEZAS_ESTILO[p]}: ${suyos.map((e) => `«${e.nombre}»${e.porDefecto ? " (por defecto)" : ""}${e.soloSiSePide ? " (sólo si se pide)" : ""}${e.cuando.texto ? ` — ${e.cuando.texto}` : ""}${e.cuando.pauta === "si" ? " [pauta]" : ""}`).join("; ")}`;
   }).filter(Boolean);
   return [
     porPieza.length ? "ESTILOS DE LA MARCA (cada pieza sigue el de su tipo sin que te lo pidan; si hay varios, el que casa con su uso; las reglas enteras, en estilos_de_marca o manual_de_pieza):" : "",

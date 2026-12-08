@@ -17,18 +17,18 @@ import {
 // proponen. Las TEMPORADAS (Navidad, Madres…) son libres: una capa con fechas encima del kit que no lo cambia.
 // ============================================================
 
-const vacio = () => ({ id: "", nombre: "", piezas: [], cuandoTexto: "", productos: "", pauta: "", metodo: "director", reglas: "", paleta: "", tipografia: "", ejemplos: "", porDefecto: false });
+const vacio = () => ({ id: "", nombre: "", piezas: [], cuandoTexto: "", productos: "", pauta: "", metodo: "director", reglas: "", paleta: "", tipografia: "", ejemplos: "", porDefecto: false, soloSiSePide: false });
 const enEdicion = (e) => ({
   id: e.id, nombre: e.nombre, piezas: [...e.piezas], cuandoTexto: e.cuando?.texto ?? "", productos: (e.cuando?.productos ?? []).join(", "),
   pauta: e.cuando?.pauta ?? "", metodo: e.metodo, reglas: e.reglas ?? "", paleta: e.paleta ?? "", tipografia: e.tipografia ?? "",
-  ejemplos: (e.ejemplos ?? []).join(", "), porDefecto: Boolean(e.porDefecto), tecnico: e.tecnico ?? {},
+  ejemplos: (e.ejemplos ?? []).join(", "), porDefecto: Boolean(e.porDefecto), soloSiSePide: Boolean(e.soloSiSePide), tecnico: e.tecnico ?? {},
 });
 const separar = (t) => String(t ?? "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 const paraGuardar = (f) => ({
   ...(f.id ? { id: f.id } : {}), nombre: f.nombre.trim(), piezas: f.piezas,
   cuando: { texto: f.cuandoTexto.trim(), productos: separar(f.productos), pauta: f.pauta, redes: [] },
   metodo: f.metodo, reglas: f.reglas.trim(), paleta: f.paleta.trim(), tipografia: f.tipografia.trim(), ejemplos: separar(f.ejemplos),
-  tecnico: f.tecnico ?? {}, porDefecto: f.porDefecto,
+  tecnico: f.tecnico ?? {}, porDefecto: f.porDefecto && !f.soloSiSePide, soloSiSePide: f.soloSiSePide,
 });
 const temporadaVacia = () => ({ id: "", nombre: "", desde: "", hasta: "", acentos: "", piezas: [] });
 
@@ -150,7 +150,7 @@ export default function EstilosMarca({ client, lectura = false }) {
             {estilos.map((e) => (
               <li key={e.id} className="identidad-grupo">
                 <div className="identidad-fila">
-                  <strong>{e.nombre}{e.porDefecto ? " · por defecto" : ""}{e.origen === "kit" ? " · del kit" : ""}</strong>
+                  <strong>{e.nombre}{e.porDefecto ? " · por defecto" : ""}{e.soloSiSePide ? " · sólo si se pide" : ""}{e.origen === "kit" ? " · del kit" : ""}</strong>
                   {!lectura && e.origen !== "kit" && (quitar === e.id ? (
                     <span className="action-row" style={{ margin: 0 }}>
                       <button type="button" className="btn btn-danger btn-sm" disabled={ocupado} onClick={() => quitarEstilo(e.id)}>Sí, quitarlo</button>
@@ -246,6 +246,10 @@ export default function EstilosMarca({ client, lectura = false }) {
             <div className="identidad-fila">
               <span id={fid("defecto")}>Por defecto para sus tipos de pieza</span>
               <Interruptor encendido={forma.porDefecto} etiquetadoPor={fid("defecto")} onCambiar={(v) => setForma({ ...forma, porDefecto: v })} />
+            </div>
+            <div className="identidad-fila">
+              <span id={fid("pedido")}>Sólo si se pide por su nombre (un tipo de guion, una pieza especial)</span>
+              <Interruptor encendido={forma.soloSiSePide} etiquetadoPor={fid("pedido")} onCambiar={(v) => setForma({ ...forma, soloSiSePide: v })} />
             </div>
             <div className="action-row" style={{ margin: 0 }}>
               <button type="submit" className="btn btn-primary btn-sm" disabled={ocupado || !forma.nombre.trim() || !forma.piezas.length}>{puedeAprobar ? "Guardar" : "Proponer"}</button>

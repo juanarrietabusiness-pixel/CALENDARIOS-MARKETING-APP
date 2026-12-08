@@ -237,7 +237,7 @@ export const DEFINICIONES_MARCA = Object.freeze([
           type: "object",
           description: `{ id? (para corregir uno), nombre, piezas: [${IDS_PIEZA.join(" | ")}], cuando: { texto, productos: [], pauta: "si"|"no"|"", redes: [] }, `
             + `metodo: ${IDS_METODO.join(" | ")}, reglas (≤ 2000: lo que no se ve en la imagen), paleta, tipografia, ejemplos: [ids de la galería, ≤ 6], `
-            + "tecnico: { plantillaId?, estiloVideoId?, estiloEdicionId?, estiloVisual? }, porDefecto: true|false }",
+            + "tecnico: { plantillaId?, estiloVideoId?, estiloEdicionId?, estiloVisual? }, porDefecto: true|false, soloSiSePide: true|false (un tipo de guion o una pieza especial: nunca lo escoge el calendario solo) }",
         },
       },
       required: ["cliente", "estilo"],
