@@ -243,10 +243,11 @@ export const TIPOS_CONJUNTO = Object.freeze({
   intereses: { nombre: "Intereses", ayuda: "Gente interesada en lo que escojas (buscados en Meta)." },
   advantage: { nombre: "Advantage+", ayuda: "Meta busca el público por su cuenta; los intereses van como sugerencia." },
   similares: { nombre: "Similares", ayuda: "Gente parecida a un público que ya existe (clientes, quien escribió…)." },
+  personalizados: { nombre: "Públicos de la cuenta", ayuda: "Gente de los públicos personalizados de la cuenta: quien interactuó, quien escribió, los clientes…" },
   abierto: { nombre: "Abierto", ayuda: "Sólo lugar, edad y sexo." },
 });
 
-const publicoVacio = () => ({ paises: ["PA"], ciudades: [], edadMin: EDAD_MIN, edadMax: EDAD_MAX, sexo: "todos", intereses: [], similares: [] });
+const publicoVacio = () => ({ paises: ["PA"], ciudades: [], edadMin: EDAD_MIN, edadMax: EDAD_MAX, sexo: "todos", intereses: [], similares: [], personalizados: [], excluidos: [] });
 export const conjuntoVacio = (tipo = "intereses") => ({ nombre: "", tipo, presupuesto: { tipo: "diario", monto: "" }, publico: publicoVacio() });
 export const tarjetaVacia = () => ({ medio: null, titulo: "", descripcion: "", enlace: "" });
 export const anuncioVacio = () => ({ nombre: "", formato: "unico", medio: null, tarjetas: [], texto: "", titulo: "", descripcion: "", enlace: "", boton: "LEARN_MORE" });
@@ -380,6 +381,13 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
     if (c.tipo === "intereses" && !intereses.length) m2("intereses", "Escoge al menos un interés (o cambia el tipo a «Abierto»).");
     if (c.tipo === "similares" && !similares.length) m2("similares", "Escoge el público similar.");
     if (similares.some((x) => !/^\d{1,30}$/.test(String(x?.id ?? "")))) m2("similares", "Hay un público sin identificador de Meta.");
+    const personalizados = Array.isArray(pub.personalizados) ? pub.personalizados : [];
+    const excluidos = Array.isArray(pub.excluidos) ? pub.excluidos : [];
+    if (c.tipo === "personalizados" && !personalizados.length) m2("personalizados", "Escoge al menos un público de la cuenta.");
+    if ([...personalizados, ...excluidos].some((x) => !/^\d{1,30}$/.test(String(x?.id ?? "")))) m2("personalizados", "Hay un público sin identificador de Meta.");
+    if (c.tipo === "personalizados" && personalizados.some((x) => excluidos.some((y) => String(y.id) === String(x.id)))) {
+      m2("excluidos", "Un mismo público no puede estar incluido y excluido.");
+    }
     if (c.tipo === "advantage" && edadMin > 25) m2("edad", "Con Advantage+, la edad mínima puede ser como mucho 25 (Meta amplía el resto).");
     if (categorias.length) {
       if (edadMin !== EDAD_MIN || edadMax !== EDAD_MAX) m2("edad", "Con categoría especial, Meta exige todas las edades (18 a 65+).");
@@ -482,6 +490,8 @@ export function cuerpoCampana(b) {
  *   · intereses → `flexible_spec` con los intereses; el público es exactamente ese.
  *   · advantage → `advantage_audience: 1`: Meta amplía; los intereses van como sugerencia.
  *   · similares → `custom_audiences` con el público similar.
+ *   · personalizados → `custom_audiences` con los públicos de la cuenta escogidos.
+ *   · con cualquiera, `excluidos` → `excluded_custom_audiences` (que no lo vean).
  *   · abierto   → lugar, edad y sexo.
  */
 export function segmentacion(publico = {}, { especial = false, tipo = "abierto" } = {}) {
@@ -499,6 +509,8 @@ export function segmentacion(publico = {}, { especial = false, tipo = "abierto" 
   const sexo = publico.sexo === "hombres" ? [1] : publico.sexo === "mujeres" ? [2] : null;
   const intereses = (Array.isArray(publico.intereses) ? publico.intereses : []).map((x) => ({ id: String(x.id), name: String(x.nombre ?? x.name ?? "") }));
   const similares = (Array.isArray(publico.similares) ? publico.similares : []).map((x) => ({ id: String(x.id) }));
+  const personalizados = (Array.isArray(publico.personalizados) ? publico.personalizados : []).map((x) => ({ id: String(x.id) }));
+  const excluidos = (Array.isArray(publico.excluidos) ? publico.excluidos : []).map((x) => ({ id: String(x.id) }));
   const advantage = tipo === "advantage";
   return {
     geo_locations: geo,
@@ -508,6 +520,9 @@ export function segmentacion(publico = {}, { especial = false, tipo = "abierto" 
     ...(sexo ? { genders: sexo } : {}),
     ...((tipo === "intereses" || advantage) && intereses.length ? { flexible_spec: [{ interests: intereses }] } : {}),
     ...(tipo === "similares" && similares.length ? { custom_audiences: similares } : {}),
+    ...(tipo === "personalizados" && personalizados.length ? { custom_audiences: personalizados } : {}),
+    // Excluir vale con cualquier tipo: el plan de la agencia excluye a quien ya está en otra etapa.
+    ...(excluidos.length ? { excluded_custom_audiences: excluidos } : {}),
     // Desde la v23 hay que decirlo al crear: 0 = el público es EXACTAMENTE
     // el que se escogió; 1 = Advantage+, Meta lo amplía.
     targeting_automation: { advantage_audience: advantage ? 1 : 0 },

@@ -190,6 +190,8 @@ describe("analizar y construir son inversas", () => {
     expect(construirRuta({ vista: "bandeja" })).toBe("/bandeja");
     expect(analizarRuta(url("/biblioteca"))).toEqual({ vista: "biblioteca" });
     expect(construirRuta({ vista: "biblioteca" })).toBe("/biblioteca");
+    expect(analizarRuta(url("/anuncios"))).toEqual({ vista: "anuncios" });
+    expect(construirRuta({ vista: "anuncios" })).toBe("/anuncios");
     expect(analizarRuta(url("/campanas"))).toEqual({ vista: "campanas" });
     expect(construirRuta({ vista: "campanas" })).toBe("/campanas");
     // Anuncios → Plan de campañas, con su dirección (el cliente y el mes van detrás: ?cliente=&mes=).

@@ -18,6 +18,7 @@
 //   GET|POST /clientes/:c/revision { conIA? }       La revisión 3Q de lo que corre en el Ads Manager (worker/lib/revision3q.js)
 //   PUT  /clientes/:c/etapas { campanaId, etapa }  La etapa de una campaña cuyo nombre no la dice
 //   GET  /revision/pendientes                      Mi día: los clientes con cuenta sin revisar hace 6 días o más
+//   GET  /revision/agencia                         «Anuncios» de la agencia: cada cliente, su número mágico y lo grave (sólo D1)
 //   POST /clientes/:c/diagnostico { costoMax?, conIA? }   El de antes: la misma revisión con la forma de entonces.
 //                                                  Sin costoMax, el número mágico de los números del negocio
 //   POST /clientes/:c/objetos/:id/pausar           Pausar un conjunto o un anuncio de la cuenta del cliente
@@ -56,10 +57,11 @@ import { ErrorMeta, metaConfigurado } from "../lib/meta.js";
 import {
   ErrorAnuncios, mensajeAnuncios, conexionMeta, cuentaPublica, sincronizarCuentasAnuncios, clienteYCuenta,
   listarCampanas, campanaDeLaCuenta, detalleCampana, estadisticasCuenta, buscarCiudades, pixelesDeLaCuenta,
-  mediosDelCliente, prepararMedio, estadoVideo, crearCampana, apuntar, presupuestoDe, fechasDe, cambiarEstado,
+  mediosDelCliente, prepararMedio, estadoVideo, crearCampana, apuntar, cambiarEstado,
   buscarIntereses, publicosDeLaCuenta, crearSimilar, objetoDeLaCuenta, pausarObjeto, presupuestoDeConjunto, activarObjeto, objetoParaActivar, resumenDeActivar,
+  campanaPublica, detallePublico, cambioDePresupuesto, exigirPermisos, resumenDeCampana,
 } from "../lib/anuncios.js";
-import { rangoInsights, RANGOS, deMenores, aMenores, formatoMoneda, resumenPresupuesto, permisosAnunciosQueFaltan } from "../../src/lib/anuncios.js";
+import { rangoInsights, RANGOS, permisosAnunciosQueFaltan } from "../../src/lib/anuncios.js";
 import { ErrorIA } from "../lib/cerebro/ia.js";
 import { ErrorEstratega, leerManual, guardarManual, armarPlan, listarPlanes, guardarPlan, borrarPlan } from "../lib/estratega.js";
 import { fechaEnZona, sumarDias } from "../../src/lib/agenda.js";
@@ -75,7 +77,6 @@ import { COLUMNAS } from "../../src/lib/arbolCampanas.js";
 import { ErrorFormula, limpiarMetrica, limpiarColumnas } from "../../src/lib/columnasAnuncios.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
-const miniatura = (u) => (u ? `/api/metricas/miniatura?u=${encodeURIComponent(u)}` : "");
 
 /** El rango pedido y las fechas que cubre (para rellenar los días sin gasto). */
 function rangoDe(url, cuenta) {
@@ -89,28 +90,6 @@ function rangoDe(url, cuenta) {
   // `last_Nd` son los N días anteriores a hoy, sin hoy, en la zona de la cuenta.
   const hoy = fechaEnZona(new Date(), cuenta?.zona_horaria || "America/Panama");
   return { r, periodo: { desde: sumarDias(hoy, -dias), hasta: sumarDias(hoy, -1) } };
-}
-
-/** Una campaña de Meta como la pinta la pantalla. */
-function campanaPublica(c, moneda, registro = null) {
-  const p = presupuestoDe(c);
-  const f = fechasDe(c);
-  return {
-    id: String(c.id), nombre: c.name ?? "", status: c.status ?? "", estado: c.effective_status ?? c.status ?? "",
-    objetivo: c.objective ?? "", creada: c.created_time ?? null,
-    presupuesto: { diario: deMenores(p.diario, moneda), total: deMenores(p.total, moneda) },
-    inicio: f.inicio, fin: f.fin, insights: c.insights ?? null,
-    desdeApp: registro ? {
-      creadoPor: registro.creado_nombre, creadoAt: registro.created_at, activadaAt: registro.activada_at, activadaPor: registro.activada_por,
-    } : null,
-  };
-}
-
-async function exigirPermisos(conexion) {
-  if (conexion.faltan?.length) {
-    throw new ErrorAnuncios(`Faltan los permisos de anuncios (${conexion.faltan.join(", ")}). El administrador tiene que pulsar «Conceder permisos de anuncios».`, 409, { faltan: conexion.faltan });
-  }
-  return conexion.token();
 }
 
 export async function rutasAnuncios(req, env, { acceso, usuario, partes, metodo }) {
@@ -270,20 +249,7 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     if (!c) return noEncontrado("Campaña");
     const { r, periodo } = rangoDe(url, cuenta);
     const d = await detalleCampana(env, token, c.id, r);
-    return json({
-      periodo,
-      conjuntos: d.conjuntos.map((s) => ({
-        id: String(s.id), nombre: s.name ?? "", estado: s.effective_status ?? s.status ?? "", optimizacion: s.optimization_goal ?? "",
-        presupuesto: { diario: deMenores(s.daily_budget, cuenta.moneda), total: deMenores(s.lifetime_budget, cuenta.moneda) },
-        inicio: s.start_time ?? "", fin: s.end_time ?? "", insights: s.insights,
-      })),
-      anuncios: d.anuncios.map((a) => ({
-        id: String(a.id), nombre: a.name ?? "", estado: a.effective_status ?? a.status ?? "", conjuntoId: String(a.adset_id ?? ""),
-        titulo: a.creative?.title ?? "", texto: a.creative?.body ?? "", boton: a.creative?.call_to_action_type ?? "",
-        miniatura: miniatura(a.creative?.thumbnail_url), insights: a.insights,
-      })),
-      dias: d.dias,
-    });
+    return json({ periodo, ...detallePublico(d, cuenta.moneda), dias: d.dias });
   }
 
   if (sub === "campanas" && !subId && metodo === "POST") {
@@ -298,11 +264,7 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     const activar = accion === "activar";
     const c = await campanaDeLaCuenta(env, token, cuenta, subId);
     if (!c) return noEncontrado("Campaña");
-    const p = presupuestoDe(c);
-    const f = fechasDe(c);
-    const resumen = resumenPresupuesto({
-      diario: deMenores(p.diario, cuenta.moneda), total: deMenores(p.total, cuenta.moneda), inicio: f.inicio, fin: f.fin, moneda: cuenta.moneda,
-    });
+    const resumen = resumenDeCampana(c, cuenta.moneda);
     const b = (await cuerpo(req)) ?? {};
     if (activar && b.confirmado !== true) {
       return json({
@@ -351,18 +313,8 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   if (sub === "conjuntos" && subId && accion === "presupuesto" && metodo === "POST") {
     const o = await objetoDeLaCuenta(env, token, cuenta, subId);
     if (!o) return noEncontrado("Conjunto");
-    if (!o.daily_budget) return error("Ese conjunto no tiene presupuesto diario propio (lo lleva la campaña o es un total): cámbialo en el Administrador de anuncios.", 409);
     const b = (await cuerpo(req)) ?? {};
-    const nuevo = Number(b.diario);
-    const antes = deMenores(o.daily_budget, cuenta.moneda);
-    if (!(nuevo > 0)) return error("Escribe el presupuesto diario nuevo.");
-    const menores = aMenores(nuevo, cuenta.moneda);
-    if (cuenta.minimo_diario && menores < cuenta.minimo_diario) return error(`El mínimo diario de la cuenta es ${formatoMoneda(deMenores(cuenta.minimo_diario, cuenta.moneda), cuenta.moneda)}.`);
-    // Un cambio de más del 20 % reinicia el aprendizaje del conjunto (Meta lo trata como una edición importante):
-    // se dice en el resumen que se confirma, para que «Revisar y aplicar» no sea un sí a ciegas.
-    const aprendizaje = antes > 0 && Math.abs(nuevo - antes) / antes > 0.2;
-    const resumen = `De ${formatoMoneda(antes, cuenta.moneda)} a ${formatoMoneda(nuevo, cuenta.moneda)} al día`
-      + (aprendizaje ? " (más del 20 %: el conjunto vuelve a la fase de aprendizaje)" : "");
+    const { menores, resumen, aprendizaje } = cambioDePresupuesto(o, b.diario, cuenta);
     if (b.confirmado !== true) {
       return json({ error: "Cambiar el presupuesto es dinero: confírmalo.", confirmar: { conjunto: o.name ?? "", resumen, moneda: cuenta.moneda, aprendizaje } }, 409);
     }

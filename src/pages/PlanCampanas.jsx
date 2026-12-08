@@ -18,6 +18,8 @@ import { nombreDeNivel } from "../lib/consciencia";
 import { tipoNegocioDe, ETAPAS_CICLO } from "../lib/cicloVentas";
 import { formatoMoneda } from "../lib/anuncios";
 import { construirRuta, navegar } from "../lib/rutas";
+import { publicos as publicosDeLaCuenta, guardarBorrador } from "../lib/anunciosApi";
+import { borradorDelPlan } from "../lib/planABorrador";
 import { fechaEnZona } from "../lib/agenda";
 import "./PlanCampanas.css";
 
@@ -239,6 +241,22 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
     navegar(direccionDelLote(construirRuta({ cliente: clienteId, pestana: "crear", seccion: "galeria" }), c.faltan, pide));
   };
 
+  // La campaña del plan, como borrador de Anuncios → Crear: se guarda y se abre allí para seguirla.
+  const [armando, setArmando] = useState("");
+  const armar = async (c) => {
+    setArmando(c.id);
+    setAviso(null);
+    try {
+      const publicos = await publicosDeLaCuenta(clienteId).catch(() => []);
+      const { borrador } = borradorDelPlan(c, { hoy: fechaEnZona(), publicos });
+      const guardado = await guardarBorrador(clienteId, { borrador, nombre: c.nombre, origen: "plan" });
+      navegar(`${construirRuta({ cliente: clienteId, pestana: "anuncios", seccion: "crear" })}?borrador=${encodeURIComponent(guardado.id)}`);
+    } catch (e) {
+      setAviso({ ok: false, texto: `No se armó el borrador: ${e.message}` });
+      setArmando("");
+    }
+  };
+
   const grupos = useMemo(() => {
     const salida = [];
     for (const p of guia) {
@@ -386,7 +404,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
             <h2 id={`${ids}-camp`} className="plan-subtitulo">Las campañas</h2>
             {plan.campanas.map((c) => (
               <Campana key={c.id} c={c} plan={plan} cliente={cliente} dinero={dinero} soloLectura={soloLectura} ocupado={ocupado}
-                onProducir={() => producir(c)} onCopiar={(t) => void copiar(t, setAviso)} onGuardarAnuncio={guardarAnuncio} onEscribir={escribir} />
+                armando={armando === c.id} onArmar={() => void armar(c)} onProducir={() => producir(c)} onCopiar={(t) => void copiar(t, setAviso)} onGuardarAnuncio={guardarAnuncio} onEscribir={escribir} />
             ))}
           </section>
 
@@ -553,7 +571,7 @@ function RepartoAMano({ plan, dinero, soloLectura, onGuardar }) {
 }
 
 /** Una campaña del plan: para qué sirve, presupuesto, conjuntos y sus anuncios con sus textos. */
-function Campana({ c, plan, cliente, dinero, soloLectura, ocupado, onProducir, onCopiar, onGuardarAnuncio, onEscribir }) {
+function Campana({ c, plan, cliente, dinero, soloLectura, ocupado, armando, onArmar, onProducir, onCopiar, onGuardarAnuncio, onEscribir }) {
   const ids = useId();
   const enCampana = c.presupuesto.en === "campana";
   return (
@@ -604,6 +622,11 @@ function Campana({ c, plan, cliente, dinero, soloLectura, ocupado, onProducir, o
       {c.faltan && !soloLectura && (
         <button type="button" className="btn btn-secondary btn-sm plan-producir" onClick={onProducir}>
           <Icon name="wand" size={16} /> Producir {c.faltan.n === 1 ? "el anuncio que falta" : `los ${c.faltan.n} anuncios que faltan`}
+        </button>
+      )}
+      {!soloLectura && (
+        <button type="button" className="btn btn-secondary btn-sm plan-producir" disabled={armando || ocupado} onClick={onArmar}>
+          <Icon name="megaphone" size={16} /> {armando ? "Armando el borrador…" : "Armar en Anuncios → Crear"}
         </button>
       )}
     </article>

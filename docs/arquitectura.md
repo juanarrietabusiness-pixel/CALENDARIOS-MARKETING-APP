@@ -322,6 +322,9 @@ src/
     anunciosPlan.js       Los ANUNCIOS del plan de campañas: «¿Qué vas a hacer?» (campañas, productos, lo que se quiere lograr), lo
                           decidido de cada hueco de anuncio (publicación escogida o «anuncio nuevo», cómo se monta, sus textos), el
                           pedido de sus textos a la IA y su lectura, «Cambiar» (cualquier publicación del cliente) (puro)
+    planABorrador.js      Una campaña del plan de campañas → borrador de Anuncios → Crear: los públicos del plan buscados entre
+                          los de la cuenta por su nombre, el presupuesto por conjunto, los anuncios de cada hueco con su pieza
+                          (`piezaPostId`) y sus textos; lo que no está en la cuenta, dicho en `delPlan` (puro)
     textosNivel.js        Cómo se le habla a cada NIVEL de consciencia en un anuncio y la regla de 100 (qué nivel lleva cada anuncio
                           de una campaña; el tipo de lo que se produce para un nivel) (puro; también el Worker)
     xlsx.js               Un .xlsx sin librería: SpreadsheetML mínimo sobre lib/zip.js (puro)
@@ -727,6 +730,8 @@ src/
                           pausa / lanzar, éste con DialogoActivar ANTES de crear nada) (lazy)
     anuncios/CrearAnuncios.jsx  Anuncios → Crear del cliente: los borradores (0086), «Nueva campaña» y los mejores anuncios con
                           «Recrear» (al lote de anuncios del Estudio) (lazy)
+    anuncios/ResumenAnuncios.jsx  «Anuncios» de la agencia (/anuncios): cada cliente con su número mágico, el gasto de 7 días y lo
+                          grave del repaso diario (sólo D1, `resumenDeLaAgencia`), lo peor arriba, y el enlace a su pestaña (lazy)
     anuncios/DialogoActivar.jsx    Activar: el presupuesto y las fechas, y escribir ACTIVAR
     anuncios/Estratega.jsx         El estratega: para un cliente o alguien de fuera, el plan, ajustarlo, guardarlo y llevarlo
                           a «Nueva campaña» (lazy)
@@ -872,6 +877,9 @@ worker/
                           guardar), guardar_numeros_negocio (de → a y el número mágico; con confirmado), escribir_textos_anuncios
                           (los textos del plan por el motor, de 8 en 8 con «Quedan N») y ajustar_plan_campanas («¿Qué vas a
                           hacer?», un hueco de anuncio y el reparto a mano, éste con confirmado)
+    herramientasAnuncios.js  El Ads Manager por MCP: ver_anuncios (el árbol con los ids y las cifras de 30 días), pausar_anuncios,
+                          activar_anuncios y cambiar_presupuesto_anuncios (con confirmado y quien puede lanzar), borradores_de_anuncios
+                          y crear_campana_anuncios (desde un borrador de Anuncios → Crear: en pausa o lanzándola, con confirmado)
     plantillasPlan.js     Las plantillas de plan del espacio leídas de D1 (la ruta /api/plantillas-plan y preparar_mes)
     mercado.js            El estudio de mercado: catálogo (y su nota de cifras), el estudio por pasos con búsqueda
                           web, aprobar (notas del cerebro + documento en Drive), referencias de la competencia

@@ -1,0 +1,348 @@
+// ============================================================
+// ANUNCIOS por MCP (claude.ai): el árbol del Ads Manager de un cliente, pausar y encender, el presupuesto de un
+// conjunto y crear una campaña desde un borrador de Anuncios → Crear
+//
+//   · ver_anuncios               las campañas de la cuenta del cliente (cualquier estado) con su [id], su estado, su
+//                                presupuesto y sus cifras de 30 días; con `campana`, sus conjuntos y anuncios. El
+//                                veredicto 3Q de lo que corre es de revisar_campanas.
+//   · pausar_anuncios            pausa una campaña, un conjunto o un anuncio. No gasta: no pide confirmación.
+//   · activar_anuncios           enciende una campaña, un conjunto o un anuncio. GASTA: sin `confirmado: true` no
+//                                enciende nada y devuelve lo que va a gastar, para enseñárselo a la persona.
+//   · cambiar_presupuesto_anuncios  el presupuesto diario de un conjunto: lo mismo, sin `confirmado` sólo dice de qué a
+//                                qué (y si vuelve a la fase de aprendizaje).
+//   · borradores_de_anuncios     los borradores de campaña del cliente (Anuncios → Crear), o uno entero.
+//   · crear_campana_anuncios     crea en Meta la campaña de un borrador: EN PAUSA o lanzándola. Siempre con `confirmado`.
+//
+// Lo que gasta (activar, cambiar el presupuesto, lanzar) exige además poder lanzar —el administrador, o quien él dejó en
+// Equipo (`puedeLanzar`)—, igual que las rutas de worker/rutas/anuncios.js: un MCP no se salta lo que la pantalla
+// tampoco puede. Pausar y crear en pausa, cualquiera que pueda escribir. Las de lectura las deja pasar el MCP a quien es
+// de sólo lectura; las demás, no (worker/rutas/mcp.js).
+//
+// worker/lib/anuncios.js se importa en el momento: llega a meta.js y al Estudio, y este archivo lo carga mcp.js de una vez.
+// ============================================================
+
+import { difundir } from "./vivo.js";
+import { ahora } from "./ids.js";
+import { fechaEnZona } from "../../src/lib/agenda.js";
+import {
+  formatoMoneda, estadoAnuncio, rangoInsights, validarBorrador, normalizarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO,
+} from "../../src/lib/anuncios.js";
+import { armarArbol } from "../../src/lib/arbolCampanas.js";
+
+/** Un error del pedido: vuelve a Claude con `isError`, no como fallo del servidor. */
+export class ErrorAnunciosMCP extends Error {}
+
+const leeMeta = { readOnlyHint: true, openWorldHint: true };
+const escribeMeta = { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
+const clienteP = { type: "string", description: "Nombre del cliente (o su id). Basta con parte del nombre." };
+const nivelP = { type: "string", enum: ["campana", "conjunto", "anuncio"], description: "Qué es el id: una campaña, un conjunto o un anuncio (lo dice ver_anuncios entre corchetes)." };
+const idP = { type: "string", description: "El id de Meta, como lo da ver_anuncios: «[conjunto 1203…]» → 1203…" };
+const confirmadoP = { type: "boolean", description: "Sólo con el sí de la persona, después de enseñarle lo que gasta. Nunca por tu cuenta." };
+
+export const DEFINICIONES_ANUNCIOS = Object.freeze([
+  {
+    name: "ver_anuncios",
+    description:
+      "El árbol del Ads Manager de un cliente, como la pestaña Anuncios: cada campaña (encendida o en pausa) con su [id], su estado, " +
+      "su presupuesto y lo de los últimos 30 días (gasto, resultados y costo por resultado). Con `campana` (su id), además sus " +
+      "conjuntos y anuncios con su [id], estado y cifras. Los ids son los que piden pausar_anuncios, activar_anuncios y " +
+      "cambiar_presupuesto_anuncios. Qué hacer con cada cosa (el 3Q y el número mágico) lo dice revisar_campanas. Sólo lee de Meta.",
+    inputSchema: {
+      type: "object",
+      properties: { cliente: clienteP, campana: { type: "string", description: "El id de una campaña para ver sus conjuntos y anuncios." } },
+      required: ["cliente"],
+    },
+    annotations: leeMeta,
+  },
+  {
+    name: "pausar_anuncios",
+    description:
+      "Pausa una campaña, un conjunto o un anuncio del Ads Manager del cliente (deja de salir y de gastar). No gasta, así que no pide " +
+      "confirmación; aun así, di a la persona qué vas a pausar antes de hacerlo si no te lo pidió ella.",
+    inputSchema: { type: "object", properties: { cliente: clienteP, id: idP, nivel: nivelP }, required: ["cliente", "id", "nivel"] },
+    annotations: escribeMeta,
+  },
+  {
+    name: "activar_anuncios",
+    description:
+      "Enciende una campaña, un conjunto o un anuncio del Ads Manager del cliente. GASTA DINERO DEL CLIENTE. Sin confirmado: true NO " +
+      "enciende nada: devuelve qué va a gastar (presupuesto y fechas); enséñaselo a la persona y, sólo con su sí, vuelve a llamar " +
+      "con confirmado: true. Exige poder lanzar (el administrador o a quien él se lo dio en Equipo).",
+    inputSchema: { type: "object", properties: { cliente: clienteP, id: idP, nivel: nivelP, confirmado: confirmadoP }, required: ["cliente", "id", "nivel"] },
+    annotations: escribeMeta,
+  },
+  {
+    name: "cambiar_presupuesto_anuncios",
+    description:
+      "Sube o baja el presupuesto DIARIO de un conjunto (el que lo lleva él; si lo lleva la campaña, se cambia en el Ads Manager). " +
+      "Es dinero: sin confirmado: true no cambia nada y dice de qué a qué, y si es más del 20 % (el conjunto vuelve a la fase de " +
+      "aprendizaje). Enséñaselo a la persona y, con su sí, repite con confirmado: true. Exige poder lanzar.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        cliente: clienteP, conjunto: { type: "string", description: "El id del conjunto (ver_anuncios con su campaña)." },
+        diario: { type: "number", description: "El presupuesto diario nuevo, en la moneda de la cuenta (10 = 10 $ al día)." },
+        confirmado: confirmadoP,
+      },
+      required: ["cliente", "conjunto", "diario"],
+    },
+    annotations: escribeMeta,
+  },
+  {
+    name: "borradores_de_anuncios",
+    description:
+      "Los borradores de campaña de un cliente (los de Anuncios → Crear, también los armados desde el plan de campañas): nombre, " +
+      "quién y cuándo. Con `borrador` (su id), el borrador entero y lo que le falta para crearlo. Sólo lee.",
+    inputSchema: { type: "object", properties: { cliente: clienteP, borrador: { type: "string", description: "El id de un borrador." } }, required: ["cliente"] },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "crear_campana_anuncios",
+    description:
+      "Crea en el Ads Manager del cliente la campaña de un borrador de Anuncios → Crear (el borrador se arma en la pantalla). " +
+      "lanzar: false la crea EN PAUSA (no gasta); lanzar: true la crea y la enciende (GASTA, y exige poder lanzar). Siempre: sin " +
+      "confirmado: true no crea nada y devuelve el resumen (y lo que se gasta si se lanza); enséñaselo a la persona y, con su sí, " +
+      "repite con confirmado: true. Al crearla, el borrador se borra.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        cliente: clienteP, borrador: { type: "string", description: "El id del borrador (borradores_de_anuncios)." },
+        lanzar: { type: "boolean", description: "true: crearla y encenderla. Sin él, en pausa." },
+        confirmado: confirmadoP,
+      },
+      required: ["cliente", "borrador"],
+    },
+    annotations: escribeMeta,
+  },
+]);
+
+const cifrasEnTexto = (n, moneda) => {
+  const c = n?.cifras;
+  if (!c || !(c.gasto > 0)) return "sin gasto en 30 días";
+  const partes = [`gastó ${formatoMoneda(c.gasto, moneda)}`];
+  if (c.resultados != null) {
+    partes.push(`${c.resultados} ${n.nombreResultado || "resultados"}${c.costoPorResultado != null ? ` a ${formatoMoneda(c.costoPorResultado, moneda)} c/u` : ""}`);
+  }
+  return partes.join(" · ");
+};
+const presupuestoEnTexto = (n, moneda) => (n.presupuestoDiario ? `${formatoMoneda(n.presupuestoDiario, moneda)} al día`
+  : n.presupuestoTotal ? `${formatoMoneda(n.presupuestoTotal, moneda)} en total` : "");
+const fila = (n, moneda, que) => {
+  const p = presupuestoEnTexto(n, moneda);
+  return `[${que} ${n.id}] «${n.nombre}» — ${estadoAnuncio(n.estado).texto}${p ? ` · ${p}` : ""} · ${cifrasEnTexto(n, moneda)}`;
+};
+
+/** El borrador en texto: lo que se crea y lo que gasta. */
+function resumenDelBorrador(b, moneda) {
+  const objetivo = OBJETIVOS[b.objetivo]?.nombre ?? b.objetivo;
+  const l = [
+    `«${b.nombre || "Sin nombre"}» · ${objetivo}${b.destino === "whatsapp" ? " · a WhatsApp" : b.destino ? ` · a ${b.destino}` : ""}`,
+    `Fechas: desde el ${b.inicio || "—"}${b.fin ? ` hasta el ${b.fin}` : ", sin fecha de fin"}`,
+    `Conjuntos (${b.conjuntos.length}):`,
+  ];
+  for (const [i, c] of b.conjuntos.entries()) {
+    const pub = c.publico ?? {};
+    const quien = c.tipo === "personalizados" ? (pub.personalizados ?? []).map((x) => x.nombre).join(", ")
+      : c.tipo === "similares" ? (pub.similares ?? []).map((x) => x.nombre).join(", ")
+        : c.tipo === "intereses" ? (pub.intereses ?? []).map((x) => x.nombre).join(", ") : "";
+    const monto = Number(c.presupuesto?.monto) || 0;
+    l.push(`  ${i + 1}. ${c.nombre ? `${c.nombre} · ` : ""}${TIPOS_CONJUNTO[c.tipo]?.nombre ?? c.tipo}${quien ? ` (${quien})` : ""}`
+      + ` · ${monto ? `${formatoMoneda(monto, moneda)} ${c.presupuesto?.tipo === "total" ? "en total" : "al día"}` : "sin presupuesto"}`
+      + ` · ${pub.edadMin ?? "?"}–${pub.edadMax ?? "?"} años${(pub.excluidos ?? []).length ? ` · sin ${(pub.excluidos ?? []).map((x) => x.nombre).join(", ")}` : ""}`);
+  }
+  l.push(`Anuncios (${b.anuncios.length}): ${b.anuncios.map((a, i) => `${i + 1}. ${a.nombre || a.titulo || "sin nombre"}${a.medio?.clave ? "" : " (sin pieza)"}`).join(" · ")}`);
+  return l;
+}
+
+export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuario = null, por = null }) {
+  const firma = por ?? { userId: usuario?.id ?? "", nombre: `Claude (${usuario?.nombre ?? ""})`, tab: null };
+  const quien = { id: usuario?.id ?? "", nombre: firma.nombre };
+  const puedeLanzar = usuario?.rol === "admin" || Boolean(usuario?.puedeLanzar);
+  const sinPermiso = (que) => new ErrorAnunciosMCP(
+    `${usuario?.nombre || "Quien conectó a Claude"} no tiene permiso para ${que}: gasta dinero del cliente. Lo da el administrador en Equipo («Puede lanzar anuncios»). No lo intentes por otro camino.`,
+  );
+
+  /** El módulo de anuncios del Worker, y los errores del pedido (los de Meta y los de la ruta) como ErrorAnunciosMCP. */
+  const conMeta = async (f) => {
+    const lib = await import("./anuncios.js");
+    try { return await f(lib); } catch (e) {
+      if (e instanceof ErrorAnunciosMCP) throw e;
+      if (e instanceof lib.ErrorAnuncios || e?.name === "ErrorMeta") throw new ErrorAnunciosMCP(lib.mensajeAnuncios(e));
+      throw e;
+    }
+  };
+  /** El cliente, su cuenta publicitaria y el token (o el motivo por el que no). */
+  const deMeta = async (lib, cliente) => {
+    const c = await resolverCliente(cliente);
+    const { cuenta } = await lib.clienteYCuenta(acceso, c.id);
+    const token = await lib.exigirPermisos(await lib.conexionMeta(env, acceso));
+    return { c, cuenta, token };
+  };
+  const avisar = (c) => difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: c.id, por: firma });
+
+  return {
+    ver_anuncios: ({ cliente, campana } = {}) => conMeta(async (lib) => {
+      const { c, cuenta, token } = await deMeta(lib, cliente);
+      const rango = rangoInsights({ rango: 30 });
+      const [campanas, registros] = await Promise.all([lib.listarCampanas(env, token, cuenta, rango), acceso.leer("campanas_anuncios", { client_id: c.id })]);
+      const porId = new Map(registros.map((x) => [x.campana_id, x]));
+      const lista = { campanas: campanas.map((x) => lib.campanaPublica(x, cuenta.moneda, porId.get(String(x.id)))) };
+      let detalles = {};
+      if (campana) {
+        const elegida = lista.campanas.find((x) => x.id === String(campana).trim());
+        if (!elegida) throw new ErrorAnunciosMCP(`La campaña ${campana} no es de la cuenta de ${c.name}. Llama sin campana para ver sus ids.`);
+        detalles = { [elegida.id]: lib.detallePublico(await lib.detalleCampana(env, token, elegida.id, rango), cuenta.moneda) };
+      }
+      const arbol = armarArbol({ lista, detalles, cuenta: cuenta.externo_id });
+      const moneda = cuenta.moneda;
+      const l = [`Anuncios de ${c.name} · cuenta «${cuenta.nombre}» (${moneda}) · últimos 30 días`];
+      if (!arbol.length) l.push("La cuenta no tiene campañas.");
+      for (const n of arbol) {
+        if (campana && n.id !== String(campana).trim()) continue;
+        l.push("", fila(n, moneda, "campaña") + (n.desdeApp ? ` · creada desde la aplicación por ${n.desdeApp.creadoPor}` : ""));
+        for (const s of n.conjuntos ?? []) {
+          l.push(`  ${fila(s, moneda, "conjunto")}`);
+          for (const a of s.anuncios ?? []) l.push(`    ${fila(a, moneda, "anuncio")}${a.titulo ? ` · «${a.titulo}»` : ""}`);
+        }
+      }
+      if (!campana && arbol.length) l.push("", "Para ver los conjuntos y anuncios de una campaña, llama con campana: su id. El 3Q de lo que corre: revisar_campanas.");
+      return l.join("\n");
+    }),
+
+    pausar_anuncios: ({ cliente, id, nivel } = {}) => conMeta(async (lib) => {
+      const { c, cuenta, token } = await deMeta(lib, cliente);
+      if (nivel === "campana") {
+        const camp = await lib.campanaDeLaCuenta(env, token, cuenta, id);
+        if (!camp) throw new ErrorAnunciosMCP(`La campaña ${id} no es de la cuenta de ${c.name}.`);
+        const registro = await acceso.leerUno("campanas_anuncios", { campana_id: String(camp.id), client_id: c.id });
+        const status = await lib.cambiarEstado(env, token, { campanaId: String(camp.id), registro, activar: false });
+        if (registro) await acceso.actualizar("campanas_anuncios", { id: registro.id }, { estado: status, updated_at: ahora() });
+        await lib.apuntar(acceso, { clientId: c.id, campanaId: camp.id, accion: "pausar", usuario: quien, detalle: { nombre: camp.name ?? "" } });
+        avisar(c);
+        return `Pausada la campaña «${camp.name}» de ${c.name}: ya no sale ni gasta. Se vuelve a encender con activar_anuncios.`;
+      }
+      const o = await lib.objetoDeLaCuenta(env, token, cuenta, id);
+      if (!o) throw new ErrorAnunciosMCP(`${nivel === "anuncio" ? "El anuncio" : "El conjunto"} ${id} no es de la cuenta de ${c.name}.`);
+      await lib.pausarObjeto(env, token, o.id);
+      await lib.apuntar(acceso, { clientId: c.id, campanaId: o.id, accion: "pausar", usuario: quien, detalle: { nombre: o.name ?? "" } });
+      avisar(c);
+      return `Pausado ${nivel === "anuncio" ? "el anuncio" : "el conjunto"} «${o.name}» de ${c.name}.`;
+    }),
+
+    activar_anuncios: ({ cliente, id, nivel, confirmado = false } = {}) => conMeta(async (lib) => {
+      if (!puedeLanzar) throw sinPermiso("encender anuncios");
+      const { c, cuenta, token } = await deMeta(lib, cliente);
+      if (nivel === "campana") {
+        const camp = await lib.campanaDeLaCuenta(env, token, cuenta, id);
+        if (!camp) throw new ErrorAnunciosMCP(`La campaña ${id} no es de la cuenta de ${c.name}.`);
+        const resumen = lib.resumenDeCampana(camp, cuenta.moneda);
+        if (confirmado !== true) {
+          return ["NO SE ENCENDIÓ NADA.", `Encender la campaña «${camp.name}» de ${c.name} gasta: ${resumen}.`, "",
+            "Enséñaselo a la persona y, sólo con su sí, vuelve a llamar con confirmado: true."].join("\n");
+        }
+        const registro = await acceso.leerUno("campanas_anuncios", { campana_id: String(camp.id), client_id: c.id });
+        const status = await lib.cambiarEstado(env, token, { campanaId: String(camp.id), registro, activar: true });
+        if (registro) {
+          await acceso.actualizar("campanas_anuncios", { id: registro.id }, {
+            estado: status, updated_at: ahora(), activada_por: quien.nombre, activada_at: ahora(),
+          });
+        }
+        await lib.apuntar(acceso, { clientId: c.id, campanaId: camp.id, accion: "activar", usuario: quien, detalle: { nombre: camp.name ?? "", resumen } });
+        avisar(c);
+        return `Encendida la campaña «${camp.name}» de ${c.name}: ${resumen}. Meta la revisa antes de que salga (puede tardar).`;
+      }
+      const o = await lib.objetoParaActivar(env, token, cuenta, id, nivel);
+      if (!o) throw new ErrorAnunciosMCP(`${nivel === "anuncio" ? "El anuncio" : "El conjunto"} ${id} no es de la cuenta de ${c.name}.`);
+      const resumen = lib.resumenDeActivar(o, nivel, cuenta.moneda);
+      if (confirmado !== true) {
+        return ["NO SE ENCENDIÓ NADA.", `Encender ${nivel === "anuncio" ? "el anuncio" : "el conjunto"} «${o.name}» de ${c.name}: ${resumen}.`, "",
+          "Enséñaselo a la persona y, sólo con su sí, vuelve a llamar con confirmado: true."].join("\n");
+      }
+      await lib.activarObjeto(env, token, o.id);
+      await lib.apuntar(acceso, { clientId: c.id, campanaId: o.id, accion: "activar", usuario: quien, detalle: { nombre: o.name ?? "", resumen } });
+      avisar(c);
+      return `Encendido ${nivel === "anuncio" ? "el anuncio" : "el conjunto"} «${o.name}» de ${c.name}. ${resumen}.`;
+    }),
+
+    cambiar_presupuesto_anuncios: ({ cliente, conjunto, diario, confirmado = false } = {}) => conMeta(async (lib) => {
+      if (!puedeLanzar) throw sinPermiso("cambiar el presupuesto");
+      const { c, cuenta, token } = await deMeta(lib, cliente);
+      const o = await lib.objetoDeLaCuenta(env, token, cuenta, conjunto);
+      if (!o) throw new ErrorAnunciosMCP(`El conjunto ${conjunto} no es de la cuenta de ${c.name}.`);
+      const { menores, resumen } = lib.cambioDePresupuesto(o, diario, cuenta);
+      if (confirmado !== true) {
+        return ["NO SE CAMBIÓ NADA.", `El presupuesto del conjunto «${o.name}» de ${c.name}: ${resumen}.`, "",
+          "Enséñaselo a la persona y, sólo con su sí, vuelve a llamar con lo mismo y confirmado: true."].join("\n");
+      }
+      await lib.presupuestoDeConjunto(env, token, o.id, menores);
+      await lib.apuntar(acceso, { clientId: c.id, campanaId: o.id, accion: "presupuesto", usuario: quien, detalle: { nombre: o.name ?? "", resumen } });
+      avisar(c);
+      return `Cambiado el presupuesto del conjunto «${o.name}» de ${c.name}: ${resumen}.`;
+    }),
+
+    borradores_de_anuncios: async ({ cliente, borrador } = {}) => {
+      const c = await resolverCliente(cliente);
+      if (!borrador) {
+        const filas = await acceso.leer("anuncios_borradores", { client_id: c.id }, "updated_at desc", 100);
+        if (!filas.length) return `${c.name} no tiene borradores de campaña. Se arman en Anuncios → Crear (o desde el plan de campañas, «Armar en Anuncios → Crear»).`;
+        return [`Borradores de campaña de ${c.name}:`, ...filas.map((f) =>
+          `[borrador ${f.id}] «${f.nombre || "Sin nombre"}»${f.origen === "plan" ? " (del plan de campañas)" : ""} · cambiado ${String(f.updated_at).slice(0, 10)}${f.cambiado_por ? ` por ${f.cambiado_por}` : ""}`)].join("\n");
+      }
+      const f = await acceso.leerUno("anuncios_borradores", { id: String(borrador), client_id: c.id });
+      if (!f) throw new ErrorAnunciosMCP(`El borrador ${borrador} no es de ${c.name}.`);
+      const cuenta = await acceso.leerUno("cuentas_anuncios", { client_id: c.id });
+      const moneda = cuenta?.moneda || "USD";
+      const b = normalizarBorrador(JSON.parse(f.borrador || "{}"));
+      const hoy = fechaEnZona(new Date(), cuenta?.zona_horaria || "America/Panama");
+      const errores = validarBorrador(b, { moneda, minimoDiario: cuenta?.minimo_diario, hoy });
+      return [
+        `[borrador ${f.id}] de ${c.name}${cuenta ? "" : " (el cliente no tiene cuenta publicitaria asignada: no se puede crear)"}`,
+        ...resumenDelBorrador(b, moneda),
+        `Si se lanza: ${resumenDeLanzar(b, moneda).texto}`,
+        errores.length ? `Le falta para crearlo (se completa en Anuncios → Crear):\n${errores.map((e) => `  · ${e.mensaje}`).join("\n")}` : "Está completo: se puede crear con crear_campana_anuncios.",
+      ].join("\n");
+    },
+
+    crear_campana_anuncios: ({ cliente, borrador, lanzar = false, confirmado = false } = {}) => conMeta(async (lib) => {
+      if (lanzar === true && !puedeLanzar) throw sinPermiso("lanzar anuncios");
+      const c = await resolverCliente(cliente);
+      const f = await acceso.leerUno("anuncios_borradores", { id: String(borrador), client_id: c.id });
+      if (!f) throw new ErrorAnunciosMCP(`El borrador ${borrador} no es de ${c.name}.`);
+      const { cuenta } = await lib.clienteYCuenta(acceso, c.id);
+      const b = normalizarBorrador(JSON.parse(f.borrador || "{}"));
+      const hoy = fechaEnZona(new Date(), cuenta.zona_horaria || "America/Panama");
+      const errores = validarBorrador(b, { moneda: cuenta.moneda, minimoDiario: cuenta.minimo_diario, hoy });
+      if (errores.length) {
+        throw new ErrorAnunciosMCP(`El borrador no está listo (se completa en Anuncios → Crear):\n${errores.map((e) => `  · ${e.mensaje}`).join("\n")}`);
+      }
+      const gasto = resumenDeLanzar(b, cuenta.moneda).texto;
+      if (confirmado !== true) {
+        return [
+          "NO SE CREÓ NADA.",
+          `Esto se crearía en el Ads Manager de ${c.name} (cuenta «${cuenta.nombre}»):`,
+          ...resumenDelBorrador(b, cuenta.moneda),
+          lanzar === true ? `Y se ENCENDERÍA: gasta ${gasto}.` : "Se crea EN PAUSA: no gasta hasta encenderla.",
+          "",
+          "Enséñaselo a la persona y, sólo con su sí, vuelve a llamar con lo mismo y confirmado: true.",
+        ].join("\n");
+      }
+      const token = await lib.exigirPermisos(await lib.conexionMeta(env, acceso));
+      const creada = await lib.crearCampana(env, token, acceso, { cliente: c, cuenta, borrador: b, usuario: quien });
+      // Creada: el borrador sobra. Si no se puede borrar, se queda (no se pierde nada).
+      await acceso.borrar("anuncios_borradores", { id: f.id, client_id: c.id }).catch(() => {});
+      avisar(c);
+      if (lanzar !== true) return `Creada EN PAUSA la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]. No gasta hasta encenderla (activar_anuncios).`;
+      try {
+        const status = await lib.cambiarEstado(env, token, { campanaId: String(creada.campana_id), registro: creada, activar: true });
+        await acceso.actualizar("campanas_anuncios", { id: creada.id }, {
+          estado: status, updated_at: ahora(), activada_por: quien.nombre, activada_at: ahora(),
+        });
+        await lib.apuntar(acceso, { clientId: c.id, campanaId: creada.campana_id, accion: "activar", usuario: quien, detalle: { nombre: creada.nombre, resumen: gasto } });
+        avisar(c);
+        return `Creada y ENCENDIDA la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]: ${gasto}. Meta la revisa antes de que salga.`;
+      } catch (e) {
+        return `Creada la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}], pero NO se encendió: ${lib.mensajeAnuncios(e)} Está EN PAUSA (no gasta); se enciende con activar_anuncios.`;
+      }
+    }),
+  };
+}

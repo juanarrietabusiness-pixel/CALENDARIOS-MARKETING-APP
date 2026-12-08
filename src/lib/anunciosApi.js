@@ -82,3 +82,6 @@ export const guardarBorrador = (clientId, { borrador, nombre, origen }) => pedir
 export const cambiarBorrador = (clientId, id, { borrador, nombre, origen }) =>
   pedir(deCliente(clientId, `/borradores/${encodeURIComponent(id)}`), { method: "PUT", body: JSON.stringify({ borrador, nombre, origen }) });
 export const borrarBorrador = (clientId, id) => pedir(deCliente(clientId, `/borradores/${encodeURIComponent(id)}`), { method: "DELETE" });
+
+// «Anuncios» de la agencia: cada cliente, su número mágico y lo grave del repaso diario (sólo D1).
+export const resumenAgencia = () => pedir("/anuncios/revision/agencia");

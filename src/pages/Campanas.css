@@ -245,3 +245,5 @@
 .crear-mejores img, .crear-mejores-sin { width: 48px; height: 60px; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-3); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .crear-mejores-cifras { font-size: var(--fs-3xs); color: var(--text-dim); }
 .crear-mejores-cifras[data-tono="bien"] { color: var(--success); }
+.anu-del-plan { display: grid; gap: var(--sp-1); justify-items: start; padding: var(--sp-3); border: 1px solid var(--accent-line); border-radius: var(--radius-sm); background: var(--accent-soft); }
+.anu-del-plan p { margin: 0; font-size: var(--fs-xs); }

@@ -611,3 +611,55 @@ la agencia aprobó en el rediseño:
   comparan en dólares. Sin número mágico, por costo, detrás.
   · **No probado contra Meta real**: crear y lanzar desde este editor, el aviso de aprendizaje, y que activar la campaña
   recién creada encienda sus conjuntos y anuncios con la cuenta de un cliente.
+
+### Del plan de campañas al borrador, y los públicos de la cuenta (2026-12-08)
+
+«Armar en Anuncios → Crear» (en cada campaña del plan) guarda un borrador con origen `plan` y abre el editor con él
+(`?borrador=<id>`, que se quita de la dirección al abrirlo). Lo que convierte es `src/lib/planABorrador.js`:
+
+  · **Los públicos del plan son TIPOS, no públicos de una cuenta** («Interactuaron · 30 días», «Lista de clientes»). Se
+  buscan entre los de la cuenta del cliente: el nombre igual primero, después por palabras (`PALABRAS`). Puede escoger
+  uno que no es si la cuenta los nombra raro: por eso el conjunto enseña «Del plan» y lo que NO encontró, y la persona
+  revisa antes de crear. Nada se crea en Meta al convertir.
+  · **Tipo nuevo de conjunto: «Públicos de la cuenta»** (`personalizados` → `custom_audiences`). Y **«Excluir» vale con
+  cualquier tipo** (`excluidos` → `excluded_custom_audiences`), que es como el plan saca de una etapa a quien ya está en
+  otra. Un mismo público incluido y excluido no pasa la validación.
+  · **El presupuesto va siempre por conjunto** en el borrador: si el plan lo pone en la campaña (Advantage+), se reparte por
+  igual y se avisa. Quien quiera el de campaña lo monta en el Ads Manager.
+  · **La pieza del hueco NO se sube sola**: va como `piezaPostId` y el editor ofrece «Usar la pieza del plan», que la sube
+  a Meta como cualquier otra. Si la publicación ya no tiene imagen en los últimos tres meses de `/medios`, se dice.
+  · **No probado contra Meta real**: `custom_audiences` y `excluded_custom_audiences` desde este editor, ni la búsqueda de
+  públicos por nombre con las cuentas de los clientes.
+
+### Los anuncios por MCP: lo que gasta, con el sí y con permiso (2026-12-08)
+
+`worker/lib/herramientasAnuncios.js` le da a Claude el Ads Manager de un cliente: ver el árbol, pausar, encender, el
+presupuesto de un conjunto y crear una campaña desde un borrador.
+
+  · **Las mismas puertas que la pantalla**: encender, cambiar el presupuesto y lanzar exigen `puedeLanzar` (el de la sesión
+  del token MCP, `usuarioDeTokenMCP`) Y `confirmado: true`. Sin `confirmado`, la respuesta empieza por «NO SE …» y dice lo
+  que se gasta; las instrucciones del servidor le piden a Claude enseñárselo a la persona antes del sí. Pausar y crear EN
+  PAUSA no piden poder lanzar (no gastan); crear sí pide `confirmado` porque escribe en la cuenta del cliente.
+  · **Lo que comparten la ruta y el MCP vive en `worker/lib/anuncios.js`** (`cambioDePresupuesto`, `resumenDeCampana`,
+  `campanaPublica`, `detallePublico`, `exigirPermisos`): si cambia el umbral del 20 % o el texto de lo que se gasta, cambia
+  en los dos.
+  · **Crear desde un borrador valida con `validarBorrador` ANTES de enseñar el resumen**: Claude no completa borradores (el
+  editor está en la pantalla); dice lo que falta y que se termine en Anuncios → Crear.
+  · **El árbol de `ver_anuncios` es `armarArbol` sin la revisión**: estado, presupuesto y cifras de 30 días; el veredicto 3Q
+  es de `revisar_campanas`. Un anuncio sin `adset_id` no sale (Meta lo trae siempre; el Meta falso de los tests, no).
+  · **No probado contra Meta real**: ninguna de estas herramientas se ha llamado con la cuenta de un cliente.
+
+### «Anuncios» de la agencia: el resumen sale de D1, no de Meta (2026-12-08)
+
+La barra lateral abre `/anuncios`: cada cliente con cuenta publicitaria (o con números del negocio), su número mágico, lo
+gastado en 7 días y lo grave, lo peor arriba, con el enlace a su pestaña Anuncios. Lo de antes conserva su dirección y
+queda en pestañas: «Cuentas y campañas» (`/campanas`, donde se asigna la cuenta y vive el estratega), «Plan de campañas»
+y la Biblioteca.
+
+  · **No lee Meta**: con diez clientes serían cientos de llamadas por abrir una página. Lee lo que deja el repaso diario
+  del cron (`alertasDelCliente` → `anuncios_clientes.alertas`), que desde hoy guarda también los TEXTOS de lo grave y el
+  gasto de 7 días. Hasta que el cron pase por un cliente, su fila dice cuántos avisos hubo pero no cuáles, y el gasto «—».
+  · **Lo grave es el del último repaso**: si se arregló en el Ads Manager después, sigue en rojo hasta el repaso de
+  mañana. La revisión del cliente (su pestaña) sí lee Meta en el momento.
+  · **El árbol en el teléfono** es una tarjeta por fila: interruptor, nombre y 3Q arriba; las cifras de tres en tres
+  (`td[data-col]`, una rejilla de seis columnas en ArbolCampanas.css). Una columna nueva cae sola en la rejilla.
