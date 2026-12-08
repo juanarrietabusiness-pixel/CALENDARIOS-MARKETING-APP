@@ -168,3 +168,15 @@ música…). **Sin puerta** (no son contenido): `crear_tarea`, `completar_tarea`
 4. Rofer: confirmar la tipografía.
 5. RDV, KMT, Tómalo y COMUNIDAD: ¿ahora o después?
 6. Las excepciones de la puerta.
+
+### Decisiones de Juan (2026-12-08)
+- **D'CASA usa los dos estilos**, cada uno para lo suyo: **azul y amarillo** (el motor HTML, Anton) para anuncios y
+  eventos especiales; **crema y dorado** (Playfair) para carruseles y posts de producto. Hay que corregir las notas
+  del cerebro que vienen del ADN viejo («sin serif, sin beige ni dorado»): hoy harían que un Claude nuevo rechace el
+  estilo crema y dorado. El paquete del motor llega durante la fase 1.
+- **57DMC:** sin estilo de video fijo; cada reel puede tener el suyo y todos respetan el kit. La tipografía del kit
+  (hoy vacía) es la que sale en sus videos: se saca de los aprobados y Juan la confirma.
+- **Juancito Ads:** «Montaña Rusa» es un TIPO DE GUION (estructura), no un estilo de la marca: no va por defecto.
+- **Rofer:** la tipografía actual queda como oficial (se quita «provisional»).
+- **El Claude de Juan no cambia su estilo:** el manual le confirma lo que ya sabe; sólo suma la llamada al manual y
+  que sus cambios a la marca pasen a ser propuestas que Juan aprueba en la pantalla.
