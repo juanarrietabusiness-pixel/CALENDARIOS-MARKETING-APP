@@ -630,6 +630,18 @@ describe("el diagnóstico de las campañas activas", () => {
     expect((await pedir(EDITOR, "/clientes/c1/objetos/7777/pausar", { method: "POST" })).status).toBe(404);
   });
 
+  it("encender un conjunto: sólo el administrador, y confirmando con lo que va a gastar", async () => {
+    await conDiagnostico();
+    expect((await pedir(EDITOR, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(403);
+    const sin = await pedir(JEFE, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset" } });
+    expect(sin.status).toBe(409);
+    expect((await sin.json()).confirmar.resumen).toMatch(/10,00/);
+    expect(llamadas.filter((l) => l.metodo === "POST")).toHaveLength(0);
+    expect((await pedir(JEFE, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(200);
+    expect(llamadas.filter((l) => l.metodo === "POST").map((l) => [l.ruta, l.cuerpo.status])).toEqual([["/9012", "ACTIVE"]]);
+    expect((await pedir(JEFE, "/clientes/c1/objetos/7777/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(404);
+  });
+
   it("subir el presupuesto: sólo el administrador, y confirmando", async () => {
     await conDiagnostico();
     expect((await pedir(EDITOR, "/clientes/c1/conjuntos/9012/presupuesto", { method: "POST", body: { diario: 12, confirmado: true } })).status).toBe(403);

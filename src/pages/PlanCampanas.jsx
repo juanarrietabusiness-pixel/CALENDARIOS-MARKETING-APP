@@ -73,13 +73,18 @@ async function copiar(texto, avisar) {
   }
 }
 
-export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClienteNuevo = null }) {
+/**
+ * `clienteFijo`: dentro de la pestaña Anuncios de un cliente (Números y plan) el cliente ya está escogido: no hay
+ * selector y la dirección no se toca (es la del cliente).
+ */
+export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClienteNuevo = null, clienteFijo = "" }) {
   const ids = useId();
   const soloLectura = Boolean(yo?.soloLectura);
   const hoy = fechaEnZona();
   const meses = useMemo(() => mesesDeLaLista(hoy), [hoy]);
   const inicial = useMemo(() => new URLSearchParams(window.location.search), []);
   const [clienteId, setClienteId] = useState(() => {
+    if (clienteFijo) return clienteFijo;
     const pedido = inicial.get("cliente") || leerClienteGuardado();
     return clients.some((c) => c.id === pedido) ? pedido : clients[0]?.id ?? "";
   });
@@ -96,13 +101,14 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
   const [ocupado, setOcupado] = useState("");
   const pedido = useRef(0);
 
-  useEffect(() => { if (!clienteId && clients[0]) setClienteId(clients[0].id); }, [clients, clienteId]);
+  useEffect(() => { if (!clienteFijo && !clienteId && clients[0]) setClienteId(clients[0].id); }, [clients, clienteId, clienteFijo]);
+  useEffect(() => { if (clienteFijo) setClienteId(clienteFijo); }, [clienteFijo]);
   // La dirección dice qué se mira: así se puede mandar el enlace del plan de un cliente y un mes.
   useEffect(() => {
-    if (!clienteId) return;
+    if (!clienteId || clienteFijo) return;
     const q = new URLSearchParams({ cliente: clienteId, mes, ...(canal ? { canal } : {}) });
     window.history.replaceState(window.history.state, "", `${construirRuta({ vista: "plan-campanas" })}?${q}`);
-  }, [clienteId, mes, canal]);
+  }, [clienteId, mes, canal, clienteFijo]);
 
   const cargar = useCallback(async () => {
     if (!clienteId) return;
@@ -250,7 +256,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
       <div className="page-header">
         <div className="page-header-top">
           <div>
-            <h1 className="page-title">Plan de campañas</h1>
+            {clienteFijo ? <h2 className="page-title">Plan de campañas</h2> : <h1 className="page-title">Plan de campañas</h1>}
             <p className="hint">
               Toda la estrategia de anuncios de un cliente para un mes, lista para montarla en el Ads Manager: qué campañas, su
               presupuesto, sus públicos, qué anuncio va en cada conjunto y sus textos. La aplicación no crea las campañas: las
@@ -274,13 +280,15 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
       </div>
 
       <div className="plan-barra">
-        <div className="field">
-          <label className="label" htmlFor={`${ids}-c`}>Cliente</label>
-          <select id={`${ids}-c`} className="input" value={clienteId} onChange={(e) => elegirCliente(e.target.value)}>
-            {clients.length === 0 && <option value="">Sin clientes</option>}
-            {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
+        {!clienteFijo && (
+          <div className="field">
+            <label className="label" htmlFor={`${ids}-c`}>Cliente</label>
+            <select id={`${ids}-c`} className="input" value={clienteId} onChange={(e) => elegirCliente(e.target.value)}>
+              {clients.length === 0 && <option value="">Sin clientes</option>}
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+        )}
         <div className="field">
           <label className="label" htmlFor={`${ids}-m`}>Mes</label>
           <select id={`${ids}-m`} className="input" value={mes} onChange={(e) => { setMes(e.target.value); setDatos(null); }}>

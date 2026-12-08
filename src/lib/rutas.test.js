@@ -121,7 +121,7 @@ describe("analizar y construir son inversas", () => {
   });
 
   it("son cinco, con el calendario primero", () => {
-    expect(PESTANAS_DEL_CLIENTE.map(([id]) => id)).toEqual(["calendario", "crear", "referencias", "marca", "resultados"]);
+    expect(PESTANAS_DEL_CLIENTE.map(([id]) => id)).toEqual(["calendario", "crear", "referencias", "marca", "resultados", "anuncios"]);
   });
 
   it("cada sub-sección tiene su dirección y se vuelve a leer igual", () => {

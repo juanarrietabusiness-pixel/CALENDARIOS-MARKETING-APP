@@ -85,7 +85,7 @@ export function slugsUnicos(items = [], porDefecto = "sin-nombre", reservados = 
 }
 
 /**
- * Las pestañas de un cliente: CINCO (fase 7, docs/propuesta-lo-mejor-y-creacion.md). Eran diez —Calendario, Tareas,
+ * Las pestañas de un cliente: SEIS —las cinco de la fase 7 y Anuncios— (fase 7, docs/propuesta-lo-mejor-y-creacion.md). Eran diez —Calendario, Tareas,
  * Contenido, Ideas, Inspiración, Resultados, Estudio, Diseño, Cerebro, Ficha— que en el teléfono se desplazaban de
  * lado, y varias eran dos puertas para lo mismo. Ninguna función se quitó: se agruparon. [id, nombre, icono].
  */
@@ -95,6 +95,8 @@ export const PESTANAS_DEL_CLIENTE = Object.freeze([
   ["referencias", "Referencias", "bulb"],
   ["marca", "Marca", "palette"],
   ["resultados", "Resultados", "chart"],
+  // Los anuncios de Meta del cliente como el Ads Manager (docs/trampas/anuncios-y-negocio.md, «La pestaña Anuncios»).
+  ["anuncios", "Anuncios", "megaphone"],
 ]);
 
 /**
@@ -107,6 +109,7 @@ export const SECCIONES_DEL_CLIENTE = Object.freeze({
   referencias: ["ideas", "inspiracion", "competencia"],
   marca: ["ficha", "kit", "sonido", "negocio", "whatsapp", "cerebro", "plan", "fechas", "drive"],
   resultados: ["redes", "anuncios"],
+  anuncios: ["campanas", "numeros", "informes"],
 });
 
 /**
