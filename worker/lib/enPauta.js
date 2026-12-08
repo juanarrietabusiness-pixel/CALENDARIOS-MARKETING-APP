@@ -230,7 +230,11 @@ export function enPautaPublico(guardado, { angulos = null } = {}) {
     leidoAt: g.leidoAt, cuenta: g.cuenta, moneda: g.moneda, creativo: g.creativo,
     publicaciones: Object.values(g.publicaciones).map((e) => ({
       ...entradaPublica(e, g.moneda),
-      post: e.post ? { fecha: e.post.fecha, titulo: e.post.titulo, formato: e.post.formato, miniatura: e.post.miniatura } : null,
+      // El nivel de consciencia y el ángulo de venta de la pieza: columnas del árbol de Anuncios → Campañas.
+      post: e.post ? {
+        fecha: e.post.fecha, titulo: e.post.titulo, formato: e.post.formato, miniatura: e.post.miniatura,
+        ...(e.post.nivel ? { nivel: e.post.nivel } : {}), ...(e.post.anguloNombre ? { angulo: e.post.anguloNombre } : {}),
+      } : null,
     })),
     sinPublicacion: g.sinPublicacion,
     preferencias: { linea: pref.linea, motivo: pref.motivo, muestra: pref.muestra, piezas: pref.piezas, minGasto: pref.minGasto, mejores: pref.mejores, peores: pref.peores },

@@ -564,3 +564,23 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   · **No se ha probado contra Meta real**: ni encender un conjunto o un anuncio (`objetoParaActivar` pide `adset{…}` y
   `campaign{…}` según el nivel), ni el árbol con una cuenta de verdad. La prueba de Chromium (`tests/vivo/navegador.test.js`)
   contesta la revisión y la lista desde la página con lo que devolvería el Worker.
+
+### Las columnas y las métricas propias de Anuncios → Campañas (2026-12-08)
+
+`src/lib/columnasAnuncios.js`, `DialogoColumnas.jsx`, tabla `anuncios_columnas` (0085), rutas `/api/anuncios/columnas`.
+  · **La fórmula NO se evalúa como código**: la interpreta un analizador propio (corchetes, números con coma o punto, + − × ÷,
+  paréntesis). Un nombre entre corchetes que no esté en `VARIABLES_FORMULA` es un error en español. Una cifra que falta o una
+  división entre cero dan «—», nunca un número inventado. El Worker vuelve a validar todo lo que se guarda (`limpiarMetrica`,
+  `limpiarColumnas`).
+  · **La tasa de cierre entra en tanto por uno** (5 % → 0,05), para que «gasto ÷ (conversaciones × tasa)» dé el costo por venta.
+  Sale de `revision.numero.tasaCierre` (la del negocio, o la medida por el enlace de ventas). El número mágico, de la fila.
+  · **«Sólo para mí»** es `user_id` con la persona: no lo ve nadie más del espacio, ni lo puede cambiar ni borrar (404). Lo de
+  toda la agencia, cualquiera que pueda escribir.
+  · **Lo escogido se recuerda en el navegador** (localStorage, con try/catch): el conjunto si es tal cual, o las columnas
+  sueltas («(cambiado)»). Un conjunto cambiado se sigue: si alguien edita «Dueña», quien lo usa ve el cambio al recargar.
+  · **Borrar una métrica que usa un conjunto** deja su id en el conjunto; `columnaDe` devuelve null y la tabla la salta.
+  · **Nivel de consciencia y ángulo de venta** son del ANUNCIO, de la pieza del calendario que usa (lo guardado de «en pauta»:
+  `enPautaPublico` ahora expone `post.nivel` y `post.angulo`). Se leen sólo si esas columnas están a la vista. En campañas y
+  conjuntos, «—». Las ventas apuntadas por el enlace semanal son de la CUENTA, no de una campaña: no son columna.
+  · **% de visitas de la página y Agregar al carrito** salen de `actions` (`landing_page_view`, `add_to_cart`, sus `omni_`
+  primero). No se ha comprobado con una cuenta de Meta real qué tipo trae cada cuenta.

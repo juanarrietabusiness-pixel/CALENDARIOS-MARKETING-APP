@@ -68,3 +68,10 @@ export const compartirInformeAnuncios = (clientId, mes, cambios) => pedir(deClie
 export const borrarInformeAnuncios = (clientId, mes) => pedir(deCliente(clientId, `/informes/${encodeURIComponent(mes)}`), { method: "DELETE" });
 /** El enlace que abre el cliente sin cuenta. */
 export const enlaceInformeAnuncios = (testigo) => `${window.location.origin}/informe-anuncios?t=${testigo}`;
+
+/** Anuncios → Campañas: los conjuntos de columnas y las métricas propias guardados → { conjuntos, metricas }. */
+export const columnasGuardadas = () => pedir("/anuncios/columnas");
+/** { tipo: "conjunto", nombre, columnas, soloYo } o { tipo: "metrica", nombre, formula, formato, decimales, mejor, umbral }. */
+export const guardarColumnas = (datos) => pedir("/anuncios/columnas", post(datos));
+export const cambiarColumnas = (id, datos) => pedir(`/anuncios/columnas/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(datos) });
+export const borrarColumnas = (id) => pedir(`/anuncios/columnas/${encodeURIComponent(id)}`, { method: "DELETE" });

@@ -516,6 +516,7 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       // Lo que el Worker añade a revisar() (worker/lib/revision3q.js): el Q1 de la cuenta y el plan del mes.
       q1Cuenta: { canal: "whatsapp", valor: 1, equilibrio: 3, ventanas: { 30: { estado: "sano", real: 1, gasto: 60, gastoTotal: 60 } } },
       presupuestoMes: { total: 300 },
+      numero: { tasaCierre: 5 },
     };
     const lista = {
       cuenta: { externoId: "act_111", moneda: "USD" },
@@ -557,6 +558,27 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         for (const q of [/Q1/, /Q2/, /Q3/]) await panel.getByRole("heading", { name: q }).waitFor();
         await panel.getByRole("button", { name: "Cerrar" }).click();
         await noEnBlanco(pagina);
+
+        if (vista.width > 1000) {
+          // «Columnas»: otro conjunto de la casa y una métrica propia con su fórmula, que llega a la tabla.
+          await pagina.getByRole("button", { name: /Columnas: 3Q · WhatsApp/ }).click();
+          let dialogo = pagina.getByRole("dialog", { name: "Columnas" });
+          await dialogo.getByRole("button", { name: "Rendimiento", exact: true }).click();
+          await dialogo.getByRole("button", { name: "Aplicar" }).click();
+          await pagina.getByRole("columnheader", { name: "Alcance" }).waitFor({ timeout: 10_000 });
+          await pagina.getByRole("button", { name: /Columnas: Rendimiento/ }).click();
+          dialogo = pagina.getByRole("dialog", { name: "Columnas" });
+          await dialogo.getByRole("button", { name: /Nueva métrica/ }).click();
+          await dialogo.getByLabel("Nombre", { exact: true }).fill("Costo por venta real");
+          await dialogo.getByLabel("Fórmula").fill("[Importe gastado] ÷ ([Conversaciones iniciadas] × [Tasa de cierre])");
+          // 60 $ ÷ (60 conversaciones × 0,05) = 20 $ por venta.
+          await dialogo.getByText(/Así daría en «CH · Presentación · Dic»: 20,00/).waitFor({ timeout: 10_000 });
+          await dialogo.getByRole("button", { name: "Crear la métrica" }).click();
+          await dialogo.getByText(/Costo por venta real» guardada/).waitFor({ timeout: 20_000 });
+          await dialogo.getByRole("button", { name: "Aplicar" }).click();
+          await pagina.getByRole("columnheader", { name: "Costo por venta real" }).waitFor({ timeout: 10_000 });
+          await pagina.getByRole("button", { name: /Columnas: Rendimiento \(cambiado\)/ }).waitFor();
+        }
 
         await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios/numeros`);
         await pagina.getByRole("tab", { name: /Números y plan/ }).waitFor({ timeout: 30_000 });

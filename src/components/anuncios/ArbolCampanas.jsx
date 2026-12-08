@@ -14,12 +14,17 @@ import { construirRuta, navegar } from "../../lib/rutas";
 import { etapaCiclo } from "../../lib/cicloVentas";
 import { NOMBRE_CANAL } from "../../lib/numerosNegocio";
 import {
-  armarArbol, conEstados, delCanal, filasVisibles, buscarEnArbol, COLUMNAS, columnasPorDefecto, tonoDelCosto, tarjetasDeArriba,
-  VENTANAS_ARBOL, NIVELES_ARBOL,
+  armarArbol, conEstados, conPiezas, piezasDeLosAnuncios, delCanal, filasVisibles, buscarEnArbol, columnaDe, tonoDelCosto,
+  tonoDeMetrica, tarjetasDeArriba, VENTANAS_ARBOL, NIVELES_ARBOL,
 } from "../../lib/arbolCampanas";
+import {
+  CONJUNTOS_DE_LA_CASA, conjuntoPorDefecto, compilarFormula, eleccionRecordada, recordarEleccion,
+} from "../../lib/columnasAnuncios";
+import { enPautaDelCliente } from "../../lib/enPautaApi";
 
 const PanelTresQ = lazy(() => import("./PanelTresQ"));
 const DialogoActivar = lazy(() => import("./DialogoActivar"));
+const DialogoColumnas = lazy(() => import("./DialogoColumnas"));
 
 // ============================================================
 // Anuncios → Campañas de un cliente: el ÁRBOL como el Ads Manager (campaña › conjunto › anuncio) con el veredicto 3Q
@@ -45,12 +50,18 @@ function rangoDeVentana(ventana) {
 }
 
 /** El valor de una celda, con su formato. */
-function Celda({ id, fila, ventana, moneda }) {
-  const col = COLUMNAS[id];
+function Celda({ col, fila, ventana, moneda }) {
   const v = col.valor(fila, ventana);
   if (col.unidad === "chip") return <Semaforo s={{ texto: v.texto, tono: v.tono }} />;
   if (v == null || v === "") return <span className="arbol-vacio">—</span>;
   if (col.unidad === "texto") return <span>{v}</span>;
+  // Una métrica propia: con sus decimales y, si tiene aviso, el tono frente a su umbral.
+  if (col.propia) {
+    const tono = tonoDeMetrica(col, v) || undefined;
+    const n = Number(v).toFixed(col.decimales ?? 2).replace(".", ",");
+    return <span className="arbol-numero" data-tono={tono}>{col.unidad === "dinero" ? formatoMoneda(v, moneda) : col.unidad === "%" ? `${n} %` : n}</span>;
+  }
+  if (col.unidad === "segundos") return <span className="arbol-numero">{coma(v)} s</span>;
   if (col.unidad === "dinero") {
     const ref = col.frenteAlNumero && fila.nivel === "campana" ? fila.referencia?.ref : null;
     return (
@@ -116,6 +127,16 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
   const [trabajando, setTrabajando] = useState("");
   const [confirmar, setConfirmar] = useState(null);
   const [subir, setSubir] = useState(null);
+  // Las columnas: lo escogido (recordado en este navegador), lo guardado por la agencia y la pieza de cada anuncio.
+  const [eleccion, setEleccion] = useState(() => eleccionRecordada());
+  const [guardadas, setGuardadas] = useState({ conjuntos: [], metricas: [] });
+  const [verColumnas, setVerColumnas] = useState(false);
+  const [piezas, setPiezas] = useState(null);
+
+  const leerColumnas = useCallback(async () => {
+    try { setGuardadas(await api.columnasGuardadas()); } catch { /* sin lo guardado, los de la casa siguen */ }
+  }, []);
+  useEffect(() => { void leerColumnas(); }, [leerColumnas]);
 
   const leer = useCallback(async () => {
     setCargando(true);
@@ -138,12 +159,31 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
   // La revisión trae 30, 14 y 7 días a la vez: cambiar de ventana sólo vuelve a pedir la lista (lo que está en pausa).
   useEffect(() => { void leer(); }, [leer]);
 
-  const arbol = useMemo(() => conEstados(armarArbol({
+  const arbol = useMemo(() => conPiezas(conEstados(armarArbol({
     revision, lista, detalles, cuenta: revision?.cuenta?.externoId ?? lista?.cuenta?.externoId ?? "", destino: revision?.q1Canales ? "ambos" : "",
-  }), estados), [revision, lista, detalles, estados]);
+  }), estados), piezas ?? {}), [revision, lista, detalles, estados, piezas]);
   const visibles = useMemo(() => delCanal(arbol, canal), [arbol, canal]);
   const filas = useMemo(() => filasVisibles(visibles, abiertas), [visibles, abiertas]);
-  const columnas = useMemo(() => columnasPorDefecto(canal), [canal]);
+  // Lo escogido o, sin escoger nada, el 3Q del canal. Una métrica propia que ya no existe se cae de la tabla.
+  const metricas = useMemo(() => (guardadas.metricas ?? []).map((m) => {
+    try { return { ...m, ast: compilarFormula(m.formula).ast }; } catch { return m; }
+  }), [guardadas]);
+  const tasaCierre = revision?.numero?.tasaCierre ?? null;
+  const conjuntos = useMemo(() => [...CONJUNTOS_DE_LA_CASA, ...(guardadas.conjuntos ?? [])], [guardadas]);
+  const idConjunto = eleccion?.conjunto ?? conjuntoPorDefecto(canal);
+  const nombreConjunto = `${conjuntos.find((c) => c.id === idConjunto)?.nombre ?? "A tu gusto"}${eleccion?.columnas ? " (cambiado)" : ""}`;
+  const columnas = useMemo(() => {
+    const ids = eleccion?.columnas ?? conjuntos.find((c) => c.id === idConjunto)?.columnas ?? CONJUNTOS_DE_LA_CASA[0].columnas;
+    return ids.map((id) => [id, columnaDe(id, { metricas, tasaCierre })]).filter(([, col]) => col);
+  }, [eleccion, conjuntos, idConjunto, metricas, tasaCierre]);
+  // El nivel de consciencia y el ángulo salen de la pieza de cada anuncio: se leen sólo si se ven (lo guardado, sin Meta).
+  const conPieza = columnas.some(([, col]) => col.dePieza);
+  useEffect(() => {
+    if (!conPieza || piezas) return;
+    let vivo = true;
+    enPautaDelCliente(clientId).then((e) => { if (vivo) setPiezas(piezasDeLosAnuncios(e)); }).catch(() => { if (vivo) setPiezas({}); });
+    return () => { vivo = false; };
+  }, [conPieza, piezas, clientId]);
   const moneda = revision?.cuenta?.moneda ?? lista?.cuenta?.moneda ?? "USD";
   const dosCanales = Boolean(revision?.q1Canales);
   const tarjetas = useMemo(() => tarjetasDeArriba(revision, (n) => formatoMoneda(n, moneda)), [revision, moneda]);
@@ -255,6 +295,9 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
             ))}
           </div>
         )}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setVerColumnas(true)} aria-haspopup="dialog">
+          <Icon name="layers" size={14} /> Columnas: <strong>{nombreConjunto}</strong>
+        </button>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => void leer()} disabled={cargando}>
           <Icon name="refresh" size={14} /> {cargando ? "Leyendo el Ads Manager…" : "Volver a leer"}
         </button>
@@ -289,7 +332,7 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
               <tr>
                 <th scope="col" className="arbol-col-int">Activo</th>
                 <th scope="col" className="arbol-col-nombre">Nombre</th>
-                {columnas.map((id) => <th key={id} scope="col">{COLUMNAS[id].nombre}</th>)}
+                {columnas.map(([id, col]) => <th key={id} scope="col" title={col.corto && col.corto !== col.nombre ? col.nombre : undefined}>{col.corto ?? col.nombre}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -324,8 +367,8 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
                         </span>
                       </div>
                     </th>
-                    {columnas.map((id) => (
-                      <td key={id} data-titulo={COLUMNAS[id].nombre}><Celda id={id} fila={fila} ventana={ventana} moneda={moneda} /></td>
+                    {columnas.map(([id, col]) => (
+                      <td key={id} data-titulo={col.corto ?? col.nombre}><Celda col={col} fila={fila} ventana={ventana} moneda={moneda} /></td>
                     ))}
                   </tr>
                 );
@@ -344,6 +387,25 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
 
       <Suspense fallback={null}>
         {hallado && <PanelTresQ key={hallado.fila.id} hallado={hallado} ctx={ctx} onCerrar={() => setAbierta("")} />}
+        {verColumnas && (
+          <DialogoColumnas
+            eleccion={{ conjunto: idConjunto, columnas: columnas.map(([id]) => id) }}
+            guardadas={guardadas}
+            muestra={{ fila: arbol.find((c) => c.revisado) ?? arbol[0] ?? null, ventana, tasaCierre, moneda }}
+            soloLectura={soloLectura}
+            onCambio={leerColumnas}
+            onAplicar={(e) => {
+              // Si es tal cual un conjunto, se recuerda el conjunto (y sigue sus cambios); si no, las columnas sueltas.
+              const c = conjuntos.find((x) => x.id === e.conjunto);
+              const igual = c && c.columnas.length === e.columnas.length && c.columnas.every((id, i) => id === e.columnas[i]);
+              const nueva = igual ? { conjunto: e.conjunto } : { conjunto: e.conjunto, columnas: e.columnas };
+              setEleccion(nueva);
+              recordarEleccion(nueva);
+              setVerColumnas(false);
+            }}
+            onClose={() => setVerColumnas(false)}
+          />
+        )}
         {confirmar && <DialogoActivar confirmar={confirmar} onConfirmar={encenderConfirmado} onClose={() => setConfirmar(null)} />}
       </Suspense>
     </div>
