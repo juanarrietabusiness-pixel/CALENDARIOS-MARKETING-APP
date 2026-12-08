@@ -121,3 +121,7 @@
 .plan-elegir-opcion:hover, .plan-elegir-opcion:focus-visible { border-color: var(--accent-line); background: var(--accent-soft); }
 .plan-elegir-opcion img, .plan-elegir-opcion .plan-sin-imagen { width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-sm); flex: 0 0 auto; }
 .plan-elegir-opcion > span:last-child { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+
+/* Con los dos canales: el ciclo de WhatsApp y el de la web. */
+.plan-canales { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.plan-canales .btn { min-height: var(--tap-sm); }

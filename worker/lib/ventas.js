@@ -29,9 +29,13 @@ import { crearAcceso, NULO } from "./acceso.js";
 import { difundir } from "./vivo.js";
 import { ahora, uuid, testigo as nuevoTestigo } from "./ids.js";
 import { ACCION_MENSAJE } from "../../src/lib/anuncios.js";
+import { canalDeCampana, TIPOS_COMPRA } from "../../src/lib/tresQ.js";
+import { limpiarNegocio } from "../../src/lib/numerosNegocio.js";
+
+const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
 import { fechaEnZona, sumarDias } from "../../src/lib/agenda.js";
 import {
-  lunesDe, semanasHacia, semanaQueToca, etiquetaSemana, nombreSemana, finDeSemana, limpiarVentas, agruparPorSemana,
+  lunesDe, semanasHacia, semanaQueToca, etiquetaSemana, nombreSemana, finDeSemana, limpiarVentas, agruparPorSemana, agruparPorCanal,
   resumenVentas, VENTANA_CLIENTE, SEMANAS_AGENCIA,
 } from "../../src/lib/ventasSemana.js";
 
@@ -149,6 +153,24 @@ export async function metaPorSemana(env, acceso, clientId, { desde, hasta }) {
     return { ...vacio("sin-meta", "Meta no está conectado: el administrador lo conecta en Ajustes → Integraciones."), moneda: cuenta.moneda || "USD" };
   }
   try {
+    // Con los dos canales, por campaña y por semana (`time_increment: 7` desde un lunes): la pauta de WhatsApp sin la de
+    // la web (si no, el ROAS de WhatsApp saldría hundido por lo que se gasta en la web) y la web aparte, con el píxel.
+    const fila = await acceso.leerUno("anuncios_clientes", { client_id: clientId }).catch(() => null);
+    if (limpiarNegocio(leerJSON(fila?.negocio ?? "", {})).dosCanales) {
+      const r = await graph(env, token, `/${cuenta.externo_id}/insights`, {
+        params: {
+          level: "campaign", fields: "campaign_id,objective,spend,actions,action_values", time_increment: 7, limit: 500,
+          time_range: JSON.stringify({ since: lunesDe(desde), until: hasta }),
+        },
+      });
+      const filas = r?.data ?? [];
+      // El canal de cada campaña con TODAS sus semanas (una semana sin resultados no la cambia de canal).
+      const porCampana = new Map();
+      for (const f of filas) porCampana.set(String(f.campaign_id), [...(porCampana.get(String(f.campaign_id)) ?? []), f]);
+      const canal = new Map([...porCampana].map(([id, l]) => [id, canalDeCampana(l[0]?.objective, l)]));
+      const { whatsapp, web } = agruparPorCanal(filas, { accion: ACCION_MENSAJE, compra: TIPOS_COMPRA, semanas, canalDe: (f) => canal.get(String(f.campaign_id)) ?? "" });
+      return { estado: "ok", mensaje: "", moneda: cuenta.moneda || "USD", porSemana: whatsapp, web, dosCanales: true };
+    }
     const r = await graph(env, token, `/${cuenta.externo_id}/insights`, {
       params: {
         fields: "spend,actions", time_increment: 1, limit: 100,
@@ -222,7 +244,10 @@ export async function ventasDelCliente(env, acceso, clientId, { hoy = fechaEnZon
     semanas: lista,
     // Lo de la semana de antes de la más vieja: sólo para cruzar (la tasa la calcula también la pantalla).
     metaPorSemana: meta.porSemana,
-    meta: { estado: meta.estado, mensaje: meta.mensaje, moneda: meta.moneda },
+    meta: { estado: meta.estado, mensaje: meta.mensaje, moneda: meta.moneda, ...(meta.dosCanales ? { dosCanales: true } : {}) },
+    // Con los dos canales: lo de la web por semana (gasto, compras y valor que ve el píxel); la tasa y el ROAS de arriba
+    // son sólo de WhatsApp.
+    ...(meta.web ? { web: semanas.map((s) => ({ semana: s, ...(meta.web[s] ?? { gasto: 0, compras: 0, valor: 0 }) })) } : {}),
     resumen: resumenVentas([...apuntadas.values()], meta.porSemana, { hoy }),
     testigo,
   };

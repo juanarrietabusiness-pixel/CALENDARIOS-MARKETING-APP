@@ -518,3 +518,30 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   que importa herramientasServidor.js (el ciclo de siempre si mcp.js los cargara de una vez). Nada toca Meta ni crea campañas.
   · **Nada de esto se ha probado contra la IA ni Meta reales**: tests/migracion/campanas.mcp.test.js usa una D1 de verdad y `fetch`
   de mentira.
+
+- **Un negocio que vende por WhatsApp Y por la web a la vez** (`dosCanales`, en `src/lib/numerosNegocio.js`). Antes, «¿dónde
+  cierra la venta?» era UNA respuesta: un cliente con tienda web y WhatsApp tenía un número mágico, un ciclo y unas alertas
+  pensados para uno solo, y la mitad de su pauta se medía con la vara equivocada (las compras de la web contaban como «0
+  conversaciones» y la campaña salía en rojo).
+  · **El destino sigue siendo el canal PRINCIPAL** y la ficha plana sigue siendo la suya: todo lo de antes (y lo que no sabe de
+  canales) lee lo mismo que leía. Lo del otro canal va en `canales.<canal>` y sólo lo que CAMBIA; lo vacío se hereda
+  (`canalSinFijos`), salvo la META y el PRESUPUESTO, que son de cada canal (heredarlos duplicaría la pauta). La web no tiene
+  tasa de cierre (la compra es el resultado). `limpiarNegocio` sólo guarda `canales` y `repartoFijos` con `dosCanales: true`:
+  un negocio de un canal sale idéntico al de antes (un test lo vigila).
+  · **Los costos fijos se reparten, no se duplican** (`repartoDeCanales`): el % escrito en `repartoFijos` (lo que carga
+  WhatsApp), si no la parte de la pauta de cada uno, si no 50/50. Sin esto cada canal cargaba los fijos enteros y el equilibrio
+  de los dos salía el doble de exigente.
+  · **Qué canal es cada campaña** lo dice `canalDeCampana` (tresQ.js): interacción → WhatsApp; ventas → WhatsApp si tiene más
+  mensajes que compras, si no la web. Es una deducción: una campaña de ventas a WhatsApp SIN resultados todavía se lee como web.
+  La revisión 3Q (Q1 por canal, alertas con su propio resultado), el informe y las ventas de la semana (lectura por CAMPAÑA con
+  `time_increment: 7`, sólo si hay dos canales: una petición más) usan esa misma función.
+  · **El plan de campañas tiene un ciclo por canal**: el id del plan guardado lleva `-web`/`-whatsapp` SÓLO para el secundario
+  (`idDelPlanDelMes`), así el plan de antes sigue siendo el del principal. La campaña de temporada va sólo en el principal.
+  `presupuestoDelMes` suma los dos ciclos.
+  · **El píxel** (`alertasDelPixel`): sin píxel, callado más de 48 h o con gasto en ventas y ninguna compra en 7 días. Lee
+  `last_fired_time` de los AdsPixel de la cuenta (`pixelesConSalud`).
+  · **Por MCP**: `numeros_del_negocio` dice «LOS DOS CANALES» (pauta, fijos y número mágico de cada uno) y
+  `guardar_numeros_negocio` acepta `dosCanales`, `canales` y `repartoFijos` con el mismo «sin confirmado no se guarda nada»;
+  `plan_de_campanas`, `escribir_textos_anuncios` y `ajustar_plan_campanas` aceptan `canal`.
+  · **Nada de esto se ha probado contra Meta real**: ni el `last_fired_time` del píxel, ni la lectura semanal por campaña, ni la
+  clasificación con campañas de verdad. Los tests usan `fetch` de mentira; las pantallas se abrieron en Chromium con `wrangler dev`.

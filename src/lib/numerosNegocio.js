@@ -64,6 +64,21 @@ export const CAMPOS_NEGOCIO = Object.freeze([
 ]);
 const CAMPO = Object.fromEntries(CAMPOS_NEGOCIO.map((c) => [c.id, c]));
 
+/**
+ * Los DOS CANALES (corrección del 8-dic: hay negocios que venden por WhatsApp y por la web a la vez). Lo que cambia
+ * de un canal a otro: el ticket, la meta, el % a invertir y el presupuesto; la tasa de cierre, sólo en WhatsApp (en la
+ * web la compra la cuenta el píxel). Los costos variables son los del negocio salvo que un canal tenga los suyos (la
+ * web suele sumar envío y pasarela); los fijos se reparten entre los dos.
+ */
+export const CANALES = Object.freeze(["whatsapp", "web"]);
+export const CAMPOS_POR_CANAL = Object.freeze({
+  whatsapp: Object.freeze(["ticket", "metaVentas", "invertir", "presupuesto", "tasaCierre"]),
+  web: Object.freeze(["ticket", "metaVentas", "invertir", "presupuesto"]),
+});
+export const NOMBRE_CANAL = Object.freeze({ whatsapp: "WhatsApp", web: "Web" });
+/** El canal dicho dentro de una frase («la parte de la web»). */
+export const CANAL_EN_FRASE = Object.freeze({ whatsapp: "WhatsApp", web: "la web" });
+
 /** Los costos variables de un negocio típico (con el nombre que se le pone en Panamá). */
 export const COSTOS_SUGERIDOS = Object.freeze([
   "Producción o costo del producto",
@@ -161,6 +176,26 @@ export function limpiarNegocio(x) {
     if (d) salida[c.id] = d;
   }
   salida.costos = limpiarCostos(e.costos);
+  // Dos canales (WhatsApp y web a la vez): sólo se guarda si está encendido, para que lo de antes quede idéntico.
+  if (e.dosCanales === true) {
+    salida.dosCanales = true;
+    const canales = {};
+    for (const c of CANALES) {
+      const d = esObjeto(e.canales?.[c]) ? e.canales[c] : {};
+      const propio = {};
+      for (const id of CAMPOS_POR_CANAL[c]) {
+        const dato = limpiarDato(d[id], CAMPO[id]);
+        if (dato) propio[id] = dato;
+      }
+      if (MODOS_EQUILIBRIO.some((m) => m.id === d.modo)) propio.modo = d.modo;
+      const costos = limpiarCostos(d.costos);
+      if (costos.length) propio.costos = costos;
+      if (Object.keys(propio).length) canales[c] = propio;
+    }
+    if (Object.keys(canales).length) salida.canales = canales;
+    const rf = limpiarDato(e.repartoFijos, { unidad: "%" });
+    if (rf) salida.repartoFijos = rf;
+  }
   if (typeof e.actualizado === "string" && /^\d{4}-\d{2}-\d{2}T/.test(e.actualizado)) salida.actualizado = e.actualizado.slice(0, 30);
   const por = corto(e.por, 80);
   if (por) salida.por = por;
@@ -170,7 +205,7 @@ export function limpiarNegocio(x) {
 /** ¿Hay algún número escrito? (sin contar el perfil). Pura. */
 export const tieneNumeros = (x) => {
   const n = limpiarNegocio(x);
-  return n.costos.length > 0 || CAMPOS_NEGOCIO.some((c) => n[c.id]);
+  return n.costos.length > 0 || CAMPOS_NEGOCIO.some((c) => n[c.id]) || Boolean(n.canales);
 };
 
 /** El modo del equilibrio: el escogido o, si no, el de su destino (WhatsApp → todo el negocio; web → sólo la pauta). */
@@ -185,6 +220,108 @@ export const objetivoCampanaDe = (destino) => (destino === "web" ? "ventas" : "m
 /** El modo del simulador que toca a cada destino. */
 export const modoSimuladorDe = (destino) => (destino === "web" ? "compras" : "conversaciones");
 
+// ------------------------------------------------------------
+// Dos canales: WhatsApp y web a la vez
+// ------------------------------------------------------------
+
+/** El canal principal (el `destino` de siempre): WhatsApp si no se dijo. */
+const principalDe = (n) => (n.destino === "web" ? "web" : "whatsapp");
+
+/** Los canales por los que vende: uno (el destino) o los dos. Pura. */
+export function canalesDe(x) {
+  const n = esObjeto(x) && x.v === 1 ? x : limpiarNegocio(x);
+  return n.dosCanales ? [...CANALES] : [principalDe(n)];
+}
+
+/** ¿Vende por los dos canales? Pura. */
+export const vendeEnDosCanales = (x) => canalesDe(x).length === 2;
+
+/**
+ * Un canal sin repartir los fijos: sus números (los propios; si no, los del negocio) con su destino y su modo. Al
+ * canal SEGUNDO no le pasan la meta ni el presupuesto del principal: serían los de otro canal y doblarían la pauta.
+ */
+function canalSinFijos(n, canal) {
+  const propio = n.canales?.[canal] ?? {};
+  const principal = principalDe(n) === canal;
+  const salida = { ...n, destino: canal };
+  delete salida.dosCanales;
+  delete salida.canales;
+  delete salida.repartoFijos;
+  for (const id of ["ticket", "invertir", "tasaCierre"]) if (propio[id]) salida[id] = propio[id];
+  for (const id of ["metaVentas", "presupuesto"]) {
+    if (propio[id]) salida[id] = propio[id];
+    else if (!principal) delete salida[id];
+  }
+  // La tasa MEDIDA por el enlace de ventas manda sobre la escrita (es la de WhatsApp).
+  if (n.tasaCierre?.origen === "medida") salida.tasaCierre = n.tasaCierre;
+  if (canal === "web") delete salida.tasaCierre;
+  salida.modo = propio.modo || (principal ? n.modo : "") || (canal === "web" ? "plataforma" : "negocio");
+  if (propio.costos?.length) salida.costos = propio.costos;
+  return salida;
+}
+
+/** Lo que invierte un canal al mes: su presupuesto escrito o, si no, el que pide su meta. 0 si no se sabe. */
+function inversionDelCanal(c, opciones = {}) {
+  const escrito = c.presupuesto && c.presupuesto.origen !== "meta" ? c.presupuesto.valor : 0;
+  if (escrito > 0) return { monto: escrito, de: "escrito" };
+  const o = objetivo(c, opciones);
+  return o.inversion > 0 ? { monto: o.inversion, de: "meta-ventas" } : { monto: 0, de: "" };
+}
+
+/**
+ * EL REPARTO entre canales: cuánto invierte cada uno al mes (el escrito o el que pide su meta), qué parte del total es
+ * y qué parte de los costos fijos carga (la escrita para WhatsApp o, si no, la misma del presupuesto; sin presupuestos,
+ * la mitad). Con un solo canal, uno con todo. → [{ canal, nombre, presupuesto, de, pct, pctFijos, fijos }]. Pura.
+ */
+export function repartoDeCanales(x, opciones = {}) {
+  const n = limpiarNegocio(x);
+  const fijos = n.fijos?.valor ?? 0;
+  if (!n.dosCanales) {
+    const inv = inversionDelCanal(n, opciones);
+    return [{ canal: principalDe(n), nombre: NOMBRE_CANAL[principalDe(n)], presupuesto: inv.monto || null, de: inv.de, pct: 100, pctFijos: 100, fijos }];
+  }
+  const inv = Object.fromEntries(CANALES.map((c) => [c, inversionDelCanal(canalSinFijos(n, c), opciones)]));
+  const total = inv.whatsapp.monto + inv.web.monto;
+  const pctW = total > 0 ? (inv.whatsapp.monto / total) * 100 : 50;
+  const fijosW = n.repartoFijos ? n.repartoFijos.valor : pctW;
+  return CANALES.map((c) => {
+    const pctFijos = c === "whatsapp" ? fijosW : 100 - fijosW;
+    return {
+      canal: c, nombre: NOMBRE_CANAL[c], presupuesto: inv[c].monto || null, de: inv[c].de,
+      pct: redondear(c === "whatsapp" ? pctW : 100 - pctW, 1), pctFijos: redondear(pctFijos, 1), fijos: redondear((fijos * pctFijos) / 100),
+    };
+  });
+}
+
+/**
+ * Los números de UN canal como si el negocio sólo vendiera por él: con ellos, `objetivo`, `equilibrio`,
+ * `numeroMagicoDelCliente` y el simulador dan los de ese canal sin cambiar ni una cuenta. Los costos fijos van
+ * repartidos (`repartoDeCanales`). Con un solo canal devuelve el negocio tal cual (sea cual sea el canal pedido). Pura.
+ */
+export function negocioDelCanal(x, canal, opciones = {}) {
+  const n = limpiarNegocio(x);
+  if (!n.dosCanales) return n;
+  const c = canal === "web" ? "web" : canal === "whatsapp" ? "whatsapp" : principalDe(n);
+  const salida = canalSinFijos(n, c);
+  if (n.fijos) {
+    const r = repartoDeCanales(n, opciones).find((f) => f.canal === c);
+    salida.fijos = { ...n.fijos, valor: r.fijos, nota: `El ${pctLegible(r.pctFijos)} de los costos fijos (${dineroCorto(n.fijos.valor)}): la parte de ${CANAL_EN_FRASE[c]}.` };
+  }
+  return salida;
+}
+
+/**
+ * Con dos canales, el negocio del canal que toca: el pedido (`destino`), el del tipo de campaña (ventas → web;
+ * mensajes y clientes potenciales → WhatsApp) o el principal. Con uno, el negocio tal cual. Pura.
+ */
+export function alCanal(x, { destino = "", objetivoCampana = "", tasaDefecto } = {}) {
+  const n = esObjeto(x) && x.v === 1 ? x : limpiarNegocio(x);
+  if (!n.dosCanales) return n;
+  const canal = destino === "web" || destino === "whatsapp" ? destino
+    : objetivoCampana === "ventas" ? "web" : objetivoCampana === "mensajes" || objetivoCampana === "clientes" ? "whatsapp" : principalDe(n);
+  return negocioDelCanal(n, canal, { tasaDefecto });
+}
+
 /** De dónde sale un número tal como se va a usar: el guardado o, si no hay, «defecto» (ITBMS y tasa) o null. Pura. */
 export function origenDe(x, id) {
   const n = limpiarNegocio(x);
@@ -197,7 +334,10 @@ export function origenDe(x, id) {
  * (si no, la del curso). Pura.
  */
 export function valoresDe(x, { tasaDefecto } = {}) {
-  const n = limpiarNegocio(x);
+  // Con dos canales, las cuentas sueltas son las del canal principal (con su parte de los fijos); cada canal se pide
+  // con `negocioDelCanal`.
+  const n0 = limpiarNegocio(x);
+  const n = n0.dosCanales ? negocioDelCanal(n0, principalDe(n0), { tasaDefecto }) : n0;
   const v = (id) => n[id]?.valor ?? null;
   const tasaD = Number.isFinite(numero(tasaDefecto)) && numero(tasaDefecto) > 0 ? Math.min(100, numero(tasaDefecto)) : TASA_CIERRE_DEFECTO;
   return {
@@ -462,7 +602,7 @@ export function tablaUtilidad(x, opciones = {}) {
  * (lo de Meta en 30 días: también da el % que pasa de clic a conversación en tráfico). Pura.
  */
 export function numeroMagico(x, opciones = {}) {
-  const n = limpiarNegocio(x);
+  const n = alCanal(limpiarNegocio(x), opciones);
   const id = OBJETIVO_CAMPANA[opciones.objetivoCampana] ? opciones.objetivoCampana : objetivoCampanaDe(n.destino);
   const def = OBJETIVO_CAMPANA[id];
   const o = objetivo(n, opciones);
@@ -593,7 +733,7 @@ const numLegible = (v, d = 2) => String(redondear(v, d)).replace(".", ",");
  *     destino, de, falta: [{ id, texto }], explicacion: [frases con los números del cliente], palancas: [...] }
  */
 export function numeroMagicoDelCliente(x, { gastoMeta30 = null, destino = "", objetivoCampana = "", tasaDefecto, lectura = null, nombre = "", moneda = "USD" } = {}) {
-  const n = limpiarNegocio(x);
+  const n = alCanal(limpiarNegocio(x), { destino, objetivoCampana, tasaDefecto });
   const dest = destino === "web" || destino === "whatsapp" ? destino : n.destino === "web" ? "web" : "whatsapp";
   const idObj = OBJETIVO_CAMPANA[objetivoCampana] ? objetivoCampana : objetivoCampanaDe(dest);
   const metrica = idObj === "ventas" ? "compra" : idObj === "clientes" ? "cliente_potencial" : idObj === "trafico" ? "clic" : "conversacion";

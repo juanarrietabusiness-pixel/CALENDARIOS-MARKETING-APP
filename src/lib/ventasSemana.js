@@ -207,6 +207,36 @@ export function agruparPorSemana(filas = [], { accion, semanas = [] } = {}) {
   return salida;
 }
 
+/**
+ * Con los dos canales (WhatsApp y web), las filas de /insights POR CAMPAÑA separadas por canal: las de WhatsApp como
+ * `agruparPorSemana` (la tasa de cierre y el ROAS de WhatsApp se miden sólo con lo que gastan ellas) y las de la web
+ * con lo que ve el píxel: `{ [lunes]: { gasto, compras, valor } }`. `canalDe(fila)`: "whatsapp", "web" o "" (lo que no
+ * busca ninguno de los dos no cuenta en ningún lado). `compra`: los action_type de una compra, en orden. Pura.
+ */
+export function agruparPorCanal(filas = [], { accion, compra = [], semanas = [], canalDe = () => "whatsapp" } = {}) {
+  const lista = Array.isArray(filas) ? filas : [];
+  const whatsapp = agruparPorSemana(lista.filter((f) => canalDe(f) === "whatsapp"), { accion, semanas });
+  const web = Object.fromEntries(semanas.map((s) => [s, { gasto: 0, compras: 0, valor: 0 }]));
+  const primera = (l) => {
+    for (const t of compra) {
+      const a = (Array.isArray(l) ? l : []).find((x) => x?.action_type === t);
+      if (a) return Number(a.value) || 0;
+    }
+    return 0;
+  };
+  for (const f of lista) {
+    if (canalDe(f) !== "web") continue;
+    const lunes = lunesDe(String(f?.date_start ?? ""));
+    if (!lunes) continue;
+    const s = (web[lunes] ??= { gasto: 0, compras: 0, valor: 0 });
+    s.gasto += Number(f.spend) || 0;
+    s.compras += primera(f.actions);
+    s.valor += primera(f.action_values);
+  }
+  for (const s of Object.values(web)) { s.gasto = Math.round(s.gasto * 100) / 100; s.valor = Math.round(s.valor * 100) / 100; }
+  return { whatsapp, web };
+}
+
 // ------------------------------------------------------------
 // La tasa de cierre, el ROAS y el costo por venta
 // ------------------------------------------------------------
