@@ -109,7 +109,7 @@ export const SECCIONES_DEL_CLIENTE = Object.freeze({
   referencias: ["ideas", "inspiracion", "competencia"],
   marca: ["ficha", "kit", "sonido", "negocio", "whatsapp", "cerebro", "plan", "fechas", "drive"],
   resultados: ["redes", "anuncios"],
-  anuncios: ["campanas", "numeros", "informes"],
+  anuncios: ["campanas", "crear", "numeros", "informes"],
 });
 
 /**

@@ -31,6 +31,11 @@ export async function cambiarPapel(userId, { papel, clientes = null }) {
   return pedir(`/equipo/miembro/${encodeURIComponent(userId)}`, { method: "PUT", body: JSON.stringify({ papel, clientes }) });
 }
 
+/** Dar o quitar el permiso de lanzar anuncios (encender y cambiar presupuesto: gasta). Sólo el administrador. */
+export async function cambiarLanzar(userId, puede) {
+  return pedir(`/equipo/miembro/${encodeURIComponent(userId)}/lanzar`, { method: "PUT", body: JSON.stringify({ puede: Boolean(puede) }) });
+}
+
 /** El papel que se enseña, a partir de lo que guarda el servidor. */
 export function papelDe(m) {
   if (m?.rol === "admin") return "admin";

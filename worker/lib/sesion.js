@@ -125,7 +125,7 @@ export async function usuarioDeLaPeticion(db, req) {
   if (!bruto) return null;
   const fila = await db
     .prepare(
-      `select u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes
+      `select u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes, m.puede_lanzar
          from sessions s
          join users u on u.id = s.user_id
          left join memberships m on m.user_id = u.id
@@ -164,6 +164,9 @@ function comoPerfil(id, email, m) {
     // Un administrador los ve todos siempre.
     soloLectura: m.rol !== "admin" && (m.solo_lectura === 1 || m.solo_lectura === true),
     clientes: m.rol !== "admin" ? clientesPermitidos(m.clientes) : null,
+    // Encender lo que gasta (campañas, conjuntos, anuncios, presupuesto): el administrador siempre; un editor, si el
+    // administrador se lo dio en Equipo (0086); quien sólo mira, nunca.
+    puedeLanzar: m.rol === "admin" || (!(m.solo_lectura === 1 || m.solo_lectura === true) && (m.puede_lanzar === 1 || m.puede_lanzar === true)),
   };
 }
 
@@ -188,7 +191,7 @@ const COLOR_ADMIN = "#1E90FF";
 /** Igual que lo que resuelve la cookie, pero partiendo del id: lo usa el acceso. */
 export async function perfilDeUsuario(db, id, email) {
   const m = await db
-    .prepare("select owner_id, rol, nombre, color, solo_lectura, clientes from memberships where user_id = ?")
+    .prepare("select owner_id, rol, nombre, color, solo_lectura, clientes, puede_lanzar from memberships where user_id = ?")
     .bind(id)
     .first();
   return m ? comoPerfil(id, email, m) : fundarEspacio(db, id, email);
@@ -203,7 +206,7 @@ async function fundarEspacio(db, id, email) {
     )
     .bind(id, id, nombre, COLOR_ADMIN, ahora())
     .run();
-  return { id, email, ownerId: id, rol: "admin", nombre, color: COLOR_ADMIN, soloLectura: false, clientes: null };
+  return { id, email, ownerId: id, rol: "admin", nombre, color: COLOR_ADMIN, soloLectura: false, clientes: null, puedeLanzar: true };
 }
 
 export async function iniciarSesion(db, email, contrasena, userAgent = "") {
@@ -559,7 +562,7 @@ export async function usuarioDeTokenMCP(db, bruto) {
   if (!bruto) return null;
   const fila = await db
     .prepare(
-      `select t.id as token_id, u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes
+      `select t.id as token_id, u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes, m.puede_lanzar
          from mcp_tokens t
          join users u on u.id = t.user_id
          join memberships m on m.user_id = u.id and m.owner_id = t.owner_id

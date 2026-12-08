@@ -25,7 +25,7 @@ import "./PlanCampanas.css";
 // Anuncios → Plan de campañas (entrega 6 del curso de campañas: C.1–C.3 de docs/propuesta-curso-campanas.md)
 //
 // EL sitio donde se elabora TODA la estrategia de anuncios de un cliente para un mes, para montarla en el Ads Manager
-// (la app no crea campañas: la creación por la API quedó congelada; decisión de la agencia del 14 de noviembre). Arriba,
+// (o, desde el plan del rediseño de Anuncios, en Anuncios → Crear del cliente: borrador, en pausa o lanzada). Arriba,
 // «¿Qué vas a hacer?» (qué campañas, qué productos y lo que se quiere lograr), el presupuesto con el total del mes (el
 // ciclo y la temporada aparte), «Repartir a mano» y lo que falta antes de montar; luego cada campaña —para qué sirve, su
 // presupuesto, sus conjuntos (públicos y exclusiones) y SUS ANUNCIOS: la publicación sugerida o la que se escoja, cómo

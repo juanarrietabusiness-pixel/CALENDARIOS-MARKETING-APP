@@ -419,11 +419,12 @@ describe("los medios del anuncio", () => {
     db.sqlite.prepare("insert into calendars (id, client_id, owner_id, month, year, days) values (?,?,?,?,?,?)")
       .run("cal1", "c1", JEFE, 9, 2026, JSON.stringify([{ date: "2026-10-03", posts: [{ id: "p1", idea: "Reel del latte", descripcion: "El mejor latte", medios: [{ src: "/api/media/clientes/c1/posts/reel.mp4", tipo: "video" }] }] }]));
     const lista = await (await pedir(JEFE, "/clientes/c1/medios")).json();
+    // Primero lo del calendario (Anuncios → Crear lo separa en «sin publicar» y «publicadas»), después la galería.
     expect(lista.map((m) => [m.origen, m.tipo, m.clave])).toEqual([
-      ["estudio", "imagen", "clientes/c1/estudio/foto.png"],
       ["publicacion", "video", "clientes/c1/posts/reel.mp4"],
+      ["estudio", "imagen", "clientes/c1/estudio/foto.png"],
     ]);
-    expect(lista[1].texto).toBe("El mejor latte");
+    expect(lista[0]).toMatchObject({ texto: "El mejor latte", publicada: false, postId: "p1" });
   });
 
   it("una imagen sube a /adimages por partes y devuelve el hash", async () => {
@@ -654,6 +655,45 @@ describe("el diagnóstico de las campañas activas", () => {
     const h = await (await pedir(JEFE, "/clientes/c1/historial")).json();
     expect(h[0]).toMatchObject({ accion: "presupuesto" });
   });
+
+  it("un cambio de presupuesto de más del 20 % avisa de que reinicia el aprendizaje", async () => {
+    await conDiagnostico();
+    const poco = await (await pedir(JEFE, "/clientes/c1/conjuntos/9012/presupuesto", { method: "POST", body: { diario: 11 } })).json();
+    expect(poco.confirmar).toMatchObject({ aprendizaje: false });
+    expect(poco.confirmar.resumen).not.toMatch(/aprendizaje/);
+    const mucho = await (await pedir(JEFE, "/clientes/c1/conjuntos/9012/presupuesto", { method: "POST", body: { diario: 15 } })).json();
+    expect(mucho.confirmar).toMatchObject({ aprendizaje: true });
+    expect(mucho.confirmar.resumen).toMatch(/fase de aprendizaje/);
+  });
+
+  it("puede lanzar: el administrador se lo da a un editor en Equipo; nunca a alguien de sólo lectura", async () => {
+    await conDiagnostico();
+    const equipo = (quien, ruta, body) => worker.fetch(new Request(`https://calendarios.test/api/equipo${ruta}`, {
+      method: "PUT", headers: { Cookie: `${COOKIE}=${TESTIGO[quien]}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }), env);
+    // El editor no puede dárselo a sí mismo, y sin el permiso no enciende.
+    expect((await equipo(EDITOR, `/miembro/${EDITOR}/lanzar`, { puede: true })).status).toBe(403);
+    expect((await pedir(EDITOR, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(403);
+    // Al administrador no hace falta dárselo; el cuerpo tiene que ser un booleano.
+    expect((await equipo(JEFE, `/miembro/${JEFE}/lanzar`, { puede: true })).status).toBe(400);
+    expect((await equipo(JEFE, `/miembro/${EDITOR}/lanzar`, { puede: "sí" })).status).toBe(400);
+
+    const dado = await equipo(JEFE, `/miembro/${EDITOR}/lanzar`, { puede: true });
+    expect(dado.status).toBe(200);
+    expect(await dado.json()).toMatchObject({ userId: EDITOR, puedeLanzar: true });
+    const yo = await (await worker.fetch(new Request("https://calendarios.test/api/yo", { headers: { Cookie: `${COOKIE}=${TESTIGO[EDITOR]}` } }), env)).json();
+    expect(yo.usuario.puedeLanzar).toBe(true);
+    // Con el permiso, enciende y cambia el presupuesto; también confirmando.
+    expect((await pedir(EDITOR, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset" } })).status).toBe(409);
+    expect((await pedir(EDITOR, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(200);
+    expect((await pedir(EDITOR, "/clientes/c1/conjuntos/9012/presupuesto", { method: "POST", body: { diario: 12, confirmado: true } })).status).toBe(200);
+
+    // De sólo lectura: el permiso guardado no cuenta, y no se le puede volver a dar.
+    db.sqlite.prepare("update memberships set solo_lectura = 1 where user_id = ?").run(EDITOR);
+    expect((await pedir(EDITOR, "/clientes/c1/objetos/9012/activar", { method: "POST", body: { nivel: "adset", confirmado: true } })).status).toBe(403);
+    expect((await equipo(JEFE, `/miembro/${EDITOR}/lanzar`, { puede: true })).status).toBe(400);
+    expect((await equipo(JEFE, `/miembro/${EDITOR}/lanzar`, { puede: false })).status).toBe(200);
+  });
 });
 
 describe("las columnas de Anuncios → Campañas: conjuntos y métricas propias", () => {
@@ -683,5 +723,40 @@ describe("las columnas de Anuncios → Campañas: conjuntos y métricas propias"
     expect((await (await pedir(EDITOR, "/columnas")).json()).conjuntos[0].columnas).toEqual(["gasto", "cpm"]);
     expect((await pedir(EDITOR, `/columnas/${mio.id}`, { method: "DELETE" })).status).toBe(200);
     expect((await (await pedir(EDITOR, "/columnas")).json()).conjuntos).toEqual([]);
+  });
+});
+
+describe("los borradores de campaña (Anuncios → Crear)", () => {
+  const borrador = () => ({ ...borradorVacio("2026-12-08"), nombre: "Diciembre · Ventas · Cuna" });
+
+  it("se guardan sin validar y sin Meta, los ve el equipo, se siguen y se borran", async () => {
+    // Sin cuenta asignada y sin conexión a Meta: el borrador vive en D1.
+    const vacio = await pedir(EDITOR, "/clientes/c1/borradores", { method: "POST", body: {} });
+    expect(vacio.status).toBe(400);
+    const r = await pedir(EDITOR, "/clientes/c1/borradores", { method: "POST", body: { borrador: borrador(), origen: "plan" } });
+    expect(r.status).toBe(201);
+    const creado = await r.json();
+    expect(creado).toMatchObject({ clientId: "c1", nombre: "Diciembre · Ventas · Cuna", origen: "plan", creadoPor: "Ana" });
+    expect(llamadas).toHaveLength(0);
+
+    const lista = await (await pedir(JEFE, "/clientes/c1/borradores")).json();
+    expect(lista.map((d) => d.id)).toEqual([creado.id]);
+    expect(lista[0].borrador.nombre).toBe("Diciembre · Ventas · Cuna");
+
+    const cambiado = await pedir(JEFE, `/clientes/c1/borradores/${creado.id}`, { method: "PUT", body: { borrador: { ...borrador(), nombre: "Otro nombre" } } });
+    expect(cambiado.status).toBe(200);
+    expect(await cambiado.json()).toMatchObject({ nombre: "Otro nombre", origen: "plan", cambiadoPor: "Juan", creadoPor: "Ana" });
+
+    // Otro cliente, otro espacio: no existe.
+    expect((await pedir(JEFE, `/clientes/c2/borradores/${creado.id}`)).status).toBe(404);
+    expect((await pedir(OTRA, `/clientes/c1/borradores`)).status).toBe(404);
+
+    expect((await pedir(EDITOR, `/clientes/c1/borradores/${creado.id}`, { method: "DELETE" })).status).toBe(200);
+    expect(await (await pedir(JEFE, "/clientes/c1/borradores")).json()).toEqual([]);
+  });
+
+  it("uno demasiado grande no se guarda", async () => {
+    const r = await pedir(EDITOR, "/clientes/c1/borradores", { method: "POST", body: { borrador: { ...borrador(), notas: "x".repeat(120_000) } } });
+    expect(r.status).toBe(400);
   });
 });

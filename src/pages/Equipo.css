@@ -1,6 +1,7 @@
 /* Equipo: papeles y carga (se carga con la página). */
 .papel-miembro { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2); margin-top: var(--sp-2); }
 .papel-miembro > .input { width: auto; flex: 0 1 200px; }
+.lanzar-miembro { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); flex-wrap: wrap; }
 .elegir-clientes { border: none; padding: 0; margin: 0; flex-basis: 100%; }
 .elegir-clientes-lista { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
 .elegir-cliente { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--tap-sm); font-size: var(--fs-xs); cursor: pointer; }

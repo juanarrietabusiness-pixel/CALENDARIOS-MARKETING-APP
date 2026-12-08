@@ -370,3 +370,33 @@ export function conPiezas(arbol, piezas = {}) {
     sueltos: (c.sueltos ?? []).map(pon),
   }));
 }
+
+/**
+ * Los anuncios que mejor funcionan del árbol, para «Recrear» en Anuncios → Crear: con al menos `minimo` resultados en
+ * la ventana, ordenados por cuántas veces el número mágico cuesta su resultado (si la campaña lo tiene) y, si no, por
+ * su costo; a igualdad, el de más resultados. Un mensaje y una compra no se comparan en dinero, por eso va primero
+ * «veces el número».
+ */
+export function mejoresAnuncios(arbol, { ventana = 30, max = 5, minimo = 3 } = {}) {
+  const salida = [];
+  for (const c of arbol ?? []) {
+    for (const a of [...(c.conjuntos ?? []).flatMap((s) => s.anuncios ?? []), ...(c.sueltos ?? [])]) {
+      const k = cifrasDe(a, ventana);
+      if (!(k?.resultados >= minimo) || !(k.costoPorResultado > 0)) continue;
+      salida.push({
+        id: a.id, nombre: a.nombre, titulo: a.titulo || "", miniatura: a.miniatura || "", campana: c.nombre, campanaId: c.id,
+        etapa: c.etapa || "", canal: c.canal || "", resultados: k.resultados, costo: k.costoPorResultado,
+        nombreResultado: a.nombreResultado || "resultados", veces: vecesElNumero(a, ventana), tono: tonoDelCosto(a, ventana),
+        pieza: a.pieza ?? null,
+      });
+    }
+  }
+  return salida
+    .sort((x, y) => {
+      if (x.veces != null && y.veces != null) return x.veces - y.veces || y.resultados - x.resultados;
+      if (x.veces != null) return -1;
+      if (y.veces != null) return 1;
+      return x.costo - y.costo || y.resultados - x.resultados;
+    })
+    .slice(0, max);
+}

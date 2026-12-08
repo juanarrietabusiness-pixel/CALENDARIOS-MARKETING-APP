@@ -21,7 +21,7 @@
 // lo que hace falta —los números del negocio y el Manual, el catálogo y el estudio de mercado, el kit (sus tipos de
 // arte), las fechas especiales, el calendario del mes y los tres anteriores (las piezas), la cola de lo publicado (el
 // enlace de cada publicación) y las métricas de lo propio (su «rinde»)— y se guarda el progreso de la guía. NO toca
-// Meta: el plan se monta en el Ads Manager (la creación por la API está congelada), así que no pide cuenta publicitaria.
+// Meta: el plan se monta en el Ads Manager o en Anuncios → Crear (que sí la pide), así que no pide cuenta publicitaria.
 // La moneda, la de la cuenta si la tiene.
 //
 // Lo guardado va en `planes_campana` (el de los planes del estratega) con `datos.tipo = "ciclo"`, una fila por cliente

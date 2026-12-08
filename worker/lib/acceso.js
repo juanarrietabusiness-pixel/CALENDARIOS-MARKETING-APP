@@ -138,6 +138,8 @@ export const TABLAS_CON_DUENO = Object.freeze([
   "edicion_actas", "edicion_propuestas",
   // Los conjuntos de columnas y las métricas propias de Anuncios → Campañas (0085, worker/rutas/anuncios.js).
   "anuncios_columnas",
+  // Las campañas a medio armar que no están en Meta (0086, «Borrador en el calendario»).
+  "anuncios_borradores",
   // Anuncios de Meta: cuentas publicitarias, campañas creadas desde la app
   // y quién activó o pausó qué (worker/lib/anuncios.js).
   "cuentas_anuncios",
@@ -211,6 +213,7 @@ export const TABLAS_CON_CLIENTE = Object.freeze([
   "tendencias_palabras", "tendencias_videos",
   "voz_cliente",
   "edicion_actas", "edicion_propuestas",
+  "anuncios_borradores",
 ]);
 
 /** Las que cuelgan de un calendario sin llevar el cliente: se acotan por el calendario. */

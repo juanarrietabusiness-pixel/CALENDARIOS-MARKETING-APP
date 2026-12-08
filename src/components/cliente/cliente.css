@@ -28,6 +28,7 @@
 @media (pointer: coarse) { .subpestana { min-height: var(--tap); } }
 .subpestana:hover { color: var(--text); background: var(--surface-2); }
 .subpestana[aria-selected="true"] { color: var(--text); background: var(--accent-soft); border-color: var(--accent-line); }
+.pestana-insignia { font-size: var(--fs-3xs); padding: 0 var(--sp-2); border-radius: var(--radius-pill); background: var(--surface-3); color: var(--text-dim); white-space: nowrap; }
 .subpestana[aria-selected="true"] svg { color: var(--accent); }
 .subseccion-panel { min-width: 0; }
 .subseccion .card, .semaforo { padding: var(--sp-4); }
