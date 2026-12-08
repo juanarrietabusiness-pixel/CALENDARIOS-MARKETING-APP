@@ -22,6 +22,7 @@
 //                                                  Sin costoMax, el número mágico de los números del negocio
 //   POST /clientes/:c/objetos/:id/pausar           Pausar un conjunto o un anuncio de la cuenta del cliente
 //   POST /clientes/:c/conjuntos/:id/presupuesto { diario, confirmado }  Subir o bajar (admin, confirmando)
+//   GET  /columnas · POST /columnas · PUT|DELETE /columnas/:id   Conjuntos de columnas y métricas propias (0085)
 //   GET  /manual · PUT /manual                     El «Manual de campañas de la agencia» (el estratega lo lee)
 //   POST /estratega { clientId?, externo?, … }     El plan de una campaña (IA; no toca Meta)
 //   GET  /planes?cliente= · POST /planes · DELETE /planes/:id   Los planes guardados
@@ -49,7 +50,7 @@
 
 import { json, error, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import { difundir, firma } from "../lib/vivo.js";
-import { ahora } from "../lib/ids.js";
+import { ahora, uuid } from "../lib/ids.js";
 import { ErrorMeta, metaConfigurado } from "../lib/meta.js";
 import {
   ErrorAnuncios, mensajeAnuncios, conexionMeta, cuentaPublica, sincronizarCuentasAnuncios, clienteYCuenta,
@@ -69,6 +70,8 @@ import { rutasNegocio } from "../lib/negocio.js";
 import { rutasRevision, rutasRevisionGlobal, rutaDiagnostico } from "../lib/revision3q.js";
 import { rutasCiclo } from "../lib/planCampanas.js";
 import { rutasEnPauta } from "../lib/enPauta.js";
+import { COLUMNAS } from "../../src/lib/arbolCampanas.js";
+import { ErrorFormula, limpiarMetrica, limpiarColumnas } from "../../src/lib/columnasAnuncios.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
 const miniatura = (u) => (u ? `/api/metricas/miniatura?u=${encodeURIComponent(u)}` : "");
@@ -166,6 +169,7 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   // ---- El estratega: no toca Meta (no hace falta cuenta publicitaria) ----
   // El manual lo escriben quienes ven toda la agencia (admin, o editor sin clientes asignados).
   const editaAgencia = esAdmin || (usuario?.rol === "editor" && !Array.isArray(usuario?.clientes));
+  if (grupo === "columnas") return await rutasColumnas(req, env, { acceso, usuario, id, metodo });
   if (grupo === "manual" && metodo === "GET") return json(await leerManual(acceso));
   if (grupo === "manual" && metodo === "PUT") {
     if (!editaAgencia) return error("El manual de campañas lo cambian el administrador y los editores de la agencia.", 403);
@@ -443,4 +447,76 @@ async function rutasInforme(req, env, { acceso, usuario, clientId, sub, mes, acc
   }
 
   return noEncontrado("Ruta");
+}
+
+// ------------------------------------------------------------
+// Los conjuntos de columnas y las métricas propias (src/lib/columnasAnuncios.js)
+// ------------------------------------------------------------
+
+/** Una fila como la ve la pantalla. `mia`: la guardó quien pregunta «sólo para mí». */
+function columnaPublica(f, usuario) {
+  return {
+    id: f.id, tipo: f.tipo, nombre: f.nombre, ...leerJSON(f.datos, {}),
+    soloYo: Boolean(f.user_id), mia: f.user_id ? f.user_id === usuario.id : false, creadoPor: f.creado_por ?? null,
+  };
+}
+
+/** Lo que se guarda de una fila, limpio. `metricas`: las del espacio (un conjunto sólo puede usar las que existen). */
+function datosDeColumna(tipo, b, metricas) {
+  if (tipo === "metrica") {
+    const { nombre, ...datos } = limpiarMetrica(b);
+    return { nombre, datos };
+  }
+  const nombre = String(b?.nombre ?? "").trim().slice(0, 60);
+  if (!nombre) throw new ErrorFormula("Ponle un nombre al conjunto de columnas.");
+  return { nombre, datos: { columnas: limpiarColumnas(b?.columnas, { conocidas: Object.keys(COLUMNAS), metricas }) } };
+}
+
+async function rutasColumnas(req, env, { acceso, usuario, id, metodo }) {
+  // Lo de toda la agencia y lo «sólo para mí» de quien pregunta; lo personal de los demás no se ve.
+  const visibles = async () => (await acceso.leer("anuncios_columnas", {}, "nombre collate nocase asc"))
+    .filter((f) => !f.user_id || f.user_id === usuario.id);
+  const avisar = () => difundir(env, acceso.ownerId, { tipo: "anuncios", por: firma(usuario, req) });
+  try {
+    if (!id && metodo === "GET") {
+      const filas = (await visibles()).map((f) => columnaPublica(f, usuario));
+      return json({ conjuntos: filas.filter((f) => f.tipo === "conjunto"), metricas: filas.filter((f) => f.tipo === "metrica") });
+    }
+    if (!id && metodo === "POST") {
+      const b = (await cuerpo(req)) ?? {};
+      const tipo = b.tipo === "metrica" ? "metrica" : "conjunto";
+      const metricas = (await visibles()).filter((f) => f.tipo === "metrica");
+      const { nombre, datos } = datosDeColumna(tipo, b, metricas);
+      const momento = ahora();
+      const fila = await acceso.insertar("anuncios_columnas", {
+        id: uuid(), user_id: b.soloYo ? usuario.id : null, tipo, nombre, datos: JSON.stringify(datos),
+        creado_por: usuario.nombre || usuario.email || null, created_at: momento, updated_at: momento,
+      });
+      avisar();
+      return json(columnaPublica(fila, usuario), 201);
+    }
+    if (id) {
+      const fila = await acceso.leerUno("anuncios_columnas", { id });
+      // Lo «sólo para mí» de otra persona no existe para quien pregunta.
+      if (!fila || (fila.user_id && fila.user_id !== usuario.id)) return noEncontrado("Columnas");
+      if (metodo === "DELETE") {
+        await acceso.borrar("anuncios_columnas", { id });
+        avisar();
+        return json({ ok: true });
+      }
+      if (metodo === "PUT") {
+        const b = (await cuerpo(req)) ?? {};
+        const metricas = (await visibles()).filter((f) => f.tipo === "metrica" && f.id !== id);
+        const { nombre, datos } = datosDeColumna(fila.tipo, b, metricas);
+        const cambios = { nombre, datos: JSON.stringify(datos), updated_at: ahora() };
+        await acceso.actualizar("anuncios_columnas", { id }, cambios);
+        avisar();
+        return json(columnaPublica({ ...fila, ...cambios }, usuario));
+      }
+    }
+    return noEncontrado("Ruta");
+  } catch (e) {
+    if (e instanceof ErrorFormula) return error(e.message, 400);
+    throw e;
+  }
 }

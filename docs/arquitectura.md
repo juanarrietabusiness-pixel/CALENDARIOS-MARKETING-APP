@@ -302,6 +302,8 @@ src/
                           número mágico (30/14/7 días), Q2 con umbrales, Q3 (qué hacer y a dónde ir), efecto desglose,
                           aprendizaje, cuándo se pausa, la etapa de cada campaña, lo grave del cron (puro; también el Worker)
     umbrales3q.js         Los umbrales de la revisión 3Q (los del Manual de campañas) y su limpieza (puro, pequeño)
+    columnasAnuncios.js   Las columnas de Anuncios → Campañas (puro, también el Worker): los conjuntos de la casa, los
+                          grupos y las MÉTRICAS PROPIAS (la fórmula con su analizador propio, sin eval; limpiar lo guardado)
     arbolCampanas.js      El árbol de Anuncios → Campañas (puro): junta la revisión 3Q con la lista y el detalle (lo que
                           está en pausa), el chip 3Q, el tono del costo frente al número mágico, las columnas y las tarjetas
     alertas3q.js          LO QUE SE VE DÍA A DÍA en la revisión 3Q, sobre la serie diaria de Meta: el ritmo de gasto frente al
@@ -748,6 +750,8 @@ src/
     anuncios/Revision3Q.jsx  La revisión 3Q en pantalla (Resultados → Anuncios y el diálogo de Anuncios → Campañas) (lazy)
     anuncios/ArbolCampanas.jsx  Anuncios → Campañas del cliente: el árbol campaña › conjunto › anuncio del Ads Manager con el 3Q
                           de cada fila, el interruptor (pausar al momento; encender confirma lo que gasta), ventana y canal (lazy)
+    anuncios/DialogoColumnas.jsx  «Columnas» de Anuncios → Campañas: los conjuntos (de la casa y guardados), las casillas por
+                          grupo, el orden y las métricas propias con su fórmula y «Así daría en…» (lazy)
     anuncios/PanelTresQ.jsx  El panel lateral de una fila del árbol: veredicto, Q1 (30/14/7), Q2 (mide / mejorar), Q3 (lazy)
     cliente/AnunciosCliente.jsx  La pestaña Anuncios del cliente: Campañas (el árbol), Números y plan, Informes (lazy)
     anuncios/RevisarCampanasDia.jsx  Mi día: «Revisar las campañas de <cliente>» cada 6 días

@@ -14,6 +14,8 @@
 // sus tests.
 // ============================================================
 
+import { evaluarFormula } from "./columnasAnuncios.js";
+import { nombreDeNivel } from "./consciencia.js";
 import { cifras3q, tipoDeResultado, etapaDeNombre, enlaceAdsManager, referencia, NOMBRE_RESULTADO, ETAPAS_REVISION } from "./tresQ.js";
 
 export const NIVELES_ARBOL = Object.freeze({ campana: "Campaña", conjunto: "Conjunto", anuncio: "Anuncio" });
@@ -175,21 +177,36 @@ export function chip3q(fila) {
  * «%», «veces», «n» (número entero) o «texto». `menos`: menos es mejor (para el color).
  */
 export const COLUMNAS = Object.freeze({
-  etapa: { nombre: "Etapa", unidad: "texto", valor: (f) => (f.nivel === "campana" ? f.nombreEtapa || null : null) },
-  tresq: { nombre: "3Q", unidad: "chip", valor: (f) => chip3q(f) },
+  // Del método
+  tresq: { nombre: "Veredicto 3Q", corto: "3Q", unidad: "chip", valor: (f) => chip3q(f) },
+  costo: { nombre: "Costo frente al número mágico", corto: "Costo por resultado", unidad: "dinero", valor: (f, w) => cifrasDe(f, w)?.costoPorResultado ?? null, menos: true, frenteAlNumero: true },
+  etapa: { nombre: "Etapa del ciclo", corto: "Etapa", unidad: "texto", valor: (f) => (f.nivel === "campana" ? f.nombreEtapa || null : null) },
+  nivel: { nombre: "Nivel de consciencia", corto: "Consciencia", unidad: "texto", valor: (f) => f.pieza?.nivel || null, dePieza: true },
+  angulo: { nombre: "Ángulo de venta", corto: "Ángulo", unidad: "texto", valor: (f) => f.pieza?.angulo || null, dePieza: true },
+  // Rendimiento
   resultados: { nombre: "Resultados", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.resultados ?? null, conNombre: true },
-  costo: { nombre: "Costo por resultado", unidad: "dinero", valor: (f, w) => cifrasDe(f, w)?.costoPorResultado ?? null, menos: true, frenteAlNumero: true },
-  gasto: { nombre: "Gasto", unidad: "dinero", valor: (f, w) => cifrasDe(f, w)?.gasto ?? null },
+  costoResultado: { nombre: "Costo por resultado", unidad: "dinero", valor: (f, w) => cifrasDe(f, w)?.costoPorResultado ?? null, menos: true },
+  gasto: { nombre: "Importe gastado", corto: "Gasto", unidad: "dinero", valor: (f, w) => cifrasDe(f, w)?.gasto ?? null },
   presupuesto: { nombre: "Presupuesto", unidad: "presupuesto", valor: (f) => f.presupuestoDiario ?? f.presupuestoTotal ?? null },
-  ctrUnico: { nombre: "CTR único", unidad: "%", valor: (f, w) => cifrasDe(f, w)?.ctrUnico ?? null },
-  pctMensajes: { nombre: "% de mensajes", unidad: "%", valor: (f, w) => cifrasDe(f, w)?.pctMensajes ?? null },
-  frecuencia: { nombre: "Frecuencia", unidad: "veces", valor: (f, w) => cifrasDe(f, w)?.frecuencia || null, menos: true },
-  cpm: { nombre: "CPM", unidad: "dinero", valor: (f, w) => cifrasDe(f, w)?.cpm ?? null, menos: true },
-  roas: { nombre: "ROAS", unidad: "veces", valor: (f, w) => cifrasDe(f, w)?.roas ?? null },
-  compras: { nombre: "Compras", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.compras ?? null },
   alcance: { nombre: "Alcance", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.alcance ?? null },
   impresiones: { nombre: "Impresiones", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.impresiones ?? null },
-  tasa3s: { nombre: "Reproducciones de 3 s", unidad: "%", valor: (f, w) => cifrasDe(f, w)?.tasa3s ?? null },
+  frecuencia: { nombre: "Frecuencia", unidad: "veces", valor: (f, w) => cifrasDe(f, w)?.frecuencia || null, menos: true },
+  cpm: { nombre: "CPM", unidad: "dinero", valor: (f, w) => cifrasDe(f, w)?.cpm ?? null, menos: true },
+  // Interacción y clics
+  ctrUnico: { nombre: "CTR único (enlace)", corto: "CTR único", unidad: "%", valor: (f, w) => cifrasDe(f, w)?.ctrUnico ?? null },
+  costoClicUnico: { nombre: "Costo por clic único", unidad: "dinero", valor: (f, w) => cifrasDe(f, w)?.costoClicUnico ?? null, menos: true },
+  pctMensajes: { nombre: "% de mensajes", unidad: "%", valor: (f, w) => cifrasDe(f, w)?.pctMensajes ?? null },
+  conversaciones: { nombre: "Conversaciones iniciadas", corto: "Conversaciones", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.conversaciones ?? null },
+  // Video
+  tasa3s: { nombre: "Reproducciones de 3 s (%)", corto: "Repr. 3 s", unidad: "%", valor: (f, w) => cifrasDe(f, w)?.tasa3s ?? null },
+  thruplays: { nombre: "ThruPlay", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.thruplays ?? null },
+  tiempoVideo: { nombre: "Tiempo medio de reproducción", corto: "Tiempo medio", unidad: "segundos", valor: (f, w) => cifrasDe(f, w)?.tiempoVideo ?? null },
+  // Web
+  compras: { nombre: "Compras", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.compras ?? null },
+  valorCompras: { nombre: "Valor de las compras", corto: "Valor", unidad: "dinero", valor: (f, w) => cifrasDe(f, w)?.valorCompras || null },
+  roas: { nombre: "ROAS", unidad: "veces", valor: (f, w) => cifrasDe(f, w)?.roas ?? null },
+  pctVisitas: { nombre: "% de visitas de la página", corto: "% visitas", unidad: "%", valor: (f, w) => cifrasDe(f, w)?.pctVisitas ?? null },
+  carritos: { nombre: "Agregar al carrito", corto: "Al carrito", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.carritos ?? null },
 });
 
 /** Las de la maqueta aprobada; con la web, el ROAS en lugar del % de mensajes. */
@@ -197,6 +214,43 @@ export function columnasPorDefecto(canal = "") {
   return canal === "web"
     ? ["etapa", "tresq", "resultados", "costo", "gasto", "presupuesto", "ctrUnico", "roas", "frecuencia"]
     : ["etapa", "tresq", "resultados", "costo", "gasto", "presupuesto", "ctrUnico", "pctMensajes", "frecuencia"];
+}
+
+/**
+ * Las variables de una fórmula para una fila (src/lib/columnasAnuncios.js): sus cifras de la ventana, su presupuesto
+ * diario, su número mágico y la tasa de cierre del negocio (en tanto por uno: 5 % → 0,05).
+ */
+export function variablesDeFila(fila, ventana = 30, { tasaCierre = null } = {}) {
+  const c = cifrasDe(fila, ventana) ?? {};
+  return {
+    ...c,
+    presupuesto: fila?.presupuestoDiario ?? null,
+    numeroMagico: fila?.referencia?.ref > 0 ? fila.referencia.ref : null,
+    tasaCierre: Number(tasaCierre) > 0 ? Number(tasaCierre) / 100 : null,
+  };
+}
+
+/**
+ * La columna de un id: una de COLUMNAS o una métrica propia (`m:<id>`, con su fórmula ya compilada en `metricas`:
+ * [{ id, nombre, formato, decimales, mejor, umbral, ast }]). → { nombre, corto, unidad, valor(f, w), … } o null.
+ */
+export function columnaDe(id, { metricas = [], tasaCierre = null } = {}) {
+  if (COLUMNAS[id]) return COLUMNAS[id];
+  if (!String(id).startsWith("m:")) return null;
+  const m = metricas.find((x) => `m:${x.id}` === id);
+  if (!m?.ast) return null;
+  return {
+    nombre: m.nombre, propia: true,
+    unidad: m.formato === "dinero" ? "dinero" : m.formato === "porcentaje" ? "%" : "n",
+    decimales: m.decimales, menos: m.mejor !== "mas", umbral: m.umbral ?? null,
+    valor: (f, w) => evaluarFormula(m.ast, variablesDeFila(f, w, { tasaCierre })),
+  };
+}
+
+/** El tono de una métrica propia con aviso: pasarse del umbral (o quedarse corto, si más es mejor) es «pierde». */
+export function tonoDeMetrica(col, v) {
+  if (!col?.umbral || v == null) return "";
+  return (col.menos ? v > col.umbral : v < col.umbral) ? "pierde" : "bien";
 }
 
 /** Las filas visibles, aplanadas en orden (campaña, sus conjuntos abiertos y sus anuncios), con su profundidad. */
@@ -289,5 +343,30 @@ export function conEstados(arbol, estados = {}) {
     ...aplica(c),
     conjuntos: (c.conjuntos ?? []).map((s) => ({ ...aplica(s), anuncios: (s.anuncios ?? []).map(aplica) })),
     sueltos: (c.sueltos ?? []).map(aplica),
+  }));
+}
+
+/**
+ * Lo que está en pauta (enPautaDelCliente: cada publicación con sus anuncios) → id de anuncio → { nivel, angulo, titulo }
+ * de la pieza que usa. Sólo lo guardado, ni una llamada a Meta.
+ */
+export function piezasDeLosAnuncios(enPauta) {
+  const m = {};
+  for (const p of enPauta?.publicaciones ?? []) {
+    const nivel = p.post?.nivel ? nombreDeNivel(p.post.nivel) || p.post.nivel : "";
+    const pieza = { nivel, angulo: p.post?.angulo ?? "", titulo: p.post?.titulo ?? "" };
+    for (const a of p.anuncios ?? []) if (a?.id) m[String(a.id)] = pieza;
+  }
+  return m;
+}
+
+/** El árbol con la pieza de cada anuncio (copias; el de entrada no se toca). */
+export function conPiezas(arbol, piezas = {}) {
+  if (!Object.keys(piezas).length) return arbol;
+  const pon = (a) => (piezas[a.id] ? { ...a, pieza: piezas[a.id] } : a);
+  return arbol.map((c) => ({
+    ...c,
+    conjuntos: (c.conjuntos ?? []).map((s) => ({ ...s, anuncios: (s.anuncios ?? []).map(pon) })),
+    sueltos: (c.sueltos ?? []).map(pon),
   }));
 }

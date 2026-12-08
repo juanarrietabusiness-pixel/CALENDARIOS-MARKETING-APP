@@ -93,3 +93,102 @@
 .p3q-metrica-nombre { font-weight: 600; }
 .p3q-mide, .p3q-mejorar { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); }
 .p3q-botones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+
+/* ============================================================
+   «Columnas»: el diálogo (DialogoColumnas.jsx). Tres columnas en pantalla ancha, una debajo de otra en el teléfono.
+   ============================================================ */
+.dialog.dcol {
+  max-width: min(1120px, 96vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.dcol-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-3); }
+.dcol-cuerpo { display: grid; grid-template-columns: 200px minmax(0, 1fr) 270px; gap: var(--sp-4); align-items: start; }
+.dcol-grupo {
+  margin: var(--sp-3) 0 var(--sp-2);
+  font-size: var(--fs-3xs);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.dcol-lista ul, .dcol-ordenados { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dcol-item {
+  width: 100%;
+  min-height: var(--tap-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.dcol-item:hover { background: var(--surface-2); color: var(--text); }
+.dcol-item[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.dcol-marca {
+  margin-left: auto;
+  font-size: var(--fs-3xs);
+  color: var(--text-dim);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.dcol-grupos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--sp-4); }
+.dcol-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.dcol-casilla {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap-sm);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.dcol-casilla input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.dcol-formula {
+  margin-top: var(--sp-4);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.dcol-formula-titulo { margin: 0; font-weight: 700; }
+.dcol-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.dcol-umbral { gap: var(--sp-2); }
+.dcol-fx { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.dcol-ejemplo { margin: 0; font-size: var(--fs-xs); color: var(--text-muted); min-height: 1.4em; }
+.dcol-error { color: var(--danger); }
+.dcol-ordenados li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap-sm);
+  padding-left: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+}
+.dcol-ordenados li.dcol-fijo { color: var(--text-dim); }
+.dcol-ordenado-nombre { flex: 1; min-width: 0; display: flex; gap: var(--sp-2); align-items: center; }
+.dcol-mover { width: var(--tap-sm); height: var(--tap-sm); }
+.dcol-botones { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.dcol-guardar { margin-top: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+
+@media (max-width: 899px) {
+  .dcol-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .dcol-lista ul { flex-direction: row; flex-wrap: wrap; }
+  .dcol-item { width: auto; border: 1px solid var(--border); }
+}
+@media (max-width: 559px) {
+  .dialog.dcol { max-width: 100vw; max-height: 100dvh; border-radius: 0; }
+  .dcol-grupos, .dcol-dos { grid-template-columns: minmax(0, 1fr); }
+}

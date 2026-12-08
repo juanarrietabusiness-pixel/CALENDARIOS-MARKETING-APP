@@ -655,3 +655,33 @@ describe("el diagnóstico de las campañas activas", () => {
     expect(h[0]).toMatchObject({ accion: "presupuesto" });
   });
 });
+
+describe("las columnas de Anuncios → Campañas: conjuntos y métricas propias", () => {
+  it("una métrica con fórmula se valida en el servidor; un conjunto sólo usa columnas que existen", async () => {
+    const mal = await pedir(EDITOR, "/columnas", { method: "POST", body: { tipo: "metrica", nombre: "Rota", formula: "[Importe gastado] ÷ [Ventas mágicas]" } });
+    expect(mal.status).toBe(400);
+    expect((await mal.json()).error).toMatch(/Ventas mágicas/);
+    const m = await pedir(EDITOR, "/columnas", { method: "POST", body: { tipo: "metrica", nombre: "Costo por venta real", formula: "[Importe gastado] ÷ ([Conversaciones iniciadas] × [Tasa de cierre])", formato: "dinero", umbral: "20" } });
+    expect(m.status).toBe(201);
+    const metrica = await m.json();
+    expect(metrica).toMatchObject({ tipo: "metrica", formato: "dinero", mejor: "menos", umbral: 20, soloYo: false });
+    const c = await pedir(EDITOR, "/columnas", { method: "POST", body: { tipo: "conjunto", nombre: "Dueña", columnas: ["tresq", `m:${metrica.id}`, "inventada", "gasto", "gasto"] } });
+    expect(c.status).toBe(201);
+    expect((await c.json()).columnas).toEqual(["tresq", `m:${metrica.id}`, "gasto"]);
+    // Lo de la agencia lo ve todo el espacio; en otro espacio no existe.
+    expect((await (await pedir(JEFE, "/columnas")).json()).conjuntos.map((x) => x.nombre)).toEqual(["Dueña"]);
+    expect((await (await pedir(OTRA, "/columnas")).json()).conjuntos).toEqual([]);
+  });
+
+  it("«sólo para mí» no lo ve nadie más, ni lo puede borrar", async () => {
+    const r = await pedir(EDITOR, "/columnas", { method: "POST", body: { tipo: "conjunto", nombre: "Mío", columnas: ["gasto"], soloYo: true } });
+    const mio = await r.json();
+    expect(mio).toMatchObject({ soloYo: true, mia: true });
+    expect((await (await pedir(JEFE, "/columnas")).json()).conjuntos).toEqual([]);
+    expect((await pedir(JEFE, `/columnas/${mio.id}`, { method: "DELETE" })).status).toBe(404);
+    expect((await pedir(EDITOR, `/columnas/${mio.id}`, { method: "PUT", body: { nombre: "Mío", columnas: ["gasto", "cpm"] } })).status).toBe(200);
+    expect((await (await pedir(EDITOR, "/columnas")).json()).conjuntos[0].columnas).toEqual(["gasto", "cpm"]);
+    expect((await pedir(EDITOR, `/columnas/${mio.id}`, { method: "DELETE" })).status).toBe(200);
+    expect((await (await pedir(EDITOR, "/columnas")).json()).conjuntos).toEqual([]);
+  });
+});

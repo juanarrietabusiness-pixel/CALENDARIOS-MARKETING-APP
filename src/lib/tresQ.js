@@ -170,6 +170,9 @@ const suma = (lista) => (Array.isArray(lista) ? lista.reduce((s, a) => s + num(a
 export const TIPOS_COMPRA = ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase"];
 
 const TIPOS_CLIENTE = ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"];
+/** Visitas de la página de destino y «agregar al carrito» (el primero que traiga la fila, como las compras). */
+const TIPOS_VISITA = ["omni_landing_page_view", "landing_page_view"];
+const TIPOS_CARRITO = ["omni_add_to_cart", "add_to_cart", "offsite_conversion.fb_pixel_add_to_cart"];
 
 /**
  * Una fila de /insights con todo lo que mira la revisión. `null` donde el campo no llegó (Meta rechazó los nuevos y se
@@ -197,6 +200,7 @@ export function cifras3q(fila, objetivo = null, { tipo = "" } = {}) {
   const rep3s = accion(fila.actions, "video_view");
   const tiempo = fila.video_avg_time_watched_actions != null ? suma(fila.video_avg_time_watched_actions) : null;
   const frecuencia = num(fila.frequency) || (r.alcance ? r.impresiones / r.alcance : 0);
+  const visitas = primeraDe(fila.actions, TIPOS_VISITA);
   return {
     gasto: r2(r.gasto),
     impresiones: r.impresiones,
@@ -221,6 +225,9 @@ export function cifras3q(fila, objetivo = null, { tipo = "" } = {}) {
     tiempoVideo: tiempo > 0 ? r1(tiempo) : null,
     thruplays: fila.video_thruplay_watched_actions != null ? suma(fila.video_thruplay_watched_actions) : null,
     frecuencia: r1(frecuencia),
+    visitasPagina: visitas,
+    pctVisitas: visitas > 0 && clicsUnicos > 0 ? r1((visitas / clicsUnicos) * 100) : null,
+    carritos: primeraDe(fila.actions, TIPOS_CARRITO),
   };
 }
 
