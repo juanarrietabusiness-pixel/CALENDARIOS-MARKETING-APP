@@ -187,14 +187,14 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       await zona.getByRole("heading", { name: "Estilos de la marca" }).waitFor({ timeout: 30_000 });
       // Quien fundó el espacio crea el estilo directo (sin propuesta).
       await zona.getByRole("button", { name: /Nuevo estilo/ }).click();
-      await zona.getByLabel("Nombre").fill("Crema y dorado");
+      await zona.getByLabel("Nombre", { exact: true }).fill("Crema y dorado");
       await zona.getByRole("button", { name: "Carrusel" }).click();
       await zona.getByLabel("Letras").fill("Playfair Display");
       await zona.getByRole("button", { name: "Guardar" }).click();
       await zona.getByText(/Crema y dorado/).first().waitFor({ timeout: 20_000 });
       // Una temporada.
       await zona.getByRole("button", { name: /Nueva temporada/ }).click();
-      await zona.getByLabel("Nombre").fill("Navidad");
+      await zona.getByLabel("Nombre", { exact: true }).fill("Navidad");
       await zona.getByLabel("Desde").fill("2026-12-01");
       await zona.getByLabel("Hasta").fill("2026-12-31");
       await zona.getByLabel("Acentos de la época").fill("Rojo como acento");
