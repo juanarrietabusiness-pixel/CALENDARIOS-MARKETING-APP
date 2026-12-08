@@ -36,7 +36,7 @@ import { graph, urlGraph, urlGraphVideo, ErrorMeta, mensajeMeta, descifrarMeta, 
 import {
   permisosAnunciosQueFaltan, CAMPOS_INSIGHTS, modificadorInsights, validarBorrador,
   cuerpoCampana, cuerpoConjunto, cuerpoCreativo, cuerpoAnuncio, normalizarBorrador, presupuestoDelBorrador,
-  MAX_CONJUNTOS, MAX_ANUNCIOS, deMenores, formatoMoneda,
+  MAX_CONJUNTOS, MAX_ANUNCIOS, deMenores, aMenores, formatoMoneda, resumenPresupuesto,
 } from "../../src/lib/anuncios.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { claveDelCliente } from "./estudio/archivos.js";
@@ -519,6 +519,74 @@ export async function apuntar(acceso, { clientId, campanaId, accion, usuario, de
   } catch (e) {
     console.error("historial de anuncios:", e);
   }
+}
+
+/** El token de Meta, si el espacio concedió los permisos de anuncios (si no, 409 con lo que falta). */
+export async function exigirPermisos(conexion) {
+  if (conexion.faltan?.length) {
+    throw new ErrorAnuncios(`Faltan los permisos de anuncios (${conexion.faltan.join(", ")}). El administrador tiene que pulsar «Conceder permisos de anuncios».`, 409, { faltan: conexion.faltan });
+  }
+  return conexion.token();
+}
+
+const miniatura = (u) => (u ? `/api/metricas/miniatura?u=${encodeURIComponent(u)}` : "");
+
+/** Una campaña de Meta como la pinta la pantalla (y la lee el MCP). */
+export function campanaPublica(c, moneda, registro = null) {
+  const p = presupuestoDe(c);
+  const f = fechasDe(c);
+  return {
+    id: String(c.id), nombre: c.name ?? "", status: c.status ?? "", estado: c.effective_status ?? c.status ?? "",
+    objetivo: c.objective ?? "", creada: c.created_time ?? null,
+    presupuesto: { diario: deMenores(p.diario, moneda), total: deMenores(p.total, moneda) },
+    inicio: f.inicio, fin: f.fin, insights: c.insights ?? null,
+    desdeApp: registro ? {
+      creadoPor: registro.creado_nombre, creadoAt: registro.created_at, activadaAt: registro.activada_at, activadaPor: registro.activada_por,
+    } : null,
+  };
+}
+
+/** Los conjuntos y anuncios de `detalleCampana` como los pinta la pantalla. */
+export function detallePublico(d, moneda) {
+  return {
+    conjuntos: (d?.conjuntos ?? []).map((s) => ({
+      id: String(s.id), nombre: s.name ?? "", estado: s.effective_status ?? s.status ?? "", status: s.status ?? "", optimizacion: s.optimization_goal ?? "",
+      presupuesto: { diario: deMenores(s.daily_budget, moneda), total: deMenores(s.lifetime_budget, moneda) },
+      inicio: s.start_time ?? "", fin: s.end_time ?? "", insights: s.insights,
+    })),
+    anuncios: (d?.anuncios ?? []).map((a) => ({
+      id: String(a.id), nombre: a.name ?? "", estado: a.effective_status ?? a.status ?? "", status: a.status ?? "", conjuntoId: String(a.adset_id ?? ""),
+      titulo: a.creative?.title ?? "", texto: a.creative?.body ?? "", boton: a.creative?.call_to_action_type ?? "",
+      miniatura: miniatura(a.creative?.thumbnail_url), insights: a.insights,
+    })),
+  };
+}
+
+/** Lo que se confirma al activar una campaña: su presupuesto y sus fechas. */
+export function resumenDeCampana(c, moneda) {
+  const p = presupuestoDe(c);
+  const f = fechasDe(c);
+  return resumenPresupuesto({ diario: deMenores(p.diario, moneda), total: deMenores(p.total, moneda), inicio: f.inicio, fin: f.fin, moneda });
+}
+
+/**
+ * Subir o bajar el presupuesto diario de un conjunto (`o`, de objetoDeLaCuenta): el nuevo en unidades menores y el
+ * resumen que se confirma. Un cambio de más del 20 % reinicia el aprendizaje del conjunto (Meta lo trata como una
+ * edición importante): se dice en el resumen, para que el sí no sea a ciegas. Lo usan la ruta y el MCP.
+ */
+export function cambioDePresupuesto(o, diario, cuenta) {
+  if (!o?.daily_budget) throw new ErrorAnuncios("Ese conjunto no tiene presupuesto diario propio (lo lleva la campaña o es un total): cámbialo en el Administrador de anuncios.", 409);
+  const nuevo = Number(diario);
+  if (!(nuevo > 0)) throw new ErrorAnuncios("Escribe el presupuesto diario nuevo.");
+  const antes = deMenores(o.daily_budget, cuenta.moneda);
+  const menores = aMenores(nuevo, cuenta.moneda);
+  if (cuenta.minimo_diario && menores < cuenta.minimo_diario) {
+    throw new ErrorAnuncios(`El mínimo diario de la cuenta es ${formatoMoneda(deMenores(cuenta.minimo_diario, cuenta.moneda), cuenta.moneda)}.`);
+  }
+  const aprendizaje = antes > 0 && Math.abs(nuevo - antes) / antes > 0.2;
+  const resumen = `De ${formatoMoneda(antes, cuenta.moneda)} a ${formatoMoneda(nuevo, cuenta.moneda)} al día`
+    + (aprendizaje ? " (más del 20 %: el conjunto vuelve a la fase de aprendizaje)" : "");
+  return { antes, nuevo, menores, resumen, aprendizaje };
 }
 
 /** Presupuesto de una campaña leída de Meta, en unidades MENORES: el suyo o la suma de sus conjuntos. */

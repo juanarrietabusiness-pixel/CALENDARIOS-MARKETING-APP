@@ -138,7 +138,8 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/auditorias` | Auditorías de perfil de clientes y prospectos |
 | `/biblioteca` | Anuncios → Biblioteca de anuncios: todos por Scrape Creators (con llave) o los de política por la API de Meta; filtros guardados, CSV |
 | `/lo-mejor` | «Lo mejor del momento»: lo que mejor funciona de la competencia, la inspiración, los anuncios y lo propio, para recrearlo (`?pieza=<clave>` la señala) |
-| `/campanas` | Anuncios → Campañas de Meta: cifras y crear (en pausa) |
+| `/anuncios` | Anuncios de la agencia: el resumen de todos los clientes (número mágico, gasto de 7 días y lo grave del repaso diario, sólo D1), que lleva a la pestaña Anuncios de cada uno |
+| `/campanas` | Anuncios → Cuentas y campañas: asignar la cuenta publicitaria, las campañas de Meta y el estratega |
 | `/plan-campanas?cliente=<id>&mes=AAAA-MM` | Anuncios → Plan de campañas: el ciclo de un cliente y un mes para montarlo en el Ads Manager |
 | `/auditoria?t=<testigo>` | Auditoría compartida (sin sesión) |
 | `/conectar-claude?…` | El permiso de Claude (OAuth: `authorization_endpoint`) |

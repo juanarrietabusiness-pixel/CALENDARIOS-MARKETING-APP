@@ -55,17 +55,23 @@
   .arbol-marco { border: 0; background: none; overflow: visible; }
   .arbol-tabla, .arbol-tabla tbody { display: block; }
   .arbol-tabla thead { display: none; }
+  /* Como la maqueta del teléfono: interruptor, nombre y 3Q en una línea; las cifras debajo, de tres en tres. Seis
+     columnas: las de los lados se ajustan al interruptor y al chip, y cada cifra ocupa dos. */
   .arbol-tabla tbody tr {
-    display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-1) var(--sp-3); padding: var(--sp-3);
-    border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--sp-2);
+    display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)) auto; gap: var(--sp-2) var(--sp-2); padding: var(--sp-3);
+    border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--sp-2); background: var(--surface);
   }
+  .arbol-tabla tr[aria-current="true"] { border-color: var(--accent-line); }
   .arbol-tabla tr[data-sangria="1"] { margin-left: var(--sp-3); }
   .arbol-tabla tr[data-sangria="2"] { margin-left: var(--sp-5); }
   .arbol-tabla tr[data-sangria] .arbol-nombre { padding-left: 0; }
   .arbol-tabla th, .arbol-tabla td { border: 0; padding: 0; }
-  .arbol-tabla .arbol-col-nombre { grid-column: 1 / -1; order: -2; min-width: 0; }
-  .arbol-tabla .arbol-col-int { grid-column: 1 / -1; order: -1; width: auto; }
-  .arbol-tabla td[data-titulo]:not(.arbol-col-int)::before { content: attr(data-titulo); display: block; font-size: var(--fs-3xs); color: var(--text-dim); }
+  .arbol-tabla .arbol-col-int { grid-column: 1; order: -3; width: auto; align-self: start; }
+  .arbol-tabla .arbol-col-int .interruptor-estado { display: none; }
+  .arbol-tabla .arbol-col-nombre { grid-column: 2 / 6; order: -2; min-width: 0; }
+  .arbol-tabla td[data-col="tresq"] { grid-column: 6; order: -1; justify-self: end; align-self: start; }
+  .arbol-tabla td[data-col]:not([data-col="tresq"]) { grid-column: span 2; min-width: 0; font-size: var(--fs-sm); }
+  .arbol-tabla td[data-col]:not([data-col="tresq"])::before { content: attr(data-titulo); display: block; font-size: var(--fs-3xs); color: var(--text-dim); }
 }
 
 /* ---- El panel 3Q ---- */

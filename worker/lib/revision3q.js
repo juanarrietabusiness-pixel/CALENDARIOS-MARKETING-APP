@@ -436,6 +436,49 @@ export async function pendientesDeRevisar(acceso, { hoy = fechaEnZona(new Date()
     .filter((p) => p.dias === null || p.dias >= DIAS_PARA_REVISAR);
 }
 
+const ORDEN_ESTADO = Object.freeze({ mal: 0, error: 1, revisar: 2, bien: 3, "sin-cuenta": 4 });
+
+/**
+ * «Anuncios» de la agencia: cada cliente con cuenta publicitaria o con números del negocio, con su número mágico, lo
+ * grave del último repaso diario (el cron, `alertasDelCliente`: los textos, el gasto de 7 días) y cuándo se revisó.
+ * Sólo D1, sin Meta: con diez clientes, leer las cuentas serían cientos de llamadas. Lo peor arriba.
+ * estado: mal (algo grave) · error (el repaso no pudo leer Meta) · revisar (sin revisar hace DIAS_PARA_REVISAR días o
+ * nunca) · bien · sin-cuenta (tiene números pero no cuenta asignada).
+ */
+export async function resumenDeLaAgencia(acceso, { hoy = fechaEnZona(new Date()) } = {}) {
+  const [clientes, cuentas, filas, manual] = await Promise.all([
+    acceso.leerColumnas("clients", ["id", "name"], {}, "created_at asc"),
+    acceso.leerColumnas("cuentas_anuncios", ["client_id", "nombre", "moneda"], { client_id: NO_NULO }, "created_at asc"),
+    acceso.leerColumnas("anuncios_clientes", ["client_id", "negocio", "revisada_at", "alertas"], {}, "created_at asc"),
+    manualDe(acceso),
+  ]);
+  const cuentaDe = new Map(cuentas.map((c) => [c.client_id, c]));
+  const filaDe = new Map(filas.map((f) => [f.client_id, f]));
+  const salida = [];
+  for (const c of clientes) {
+    const cuenta = cuentaDe.get(c.id) ?? null;
+    const fila = filaDe.get(c.id) ?? null;
+    const negocio = leerJSON(fila?.negocio, {});
+    if (!cuenta && !Object.keys(negocio).length) continue;
+    const moneda = cuenta?.moneda || "USD";
+    const { numero } = numerosDe(negocio, { tasaDefecto: manual.tasaCierre, nombre: c.name ?? "", moneda });
+    const a = leerJSON(fila?.alertas, {});
+    const graves = Array.isArray(a.claves) ? a.claves.length : 0;
+    const revisadaAt = fila?.revisada_at ?? null;
+    const dias = revisadaAt ? diasEntre(fechaEnZona(new Date(revisadaAt)), hoy) : null;
+    const estado = !cuenta ? "sin-cuenta" : a.error ? "error" : graves > 0 ? "mal" : dias === null || dias >= DIAS_PARA_REVISAR ? "revisar" : "bien";
+    salida.push({
+      clientId: c.id, nombre: c.name ?? "", estado,
+      cuenta: cuenta ? { nombre: cuenta.nombre ?? "", moneda } : null,
+      numero: numero.valor > 0 ? { valor: numero.valor, metrica: numero.metrica ?? "" } : null,
+      revisadaAt, diasSinRevisar: dias,
+      repaso: { fecha: a.fecha ?? null, graves, textos: Array.isArray(a.textos) ? a.textos.slice(0, 5) : [], error: a.error ?? "" },
+      gasto7: Number.isFinite(a.gasto7) ? a.gasto7 : null,
+    });
+  }
+  return salida.sort((x, y) => ORDEN_ESTADO[x.estado] - ORDEN_ESTADO[y.estado] || x.nombre.localeCompare(y.nombre, "es"));
+}
+
 /**
  * Lo que ve SÓLO la agencia en el informe de anuncios de un mes: el % de mensajes, el CTR único y el número mágico
  * frente al costo real (src/lib/tresQ.js, `agenciaDelInforme`). `total`: la fila del mes de la cuenta. null sin ella.
@@ -487,6 +530,7 @@ export async function rutaDiagnostico(req, env, { acceso, usuario, clientId }) {
 
 /** GET /revision/pendientes (Mi día): `{ pendientes: [{ clientId, revisadaAt, dias }] }`. Los nombres los pone la pantalla. */
 export async function rutasRevisionGlobal(req, env, { acceso, accion, metodo }) {
+  if (accion === "agencia" && metodo === "GET") return json({ clientes: await resumenDeLaAgencia(acceso), cada: DIAS_PARA_REVISAR });
   if (accion === "pendientes" && metodo === "GET") return json({ pendientes: await pendientesDeRevisar(acceso), cada: DIAS_PARA_REVISAR });
   return noEncontrado("Ruta");
 }
@@ -585,7 +629,12 @@ export async function alertasDelCliente(env, acceso, clientId, { hoy = fechaEnZo
       const enlace = `/cliente/${encodeURIComponent(clientId)}/resultados/anuncios`;
       for (const g of nuevas.slice(0, 5)) avisados += await avisar(env, acceso, { para, tipo: "campanas", texto: g.texto, enlace, por: FIRMA });
     }
-    await apuntar({ claves: graves.map((g) => g.clave).slice(0, 100), avisos: nuevas.length }, pauta?.cambios ?? {});
+    // Los textos y el gasto de 7 días, para el resumen de la agencia (Anuncios, `resumenDeLaAgencia`): sin leer Meta otra vez.
+    const gasto7 = Math.round((semana?.data ?? []).reduce((a, f) => a + (Number(f.spend) || 0), 0) * 100) / 100;
+    await apuntar({
+      claves: graves.map((g) => g.clave).slice(0, 100), avisos: nuevas.length,
+      textos: graves.map((g) => String(g.texto ?? "").slice(0, 300)).slice(0, 10), gasto7, moneda: cuenta.moneda,
+    }, pauta?.cambios ?? {});
     return avisados;
   } catch (e) {
     if (!(e instanceof ErrorAnuncios || e instanceof ErrorMeta)) console.error("revisión 3Q, cron:", clientId, e);

@@ -126,6 +126,16 @@ describe("el público", () => {
     expect(t).not.toHaveProperty("genders");
     expect(t.geo_locations.cities).toEqual([{ key: "123", radius: 17, distance_unit: "kilometer" }]);
   });
+
+  it("públicos de la cuenta: custom_audiences; excluir vale con cualquier tipo", () => {
+    const pub = { paises: ["PA"], personalizados: [{ id: "111", nombre: "Escribieron" }], excluidos: [{ id: "222", nombre: "Clientes" }] };
+    const t = segmentacion(pub, { tipo: "personalizados" });
+    expect(t.custom_audiences).toEqual([{ id: "111" }]);
+    expect(t.excluded_custom_audiences).toEqual([{ id: "222" }]);
+    const abierto = segmentacion(pub, { tipo: "abierto" });
+    expect(abierto).not.toHaveProperty("custom_audiences");
+    expect(abierto.excluded_custom_audiences).toEqual([{ id: "222" }]);
+  });
 });
 
 describe("el creativo", () => {

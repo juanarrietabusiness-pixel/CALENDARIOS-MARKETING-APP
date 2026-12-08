@@ -1,0 +1,23 @@
+/* «Anuncios» de la agencia: una tarjeta por cliente, lo peor arriba. */
+.resumen-anuncios { display: flex; flex-direction: column; gap: var(--sp-3); }
+.resumen-anuncios-frase { margin: 0; }
+.resumen-anuncios-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--sp-3); }
+.resumen-anuncios-fila { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4); border-left: 3px solid var(--border); }
+.resumen-anuncios-fila[data-estado="mal"], .resumen-anuncios-fila[data-estado="error"] { border-left-color: var(--danger); }
+.resumen-anuncios-fila[data-estado="revisar"] { border-left-color: var(--accent-alt); }
+.resumen-anuncios-fila[data-estado="bien"] { border-left-color: var(--success); }
+.resumen-anuncios-cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.resumen-anuncios-nombre { margin: 0; font-size: var(--fs-md); }
+.resumen-anuncios-estado { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 2px var(--sp-2); border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: 600; background: var(--surface-2); color: var(--text-dim); }
+.resumen-anuncios-estado[data-estado="mal"], .resumen-anuncios-estado[data-estado="error"] { background: var(--danger-soft); color: var(--danger); }
+.resumen-anuncios-estado[data-estado="revisar"] { background: var(--alt-soft); color: var(--accent-alt); }
+.resumen-anuncios-estado[data-estado="bien"] { background: var(--surface-2); color: var(--success); }
+.resumen-anuncios-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); margin: 0; }
+.resumen-anuncios-cifras dt { font-size: var(--fs-3xs); color: var(--text-dim); }
+.resumen-anuncios-cifras dd { margin: 0; font-weight: 600; font-size: var(--fs-sm); }
+.resumen-anuncios-graves { margin: 0; padding-left: var(--sp-4); font-size: var(--fs-xs); display: flex; flex-direction: column; gap: var(--sp-1); }
+.resumen-anuncios-error { margin: 0; color: var(--danger); }
+.resumen-anuncios-ir { align-self: flex-start; margin-top: auto; }
+@media (max-width: 559px) {
+  .resumen-anuncios-lista { grid-template-columns: minmax(0, 1fr); }
+}

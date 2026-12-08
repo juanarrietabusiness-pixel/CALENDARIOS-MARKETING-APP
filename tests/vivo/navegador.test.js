@@ -622,6 +622,12 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await pagina.getByRole("tab", { name: /Informes/ }).waitFor({ timeout: 30_000 });
         await pagina.waitForTimeout(800);
         await noEnBlanco(pagina);
+
+        // «Anuncios» de la agencia (la barra lateral): el resumen de todos los clientes, que lleva a la pestaña de cada uno.
+        await pagina.goto(`${espacio.base}/anuncios`);
+        await pagina.getByRole("tab", { name: "Resumen" }).waitFor({ timeout: 30_000 });
+        await pagina.getByText(/Ningún cliente tiene cuenta publicitaria|Lo de cada uno, del repaso diario/).waitFor({ timeout: 20_000 });
+        await noEnBlanco(pagina);
         expect(errores, errores.join("\n")).toEqual([]);
       } finally {
         await contexto.close();

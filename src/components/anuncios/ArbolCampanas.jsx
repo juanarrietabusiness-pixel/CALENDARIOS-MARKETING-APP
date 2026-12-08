@@ -369,7 +369,7 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
                       </div>
                     </th>
                     {columnas.map(([id, col]) => (
-                      <td key={id} data-titulo={col.corto ?? col.nombre}><Celda col={col} fila={fila} ventana={ventana} moneda={moneda} /></td>
+                      <td key={id} data-col={id} data-titulo={col.corto ?? col.nombre}><Celda col={col} fila={fila} ventana={ventana} moneda={moneda} /></td>
                     ))}
                   </tr>
                 );

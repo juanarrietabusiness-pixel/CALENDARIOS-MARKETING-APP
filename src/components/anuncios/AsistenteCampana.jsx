@@ -209,6 +209,24 @@ function BuscarEnMeta({ id, etiqueta, placeholder, buscar, onElegir, pintar, yaE
 
 const millones = (n) => (n ? ` · ${n >= 1e6 ? `${Math.round(n / 1e5) / 10} M` : `${Math.round(n / 1e3)} mil`}` : "");
 
+/** Públicos de la cuenta como chips que se encienden y apagan (aria-pressed). */
+function ChipsPublicos({ etiqueta, publicos, elegidos, onCambiar, deshabilitados = [] }) {
+  if (publicos === null) return <p className="hint" role="status">Cargando los públicos de la cuenta…</p>;
+  const lista = (publicos ?? []).filter((p) => !p.similar);
+  if (!lista.length) return <p className="hint">Esta cuenta no tiene públicos personalizados. Créalos en el Administrador de anuncios y vuelve.</p>;
+  const on = (p) => elegidos.some((x) => String(x.id) === String(p.id));
+  return (
+    <div className="anu-chips" role="group" aria-label={etiqueta}>
+      {lista.map((p) => (
+        <button key={p.id} type="button" className="filter-chip" aria-pressed={on(p)} disabled={!on(p) && deshabilitados.includes(String(p.id))}
+          onClick={() => onCambiar(on(p) ? elegidos.filter((x) => String(x.id) !== String(p.id)) : [...elegidos, { id: String(p.id), nombre: p.nombre }])}>
+          {p.nombre}{p.tamano ? ` · ${p.tamano.toLocaleString("es")}` : ""}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function EditorConjunto({ c, i, especial, cuenta, ids, clientId, ponerC, publicos, onPublicos }) {
   const pub = c.publico;
   const ponerPub = (cambios) => ponerC({ publico: { ...pub, ...cambios } });
@@ -340,6 +358,31 @@ function EditorConjunto({ c, i, especial, cuenta, ids, clientId, ponerC, publico
         </div>
       )}
 
+      {c.tipo === "personalizados" && (
+        <fieldset className="anu-fieldset">
+          <legend className="label">Públicos de la cuenta (quién lo ve)</legend>
+          <ChipsPublicos etiqueta="Públicos incluidos" publicos={publicos} elegidos={pub.personalizados ?? []}
+            deshabilitados={(pub.excluidos ?? []).map((x) => String(x.id))} onCambiar={(l) => ponerPub({ personalizados: l })} />
+        </fieldset>
+      )}
+
+      <fieldset className="anu-fieldset">
+        <legend className="label">Excluir (que no lo vean, opcional)</legend>
+        <ChipsPublicos etiqueta="Públicos excluidos" publicos={publicos} elegidos={pub.excluidos ?? []}
+          deshabilitados={(c.tipo === "personalizados" ? pub.personalizados ?? [] : []).map((x) => String(x.id))} onCambiar={(l) => ponerPub({ excluidos: l })} />
+      </fieldset>
+
+      {c.delPlan && (
+        <div className="anu-del-plan">
+          <p><Icon name="info" size={14} /> <strong>Del plan:</strong> {c.delPlan.texto || "—"}</p>
+          {c.delPlan.incluye?.length > 0 && <p className="hint">Públicos del plan: {c.delPlan.incluye.join(", ")}</p>}
+          {c.delPlan.excluye?.length > 0 && <p className="hint">Excluir según el plan: {c.delPlan.excluye.join(", ")}</p>}
+          {c.delPlan.sinCuenta?.length > 0 && (
+            <p className="hint">No los encontré en la cuenta (escógelos a mano o créalos en el Ads Manager): {c.delPlan.sinCuenta.join(", ")}</p>
+          )}
+        </div>
+      )}
+
       <fieldset className="anu-fieldset">
         <legend className="label">Países</legend>
         <div className="anu-chips" role="group" aria-label="Países">
@@ -412,12 +455,11 @@ function PasoPublicos({ b, poner, ids, clientId, cuenta }) {
   const i = Math.min(activo, b.conjuntos.length - 1);
   const c = b.conjuntos[i];
   const ponerC = (cambios) => poner((p) => ({ conjuntos: p.conjuntos.map((x, j) => (j === i ? { ...x, ...cambios } : x)) }));
-  const necesitaPublicos = b.conjuntos.some((x) => x.tipo === "similares");
-
+  // Siempre: excluir vale con cualquier tipo de conjunto.
   useEffect(() => {
-    if (!necesitaPublicos || publicos !== null) return;
+    if (publicos !== null) return;
     api.publicos(clientId).then(setPublicos).catch(() => setPublicos([]));
-  }, [necesitaPublicos, publicos, clientId]);
+  }, [publicos, clientId]);
 
   const anadir = () => {
     // El que sigue en la receta de la agencia: intereses, Advantage+, similares.
@@ -591,6 +633,18 @@ function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, ponerA, fu
       ) : (
         <fieldset className="anu-fieldset">
           <legend className="label">La pieza</legend>
+          {a.piezaPostId && !a.medio && (() => {
+            const delPlan = (lista ?? []).find((m) => m.postId === a.piezaPostId);
+            return delPlan ? (
+              <div className="anu-del-plan">
+                <p><Icon name="info" size={14} /> El plan escogió una publicación para este anuncio: «{delPlan.nombre}».</p>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={subiendo}
+                  onClick={() => subir(delPlan, (medio) => ponerA((x) => ({ medio, ...(delPlan.texto && !x.texto ? { texto: delPlan.texto.slice(0, MAX_TEXTO) } : {}) })))}>
+                  <Icon name="upload" size={14} /> Usar la pieza del plan
+                </button>
+              </div>
+            ) : lista ? <p className="hint">La publicación que escogió el plan ya no tiene imagen ni video en los últimos tres meses: escoge otra pieza.</p> : null;
+          })()}
           <Fuentes fuente={fuente} onFuente={onFuente} />
           <Galeria lista={lista} fuente={fuente} onSalir={onSalir} elegido={a.medio?.clave} subiendo={subiendo}
             onEscoger={(m) => subir(m, (medio) => ponerA((x) => ({ medio, ...(m.texto && !x.texto ? { texto: m.texto.slice(0, MAX_TEXTO) } : {}) })))} />
@@ -721,7 +775,9 @@ function PasoRevisar({ b, cuenta }) {
             <strong>{c.nombre || TIPOS_CONJUNTO[c.tipo]?.nombre}</strong> · {formatoMoneda(Number(c.presupuesto.monto), cuenta.moneda)} {c.presupuesto.tipo === "total" ? "en total" : "al día"}
             <span className="hint"> · {lugares(c.publico)} · {c.publico.edadMin}–{c.publico.edadMax === EDAD_MAX ? `${EDAD_MAX}+` : c.publico.edadMax} años
               {c.publico.intereses.length ? ` · ${c.publico.intereses.map((x) => x.nombre).join(", ")}` : ""}
-              {c.tipo === "similares" && c.publico.similares[0] ? ` · ${c.publico.similares[0].nombre}` : ""}</span>
+              {c.tipo === "similares" && c.publico.similares[0] ? ` · ${c.publico.similares[0].nombre}` : ""}
+              {c.tipo === "personalizados" && c.publico.personalizados?.length ? ` · ${c.publico.personalizados.map((x) => x.nombre).join(", ")}` : ""}
+              {c.publico.excluidos?.length ? ` · sin ${c.publico.excluidos.map((x) => x.nombre).join(", ")}` : ""}</span>
           </li>
         ))}
       </ul>

@@ -72,6 +72,19 @@ export default function CrearAnuncios({ client, slug = "", yo = {}, pulso = 0, o
     return () => { vivo = false; };
   }, [cuenta, clientId]);
 
+  // ?borrador=<id> (lo deja el plan de campañas al armar uno): se abre solo, una vez, y se quita de la dirección.
+  useEffect(() => {
+    if (!cuenta || !borradores) return;
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get("borrador");
+    if (!id) return;
+    q.delete("borrador");
+    const resto = q.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${resto ? `?${resto}` : ""}`);
+    const d = borradores.find((x) => x.id === id);
+    if (d) { setAviso(""); setEditando({ inicial: d.borrador, borradorId: d.id, origen: d.origen }); }
+  }, [cuenta, borradores]);
+
   const recrear = (m) => {
     const q = new URLSearchParams({ lote: "anuncios" });
     const etapa = etapaCiclo(m.etapa);
