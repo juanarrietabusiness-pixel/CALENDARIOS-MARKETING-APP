@@ -545,3 +545,22 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   `plan_de_campanas`, `escribir_textos_anuncios` y `ajustar_plan_campanas` aceptan `canal`.
   · **Nada de esto se ha probado contra Meta real**: ni el `last_fired_time` del píxel, ni la lectura semanal por campaña, ni la
   clasificación con campañas de verdad. Los tests usan `fetch` de mentira; las pantallas se abrieron en Chromium con `wrangler dev`.
+
+### La pestaña Anuncios del cliente: el árbol junta DOS lecturas, y encender un conjunto o un anuncio gasta (2026-12-08)
+
+`/cliente/<slug>/anuncios` pinta el árbol del Ads Manager (`src/lib/arbolCampanas.js`, `ArbolCampanas.jsx`). Lo que no se ve:
+  · **La revisión 3Q sólo trae lo ACTIVO** (campañas, conjuntos y anuncios encendidos, con su veredicto). Lo que está en pausa
+  sale de la lista de campañas (`/campanas`) y, al desplegar una, de su detalle (`/campanas/:id`), leído UNA vez. `armarArbol`
+  junta las tres sin repetir: lo revisado manda. Una fila sin revisar lleva sus cifras de la lista y el chip «En pausa» o
+  «Sin revisar», nunca un veredicto inventado.
+  · **La ventana de 14 días no es un `date_preset` de Meta**: va con `desde`/`hasta` (`fechaEnZona` y `sumarDias`). La revisión
+  trae 30, 14 y 7 a la vez; cambiar de ventana sólo vuelve a pedir la lista.
+  · **El interruptor**: pausar va al momento y lo puede cualquiera que no sea de sólo lectura (pausar un anuncio no reinicia el
+  aprendizaje del conjunto). Encender, sólo el administrador por ahora (el permiso «puede lanzar» es del paso 5), y la ruta
+  nueva `POST /objetos/:id/activar` contesta 409 con lo que va a gastar (`resumenDeActivar`: el presupuesto del conjunto o el
+  de la campaña, y si el padre sigue en pausa) hasta que llegue `confirmado: true`. Lo cambiado se ve al momento con un estado
+  optimista (`conEstados`) porque Meta tarda en volver a contarlo; «Volver a leer» lo borra.
+  · **El panel de una fila** no se cierra tocando el fondo (un `div` con `onClick` lo caza un test): con «Cerrar» o Escape.
+  · **No se ha probado contra Meta real**: ni encender un conjunto o un anuncio (`objetoParaActivar` pide `adset{…}` y
+  `campaign{…}` según el nivel), ni el árbol con una cuenta de verdad. La prueba de Chromium (`tests/vivo/navegador.test.js`)
+  contesta la revisión y la lista desde la página con lo que devolvería el Worker.

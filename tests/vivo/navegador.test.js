@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { levantarEspacio, ANA } from "./espacio.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { slugDeMes } from "../../src/lib/rutas.js";
+import { revisar } from "../../src/lib/tresQ.js";
+import { ACCION_MENSAJE } from "../../src/lib/anuncios.js";
 
 // ============================================================
 // La prueba de humo EN UN NAVEGADOR: la aplicación de verdad, abierta en Chromium
@@ -493,4 +495,81 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       await contexto.close();
     }
   }, 120_000);
+
+  it("Anuncios del cliente: el árbol con su 3Q, el panel de una fila, Números y plan e Informes, también en el teléfono", async () => {
+    // La cuenta de Meta no existe aquí (wrangler dev no sale a Meta): la revisión y la lista se contestan desde la página
+    // con lo que devolvería el Worker, armado con la misma revisar() que corre en él.
+    const fila = (gasto, conv) => ({ spend: String(gasto), impressions: "5000", reach: "2500", clicks: "150", ctr: "3", unique_inline_link_clicks: "100", actions: [{ action_type: ACCION_MENSAJE, value: String(conv) }] });
+    const tres = (f) => ({ 30: f, 14: f, 7: f });
+    const numeros = { conversacion: { objetivo: 1, equilibrio: 3, valor: 1 } };
+    const revision = {
+      numeros,
+      cuenta: { nombre: "Cuenta humo", externoId: "act_111", moneda: "USD", zona: "America/Panama" },
+      ...revisar([{
+        id: "800", nombre: "CH · Presentación · Dic", objetivo: "OUTCOME_ENGAGEMENT", estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i: tres(fila(60, 60)),
+        conjuntos: [{ id: "901", nombre: "Intereses humo", estado: "ACTIVE", status: "ACTIVE", presupuestoDiario: 10, creada: "2026-10-01", i: tres(fila(60, 60)) }],
+        anuncios: [
+          { id: "902", nombre: "Gancho humo", conjuntoId: "901", estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i: tres(fila(20, 50)) },
+          { id: "903", nombre: "Testimonio humo", conjuntoId: "901", estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i: tres(fila(40, 10)) },
+        ],
+      }], { numeros, hoy: fechaEnZona(), cuenta: "act_111" }),
+      // Lo que el Worker añade a revisar() (worker/lib/revision3q.js): el Q1 de la cuenta y el plan del mes.
+      q1Cuenta: { canal: "whatsapp", valor: 1, equilibrio: 3, ventanas: { 30: { estado: "sano", real: 1, gasto: 60, gastoTotal: 60 } } },
+      presupuestoMes: { total: 300 },
+    };
+    const lista = {
+      cuenta: { externoId: "act_111", moneda: "USD" },
+      campanas: [
+        { id: "800", nombre: "CH · Presentación · Dic", status: "ACTIVE", objetivo: "OUTCOME_ENGAGEMENT", presupuesto: {}, insights: fila(60, 60) },
+        { id: "810", nombre: "CH · Temporada · Navidad", status: "PAUSED", estado: "PAUSED", objetivo: "OUTCOME_ENGAGEMENT", presupuesto: { diario: 6 }, insights: null },
+      ],
+    };
+    const detalle = { conjuntos: [{ id: "901", nombre: "Intereses humo", status: "ACTIVE" }], anuncios: [{ id: "902", nombre: "Gancho humo", status: "ACTIVE", conjuntoId: "901" }, { id: "903", nombre: "Testimonio humo", status: "ACTIVE", conjuntoId: "901" }] };
+
+    for (const vista of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+      const contexto = await navegador.newContext({ viewport: vista, locale: "es-PA" });
+      const pagina = await contexto.newPage();
+      // Ajustes de IA (503 sin llaves) y lo que el plan y los informes piden a Meta (sin cuenta, aquí) no son de esta prueba.
+      const errores = vigilar(pagina, { perdonar: [/status of 503.*\/api\/ia\/modelos/, /status of (404|409|502|503).*\/api\/anuncios\//] });
+      await pagina.route((u) => /\/api\/anuncios\/clientes\/[^/]+\/(revision|campanas)(\/\d+)?$/.test(u.pathname), (ruta) => {
+        const ruta_ = new URL(ruta.request().url()).pathname;
+        const cuerpo = ruta_.endsWith("/revision") ? revision : /\/campanas\/\d+$/.test(ruta_) ? detalle : lista;
+        return ruta.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(cuerpo) });
+      });
+      try {
+        await pagina.goto(`${espacio.base}/`);
+        await pagina.getByLabel("Correo").fill(ANA.email);
+        await pagina.getByLabel("Contraseña").fill("contrasena-de-prueba-larga");
+        await pagina.getByRole("button", { name: /Entrar/ }).click();
+        await pagina.getByRole("navigation").first().waitFor({ timeout: 20_000 });
+
+        await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios`);
+        await pagina.getByRole("button", { name: "CH · Presentación · Dic", exact: true }).waitFor({ timeout: 30_000 });
+        await pagina.getByRole("button", { name: "CH · Temporada · Navidad", exact: true }).waitFor();
+        await pagina.getByRole("list", { name: "El número mágico y el plan del mes" }).waitFor();
+        // Desplegar la campaña y su conjunto: aparecen los anuncios.
+        await pagina.getByRole("button", { name: "Desplegar «CH · Presentación · Dic»" }).click();
+        await pagina.getByRole("button", { name: "Desplegar «Intereses humo»" }).click({ timeout: 20_000 });
+        await pagina.getByRole("button", { name: "Testimonio humo", exact: true }).click({ timeout: 20_000 });
+        // El panel 3Q de la fila: Q1, Q2 y Q3, y se cierra.
+        const panel = pagina.getByRole("dialog").filter({ has: pagina.getByRole("heading", { name: "Testimonio humo" }) });
+        await panel.waitFor({ timeout: 20_000 });
+        for (const q of [/Q1/, /Q2/, /Q3/]) await panel.getByRole("heading", { name: q }).waitFor();
+        await panel.getByRole("button", { name: "Cerrar" }).click();
+        await noEnBlanco(pagina);
+
+        await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios/numeros`);
+        await pagina.getByRole("tab", { name: /Números y plan/ }).waitFor({ timeout: 30_000 });
+        await pagina.waitForTimeout(800);
+        await noEnBlanco(pagina);
+        await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios/informes`);
+        await pagina.getByRole("tab", { name: /Informes/ }).waitFor({ timeout: 30_000 });
+        await pagina.waitForTimeout(800);
+        await noEnBlanco(pagina);
+        expect(errores, errores.join("\n")).toEqual([]);
+      } finally {
+        await contexto.close();
+      }
+    }
+  }, 180_000);
 });

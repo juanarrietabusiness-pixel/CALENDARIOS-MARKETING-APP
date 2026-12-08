@@ -36,7 +36,7 @@ import { graph, urlGraph, urlGraphVideo, ErrorMeta, mensajeMeta, descifrarMeta, 
 import {
   permisosAnunciosQueFaltan, CAMPOS_INSIGHTS, modificadorInsights, validarBorrador,
   cuerpoCampana, cuerpoConjunto, cuerpoCreativo, cuerpoAnuncio, normalizarBorrador, presupuestoDelBorrador,
-  MAX_CONJUNTOS, MAX_ANUNCIOS,
+  MAX_CONJUNTOS, MAX_ANUNCIOS, deMenores, formatoMoneda,
 } from "../../src/lib/anuncios.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { claveDelCliente } from "./estudio/archivos.js";
@@ -204,6 +204,45 @@ export async function objetoDeLaCuenta(env, token, cuenta, id) {
 
 /** Pausa un conjunto o un anuncio (no gasta: sólo deja de salir). */
 export const pausarObjeto = (env, token, id) => graph(env, token, `/${id}`, { metodo: "POST", params: { status: "PAUSED" } });
+
+/** Enciende un conjunto o un anuncio. Gasta (dentro del presupuesto de su conjunto o campaña): se confirma antes. */
+export const activarObjeto = (env, token, id) => graph(env, token, `/${id}`, { metodo: "POST", params: { status: "ACTIVE" } });
+
+const PRESUPUESTO_PADRE = "id,name,status,daily_budget,lifetime_budget";
+
+/**
+ * Un conjunto o un anuncio con lo que hace falta para decir qué se va a gastar al encenderlo: su presupuesto o el de
+ * quien lo lleva (el conjunto del anuncio, o la campaña si reparte ella) y si lo de arriba está en pausa. Sólo si es de
+ * ESTA cuenta (si no, null). Los campos dependen del nivel: pedirle `adset` a un conjunto es un #100 de Meta.
+ */
+export async function objetoParaActivar(env, token, cuenta, id, nivel) {
+  if (!ID_META.test(String(id ?? "")) || !["conjunto", "anuncio"].includes(nivel)) return null;
+  const fields = nivel === "anuncio"
+    ? `id,name,account_id,status,adset{${PRESUPUESTO_PADRE}},campaign{${PRESUPUESTO_PADRE}}`
+    : `id,name,account_id,status,daily_budget,lifetime_budget,campaign{${PRESUPUESTO_PADRE}}`;
+  const o = await graph(env, token, `/${id}`, { params: { fields } })
+    .catch((e) => { if (e instanceof ErrorMeta && e.codigo === 100) return null; throw e; });
+  if (!o || `act_${o.account_id}` !== cuenta.externo_id) return null;
+  return o;
+}
+
+/** «Vuelve a salir dentro de «Intereses»: 6,67 $ al día» y, si algo de arriba está en pausa, que todavía no gasta. */
+export function resumenDeActivar(o, nivel, moneda) {
+  const dinero = (p) => (p?.daily_budget ? `${formatoMoneda(deMenores(p.daily_budget, moneda), moneda)} al día`
+    : p?.lifetime_budget ? `${formatoMoneda(deMenores(p.lifetime_budget, moneda), moneda)} en total` : "");
+  const enPausa = (p) => String(p?.status ?? "").toUpperCase() === "PAUSED";
+  const partes = [];
+  if (nivel === "anuncio") {
+    const quien = o.adset?.daily_budget || o.adset?.lifetime_budget ? o.adset : o.campaign;
+    partes.push(`Vuelve a salir dentro de «${quien === o.adset ? o.adset?.name ?? "su conjunto" : o.campaign?.name ?? "su campaña"}»${dinero(quien) ? `: ${dinero(quien)}` : ""}, sin subir el presupuesto`);
+    if (enPausa(o.adset)) partes.push("su conjunto está en pausa: no gasta hasta encenderlo");
+  } else {
+    const quien = o.daily_budget || o.lifetime_budget ? o : o.campaign;
+    partes.push(dinero(quien) ? `Gasta ${dinero(quien)}${quien === o.campaign ? ` (el presupuesto de la campaña, repartido entre sus conjuntos)` : ""}` : "Gasta dentro del presupuesto de su campaña");
+  }
+  if (enPausa(o.campaign)) partes.push("la campaña está en pausa: no gasta hasta encenderla");
+  return partes.join("; ");
+}
 
 /** Cambia el presupuesto diario de un conjunto (en unidades MENORES). */
 export const presupuestoDeConjunto = (env, token, id, menores) => graph(env, token, `/${id}`, { metodo: "POST", params: { daily_budget: String(menores) } });

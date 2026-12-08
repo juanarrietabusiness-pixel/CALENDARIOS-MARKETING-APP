@@ -55,7 +55,7 @@ import {
   ErrorAnuncios, mensajeAnuncios, conexionMeta, cuentaPublica, sincronizarCuentasAnuncios, clienteYCuenta,
   listarCampanas, campanaDeLaCuenta, detalleCampana, estadisticasCuenta, buscarCiudades, pixelesDeLaCuenta,
   mediosDelCliente, prepararMedio, estadoVideo, crearCampana, apuntar, presupuestoDe, fechasDe, cambiarEstado,
-  buscarIntereses, publicosDeLaCuenta, crearSimilar, objetoDeLaCuenta, pausarObjeto, presupuestoDeConjunto,
+  buscarIntereses, publicosDeLaCuenta, crearSimilar, objetoDeLaCuenta, pausarObjeto, presupuestoDeConjunto, activarObjeto, objetoParaActivar, resumenDeActivar,
 } from "../lib/anuncios.js";
 import { rangoInsights, RANGOS, deMenores, aMenores, formatoMoneda, resumenPresupuesto, permisosAnunciosQueFaltan } from "../../src/lib/anuncios.js";
 import { ErrorIA } from "../lib/cerebro/ia.js";
@@ -202,6 +202,9 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   if (sub === "campanas" && accion === "activar" && metodo === "POST" && !esAdmin) {
     return error("Sólo el administrador activa campañas: activar empieza a gastar dinero del cliente.", 403);
   }
+  if (sub === "objetos" && accion === "activar" && metodo === "POST" && !esAdmin) {
+    return error("Sólo el administrador enciende conjuntos y anuncios: encender gasta dinero del cliente.", 403);
+  }
   if (sub === "conjuntos" && accion === "presupuesto" && metodo === "POST" && !esAdmin) {
     return error("Sólo el administrador cambia el presupuesto: es dinero del cliente.", 403);
   }
@@ -317,6 +320,22 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     await apuntar(acceso, { clientId: cliente.id, campanaId: o.id, accion: "pausar", usuario, detalle: { nombre: o.name ?? "" } });
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
     return json({ ok: true });
+  }
+
+  // ---- Encender un conjunto o un anuncio (el interruptor del árbol de Anuncios): sin `confirmado`, lo que va a gastar ----
+  if (sub === "objetos" && subId && accion === "activar" && metodo === "POST") {
+    const b = (await cuerpo(req)) ?? {};
+    const nivel = b.nivel === "anuncio" ? "anuncio" : "conjunto";
+    const o = await objetoParaActivar(env, token, cuenta, subId, nivel);
+    if (!o) return noEncontrado(nivel === "anuncio" ? "Anuncio" : "Conjunto");
+    const resumen = resumenDeActivar(o, nivel, cuenta.moneda);
+    if (b.confirmado !== true) {
+      return json({ error: "Encender gasta dinero: confirma el presupuesto.", confirmar: { campana: o.name ?? "", resumen, moneda: cuenta.moneda } }, 409);
+    }
+    await activarObjeto(env, token, o.id);
+    await apuntar(acceso, { clientId: cliente.id, campanaId: o.id, accion: "activar", usuario, detalle: { nombre: o.name ?? "", resumen } });
+    difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
+    return json({ ok: true, estado: "ACTIVE" });
   }
 
   if (sub === "conjuntos" && subId && accion === "presupuesto" && metodo === "POST") {

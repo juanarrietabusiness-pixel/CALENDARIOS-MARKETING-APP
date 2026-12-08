@@ -302,6 +302,8 @@ src/
                           número mágico (30/14/7 días), Q2 con umbrales, Q3 (qué hacer y a dónde ir), efecto desglose,
                           aprendizaje, cuándo se pausa, la etapa de cada campaña, lo grave del cron (puro; también el Worker)
     umbrales3q.js         Los umbrales de la revisión 3Q (los del Manual de campañas) y su limpieza (puro, pequeño)
+    arbolCampanas.js      El árbol de Anuncios → Campañas (puro): junta la revisión 3Q con la lista y el detalle (lo que
+                          está en pausa), el chip 3Q, el tono del costo frente al número mágico, las columnas y las tarjetas
     alertas3q.js          LO QUE SE VE DÍA A DÍA en la revisión 3Q, sobre la serie diaria de Meta: el ritmo de gasto frente al
                           plan del mes, el destino que falla (clics sin conversaciones, o menos por clic con el CTR igual), el CPM
                           fuera de lo normal (de fuera o suyo), el anuncio que se cansa y el formato que se lleva casi todo; lo
@@ -744,6 +746,10 @@ src/
                           textos aparte, para copiar (lazy)
     cliente/ResultadosCliente.jsx  Resultados de un cliente: Redes (pages/Resultados) y Anuncios (la revisión 3Q), sub-secciones
     anuncios/Revision3Q.jsx  La revisión 3Q en pantalla (Resultados → Anuncios y el diálogo de Anuncios → Campañas) (lazy)
+    anuncios/ArbolCampanas.jsx  Anuncios → Campañas del cliente: el árbol campaña › conjunto › anuncio del Ads Manager con el 3Q
+                          de cada fila, el interruptor (pausar al momento; encender confirma lo que gasta), ventana y canal (lazy)
+    anuncios/PanelTresQ.jsx  El panel lateral de una fila del árbol: veredicto, Q1 (30/14/7), Q2 (mide / mejorar), Q3 (lazy)
+    cliente/AnunciosCliente.jsx  La pestaña Anuncios del cliente: Campañas (el árbol), Números y plan, Informes (lazy)
     anuncios/RevisarCampanasDia.jsx  Mi día: «Revisar las campañas de <cliente>» cada 6 días
     anuncios/ManualCiclo.jsx  El reparto por etapa y los anuncios por conjunto en Ajustes → Manual de campañas
     anuncios/AnunciosDelPlan.jsx  Los anuncios de cada campaña del plan de campañas: la publicación sugerida o escogida («Cambiar»), cómo

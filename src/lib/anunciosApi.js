@@ -17,9 +17,10 @@ export const asignarCuenta = (cuentaId, clientId) =>
 /** «Conceder permisos de anuncios»: el mismo OAuth de Meta, con los permisos extra. */
 export const urlConcederPermisos = () => "/api/redes/meta/conectar?para=anuncios";
 
-export const campanas = (clientId, rango) => pedir(deCliente(clientId, `/campanas${conRango(rango)}`));
-export const detalleCampana = (clientId, campanaId, rango) =>
-  pedir(deCliente(clientId, `/campanas/${encodeURIComponent(campanaId)}${conRango(rango)}`));
+export const campanas = (clientId, rango, { desde = "", hasta = "" } = {}) =>
+  pedir(deCliente(clientId, `/campanas${conRango(rango)}${desde && hasta ? `&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}` : ""}`));
+export const detalleCampana = (clientId, campanaId, rango, { desde = "", hasta = "" } = {}) =>
+  pedir(deCliente(clientId, `/campanas/${encodeURIComponent(campanaId)}${conRango(rango)}${desde && hasta ? `&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}` : ""}`));
 export const estadisticas = (clientId, rango) => pedir(deCliente(clientId, `/estadisticas${conRango(rango)}`));
 export const historial = (clientId) => pedir(deCliente(clientId, "/historial"));
 
@@ -50,6 +51,9 @@ export const borrarPlan = (id) => pedir(`/anuncios/planes/${encodeURIComponent(i
 // El diagnóstico de las campañas activas y lo que propone.
 export const diagnostico = (clientId, { costoMax = 0, conIA = false } = {}) => pedir(deCliente(clientId, "/diagnostico"), post({ costoMax, conIA }));
 export const pausarObjeto = (clientId, id) => pedir(deCliente(clientId, `/objetos/${encodeURIComponent(id)}/pausar`), post());
+/** Encender un conjunto o un anuncio. Sin `confirmado`, el servidor contesta 409 con lo que va a gastar. */
+export const activarObjeto = (clientId, id, nivel, confirmado = false) =>
+  pedir(deCliente(clientId, `/objetos/${encodeURIComponent(id)}/activar`), post({ nivel, ...(confirmado ? { confirmado: true } : {}) }));
 /** Sin `confirmado`, el servidor contesta 409 con el resumen («De 10 a 12 al día»). */
 export const presupuestoConjunto = (clientId, id, diario, confirmado = false) =>
   pedir(deCliente(clientId, `/conjuntos/${encodeURIComponent(id)}/presupuesto`), post({ diario, ...(confirmado ? { confirmado: true } : {}) }));
