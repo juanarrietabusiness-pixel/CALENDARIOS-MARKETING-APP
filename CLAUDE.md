@@ -437,6 +437,9 @@ no aquí.
   `editar-video-grabado`, `guia_de_edicion` y `acta_de_edicion` con lo que aprende, §16) y 5 (la pantalla: Ajustes → Editor de
   video, los estilos en Marca → Kit y voz y las propuestas para aceptar o rechazar, §18) implementadas; kit v0.2.1 (§17). La
   6 (la prueba de punta a punta con Baby Caleb), pendiente.
+- `docs/propuesta-estilos-de-marca.md` — APROBADA (2026-12-08): el catálogo de estilos por cliente y tipo de pieza, el
+  candado de la marca (sólo Juan aprueba), el ajuste de temporada, `manual_de_pieza` y la puerta en toda herramienta que
+  escribe, para que cualquier Claude respete el estilo sin que se lo pidan. Con el inventario por cliente (Fase 0).
 - `docs/propuesta-contenido-sin-mi-claude.md` — auditoría (2026-12-08) de por qué el calendario y otro Claude no crean
   como el Claude de Juan: la IA de texto en Muse/Haiku, el método fuera del calendario (skills personales y
   `00_Estandares_Agencia/`), el choque del ADN de D'CASA, el estilo de video que nadie impone, sin «publicar ya» por MCP.
