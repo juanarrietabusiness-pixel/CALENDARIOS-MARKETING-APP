@@ -50,6 +50,7 @@ import { DEFINICIONES_CAMPANAS, crearHerramientasCampanas, ErrorCampanas } from 
 import { DEFINICIONES_ANUNCIOS, crearHerramientasAnuncios, ErrorAnunciosMCP } from "./herramientasAnuncios.js";
 import { DEFINICIONES_TEXTOS, crearHerramientasTextos, ErrorTextos, avisosAlGuardar } from "./herramientasTextos.js";
 import { DEFINICIONES_EQUIPO, crearHerramientasEquipo, ErrorEquipo } from "./herramientasEquipo.js";
+import { DEFINICIONES_MARCA, crearHerramientasMarca, ErrorManual } from "./marca/manual.js";
 
 const FORMATOS = ["post", "reel", "carrusel", "historia", "live"];
 const REDES = ["instagram", "facebook", "tiktok", "youtube"];
@@ -201,6 +202,9 @@ export const HERRAMIENTAS_MCP = Object.freeze([
   ...DEFINICIONES_TEXTOS,
   // Lo del EQUIPO (worker/lib/herramientasEquipo.js): el enlace y el mensaje para el cliente, la campana, la Bandeja y los informes.
   ...DEFINICIONES_EQUIPO,
+  // La MARCA (worker/lib/marca/manual.js): el manual de la pieza (con el código que piden las que escriben), el catálogo
+  // de estilos y las temporadas. Los cambios del catálogo, con candado (worker/lib/marca/candado.js).
+  ...DEFINICIONES_MARCA,
   // Las que sólo llama la VISTA PREVIA del chat (MCP Apps: `visibility: ["app"]`, ver rutas/mcp.js).
   ...DEFINICIONES_VISTA,
 ]);
@@ -584,7 +588,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
       return { content: [{ type: "text", text: `Herramienta desconocida: ${nombre}` }], isError: true };
     } catch (e) {
       const delPedido = e instanceof ConflictoMes || e instanceof ErrorHerramienta || e instanceof ErrorHerramientaEstudio || e instanceof ErrorDiseno || e instanceof ErrorReceta || e instanceof ErrorVista || e instanceof ErrorHerramientaLoMejor || e instanceof ErrorExportar || e instanceof ErrorSubida
-        || e instanceof ErrorCerebro || e instanceof ErrorCampanas || e instanceof ErrorAnunciosMCP || e instanceof ErrorTextos || e instanceof ErrorEquipo || e instanceof ErrorEdicion || e instanceof ErrorEstudio;
+        || e instanceof ErrorCerebro || e instanceof ErrorCampanas || e instanceof ErrorAnunciosMCP || e instanceof ErrorTextos || e instanceof ErrorEquipo || e instanceof ErrorEdicion || e instanceof ErrorEstudio || e instanceof ErrorManual;
       if (!delPedido) console.error("mcp:", nombre, e);
       return { content: [{ type: "text", text: delPedido ? e.message : `No se pudo: ${e?.message ?? e}` }], isError: true };
     }
@@ -608,6 +612,24 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
   Object.assign(acciones, crearHerramientasAnuncios({ env, acceso, resolverCliente, usuario, por }));
   Object.assign(acciones, crearHerramientasTextos({ env, acceso, resolverCliente, usuario, por, buscarPublicacion: buscar }));
   Object.assign(acciones, crearHerramientasEquipo({ env, acceso, resolverCliente, usuario, origen }));
+  Object.assign(acciones, crearHerramientasMarca({ env, acceso, resolverCliente, usuario }));
 
-  return { llamar };
+  /**
+   * De qué cliente es una llamada, si se sabe por sus datos (para la puerta del manual y el candado): por «cliente» o por
+   * la publicación. → la fila del cliente o null (no se sabe, o no existe: eso lo dirá la herramienta).
+   */
+  async function clienteDe(entrada = {}) {
+    try {
+      if (entrada?.cliente) return await resolverCliente(entrada.cliente);
+      const postId = entrada?.publicacion_id ?? entrada?.post_id;
+      if (postId) {
+        const { cal } = await buscar(String(postId));
+        clientes ??= await acceso.leer("clients", {}, "created_at asc");
+        return clientes.find((c) => c.id === cal.client_id) ?? null;
+      }
+    } catch { /* sin cliente reconocible */ }
+    return null;
+  }
+
+  return { llamar, clienteDe };
 }

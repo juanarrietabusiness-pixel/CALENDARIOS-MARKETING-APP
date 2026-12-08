@@ -689,6 +689,8 @@ function Workspace({ session, ruta }) {
         case "bandeja":
         // Anuncios: se creó, activó o pausó una campaña. /campanas se relee con el pulso.
         case "anuncios":
+        // El candado de la marca: llegó (o se decidió) un cambio de marca propuesto. Marca → Kit y voz se relee.
+        case "marca:propuestas":
         case "nota":
         case "miembro":
         case "miembro:fuera":

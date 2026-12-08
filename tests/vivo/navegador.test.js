@@ -171,6 +171,42 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
     }
   }, 120_000);
 
+  it("Marca → Kit y voz → «Estilos de la marca»: crear un estilo y una temporada sin errores (Fases 1–3)", async () => {
+    const contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-PA" });
+    const pagina = await contexto.newPage();
+    const errores = vigilar(pagina);
+    try {
+      await pagina.goto(`${espacio.base}/`);
+      await pagina.getByLabel("Correo").fill(ANA.email);
+      await pagina.getByLabel("Contraseña").fill("contrasena-de-prueba-larga");
+      await pagina.getByRole("button", { name: /Entrar/ }).click();
+      await pagina.getByRole("navigation").first().waitFor({ timeout: 20_000 });
+
+      await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/marca/kit`);
+      const zona = pagina.getByRole("region", { name: "Estilos de la marca" });
+      await zona.getByRole("heading", { name: "Estilos de la marca" }).waitFor({ timeout: 30_000 });
+      // Quien fundó el espacio crea el estilo directo (sin propuesta).
+      await zona.getByRole("button", { name: /Nuevo estilo/ }).click();
+      await zona.getByLabel("Nombre").fill("Crema y dorado");
+      await zona.getByRole("button", { name: "Carrusel" }).click();
+      await zona.getByLabel("Letras").fill("Playfair Display");
+      await zona.getByRole("button", { name: "Guardar" }).click();
+      await zona.getByText(/Crema y dorado/).first().waitFor({ timeout: 20_000 });
+      // Una temporada.
+      await zona.getByRole("button", { name: /Nueva temporada/ }).click();
+      await zona.getByLabel("Nombre").fill("Navidad");
+      await zona.getByLabel("Desde").fill("2026-12-01");
+      await zona.getByLabel("Hasta").fill("2026-12-31");
+      await zona.getByLabel("Acentos de la época").fill("Rojo como acento");
+      await zona.getByRole("button", { name: "Guardar" }).click();
+      await zona.getByText(/Navidad · 2026-12-01/).waitFor({ timeout: 20_000 });
+      await noEnBlanco(pagina);
+      expect(errores, errores.join("\n")).toEqual([]);
+    } finally {
+      await contexto.close();
+    }
+  }, 120_000);
+
   it("«Ver el mes» → Feed y el panel → Publicar: la publicación se ve ENTERA en el teléfono y en una laptop (Juan, 25-nov)", async () => {
     // La imagen iba siempre al ancho del teléfono de la vista previa y se salía de la pantalla por abajo: había que achicar
     // el navegador, y en el celular no se podía. Ahora el teléfono es tan ancho como deje caber la imagen entera.
