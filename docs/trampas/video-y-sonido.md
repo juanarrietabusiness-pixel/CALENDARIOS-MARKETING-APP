@@ -1346,3 +1346,27 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   (videosProyectos.js) la convierte en la duración de la canción y el recorte de la locución, y `ajustar_cancion` pasa
   por el mismo camino. Es por si la lista de herramientas del conector de quien edita está vieja (la carga al empezar la
   conversación y no ve las nuevas: la sesión de 57DMC no veía `ajustar_cancion` ni `derivar_video`).
+- **La música también con ELEVENLABS MUSIC, y «auto» para cuando Kie se cae** (`proveedor` en `generar_musica` y en
+  `POST /api/videos/<c>/musicas/generar`; `src/lib/musica.js`, `componerMusica` en worker/lib/estudio/elevenlabs.js,
+  `aElevenLabs` en worker/lib/estudio/musica.js). El 8-12-2026 Kie contestó 530 / Cloudflare 1016 durante horas y no había
+  música. Usa la MISMA llave de las voces (`ELEVENLABS_API_KEY`). Cosas que no se ven:
+  · **«suno» sigue siendo el de por defecto** (lo más barato); «elevenlabs» va directo; «auto» empieza por Suno y, si Kie
+  no acepta el pedido, devuelve un fallo o lleva más de 10 minutos sin entregar (`ESPERA_KIE_AUTO_MS`, o el plazo de 12 del
+  trabajo), el MISMO trabajo pasa a ElevenLabs (`motor`, `modelo: "elevenlabs-musica"`, `n: 2`, `ajustes.cambio`) y el plazo
+  vuelve a contar desde el cambio (`inicioDelPlazo`). La cotización de «auto» dice los dos precios: la confirmación cubre el
+  respaldo. Lo que ya se le mandó a Kie se abandona: si lo termina más tarde, Kie lo cobra y no se baja (lo dice la nota).
+  · **Una llamada a `POST /v1/music` es UNA versión** y contesta con el audio en el acto: se piden DOS (dos pasos de la
+  cola, `n: 2`), como Suno. Va por el contrato de cola de la voz (lo deja en `voces/pendientes/` y el paso siguiente lo
+  entrega); `terminarMusica` guarda cada una al llegar (`modelo: "musica-elevenlabs"`, «generada con ElevenLabs Music» en la
+  biblioteca) y sólo la PRIMERA va al video. El `model_id` se prueba del más nuevo al más viejo (`music_v2_5`, `music_v2`,
+  `music_v1`, que se retira el 31-1-2027): un rechazo (4xx) no cobra y pasa al siguiente. El estilo va TAL CUAL como
+  `prompt` (en inglés), lo que se evita como «Avoid: …», `force_instrumental` si es instrumental y la duración en ms; con
+  voz, la letra va en el prompt (el modo de prompt no tiene campo de letra). Hasta 5 minutos (con Suno, 6).
+  · **El precio**: 0,15 $ por minuto por versión (su página de precios, 9-12-2026; unos 900 créditos del plan por minuto),
+  se apunta al entregar cada versión con `proveedor: "elevenlabs"`. El plan de composición (`/v1/music/plan`, secciones con
+  duración exacta) NO se usa todavía.
+  · **«Se reintenta» no era un bucle**: el pedido de Suno del 8-12 falló a los 5 s tras sus 2 reintentos, pero el trabajo
+  fallido se quedaba con la nota del paso anterior («… Se reintenta.»). Ahora `cerrada("fallido")` la vacía, y una música de
+  Suno que falla con la llave de ElevenLabs puesta lo dice: «Pídela con proveedor «elevenlabs»» (`conSugerencia`).
+  · **Nada de ElevenLabs Music se ha probado contra su API real desde los tests** (tests/migracion/musica.elevenlabs.test.js
+  usa un `fetch` de mentira con la forma de su documentación).

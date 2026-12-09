@@ -48,6 +48,7 @@ export function categoriaDeModelo(modelo) {
 export function origenDeModelo(modelo) {
   const m = String(modelo ?? "");
   if (m === "musica-suno") return "suno";
+  if (m === "musica-elevenlabs") return "elevenlabs";
   if (m.endsWith("-agencia")) return "agencia";
   return "subida";
 }
@@ -164,7 +165,7 @@ export function textoDePista(p) {
     p.etiquetas?.length ? p.etiquetas.join(", ") : "",
     duracionCorta(p.duracion),
     p.favorita ? (p.categoria === "musica" ? "música de la marca" : "favorito") : "",
-    p.de === "agencia" ? "de la agencia" : p.origen === "suno" ? "generada con Suno" : "",
+    p.de === "agencia" ? "de la agencia" : p.origen === "suno" ? "generada con Suno" : p.origen === "elevenlabs" ? "generada con ElevenLabs Music" : "",
   ].filter(Boolean).join(" · ");
 }
 

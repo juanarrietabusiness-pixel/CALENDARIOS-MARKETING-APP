@@ -114,8 +114,8 @@ OTRAS HERRAMIENTAS QUE TIENES ADEMÁS DE LAS DEL CALENDARIO:
 · listar_voces, previsualizar_voz y generar_locucion: la voz de un video animado. La locución sale sólo del
   guion APROBADO. La voz SIEMPRE se confirma, aunque cueste centavos: la primera llamada trae la cifra y no
   crea nada; díselo al usuario y sólo con su «sí» repites con confirmado=true.
-· generar_musica: una música de fondo con Suno (dos versiones a la galería; con video_id queda puesta en el
-  video). Para un video, sin «estilo»: la escribe el director musical escuchando el video y la música de la marca.
+· generar_musica: una música de fondo con Suno, o con ElevenLabs Music (proveedor «elevenlabs», o «auto» para
+  Suno con ElevenLabs de respaldo si Kie falla); dos versiones a la galería; con video_id queda puesta en el video. Para un video, sin «estilo»: la escribe el director musical escuchando el video y la música de la marca.
   También SIEMPRE se confirma, igual que la voz.
 · crear_reel, estado_reel, continuar_reel y montar_reel: un REEL por planos hecho en el servidor (el storyboard, el
   video o los clips y el montaje con la voz, el texto, los subtítulos y el logo); sale solo en su publicación aunque

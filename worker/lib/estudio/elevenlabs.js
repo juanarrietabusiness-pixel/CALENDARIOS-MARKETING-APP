@@ -34,6 +34,7 @@ import { ErrorMotor } from "./gemini.js";
 import { tipoPorBytes } from "./archivos.js";
 import { uuid } from "../ids.js";
 import { MODELOS_VOZ, vozDeLaCuenta, vozDeLaBiblioteca, enEspanolPrimero, previaDeVoz } from "../../../src/lib/voces.js";
+import { cuerpoElevenLabs, MODELOS_ELEVENLABS_MUSICA } from "../../../src/lib/musica.js";
 
 const BASE = "https://api.elevenlabs.io";
 const PLAZO_MS = 90_000;
@@ -70,14 +71,14 @@ export function errorDeElevenLabs(estado, motivo = "") {
 /** Toda llamada a ElevenLabs pasa por aquí (o por `llamarConArchivo`): su salud se apunta (Ajustes → Salud, worker/lib/salud.js). */
 const llamar = (env, ruta, opciones) => seguido("elevenlabs", () => llamarElevenLabs(env, ruta, opciones));
 
-async function llamarElevenLabs(env, ruta, { method = "GET", cuerpo, crudo = false } = {}) {
+async function llamarElevenLabs(env, ruta, { method = "GET", cuerpo, crudo = false, plazo = PLAZO_MS } = {}) {
   let res;
   try {
     res = await fetch(`${BASE}${ruta}`, {
       method,
       headers: { "xi-api-key": env.ELEVENLABS_API_KEY, ...(cuerpo ? { "Content-Type": "application/json" } : {}), ...(crudo ? { Accept: "audio/mpeg" } : {}) },
       ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}),
-      signal: AbortSignal.timeout(PLAZO_MS),
+      signal: AbortSignal.timeout(plazo),
     });
   } catch {
     throw new ErrorMotor("No se pudo contactar con ElevenLabs.", 502, { reintentable: true });
@@ -89,6 +90,46 @@ async function llamarElevenLabs(env, ruta, { method = "GET", cuerpo, crudo = fal
     throw errorDeElevenLabs(res.status, motivoDeElevenLabs(j, texto));
   }
   return res;
+}
+
+// ------------------------------------------------------------
+// MÚSICA (ElevenLabs Music): POST /v1/music → el audio en el acto
+// ------------------------------------------------------------
+
+/** Lo que tarda como mucho componer una pista (hasta 5 minutos de música; no medido). */
+const PLAZO_MUSICA_MS = 240_000;
+/** Lo más que pesa una pista (5 minutos en MP3 de 192 kbps son ~7 MB). */
+const TOPE_MUSICA = 20 * 1024 * 1024;
+
+/**
+ * Compone UNA versión. Prueba los modelos del más nuevo al más viejo: si la cuenta rechaza uno (un rechazo no cobra),
+ * el siguiente. → { bytes, mime, modeloId, cancion (el id de la canción si lo trae la cabecera), notas }.
+ * NO PROBADO CONTRA ELEVENLABS REAL: la forma es la de su documentación (9-12-2026).
+ */
+export async function componerMusica(env, pedido) {
+  const cuerpo = cuerpoElevenLabs(pedido);
+  const notas = [];
+  let ultimo = null;
+  for (const modeloId of MODELOS_ELEVENLABS_MUSICA) {
+    try {
+      const res = await llamar(env, "/v1/music?output_format=mp3_44100_192", {
+        method: "POST", cuerpo: { ...cuerpo, model_id: modeloId }, crudo: true, plazo: PLAZO_MUSICA_MS,
+      });
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (!bytes.byteLength) throw new ErrorMotor("ElevenLabs devolvió la música vacía.", 502, { reintentable: true });
+      if (bytes.byteLength > TOPE_MUSICA) throw new ErrorMotor("ElevenLabs devolvió una música demasiado grande.", 502);
+      const mime = tipoPorBytes(bytes);
+      if (mime !== "audio/mpeg" && mime !== "audio/wav") throw new ErrorMotor("Lo que devolvió ElevenLabs no es un audio.", 502);
+      const cancion = res.headers?.get?.("song-id") ?? res.headers?.get?.("x-song-id") ?? "";
+      return { bytes, mime, modeloId, cancion: String(cancion ?? ""), notas };
+    } catch (e) {
+      // Sólo un RECHAZO de lo pedido (el modelo que la cuenta no tiene) pasa al siguiente; lo demás, tal cual.
+      if (!(e instanceof ErrorMotor) || e.reintentable || !/rechazó el pedido/.test(e.message)) throw e;
+      ultimo = e;
+      notas.push(`ElevenLabs no aceptó ${modeloId}: ${e.message}`.slice(0, 200));
+    }
+  }
+  throw ultimo ?? new ErrorMotor("ElevenLabs no aceptó ningún modelo de música.", 502);
 }
 
 /** El cuerpo de la toma para ese modelo (v4 y v3 con el idioma forzado si se pide). Pura. */
@@ -351,8 +392,17 @@ export const MOTOR_ELEVENLABS = {
   llave: "ELEVENLABS_API_KEY",
   activo: (env) => Boolean(env?.ELEVENLABS_API_KEY),
 
-  /** Genera la toma y la deja pendiente en R2: el paso siguiente la entrega. */
+  /** Genera la toma (o una versión de la música) y la deja pendiente en R2: el paso siguiente la entrega. */
   async enviar(env, { modelo, prompt, ajustes = {} }) {
+    if (modelo.musica) {
+      const m = await componerMusica(env, ajustes.pedido ?? {});
+      const id = uuid();
+      await env.MEDIA.put(clavePendiente(id, "audio"), m.bytes, { httpMetadata: { contentType: m.mime } });
+      await env.MEDIA.put(clavePendiente(id, "json"), JSON.stringify({ mime: m.mime, notas: m.notas, musica: { modelo: m.modeloId, cancion: m.cancion } }), {
+        httpMetadata: { contentType: "application/json" },
+      });
+      return { id, cada: 500 };
+    }
     const toma = await generarToma(env, modelo, { prompt, ajustes });
     const id = uuid();
     await env.MEDIA.put(clavePendiente(id, "audio"), toma.bytes, { httpMetadata: { contentType: toma.mime } });
@@ -372,7 +422,7 @@ export const MOTOR_ELEVENLABS = {
     const bytes = new Uint8Array(await audio.arrayBuffer());
     return {
       estado: "listo", bytes, mime: extra.mime ?? audio.httpMetadata?.contentType ?? "audio/mpeg",
-      resultado: extra.alineacion ?? null, notas: Array.isArray(extra.notas) ? extra.notas : [],
+      resultado: extra.alineacion ?? null, notas: Array.isArray(extra.notas) ? extra.notas : [], musica: extra.musica ?? null,
       pendientes: [clavePendiente(id, "audio"), clavePendiente(id, "json")],
     };
   },

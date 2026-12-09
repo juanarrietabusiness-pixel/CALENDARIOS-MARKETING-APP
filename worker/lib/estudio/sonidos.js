@@ -362,7 +362,7 @@ export async function pasarALaAgencia(env, acceso, cliente, id, { usuario = null
   const fila = await acceso.insertar("biblioteca_sonidos", {
     id: uuid(), categoria: p.categoria, clave, mime, bytes: bytes.byteLength, nombre: p.nombre, etiquetas: JSON.stringify(p.etiquetas),
     bpm: p.bpm, duracion: p.duracion, favorita: 0, origen: "cliente", huella,
-    datos: JSON.stringify({ deCliente: cliente.id, deArchivo: f.id, ...(p.estilo ? { estilo: p.estilo } : {}), ...(p.origen === "suno" ? { suno: true } : {}) }),
+    datos: JSON.stringify({ deCliente: cliente.id, deArchivo: f.id, ...(p.estilo ? { estilo: p.estilo } : {}), ...(p.origen === "suno" ? { suno: true } : {}), ...(p.origen === "elevenlabs" ? { elevenlabs: true } : {}) }),
     creado_por: usuario?.id ?? null, created_at: momento, updated_at: momento,
   });
   return { pista: pistaDeAgencia(fila), repetido: false };
