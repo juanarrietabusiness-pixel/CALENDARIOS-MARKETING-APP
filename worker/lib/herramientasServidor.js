@@ -477,7 +477,7 @@ export function describirUso(nombre, entrada = {}) {
     case "listar_voces": return `Miró las voces${entrada.cliente ? ` de ${entrada.cliente}` : ""}`;
     case "previsualizar_voz": return `Pidió la muestra de una voz${entrada.confirmado === true ? "" : " (sin confirmar)"}`;
     case "generar_locucion": return `Pidió la locución de un video animado${entrada.confirmado === true ? "" : " (sin confirmar)"}`;
-    case "generar_musica": return `Pidió una música de fondo con Suno${entrada.confirmado === true ? "" : " (sin confirmar)"}`;
+    case "generar_musica": return `Pidió una música de fondo con ${entrada.proveedor === "elevenlabs" ? "ElevenLabs Music" : entrada.proveedor === "auto" ? "Suno (o ElevenLabs si Kie falla)" : "Suno"}${entrada.confirmado === true ? "" : " (sin confirmar)"}`;
     case "formato_video": return "Leyó el formato de escenas del video animado";
     case "guardar_estructura": return `${entrada.id ? "Corrigió" : "Guardó"} la estructura de guion «${entrada.nombre ?? ""}» de la agencia`;
     case "eliminar_estructura": return "Quitó una estructura de guion de la agencia";

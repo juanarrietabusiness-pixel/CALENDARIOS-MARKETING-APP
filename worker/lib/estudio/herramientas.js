@@ -63,7 +63,7 @@ import { ajustarFicha, esFicha, textoDeLaFicha } from "../../../src/lib/director
 import { listarVoces, pedirMuestra, pedirLocucion, pedirLocucionSuelta, MAX_TEXTO_SUELTA, ErrorVoz } from "./locucion.js";
 import { pedirMusica, ErrorMusica } from "./musica.js";
 import { textoDeLasQueEncajan } from "../../../src/lib/bibliotecaSonido.js";
-import { DURACION_MUSICA } from "../../../src/lib/musica.js";
+import { DURACION_MUSICA, modeloDelEstudio as modeloDeMusicaDelEstudio } from "../../../src/lib/musica.js";
 import { MODELOS_VOZ } from "../../../src/lib/voces.js";
 import { DEFINICIONES_VIDEO, crearHerramientasVideo } from "./herramientasVideo.js";
 import { LOOKS, ANGULOS } from "../../../src/lib/mejoraVideo.js";
@@ -274,16 +274,20 @@ export const DEFINICIONES_ESTUDIO = Object.freeze([
   {
     name: "generar_musica",
     description:
-      "Genera una MÚSICA de fondo con Suno (por Kie.ai) y la guarda en la galería del cliente (Suno entrega DOS versiones; las dos quedan en " +
-      "musicas). Con video_id y SIN «estilo», la escribe el DIRECTOR MUSICAL de la aplicación: escucha el video ya hecho (escenas, cortes, " +
+      "Genera una MÚSICA de fondo y la guarda en la galería del cliente (salen DOS versiones; las dos quedan en musicas y valen para " +
+      "sonido_video). QUIÉN LA HACE (proveedor): «suno» (por defecto: Suno V6 por Kie.ai, la más barata, unos 0,06 $ las dos), " +
+      "«elevenlabs» (ElevenLabs Music con la misma llave de las voces: 0,15 $ por minuto por versión, sale en el acto, hasta 5 minutos; " +
+      "úsalo si Kie está caído o lo pide la persona) o «auto» (Suno, y si Kie falla o tarda más de 10 minutos, pasa sola a ElevenLabs con " +
+      "lo mismo: la cotización dice los dos precios). Si una de Suno falla por Kie, el error lo dice: pide con «elevenlabs». " +
+      "Con video_id y SIN «estilo», la escribe el DIRECTOR MUSICAL de la aplicación: escucha el video ya hecho (escenas, cortes, " +
       "silencios, el llamado, la voz) y la música de la MARCA del kit, y elige género, BPM que casa con los cortes, instrumentos y cómo sube " +
       "la energía; la respuesta dice qué pidió y por qué (es lo recomendado: no escribas un estilo genérico). La duración es la del video y la " +
       "primera versión queda puesta en su sonido (va debajo de la voz con ducking y fundido; cambiarla no pide otra voz: sólo volver a " +
-      "renderizar). Con «estilo», manda el tuyo: género, instrumentos, ánimo, tempo (en inglés suele salir mejor), sin nombrar artistas ni " +
-      "canciones. Instrumental por defecto; con voz cantada, la letra va en «letra». SIEMPRE cuesta y SIEMPRE se confirma: la primera llamada " +
-      "devuelve la cifra y lo que se pediría, y NO crea nada; díselo al usuario y sólo si dice que sí vuelve a llamarla con los MISMOS datos y " +
-      "confirmado=true (sale lo mismo que le dijiste). Nunca pongas confirmado=true por tu cuenta. No espera: tarda unos minutos " +
-      "(estado_trabajo con el ID para saber cómo va).",
+      "renderizar). Con «estilo», manda el tuyo: género, instrumentos, ánimo, tempo, EN INGLÉS (ElevenLabs lo recibe tal cual como prompt), " +
+      "sin nombrar artistas ni canciones. Instrumental por defecto; con voz cantada, la letra va en «letra». SIEMPRE cuesta y SIEMPRE se " +
+      "confirma: la primera llamada devuelve la cifra y lo que se pediría, y NO crea nada; díselo al usuario y sólo si dice que sí vuelve a " +
+      "llamarla con los MISMOS datos (el mismo proveedor) y confirmado=true (sale lo mismo que le dijiste). Nunca pongas confirmado=true por " +
+      "tu cuenta. No espera: tarda de segundos a unos minutos (estado_trabajo con el ID: dice el proveedor que la hizo).",
     input_schema: {
       type: "object",
       properties: {
@@ -294,7 +298,8 @@ export const DEFINICIONES_ESTUDIO = Object.freeze([
         duracion: { type: "integer", description: `Segundos (${DURACION_MUSICA.min}–${DURACION_MUSICA.max}). Con video_id, lo que dura el video.` },
         titulo: { type: "string", description: "Nombre de la música en la galería (≤ 80)." },
         evitar: { type: "string", description: "Estilos o instrumentos a evitar (opcional)." },
-        modelo: { type: "string", enum: ["v6", "mini", "wild"], description: "v6 (por defecto), mini (rápida) o wild (más experimental)." },
+        modelo: { type: "string", enum: ["v6", "mini", "wild"], description: "Sólo con Suno: v6 (por defecto), mini (rápida) o wild (más experimental)." },
+        proveedor: { type: "string", enum: ["suno", "elevenlabs", "auto"], description: "suno (por defecto), elevenlabs (ElevenLabs Music, la llave de las voces) o auto (Suno con ElevenLabs de respaldo si Kie falla)." },
         video_id: { type: "string", description: "ID de un proyecto de video animado (opcional): la música queda puesta en él." },
         confirmado: { type: "boolean", description: "Sólo tras oír «sí» del usuario a la cifra exacta que le dijiste." },
       },
@@ -444,6 +449,20 @@ export function lineaDePieza(f, n) {
  * Qué música se pide y por qué, para el modelo: el estilo que va a Suno, lo que se evita y, si lo escribió el director
  * musical, su porqué (o que fue el respaldo). Pura.
  */
+/** Cómo se dice cada proveedor de música. */
+const NOMBRE_PROVEEDOR_MUSICA = Object.freeze({ suno: "Suno por Kie", elevenlabs: "ElevenLabs Music", auto: "Suno con ElevenLabs de respaldo" });
+
+/** Qué proveedor hizo (o está haciendo) una música, para estado_trabajo. "" si no es una música. */
+function lineaDeProveedor(fila) {
+  let a = {};
+  try { a = JSON.parse(fila.ajustes || "{}") ?? {}; } catch { a = {}; }
+  if (a.para !== "musica") return "";
+  const via = a.via === "elevenlabs" || fila.modelo === "elevenlabs-musica" ? "ElevenLabs Music" : "Suno por Kie";
+  const pedido = a.proveedor === "auto" ? " (pedida en «auto»)" : "";
+  const cambio = a.cambio ? ` Pasó de Suno a ElevenLabs porque Kie falló: ${a.cambio.motivo}` : "";
+  return `Proveedor: ${via}${pedido}.${cambio}`;
+}
+
 function lineasDelPedido(pedido, propuesta, aviso, biblioteca = null) {
   if (!pedido) return [];
   const de = propuesta ? (propuesta.deRespaldo ? "Sin el director musical (respaldo)" : "El director musical escuchó el video y pide") : "Se pide";
@@ -809,7 +828,8 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
         ? (await Promise.all(t.archivos.map((a) => acceso.leerUno("estudio_archivos", { id: String(a), client_id: fila.client_id })))).filter(Boolean)
         : [];
       const texto = [
-        `Pedido ${t.id}: ${NOMBRE_ESTADO[t.estado] ?? t.estado} — ${nombreDelModelo(t.modelo)}, ${t.n} ${t.tipo === "video" ? "video" : t.tipo === "audio" ? "audio" : "imagen"}${t.n > 1 ? "s" : ""}.`,
+        `Pedido ${t.id}: ${NOMBRE_ESTADO[t.estado] ?? t.estado} — ${modeloDeMusicaDelEstudio(t.modelo)?.nombre ?? nombreDelModelo(t.modelo)}, ${t.n} ${t.tipo === "video" ? "video" : t.tipo === "audio" ? "audio" : "imagen"}${t.n > 1 ? "s" : ""}.`,
+        lineaDeProveedor(fila),
         t.error ? `Motivo: ${t.error}` : "",
         t.nota ? `Nota: ${t.nota}` : "",
         `Llevan ${t.archivos.length} de ${t.n}.`,
@@ -994,7 +1014,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
         return confirmacionDeVoz(e);
       }
     },
-    async generar_musica({ cliente, estilo, instrumental, letra, duracion, titulo, evitar, modelo, video_id: id, confirmado }) {
+    async generar_musica({ cliente, estilo, instrumental, letra, duracion, titulo, evitar, modelo, proveedor, video_id: id, confirmado }) {
       const c = await resolverCliente(cliente);
       let video = null;
       if (id) {
@@ -1003,15 +1023,16 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
       }
       try {
         const r = await pedirMusica(env, acceso, c, {
-          estilo, instrumental: typeof instrumental === "boolean" ? instrumental : undefined, letra, duracion, titulo, evitar, modelo,
+          estilo, instrumental: typeof instrumental === "boolean" ? instrumental : undefined, letra, duracion, titulo, evitar, modelo, proveedor,
           video, confirmado: confirmado === true, usuario, origen,
         });
         const texto = [
-          `Pedido creado: ${r.trabajoId} (música «${r.pedido.titulo}», ${r.pedido.duracion} s, ${r.pedido.instrumental ? "instrumental" : "con voz"}, ${textoCosto(r.costo)} aprox.).`,
+          `Pedido creado: ${r.trabajoId} (música «${r.pedido.titulo}», ${r.pedido.duracion} s, ${r.pedido.instrumental ? "instrumental" : "con voz"}, ${NOMBRE_PROVEEDOR_MUSICA[r.proveedor] ?? r.proveedor}, ${textoCosto(r.costo)}${r.proveedor === "elevenlabs" ? "" : " aprox."}).`,
+          r.respaldo ? `Si Kie falla o tarda más de 10 minutos, pasa sola a ElevenLabs Music (${textoCosto(r.respaldo.costo)}).` : "",
           ...lineasDelPedido(r.pedido, r.propuesta, r.aviso),
           `Tarda unos minutos y sigue solo. Las versiones quedan en la galería (musicas)${video ? " y la primera, puesta en el video: para oírla, renderizar_video otra vez" : ""}.`,
           `Para saber cómo va: estado_trabajo con el ID ${r.trabajoId}.`,
-        ].join("\n");
+        ].filter(Boolean).join("\n");
         return { texto, imagenes: [], vista: await vistaDelPedido(r.trabajoId) };
       } catch (e) {
         if (e instanceof ErrorMusica) {

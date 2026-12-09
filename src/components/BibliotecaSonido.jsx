@@ -23,7 +23,7 @@ import "./BibliotecaSonido.css";
 
 const GenerarMusica = lazy(() => import("./GenerarMusica"));
 
-const ORIGEN = Object.freeze({ suno: "Generada con Suno", subida: "Subida", agencia: "De la agencia", cliente: "De un cliente" });
+const ORIGEN = Object.freeze({ suno: "Generada con Suno", elevenlabs: "Generada con ElevenLabs Music", subida: "Subida", agencia: "De la agencia", cliente: "De un cliente" });
 const ACEPTA = "audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,.mp3,.wav,.m4a";
 
 /**

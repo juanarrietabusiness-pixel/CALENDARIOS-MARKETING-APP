@@ -17,6 +17,11 @@
 // (worker/lib/estudio/directorMusical.js), que lee el video ya hecho y la música de la marca; el `guion.musica.estilo`
 // queda de pista para él. La cotización (409) ya trae su propuesta y la guarda: la confirmación pide lo MISMO. Sin
 // video y sin estilo, la música de la marca del kit si la agencia la escribió.
+//
+// QUIÉN LA HACE (`proveedor`): «suno» (Suno por Kie, por defecto), «elevenlabs» (ElevenLabs Music con la llave de las
+// voces: dos llamadas, dos versiones, el audio en el acto) o «auto» (Suno; si Kie falla o tarda más de 10 minutos, el
+// MISMO trabajo pasa a ElevenLabs con el mismo pedido: `aElevenLabs`, lo llama la cola en trabajos.js). La cotización de
+// «auto» dice los dos precios: lo que se confirma cubre el respaldo.
 // ============================================================
 
 import { uuid } from "../ids.js";
@@ -31,6 +36,8 @@ import { validarGuion, lineaDeTiempo } from "../../../src/lib/videoEscenas.js";
 import { limpiarSonido } from "../../../src/lib/sonidoVideo.js";
 import {
   limpiarPedidoMusica, costoDeMusica, costoCobrado, modeloDeMusica, duracionParaVideo, MODELO_MUSICA_GENERADA,
+  MODELO_MUSICA_ELEVENLABS, MODELO_MUSICA_ELEVENLABS_GALERIA, VERSIONES_ELEVENLABS, costoDeMusicaElevenLabs, costoVersionElevenLabs,
+  proveedorDeMusica,
 } from "../../../src/lib/musica.js";
 import { textoCosto } from "../../../src/lib/estudioCatalogo.js";
 import { limpiarMusicaDeMarca } from "../../../src/lib/kitMarca.js";
@@ -79,9 +86,26 @@ const delDirector = (pr) => (pr ? {
  * musical (y la duración sale de lo que dura el video). Sin `confirmado: true` contesta 409 con el costo y la propuesta;
  * con él, crea el trabajo. → { trabajoId, costo, pedido, propuesta, aviso }.
  */
-export async function pedirMusica(env, acceso, cliente, { estilo, letra, instrumental, duracion, titulo, evitar, modelo, video = null, confirmado = false, usuario = null, origen = "persona" } = {}) {
-  if (!MOTORES.kie?.activo(env)) {
-    throw new ErrorMusica("La música con Suno va por Kie.ai, y este servidor no tiene su llave (KIE_API_KEY). El administrador la pone como secreto del Worker.", 503, { codigo: "sin_llave" });
+export async function pedirMusica(env, acceso, cliente, { estilo, letra, instrumental, duracion, titulo, evitar, modelo, proveedor: pedido = undefined, video = null, confirmado = false, usuario = null, origen = "persona" } = {}) {
+  const hayKie = Boolean(MOTORES.kie?.activo(env));
+  const hayEleven = Boolean(MOTORES.elevenlabs?.activo(env));
+  let proveedor = proveedorDeMusica(pedido);
+  let avisoProveedor = null;
+  if (proveedor === "elevenlabs" && !hayEleven) {
+    throw new ErrorMusica("La música con ElevenLabs usa su llave (ELEVENLABS_API_KEY), y este servidor no la tiene. El administrador la pone como secreto del Worker.", 503, { codigo: "sin_llave" });
+  }
+  if (proveedor === "auto" && !hayKie && hayEleven) {
+    proveedor = "elevenlabs";
+    avisoProveedor = "Este servidor no tiene la llave de Kie (Suno): va directo con ElevenLabs.";
+  } else if (proveedor === "auto" && !hayEleven) {
+    proveedor = "suno";
+    avisoProveedor = "Sin la llave de ElevenLabs no hay respaldo: va sólo con Suno.";
+  }
+  if (proveedor !== "elevenlabs" && !hayKie) {
+    throw new ErrorMusica(
+      `La música con Suno va por Kie.ai, y este servidor no tiene su llave (KIE_API_KEY).${hayEleven ? " Pídela con proveedor «elevenlabs»." : " El administrador la pone como secreto del Worker."}`,
+      503, { codigo: "sin_llave" },
+    );
   }
   const g = video ? delGuion(video) : { estilo: "", instrumental: true, segundos: 0, valido: false };
   const dicho = String(estilo ?? "").trim();
@@ -100,21 +124,30 @@ export async function pedirMusica(env, acceso, cliente, { estilo, letra, instrum
   const r = limpiarPedidoMusica({
     estilo: dicho || propuesta?.estilo || marca?.estilo || g.estilo, letra,
     instrumental: instrumental ?? propuesta?.instrumental ?? g.instrumental,
-    titulo: titulo || propuesta?.titulo, evitar: evitar ?? (propuesta?.evitar || marca?.evitar || undefined), modelo,
+    titulo: titulo || propuesta?.titulo, evitar: evitar ?? (propuesta?.evitar || marca?.evitar || undefined), modelo, proveedor,
     duracion: duracion ?? (g.segundos ? duracionParaVideo(g.segundos) : undefined),
   });
   if (r.error) throw new ErrorMusica(r.error);
   const p = r.pedido;
-  const m = modeloDeMusica(p.modelo);
-  const costo = costoDeMusica();
+  const conEleven = proveedor === "elevenlabs";
+  const m = conEleven ? MODELO_MUSICA_ELEVENLABS : modeloDeMusica(p.modelo);
+  const suno = costoDeMusica();
+  const eleven = costoDeMusicaElevenLabs(p.duracion);
+  const costo = conEleven ? eleven : suno;
   const director = delDirector(propuesta);
+  const avisos = [aviso, avisoProveedor].filter(Boolean).join(" ") || null;
   if (confirmado !== true) {
     // Antes de pagar: lo que YA hay en la biblioteca de sonido (del cliente y de la agencia) que encaja con lo pedido.
     biblioteca ??= await lasQueEncajan(acceso, cliente.id, { estilo: p.estilo, bpm: bpmDelTexto(p.estilo) });
+    const precio = conEleven
+      ? `cuesta ${textoCosto(eleven.usd)} (0,15 $ por minuto, unos ${eleven.creditos} créditos del plan de ElevenLabs; se piden dos versiones)`
+      : `cuesta ${textoCosto(suno.usd)} aproximadamente (${suno.creditos} ${suno.unidad}; Suno entrega dos versiones)${proveedor === "auto" ? `. Si Kie falla o tarda más de 10 minutos, pasa sola a ElevenLabs Music: entonces cuesta ${textoCosto(eleven.usd)} (dos versiones)` : ""}`;
     throw new ErrorMusica(
-      `La música «${p.titulo}» (${p.duracion} s, ${p.instrumental ? "instrumental" : "con voz"}, ${m.nombre}) cuesta ${textoCosto(costo.usd)} aproximadamente (${costo.creditos} ${costo.unidad}; Suno entrega dos versiones). Confírmalo para generarla.`,
+      `La música «${p.titulo}» (${p.duracion} s, ${p.instrumental ? "instrumental" : "con voz"}, ${m.nombre}) ${precio}. Confírmalo para generarla.`,
       409, {
-        codigo: "confirmar", costo: costo.usd, creditos: costo.creditos, unidad: costo.unidad, pedido: p, ...(director ? { propuesta: director } : {}), ...(aviso ? { aviso } : {}),
+        codigo: "confirmar", costo: costo.usd, creditos: costo.creditos, unidad: costo.unidad, pedido: p, proveedor,
+        ...(proveedor === "auto" ? { respaldo: { proveedor: "elevenlabs", costo: eleven.usd } } : {}),
+        ...(director ? { propuesta: director } : {}), ...(avisos ? { aviso: avisos } : {}),
         ...(biblioteca?.length ? { biblioteca } : {}),
       },
     );
@@ -123,64 +156,124 @@ export async function pedirMusica(env, acceso, cliente, { estilo, letra, instrum
   if (bloqueo) throw new ErrorMusica(bloqueo, 402, { codigo: "presupuesto" });
   const ahora = new Date().toISOString();
   const fila = await acceso.insertar("estudio_trabajos", {
-    id: uuid(), client_id: cliente.id, estado: "en_cola", tipo: "audio", motor: "kie", modelo: m.id,
-    prompt: p.titulo, n: 1,
-    ajustes: JSON.stringify({ para: "musica", pedido: p, ...(video ? { videoId: video.id } : {}), ...(director ? { director } : {}) }),
+    id: uuid(), client_id: cliente.id, estado: "en_cola", tipo: "audio", motor: conEleven ? "elevenlabs" : "kie", modelo: m.id,
+    prompt: p.titulo, n: conEleven ? VERSIONES_ELEVENLABS : 1,
+    ajustes: JSON.stringify({
+      para: "musica", pedido: p, proveedor, via: conEleven ? "elevenlabs" : "suno",
+      ...(video ? { videoId: video.id } : {}), ...(director ? { director } : {}),
+    }),
     medios: "{}", remoto: "[]", archivos: "[]", nota: "", intentos: 0, bloqueado_hasta: "",
     costo_estimado: costo.usd, costo: 0, error: "", origen, creado_por: usuario?.id ?? null,
     calendar_id: null, post_id: null, carpeta_id: null, created_at: ahora, updated_at: ahora, terminado_at: null,
   });
   await despertar(env, acceso.ownerId);
-  return { trabajoId: fila.id, costo: costo.usd, creditos: costo.creditos, pedido: p, propuesta: director, aviso };
+  return {
+    trabajoId: fila.id, costo: costo.usd, creditos: costo.creditos, pedido: p, propuesta: director, aviso: avisos, proveedor,
+    ...(proveedor === "auto" ? { respaldo: { proveedor: "elevenlabs", costo: eleven.usd } } : {}),
+  };
 }
 
 /**
- * Kie tiene las pistas: se bajan a R2, entran en la galería y, si se pidió para un video, la primera queda en su
- * sonido. Lo llama `pasoDeCola` (trabajos.js) y devuelve los cambios del trabajo.
+ * «auto»: Kie falló (o no contesta) y el MISMO trabajo pasa a ElevenLabs Music con el mismo pedido. Lo que ya se le
+ * mandó a Kie se abandona (si aun así termina, Kie lo cobra y no se baja: se dice en la nota). Pura sobre la fila.
+ * → los cambios del trabajo (otra vez en cola), o null si no toca (no es «auto», ya pasó, o no hay llave).
+ */
+export function aElevenLabs(env, fila, motivo) {
+  const ajustes = leerJSON(fila.ajustes, {});
+  if (ajustes.para !== "musica" || ajustes.proveedor !== "auto" || ajustes.via !== "suno" || !MOTORES.elevenlabs?.activo(env)) return null;
+  const ahora = new Date().toISOString();
+  const enviado = leerJSON(fila.remoto, []).length > 0;
+  const p = ajustes.pedido ?? {};
+  const nota = `Kie (Suno) falló: ${String(motivo ?? "").trim().slice(0, 160)} Pasa a ElevenLabs Music con el mismo pedido.${enviado ? " Si Kie lo termina más tarde, lo cobra él y no se usa." : ""}`;
+  return {
+    estado: "en_cola", motor: "elevenlabs", modelo: MODELO_MUSICA_ELEVENLABS.id, n: VERSIONES_ELEVENLABS,
+    ajustes: JSON.stringify({ ...ajustes, via: "elevenlabs", cambio: { de: "suno", at: ahora, motivo: String(motivo ?? "").slice(0, 300) } }),
+    remoto: "[]", archivos: "[]", intentos: 0, error: "", bloqueado_hasta: "", terminado_at: null,
+    costo_estimado: costoDeMusicaElevenLabs(p.duracion).usd, nota: nota.slice(0, 400),
+  };
+}
+
+/**
+ * Las pistas llegaron: se bajan a R2 (Suno: por su dirección; ElevenLabs: los bytes que dejó pendientes), entran en la
+ * galería y, si se pidió para un video, la PRIMERA queda en su sonido. Lo llama `pasoDeCola` (trabajos.js) y devuelve
+ * los cambios del trabajo. Con ElevenLabs llega UNA versión por paso: el trabajo sigue hasta tener las dos.
  */
 export async function terminarMusica(env, acceso, fila, { listo, modelo }) {
   const ajustes = leerJSON(fila.ajustes, {});
   const p = ajustes.pedido ?? {};
-  const pistas = (listo.pistas ?? [{ url: listo.url }]).slice(0, 4);
-  const costo = costoCobrado(listo.resultado) ?? (Number(fila.costo_estimado) || 0);
+  const conEleven = modelo.motor === "elevenlabs";
+  const previas = leerJSON(fila.archivos, []);
   const ahora = new Date().toISOString();
   const guardadas = [];
-  for (const [i, pista] of pistas.entries()) {
-    try {
-      const descarga = await abrirDescarga(pista.url, { nombre: modelo.nombre, tope: TOPE_MUSICA, tipos: TIPOS });
-      const nombre = `${p.titulo || pista.titulo || "Música"}${pistas.length > 1 ? ` (${i + 1})` : ""}`;
-      const clave = claveDeArchivo(fila.client_id, nombre, descarga.mime);
-      const g = await guardarDescarga(env, clave, descarga);
-      const id = uuid();
-      await acceso.insertar("estudio_archivos", {
-        id, client_id: fila.client_id, clave, tipo: "audio", mime: descarga.mime, ancho: 0, alto: 0, bytes: g?.bytes ?? 0,
-        prompt: nombre, modelo: MODELO_MUSICA_GENERADA,
-        ajustes: JSON.stringify({ para: "musica", pedido: p, duracion: pista.duracion || 0, suno: { id: pista.id, modelo: modelo.suno } }),
-        trabajo_id: fila.id, carpeta_id: null, origen: "estudio", costo: i === 0 ? costo : 0, favorito: 0, subido: 0, usado_en: "[]",
-        borrado_at: null, created_at: ahora, updated_at: ahora,
-      });
-      guardadas.push({ id, clave, nombre });
-    } catch (e) {
-      // Una pista que no baja no tira la otra; si no baja ninguna, el trabajo falla (y se reintenta si es pasajero).
-      if (!(e instanceof ErrorMotor)) throw e;
-      if (i === pistas.length - 1 && !guardadas.length) throw e;
+  let costo = 0;
+  if (conEleven) {
+    const numero = previas.length + 1;
+    const nombre = `${p.titulo || "Música"}${fila.n > 1 ? ` (${numero})` : ""}`;
+    const clave = claveDeArchivo(fila.client_id, nombre, listo.mime || "audio/mpeg");
+    await env.MEDIA.put(clave, listo.bytes, { httpMetadata: { contentType: listo.mime || "audio/mpeg" } });
+    costo = costoVersionElevenLabs(p.duracion);
+    const id = uuid();
+    await acceso.insertar("estudio_archivos", {
+      id, client_id: fila.client_id, clave, tipo: "audio", mime: listo.mime || "audio/mpeg", ancho: 0, alto: 0, bytes: listo.bytes.byteLength,
+      prompt: nombre, modelo: MODELO_MUSICA_ELEVENLABS_GALERIA,
+      ajustes: JSON.stringify({
+        para: "musica", pedido: p, duracion: p.duracion || 0, generadaCon: "ElevenLabs Music",
+        elevenlabs: { modelo: listo.musica?.modelo ?? "", cancion: listo.musica?.cancion ?? "" },
+      }),
+      trabajo_id: fila.id, carpeta_id: null, origen: "estudio", costo, favorito: 0, subido: 0, usado_en: "[]",
+      borrado_at: null, created_at: ahora, updated_at: ahora,
+    });
+    guardadas.push({ id, clave, nombre });
+    await Promise.all((listo.pendientes ?? []).map((k) => env.MEDIA.delete(k).catch(() => null)));
+    await registrarConsumoFijo(acceso, { proveedor: "elevenlabs", funcion: "estudio-musica", modelo: listo.musica?.modelo || modelo.id, costo, clienteId: fila.client_id });
+  } else {
+    const pistas = (listo.pistas ?? [{ url: listo.url }]).slice(0, 4);
+    costo = costoCobrado(listo.resultado) ?? (Number(fila.costo_estimado) || 0);
+    for (const [i, pista] of pistas.entries()) {
+      try {
+        const descarga = await abrirDescarga(pista.url, { nombre: modelo.nombre, tope: TOPE_MUSICA, tipos: TIPOS });
+        const nombre = `${p.titulo || pista.titulo || "Música"}${pistas.length > 1 ? ` (${i + 1})` : ""}`;
+        const clave = claveDeArchivo(fila.client_id, nombre, descarga.mime);
+        const g = await guardarDescarga(env, clave, descarga);
+        const id = uuid();
+        await acceso.insertar("estudio_archivos", {
+          id, client_id: fila.client_id, clave, tipo: "audio", mime: descarga.mime, ancho: 0, alto: 0, bytes: g?.bytes ?? 0,
+          prompt: nombre, modelo: MODELO_MUSICA_GENERADA,
+          ajustes: JSON.stringify({ para: "musica", pedido: p, duracion: pista.duracion || 0, generadaCon: "Suno", suno: { id: pista.id, modelo: modelo.suno } }),
+          trabajo_id: fila.id, carpeta_id: null, origen: "estudio", costo: i === 0 ? costo : 0, favorito: 0, subido: 0, usado_en: "[]",
+          borrado_at: null, created_at: ahora, updated_at: ahora,
+        });
+        guardadas.push({ id, clave, nombre });
+      } catch (e) {
+        // Una pista que no baja no tira la otra; si no baja ninguna, el trabajo falla (y se reintenta si es pasajero).
+        if (!(e instanceof ErrorMotor)) throw e;
+        if (i === pistas.length - 1 && !guardadas.length) throw e;
+      }
     }
+    if (!guardadas.length) throw new ErrorMotor(`${modelo.nombre}: no se pudo bajar ninguna pista.`, 502, { reintentable: true });
+    await registrarConsumoFijo(acceso, { proveedor: "kie", funcion: "estudio-musica", modelo: modelo.id, costo, clienteId: fila.client_id });
   }
-  if (!guardadas.length) throw new ErrorMotor(`${modelo.nombre}: no se pudo bajar ninguna pista.`, 502, { reintentable: true });
-  await registrarConsumoFijo(acceso, { proveedor: "kie", funcion: "estudio-musica", modelo: modelo.id, costo, clienteId: fila.client_id });
 
+  // La primera que llega (de este trabajo) va al video.
   let enVideo = "";
-  if (ajustes.videoId) {
+  if (ajustes.videoId && !previas.length) {
     enVideo = await ponerEnVideo(env, acceso, fila, ajustes.videoId, guardadas[0]);
     // La foto o el carrusel con música que la esperaba se renderiza SOLO (conMusica.js, en el momento: ciclo de imports).
     if (/^puesta/.test(enVideo) && await import("./conMusica.js").then((m) => m.renderSiToca(env, acceso, fila.client_id, ajustes.videoId)).catch(() => false)) {
       enVideo = "puesta en el video, que ya se está haciendo";
     }
   }
-  const nota = `${guardadas.length === 1 ? "Una música" : `${guardadas.length} versiones de la música`} en la galería${enVideo ? ` · ${enVideo}` : ""}.`;
+  const todas = [...previas, ...guardadas.map((x) => x.id)];
+  const completo = !conEleven || todas.length >= fila.n;
+  const de = conEleven ? " (ElevenLabs Music)" : " (Suno)";
+  const cambio = ajustes.cambio ? " Kie había fallado: la hizo ElevenLabs." : "";
+  const nota = completo
+    ? `${todas.length === 1 ? "Una música" : `${todas.length} versiones de la música`} en la galería${de}${enVideo ? ` · ${enVideo}` : ""}.${cambio}`
+    : `Versión ${todas.length} de ${fila.n} en la galería${de}${enVideo ? ` · ${enVideo}` : ""}; falta la otra.`;
   return {
-    estado: "hecho", intentos: 0, error: "", costo, terminado_at: ahora,
-    archivos: JSON.stringify(guardadas.map((x) => x.id)), nota: nota.slice(0, 400),
+    estado: completo ? "hecho" : "en_marcha", intentos: 0, error: "", costo: (Number(fila.costo) || 0) + costo,
+    ...(completo ? { terminado_at: ahora } : {}),
+    archivos: JSON.stringify(todas), nota: nota.slice(0, 400),
   };
 }
 

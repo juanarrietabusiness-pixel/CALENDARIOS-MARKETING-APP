@@ -37,9 +37,9 @@ import { abrirDescarga, guardarDescarga, TOPE_VIDEO, TOPE_IMAGEN } from "./desca
 import { claveDeArchivo, claveDelCliente, medidasDe, medidasDeVideo, tipoPorBytes } from "./archivos.js";
 import { crearAcceso, estudioPendiente } from "../acceso.js";
 import { terminarAudio } from "./locucion.js";
-import { terminarMusica } from "./musica.js";
+import { terminarMusica, aElevenLabs } from "./musica.js";
 import { modeloDelEstudio as modeloDeVozDelEstudio } from "../../../src/lib/voces.js";
-import { modeloDelEstudio as modeloDeMusicaDelEstudio } from "../../../src/lib/musica.js";
+import { modeloDelEstudio as modeloDeMusicaDelEstudio, ESPERA_KIE_AUTO_MS } from "../../../src/lib/musica.js";
 import {
   modeloPorId, MODELOS_RETIRADOS, retirado, validarPedido, pideConfirmar, textoCosto, estaVivo, MEDIDAS, proporcionDe, estimar, enCola,
   esModeloDelCliente,
@@ -56,6 +56,11 @@ export const PLAZO_TRABAJO_MS = 30 * 60_000;
 // con la tarea cobrada y «running» en su panel), no va a llegar. Kie mismo corta con 408 a los 10 minutos.
 export const PLAZO_AUDIO_MS = 12 * 60_000;
 const plazoDe = (fila) => (fila.tipo === "audio" ? PLAZO_AUDIO_MS : PLAZO_TRABAJO_MS);
+/** Desde cuándo corre el plazo: la creación, o el momento en que una música «auto» pasó de Kie a ElevenLabs. */
+const inicioDelPlazo = (fila) => {
+  const cambio = leerJSON(fila.ajustes, {})?.cambio?.at;
+  return Date.parse(cambio || fila.created_at);
+};
 /** Veces que se reintenta solo un fallo pasajero (saturación, red, tiempo). */
 export const MAX_INTENTOS = 2;
 
@@ -265,7 +270,8 @@ async function soltar(acceso, fila, permiso, cambios) {
   return n === 1;
 }
 
-const cerrada = (estado, cambios) => ({ estado, terminado_at: new Date().toISOString(), ...cambios });
+// Un trabajo que falla no se queda con la nota del paso anterior («… Se reintenta.»): parecía que seguía reintentando.
+const cerrada = (estado, cambios) => ({ estado, terminado_at: new Date().toISOString(), ...(estado === "fallido" ? { nota: "" } : {}), ...cambios });
 
 /** Cada cuánto se mira un video en cola si el motor no dice otra cosa. */
 const CADA_POR_DEFECTO = 8_000;
@@ -297,10 +303,19 @@ export async function avanzarTrabajo(env, acceso, id, { por = null } = {}) {
   const t = Date.now();
   if (fila.bloqueado_hasta && fila.bloqueado_hasta > new Date(t).toISOString()) return { trabajo: fila, ocupado: true };
 
-  if (t - Date.parse(fila.created_at) > plazoDe(fila)) {
+  if (t - inicioDelPlazo(fila) > plazoDe(fila)) {
+    // Una música «auto» que Kie no terminó: pasa a ElevenLabs en vez de fallar.
+    const respaldo = aElevenLabs(env, fila, "no terminó en 12 minutos.");
+    if (respaldo) {
+      await acceso.actualizar("estudio_trabajos", { id, estado: fila.estado }, respaldo);
+      const movida = await acceso.leerUno("estudio_trabajos", { id });
+      anunciar(env, acceso, movida, por);
+      return { trabajo: movida, ocupado: false };
+    }
     const hechos = leerJSON(fila.archivos, []).length;
+    const deEleven = String(fila.modelo).startsWith("elevenlabs");
     const sinTiempo = fila.tipo === "audio"
-      ? `Kie.ai no terminó ${String(fila.modelo).startsWith("suno") ? "la música" : "la voz"} en 12 minutos${fila.nota ? ` (se quedó en «${fila.nota}»)` : ""}. Suele ser de su lado: vuelve a intentarlo más tarde.`
+      ? `${deEleven ? "ElevenLabs" : "Kie.ai"} no terminó ${String(fila.modelo).startsWith("suno") || fila.modelo === "elevenlabs-musica" ? "la música" : "la voz"} en 12 minutos${fila.nota ? ` (se quedó en «${fila.nota}»)` : ""}. Suele ser de su lado: vuelve a intentarlo más tarde.`
       : "No terminó a tiempo. Vuelve a intentarlo.";
     await acceso.actualizar("estudio_trabajos", { id, estado: fila.estado }, {
       ...(hechos ? cerrada("hecho", { nota: `Llegaron ${hechos} de ${fila.n}: el resto no terminó a tiempo.` }) : cerrada("fallido", { error: sinTiempo })),
@@ -356,7 +371,7 @@ async function paso(env, acceso, fila) {
     ? { intentos: fila.intentos + 1, nota: `${e.message} Se reintenta.`, estado: hechos.length ? "en_marcha" : fila.estado }
     : termina(e.message));
 
-  if (enCola(modelo)) return pasoDeCola(env, acceso, fila, { modelo, motor, hechos, termina, falloDelMotor });
+  if (enCola(modelo)) return conSugerencia(env, modelo, await pasoDeCola(env, acceso, fila, { modelo, motor, hechos, termina, falloDelMotor }));
 
   if (modelo.costo > 0) {
     const bloqueo = await bloqueoPorPresupuesto(acceso);
@@ -459,8 +474,16 @@ async function medidasDeImagenGuardada(env, clave, mime, ajustes) {
  * video se pagaría y no habría cómo encontrarlo. Cada video cuesta lo que dura, y se apunta al ENTREGARLO:
  * un video que falla no se cobra.
  */
+/** Una música de Suno que falló, con la llave de ElevenLabs puesta: se dice que se puede pedir con ElevenLabs. */
+function conSugerencia(env, modelo, cambios) {
+  if (cambios?.estado !== "fallido" || !modelo.musica || modelo.motor !== "kie" || !MOTORES.elevenlabs?.activo(env)) return cambios;
+  return { ...cambios, error: `${cambios.error ?? ""} Pídela con proveedor «elevenlabs» (ElevenLabs Music) o «auto».`.trim().slice(0, 500) };
+}
+
 async function pasoDeCola(env, acceso, fila, { modelo, motor, hechos, termina, falloDelMotor }) {
   const ajustes = leerJSON(fila.ajustes, {});
+  // Una música «auto» que va por Suno: si Kie falla, el trabajo pasa a ElevenLabs (null si no toca).
+  const respaldo = modelo.musica && modelo.motor === "kie" ? (motivo) => aElevenLabs(env, fila, motivo) : () => null;
   const remoto = leerJSON(fila.remoto, []);
   const ahoraMs = Date.now();
   const en = (ms) => new Date(ahoraMs + ms).toISOString();
@@ -484,6 +507,9 @@ async function pasoDeCola(env, acceso, fila, { modelo, motor, hechos, termina, f
       enviado = await motor.enviar(env, { modelo, prompt: fila.prompt, ajustes, medios });
     } catch (e) {
       if (!(e instanceof ErrorMotor)) throw e;
+      // «auto»: Kie no aceptó el pedido (caído, sin saldo…): nada se cobró allí, pasa a ElevenLabs ya.
+      const otro = respaldo(e.message);
+      if (otro) return otro;
       return remoto.length && !(e.reintentable && fila.intentos < MAX_INTENTOS) ? detener(e.message) : falloDelMotor(e);
     }
     // `datos` son las direcciones de seguimiento del motor (fal, Higgsfield): se guardan tal cual y vuelven en `item.datos`.
@@ -523,13 +549,20 @@ async function pasoDeCola(env, acceso, fila, { modelo, motor, hechos, termina, f
     listo = await motor.sondear(env, { modelo, item: r, prompt: fila.prompt, ajustes, medios: {} });
   } catch (e) {
     if (!(e instanceof ErrorMotor)) throw e;
-    return e.reintentable && fila.intentos < MAX_INTENTOS ? falloDelMotor(e) : perder(e.message);
+    if (e.reintentable && fila.intentos < MAX_INTENTOS) return falloDelMotor(e);
+    return respaldo(e.message) ?? perder(e.message);
   }
   r.sondeos = (r.sondeos ?? 0) + 1;
   if (listo.estado === "pendiente") {
+    // «auto»: Kie lleva más de 10 minutos sin entregar la música.
+    if (ahoraMs - Date.parse(r.enviado) > ESPERA_KIE_AUTO_MS) {
+      const otro = respaldo("lleva más de 10 minutos sin entregar la música.");
+      if (otro) return otro;
+    }
     r.proximo = en(listo.cada ?? CADA_POR_DEFECTO);
     return { remoto: escribirRemoto(), nota: listo.nota ?? "Generando…", intentos: 0 };
   }
+  if (listo.estado === "fallido" && respaldo(listo.error)) return respaldo(listo.error || "no pudo hacer la música.");
   if (listo.estado === "fallido") return perder(listo.error || `${modelo.nombre} no pudo hacer ${esVideo ? "el video" : modelo.musica ? "la música" : modelo.tipo === "audio" ? "la voz" : "la imagen"}.`);
 
   // Una toma de voz o una música: la baja, la apunta y la entrega su propio módulo (la muestra de una voz, la locución

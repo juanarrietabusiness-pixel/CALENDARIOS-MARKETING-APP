@@ -385,7 +385,7 @@ async function rutasDelCliente(req, env, { acceso, usuario, partes, metodo }) {
     try {
       const r = await pedirMusica(env, acceso, cliente, {
         estilo: b.estilo, letra: b.letra, instrumental: typeof b.instrumental === "boolean" ? b.instrumental : undefined,
-        duracion: b.duracion, titulo: b.titulo, evitar: b.evitar, modelo: b.modelo, video, confirmado: b.confirmado === true, usuario,
+        duracion: b.duracion, titulo: b.titulo, evitar: b.evitar, modelo: b.modelo, proveedor: b.proveedor, video, confirmado: b.confirmado === true, usuario,
       });
       return json(r, 202);
     } catch (e) {

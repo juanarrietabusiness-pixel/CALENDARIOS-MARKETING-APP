@@ -13,7 +13,7 @@ import { EJEMPLO_GUION } from "./videoFormatoIA.js";
 describe("el pedido de la música", () => {
   it("instrumental por defecto, duración acotada, título del estilo y sin letra en una instrumental", () => {
     const { pedido } = limpiarPedidoMusica({ estilo: "  Acústica alegre, ukelele  ", letra: "no va", duracion: 900 });
-    expect(pedido).toEqual({ modelo: "v6", estilo: "Acústica alegre, ukelele", letra: "", instrumental: true, duracion: DURACION_MUSICA.max, titulo: "Acústica alegre", evitar: "" });
+    expect(pedido).toEqual({ modelo: "v6", proveedor: "suno", estilo: "Acústica alegre, ukelele", letra: "", instrumental: true, duracion: DURACION_MUSICA.max, titulo: "Acústica alegre", evitar: "" });
     expect(limpiarPedidoMusica({ estilo: "x", duracion: 3 }).pedido.duracion).toBe(10);
     expect(limpiarPedidoMusica({ estilo: "x" }).pedido.duracion).toBe(30);
   });

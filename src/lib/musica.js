@@ -13,6 +13,13 @@
 //
 // EL COSTO: la documentación no lo dice. Se cotiza un estimado (`CREDITOS_SUNO`) y, al entregarla, se apunta lo que
 // Kie dice que cobró (`creditsConsumed`) si lo trae. Se confirma SIEMPRE, como la voz.
+//
+// EL SEGUNDO PROVEEDOR: ELEVENLABS MUSIC, con la MISMA llave de las voces (`ELEVENLABS_API_KEY`). Kie se cayó el
+// 8-12-2026 (530 / Cloudflare 1016 durante horas) y no había música. `proveedor`: «suno» (por defecto), «elevenlabs» o
+// «auto» (Suno, y si Kie falla o tarda más de 10 minutos, ElevenLabs con lo mismo). Según su documentación (leída el
+// 9-12-2026): `POST /v1/music` con { prompt, music_length_ms (3000–600000), model_id (music_v1 | music_v2 | music_v2_5),
+// force_instrumental } devuelve el AUDIO en el acto; cuesta 0,15 $ por minuto (unos 900 créditos del plan por minuto) y
+// como mucho 5 minutos. Una llamada es UNA versión: se piden dos, como Suno.
 // ============================================================
 
 import { USD_POR_CREDITO } from "./voces.js";
@@ -27,6 +34,30 @@ export const MODELO_MUSICA_POR_DEFECTO = "v6";
 
 /** El modelo de la galería de una música generada (`musicasDe` reconoce todo lo que empieza por «musica»). */
 export const MODELO_MUSICA_GENERADA = "musica-suno";
+
+/** Quién hace la música: Suno por Kie, ElevenLabs Music (la llave de las voces) o Suno con ElevenLabs de respaldo. */
+export const PROVEEDORES_MUSICA = Object.freeze(["suno", "elevenlabs", "auto"]);
+export const PROVEEDOR_MUSICA_POR_DEFECTO = "suno";
+
+/** ElevenLabs Music como modelo del Estudio (un solo id: el `model_id` lo escoge el servidor, del más nuevo al más viejo). */
+export const MODELO_MUSICA_ELEVENLABS = Object.freeze({ id: "elevenlabs-musica", clave: "elevenlabs", nombre: "ElevenLabs Music" });
+/** Del más nuevo al más viejo: music_v1 se retira el 31-1-2027 según su documentación. */
+export const MODELOS_ELEVENLABS_MUSICA = Object.freeze(["music_v2_5", "music_v2", "music_v1"]);
+/** El modelo de la galería de una música de ElevenLabs (empieza por «musica»: la lista `musicasDe`). */
+export const MODELO_MUSICA_ELEVENLABS_GALERIA = "musica-elevenlabs";
+/** Lo que cobra ElevenLabs por minuto de música por API (su página de precios, 9-12-2026). */
+export const USD_MINUTO_ELEVENLABS = 0.15;
+/** Créditos del plan por minuto («about 900 per minute», varía por plan): sólo para decirlo. */
+export const CREDITOS_MINUTO_ELEVENLABS = 900;
+/** ElevenLabs hace como mucho 5 minutos por pista. */
+export const MAX_SEGUNDOS_ELEVENLABS = 300;
+/** Versiones que se piden a ElevenLabs (dos llamadas): las mismas que da Suno. */
+export const VERSIONES_ELEVENLABS = 2;
+/** En «auto», lo que se espera a Kie sin resultado antes de pasar a ElevenLabs. */
+export const ESPERA_KIE_AUTO_MS = 10 * 60_000;
+
+/** El proveedor pedido, limpio (lo que no es de la lista, el de por defecto). Pura. */
+export const proveedorDeMusica = (p) => (PROVEEDORES_MUSICA.includes(p) ? p : PROVEEDOR_MUSICA_POR_DEFECTO);
 
 /** Lo que se puede pedir (s) y los topes de texto de V6. */
 export const DURACION_MUSICA = Object.freeze({ min: 10, max: 360, porDefecto: 30 });
@@ -52,6 +83,9 @@ export const modeloDeMusica = (valor) =>
  * `musica: true` para que la entregue su propio módulo. Pura.
  */
 export function modeloDelEstudio(id) {
+  if (id === MODELO_MUSICA_ELEVENLABS.id) {
+    return { ...MODELO_MUSICA_ELEVENLABS, motor: "elevenlabs", tipo: "audio", musica: true, cola: true, costo: 0.001, estimado: true };
+  }
   const m = Object.values(MODELOS_MUSICA).find((x) => x.id === id);
   return m ? { id, clave: m.clave, suno: m.suno, nombre: m.nombre, motor: "kie", tipo: "audio", musica: true, cola: true, costo: 0.001, estimado: true } : null;
 }
@@ -59,6 +93,37 @@ export function modeloDelEstudio(id) {
 /** El costo cotizado de un pedido (dos versiones). → { creditos, usd, unidad }. Pura. */
 export function costoDeMusica() {
   return { creditos: CREDITOS_SUNO, usd: Math.ceil(CREDITOS_SUNO * USD_POR_CREDITO * 1000) / 1000, unidad: "créditos de Kie" };
+}
+
+/** Lo que cuesta una versión de ElevenLabs de esa duración (s), en dólares. Pura. */
+export const costoVersionElevenLabs = (segundos) => Math.ceil((Math.max(0, Number(segundos) || 0) / 60) * USD_MINUTO_ELEVENLABS * 1000) / 1000;
+
+/** El costo cotizado con ElevenLabs (las dos versiones). → { usd, creditos (aprox. del plan), unidad, versiones }. Pura. */
+export function costoDeMusicaElevenLabs(segundos, versiones = VERSIONES_ELEVENLABS) {
+  const minutos = (Math.max(0, Number(segundos) || 0) / 60) * versiones;
+  return {
+    usd: Math.ceil(costoVersionElevenLabs(segundos) * versiones * 1000) / 1000,
+    creditos: Math.ceil(minutos * CREDITOS_MINUTO_ELEVENLABS), unidad: "créditos de ElevenLabs (aprox., según el plan)", versiones,
+  };
+}
+
+/**
+ * El cuerpo de `POST /v1/music` (sin `model_id`, que lo prueba el servidor): el estilo como `prompt`, lo que se evita
+ * dicho en él, la duración en ms (3000–300000) e instrumental forzado si lo es. Con voz y letra, la letra va en el
+ * prompt (el modo de prompt no tiene campo de letra). Pura.
+ */
+export function cuerpoElevenLabs(pedido) {
+  const instrumental = pedido.instrumental !== false;
+  const partes = [String(pedido.estilo ?? "").trim()];
+  if (pedido.evitar) partes.push(`Avoid: ${pedido.evitar}.`);
+  if (instrumental) partes.push("Instrumental only, no vocals.");
+  else if (pedido.letra) partes.push(`Lyrics:\n${pedido.letra}`);
+  const segundos = Math.max(3, Math.min(MAX_SEGUNDOS_ELEVENLABS, Math.round(Number(pedido.duracion) || DURACION_MUSICA.porDefecto)));
+  return {
+    prompt: partes.filter(Boolean).join(" ").slice(0, 4000),
+    music_length_ms: segundos * 1000,
+    ...(instrumental ? { force_instrumental: true } : {}),
+  };
 }
 
 /** Lo que Kie dice que cobró (`creditsConsumed`), en dólares; null si no lo trae. Pura. */
@@ -73,6 +138,7 @@ export function costoCobrado(data) {
  * { error } con lo que falta. Pura.
  */
 export function limpiarPedidoMusica(p = {}) {
+  const proveedor = proveedorDeMusica(p.proveedor);
   const instrumental = p.instrumental !== false;
   const estilo = limpio(p.estilo, TOPES_MUSICA.estilo);
   const letra = instrumental ? "" : String(p.letra ?? "").trim().slice(0, TOPES_MUSICA.letra);
@@ -82,10 +148,12 @@ export function limpiarPedidoMusica(p = {}) {
   if (!instrumental && !letra) return { error: "Con voz cantada, escribe la letra (o pídela instrumental)." };
   const d = Number(p.duracion);
   if (p.duracion !== undefined && p.duracion !== null && p.duracion !== "" && !Number.isFinite(d)) return { error: "La duración es un número de segundos." };
-  const duracion = Math.round(Math.max(DURACION_MUSICA.min, Math.min(DURACION_MUSICA.max, Number.isFinite(d) && d > 0 ? d : DURACION_MUSICA.porDefecto)));
+  // ElevenLabs hace como mucho 5 minutos: con él (o de respaldo) no se pide más.
+  const max = proveedor === "suno" ? DURACION_MUSICA.max : MAX_SEGUNDOS_ELEVENLABS;
+  const duracion = Math.round(Math.max(DURACION_MUSICA.min, Math.min(max, Number.isFinite(d) && d > 0 ? d : DURACION_MUSICA.porDefecto)));
   const titulo = limpio(p.titulo, TOPES_MUSICA.titulo) || limpio(estilo.split(/[,.;]/)[0], TOPES_MUSICA.titulo) || "Música de fondo";
   const evitar = limpio(p.evitar, TOPES_MUSICA.evitar);
-  return { pedido: { modelo: m.clave, estilo, letra, instrumental, duracion, titulo, evitar } };
+  return { pedido: { modelo: m.clave, estilo, letra, instrumental, duracion, titulo, evitar, proveedor } };
 }
 
 /** La duración de la música para un video: lo que dura (redondeado hacia arriba), entre 10 y 360 s. Pura. */
