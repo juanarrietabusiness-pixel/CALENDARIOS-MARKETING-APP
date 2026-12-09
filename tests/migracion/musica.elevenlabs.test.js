@@ -1,12 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { readFileSync } from "node:fs";
 import worker from "../../worker/index.js";
 import { d1EnMemoria } from "../utils/d1Memoria.js";
 import { COOKIE } from "../../worker/lib/sesion.js";
 import { sha256 } from "../../worker/lib/ids.js";
-import { crearHerramientasEstudio, DEFINICIONES_ESTUDIO } from "../../worker/lib/estudio/herramientas.js";
+import { crearHerramientasEstudio } from "../../worker/lib/estudio/herramientas.js";
 import { crearAcceso } from "../../worker/lib/acceso.js";
-import { HERRAMIENTAS_MCP } from "../../worker/lib/mcp.js";
 
 // ============================================================
 // La MÚSICA con ELEVENLABS MUSIC y el modo «auto» (Suno con ElevenLabs de respaldo), por las rutas y la cola de
@@ -26,10 +24,6 @@ let db;
 let env;
 let fetchReal;
 
-const ejemplo = () => {
-  const md = readFileSync(new URL("../../docs/formato-escenas-v1.md", import.meta.url), "utf8");
-  return JSON.parse(/```json\n([\s\S]*?)\n```/.exec(md)[1]);
-};
 
 function mp3(segundos = 4) {
   const b = new Uint8Array(Math.round(segundos * 16000));
@@ -82,28 +76,6 @@ function proveedores({ kie = "cae", rechaza = [] } = {}) {
   return { llamadas, aEleven: () => llamadas.filter((l) => l.url.startsWith(`${XI}/v1/music`)) };
 }
 
-/** Kie con Suno: crear, mirar (dos pistas en response.data) y los MP3. */
-function suno({ estados = ["generating", "success"], creditos = 14 } = {}) {
-  const llamadas = [];
-  let i = 0;
-  globalThis.fetch = vi.fn(async (url, init = {}) => {
-    const u = String(url);
-    llamadas.push({ url: u, init });
-    if (u === `${API}/api/v1/jobs/createTask`) return json({ code: 200, msg: "success", data: { taskId: "t-suno" } });
-    if (u.startsWith(`${API}/api/v1/jobs/recordInfo`)) {
-      const state = estados[Math.min(i++, estados.length - 1)];
-      const data = [1, 2].map((n) => ({ id: `audio-${n}`, audio_url: `https://tempfile.kie.test/m${n}.mp3`, title: "Mañana", duration: 30.2 }));
-      return json({ code: 200, data: { taskId: "t-suno", state, ...(state === "success" ? { response: { data }, creditsConsumed: creditos } : {}) } });
-    }
-    if (/^https:\/\/tempfile\.kie\.test\/m\d\.mp3$/.test(u)) {
-      const b = mp3(8);
-      return new Response(b, { status: 200, headers: { "content-length": String(b.length), "content-type": "audio/mpeg" } });
-    }
-    return new Response("{}", { status: 404 });
-  });
-  return { llamadas };
-}
-
 const pedir = (ruta, opciones = {}) =>
   worker.fetch(new Request(`https://calendarios.test/api${ruta}`, {
     method: opciones.method ?? "GET",
@@ -112,7 +84,6 @@ const pedir = (ruta, opciones = {}) =>
   }), env);
 
 const trabajos = () => db.sqlite.prepare("select * from estudio_trabajos").all();
-const video = (id) => db.sqlite.prepare("select * from videos_proyectos where id = ?").get(id);
 
 async function hastaElFinal(id, tope = 10) {
   let t;

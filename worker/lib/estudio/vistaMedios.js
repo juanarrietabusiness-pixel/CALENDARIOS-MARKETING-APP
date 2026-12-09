@@ -107,7 +107,7 @@ export async function audiosDeTrabajo(env, t, fichas, { vivo, titulo = "" } = {}
       nombre,
       audios: [medioDe({
         id: `hueco-${t.id}`, titulo: nombre, voz: aj.vozNombre ?? "", estado: "en_marcha",
-        nota: aj.para === "musica" ? "Suno la está componiendo: tarda unos minutos y salen dos versiones." : "Se está generando la voz: menos de un minuto.",
+        nota: aj.para === "musica" ? (aj.via === "elevenlabs" ? "ElevenLabs Music la está componiendo: tarda segundos y salen dos versiones." : "Suno la está componiendo: tarda unos minutos y salen dos versiones.") : "Se está generando la voz: menos de un minuto.",
       })],
     };
   }
