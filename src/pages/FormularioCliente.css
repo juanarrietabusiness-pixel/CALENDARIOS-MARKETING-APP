@@ -1,0 +1,124 @@
+/* ============================================================
+   /formulario?t=… — la ficha de la marca que llena un cliente nuevo
+   Clara, con el color del cliente (`--form-color`, y el texto que se lee
+   encima, `--form-sobre-color`) y pensada para el teléfono: campos de 16 px
+   (iOS no hace zoom) y opciones de 44 px. Va con su chunk.
+   ============================================================ */
+
+.form-pagina {
+  --form-fondo: #F3F5F9;
+  --form-tarjeta: #FFFFFF;
+  --form-texto: #1A2433;
+  --form-suave: #5B6B80;
+  --form-borde: #D5DCE6;
+  color-scheme: light;
+  min-height: 100dvh;
+  background: var(--form-fondo);
+  color: var(--form-texto);
+  padding: calc(var(--sp-5) + var(--safe-top, 0px)) var(--sp-4) calc(var(--sp-8) + var(--safe-bottom, 0px));
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+}
+.form-contenido { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 640px; margin: 0 auto; }
+
+.form-cabecera { text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
+.form-cabecera h1 { font-size: var(--fs-xl); margin: 0; line-height: var(--lh-tight); }
+.form-logo { width: 64px; height: 64px; object-fit: contain; border-radius: var(--radius); background: var(--form-tarjeta); }
+.form-marca { margin: 0; font-weight: 700; color: var(--form-color); font-size: var(--fs-sm); }
+.form-ayuda { margin: 0; color: var(--form-suave); font-size: var(--fs-xs); }
+.form-solo { margin: var(--sp-8) auto; text-align: center; max-width: 420px; }
+
+/* La barra del avance se queda arriba mientras se baja. */
+.form-barra {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-3);
+  background: var(--form-tarjeta);
+  border: 1px solid var(--form-borde);
+  border-radius: var(--radius);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-xs);
+}
+.form-barra-texto, .form-guardado { margin: 0; }
+.form-guardado { color: var(--form-suave); min-height: 1em; }
+
+.form-secciones { display: flex; flex-direction: column; gap: var(--sp-4); }
+.form-tarjeta {
+  background: var(--form-tarjeta);
+  border: 1px solid var(--form-borde);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-4);
+  display: flex; flex-direction: column; gap: var(--sp-4);
+}
+.form-tarjeta h2 { margin: 0; font-size: var(--fs-lg); line-height: var(--lh-tight); }
+.form-tarjeta > .form-ayuda { margin-top: calc(var(--sp-3) * -1); }
+.form-elemento { margin: 0 0 calc(var(--sp-3) * -1); font-size: var(--fs-3xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--form-color); }
+.form-porque { margin: 0; padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--form-color); background: var(--form-fondo); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--form-suave); }
+
+.form-campo { display: flex; flex-direction: column; gap: var(--sp-1); border: 0; margin: 0; padding: 0; min-width: 0; }
+.form-campo > label, .form-campo > legend { font-weight: 600; font-size: var(--fs-sm); padding: 0; }
+.form-importante { font-weight: 400; color: var(--form-suave); }
+.form-campo textarea,
+.form-campo input[type="text"],
+.form-campo input[type="tel"],
+.form-campo input[type="email"],
+.form-campo input[type="url"] {
+  min-height: var(--tap);
+  border: 1px solid var(--form-borde);
+  border-radius: var(--radius-sm);
+  background: var(--form-tarjeta);
+  color: var(--form-texto);
+  /* 16 px: por debajo, Safari del iPhone acerca la pantalla al enfocar. */
+  font-size: var(--fs-md);
+  padding: var(--sp-2) var(--sp-3);
+  font-family: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
+.form-campo textarea { resize: vertical; }
+.form-campo textarea:focus, .form-campo input:focus { outline: none; border-color: var(--form-color); box-shadow: 0 0 0 3px rgba(31, 111, 209, .18); }
+.form-campo ::placeholder { color: #8A97A8; }
+
+.form-opciones { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-1); }
+.form-opcion {
+  min-height: var(--tap);
+  display: flex; align-items: center; gap: var(--sp-2);
+  border: 1px solid var(--form-borde); border-radius: var(--radius-sm);
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer; font-size: var(--fs-sm);
+}
+.form-opcion input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--form-color); }
+.form-opcion[data-marcada] { border-color: var(--form-color); background: var(--form-fondo); font-weight: 600; }
+.form-opcion:focus-within { outline: 3px solid var(--form-color); outline-offset: 2px; }
+.form-quitar {
+  align-self: flex-start;
+  min-height: var(--tap);
+  border: 0; background: none; padding: 0 var(--sp-1);
+  color: var(--form-suave); font-size: var(--fs-xs); text-decoration: underline; cursor: pointer;
+}
+
+.form-color { display: flex; gap: var(--sp-2); align-items: center; }
+.form-color input[type="color"] { width: var(--tap); height: var(--tap); padding: 2px; border: 1px solid var(--form-borde); border-radius: var(--radius-sm); background: var(--form-tarjeta); flex: none; }
+.form-color input[type="text"] { max-width: 160px; text-transform: uppercase; }
+
+/* La trampa para robots: fuera de la pantalla (no `display: none`: algunos robots lo saltan). */
+.form-trampa { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+.form-final { gap: var(--sp-3); }
+.form-boton {
+  min-height: var(--tap);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--form-color);
+  color: var(--form-sobre-color);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  padding: var(--sp-3) var(--sp-5);
+  cursor: pointer;
+}
+.form-boton:disabled { opacity: .6; cursor: default; }
+.form-boton:focus-visible { outline: 3px solid var(--form-color); outline-offset: 2px; }
+
+.form-error { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: #FDECEC; color: #9B1C1C; font-size: var(--fs-sm); }
+.form-gracias { margin: 0; padding: var(--sp-4); border-radius: var(--radius); background: #E7F6EC; color: #1B5E2B; font-weight: 600; text-align: center; }

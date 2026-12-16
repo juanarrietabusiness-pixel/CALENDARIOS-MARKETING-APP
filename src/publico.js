@@ -1,5 +1,5 @@
 // ============================================================
-// La entrada de las páginas del CLIENTE FINAL: /aprobar, /informe, /informe-anuncios, /ventas, /voz y /auditoria
+// La entrada de las páginas del CLIENTE FINAL: /aprobar, /informe, /informe-anuncios, /ventas, /voz, /auditoria y /formulario
 //
 // Quien abre el enlace de su calendario desde WhatsApp no necesita la aplicación de la agencia (el armazón, el
 // calendario, la sesión, el tiempo real): antes la descargaba entera —unos 177 kB comprimidos— antes de pintar nada.
@@ -22,6 +22,7 @@ const PAGINAS = {
   ventas: () => import("./pages/VentasCliente.jsx"),
   voz: () => import("./pages/VozCliente.jsx"),
   auditoria: () => import("./pages/AuditoriaPublica.jsx"),
+  formulario: () => import("./pages/FormularioCliente.jsx"),
 };
 
 const nombre = decodeURIComponent(window.location.pathname.split("/").filter(Boolean)[0] ?? "");

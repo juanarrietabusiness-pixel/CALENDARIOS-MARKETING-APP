@@ -188,7 +188,7 @@ describe("la página del cliente (/aprobar) no descarga la aplicación de la age
   // nada. Ahora tiene su propia entrada (src/publico.js, construida por vite.publico.config.js en el mismo dist/) y
   // Cloudflare contesta /aprobar con aprobar.html. Lo que se mide: el HTML, su entrada y lo que esa entrada precarga
   // para la página de aprobación y para montarla (sus `__vite__mapDeps`), que es lo que de verdad se descarga.
-  const PAGINAS = ["aprobar", "informe", "informe-anuncios", "ventas", "voz", "auditoria"];
+  const PAGINAS = ["aprobar", "informe", "informe-anuncios", "ventas", "voz", "auditoria", "formulario"];
   const TOPE_APROBAR = 100; // hoy ~92
 
   /** Lo que descarga /aprobar antes de pintar: el HTML, lo que referencia y las dependencias de sus dos import(). */

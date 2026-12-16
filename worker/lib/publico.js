@@ -545,3 +545,28 @@ export async function clienteDeVozPorTestigo(db, token) {
     logo: typeof f.logo === "string" && f.logo.startsWith("data:image/") ? f.logo : null,
   };
 }
+
+/**
+ * El cliente del enlace de su FORMULARIO DE ONBOARDING (`/formulario?t=…`, worker/lib/formulario.js), o null. Como el
+ * de la voz: el testigo lleva al espacio y al cliente, y todo lo demás va por la capa de acceso de ese espacio.
+ */
+export async function clienteDeFormularioPorTestigo(db, token) {
+  if (!testigoValido(token)) return null;
+  const f = await db
+    .prepare(
+      `select f.owner_id, f.client_id, c.name, c.primary_color, c.logo
+         from formulario_cliente f
+         join clients c on c.id = f.client_id and c.owner_id = f.owner_id
+        where f.testigo = ?`,
+    )
+    .bind(token)
+    .first();
+  if (!f) return null;
+  return {
+    ownerId: f.owner_id,
+    clientId: f.client_id,
+    nombre: f.name ?? "",
+    color: f.primary_color ?? "",
+    logo: typeof f.logo === "string" && f.logo.startsWith("data:image/") ? f.logo : null,
+  };
+}

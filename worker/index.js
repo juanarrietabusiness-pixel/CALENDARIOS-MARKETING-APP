@@ -81,6 +81,7 @@ import { rutasAnuncios } from "./rutas/anuncios.js";
 import { rutasHistoriasAuto } from "./rutas/historiasAuto.js";
 import { rutasVentas, rutaVentasPublica } from "./rutas/ventas.js";
 import { rutasWhatsApp, rutaVozPublica } from "./rutas/whatsapp.js";
+import { rutasFormulario, rutaFormularioPublico } from "./rutas/formulario.js";
 import { rutaPrimerosPasos } from "./rutas/primerosPasos.js";
 import { rutasTrozos } from "./rutas/trozos.js";
 import { sirveReducida, crearReducida, claveReducida } from "./lib/estudio/miniaturas.js";
@@ -305,6 +306,8 @@ const trabajador = {
       if (partes[0] === "publico-ventas") return await rutaVentasPublica(req, env, { partes, metodo });
       // «La voz de tus clientes»: la encuesta que el cliente reenvía a sus clientes, sin sesión.
       if (partes[0] === "publico-voz") return await rutaVozPublica(req, env, { partes, metodo });
+      // El formulario de onboarding: lo llena el cliente desde su teléfono, sin cuenta.
+      if (partes[0] === "publico-formulario") return await rutaFormularioPublico(req, env, { partes, metodo });
 
       // La auditoría de perfil que se le manda a un cliente o a un
       // prospecto: igual que el informe, sin sesión y sólo si se compartió.
@@ -533,6 +536,7 @@ const trabajador = {
       if (partes[0] === "ventas") return await rutasVentas(req, env, { acceso, usuario, partes, metodo });
       // El kit de WhatsApp Business de cada cliente y la voz de sus clientes (curso de campañas, entrega 8).
       if (partes[0] === "whatsapp") return await rutasWhatsApp(req, env, { acceso, usuario, partes, metodo });
+      if (partes[0] === "formulario") return await rutasFormulario(req, env, { acceso, usuario, partes, metodo });
       // «Primeros pasos» de un cliente: lo que le falta para arrancar, en una lectura ligera (worker/rutas/primerosPasos.js).
       if (partes[0] === "primeros-pasos") return await rutaPrimerosPasos(req, env, { acceso, partes, metodo });
 

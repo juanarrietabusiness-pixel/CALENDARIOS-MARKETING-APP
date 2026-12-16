@@ -124,7 +124,7 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/cliente/<slug>/<mes>-<año>` | Un mes del calendario de ese cliente (`octubre-2026`), exista o no su cajón. Los enlaces viejos con el nombre o el id del calendario siguen abriendo su mes |
 | `/cliente/<slug>/crear` · `/crear/a-mano` · `/crear/director` · `/crear/galeria` | Crear: «A mano» (el compositor arriba, recordado), el director («¿Qué quieres crear?») y la galería del Estudio |
 | `/cliente/<slug>/referencias` · `/referencias/ideas` · `/inspiracion` · `/competencia` | Referencias: el banco de ideas, «Lo mejor» del cliente (`?pieza=<clave>` la señala) y la competencia del estudio de mercado |
-| `/cliente/<slug>/marca` · `/marca/ficha` · `/kit` · `/sonido` · `/negocio` · `/whatsapp` · `/cerebro` · `/plan` · `/fechas` · `/drive` | Marca: ficha, kit y voz, música y efectos (la biblioteca de sonido), números del negocio, el kit de WhatsApp y la voz de los clientes, cerebro (con el estudio de mercado), plan semanal, fechas especiales y la carpeta de Drive, con el semáforo del kit arriba |
+| `/cliente/<slug>/marca` · `/marca/ficha` · `/formulario` · `/kit` · `/sonido` · `/negocio` · `/whatsapp` · `/cerebro` · `/plan` · `/fechas` · `/drive` | Marca: ficha, el formulario de onboarding (enviarlo y leer lo que contestó), kit y voz, música y efectos (la biblioteca de sonido), números del negocio, el kit de WhatsApp y la voz de los clientes, cerebro (con el estudio de mercado), plan semanal, fechas especiales y la carpeta de Drive, con el semáforo del kit arriba |
 | `/cliente/<slug>/resultados` · `/resultados/redes` · `/resultados/anuncios` | Resultados del cliente: redes y la revisión 3Q de sus anuncios |
 | `/cliente/<slug>/anuncios` · `/anuncios/crear` · `/anuncios/numeros` · `/anuncios/informes` | Anuncios del cliente: el árbol de campañas del Ads Manager con el 3Q de cada fila y el interruptor de pausa, crear (borradores, en pausa o lanzar, y los mejores anuncios para recrear), el plan de campañas de ese cliente y sus informes de anuncios |
 | `/cliente/<slug>/tareas` | Todas las tareas del cliente (con las que se repiten). Ya no es pestaña: su cabecera lleva a Mi día por empresa |
@@ -152,6 +152,7 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/informe-anuncios?t=<testigo>` | Informe de anuncios del cliente final (sin sesión) |
 | `/ventas?t=<testigo>` | «Tus ventas de la semana» del cliente final (sin sesión) |
 | `/voz?t=<testigo>` | «Tu opinión»: la encuesta para los clientes del cliente (sin sesión) |
+| `/formulario?t=<testigo>` | El formulario de onboarding que llena un cliente nuevo: se guarda solo y se envía «por revisar» (sin sesión) |
 
 El slug sale del nombre normalizado, y `slugsUnicos()` garantiza que dos
 clientes que normalicen igual no compartan dirección. Los nombres de las

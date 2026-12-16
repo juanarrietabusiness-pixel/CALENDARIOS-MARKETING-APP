@@ -68,6 +68,7 @@ const InformeAnuncios = lazy(() => import("./pages/InformeAnuncios"));
 const VentasCliente = lazy(() => import("./pages/VentasCliente"));
 // «La voz de tus clientes»: la encuesta que el cliente reenvía a sus clientes (sin sesión).
 const VozCliente = lazy(() => import("./pages/VozCliente"));
+const FormularioCliente = lazy(() => import("./pages/FormularioCliente"));
 const AuditoriaPublica = lazy(() => import("./pages/AuditoriaPublica"));
 const Auditorias = lazy(() => import("./pages/Auditorias"));
 const LoMejor = lazy(() => import("./pages/LoMejor"));
@@ -136,6 +137,7 @@ function App() {
   if (ruta.vista === "ventas") return <Suspense fallback={<Aviso>Cargando…</Aviso>}><VentasCliente /></Suspense>;
   // Y la encuesta de la voz de los clientes.
   if (ruta.vista === "voz") return <Suspense fallback={<Aviso>Cargando…</Aviso>}><VozCliente /></Suspense>;
+  if (ruta.vista === "formulario") return <Suspense fallback={<Aviso>Cargando…</Aviso>}><FormularioCliente /></Suspense>;
   // Y la auditoría de perfil que se le manda a un cliente o a un prospecto.
   if (ruta.vista === "auditoria") return <Suspense fallback={<Aviso>Cargando…</Aviso>}><AuditoriaPublica /></Suspense>;
   return <Panel ruta={ruta} />;
@@ -744,6 +746,12 @@ function Workspace({ session, ruta }) {
         // El kit de WhatsApp de un cliente se guardó, o llegó una respuesta a «La voz de tus clientes»: quien lo vea relee.
         case "whatsapp":
           window.dispatchEvent(new CustomEvent("whatsapp", { detail: ev }));
+          break;
+
+        // El cliente envió su formulario de onboarding (o alguien lo marcó revisado): quien lo vea relee, y se avisa.
+        case "formulario":
+          window.dispatchEvent(new CustomEvent("formulario", { detail: ev }));
+          if (ev.estado === "por-revisar" && ev.por?.userId === "cliente") setToast(`${ev.por.nombre || "Un cliente"} envió su formulario de onboarding: está por revisar en Marca → Formulario.`);
           break;
 
         case "editando":
@@ -1432,6 +1440,8 @@ function Workspace({ session, ruta }) {
     }
   };
   const publicacionAbierta = useCallback(() => setPostPedido(null), []);
+  // «Enviar formulario» (la cabecera del cliente) está copiando: el botón no se pulsa dos veces.
+  const [enviandoFormulario, setEnviandoFormulario] = useState(false);
   // Un enlace de aviso (`/cliente/…/…?publicacion=<id>`) abre esa publicación.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -1466,6 +1476,27 @@ function Workspace({ session, ruta }) {
   // Las tareas de un cliente ya no son una pestaña: llevan a «Mi día» en su vista por empresa, con la de este cliente
   // (y desde ahí, a su lista entera, la de siempre, en `/cliente/<slug>/tareas`).
   const irATareasDelCliente = () => navegar(`/tareas?empresa=${encodeURIComponent(client?.dbId || client?.id || "")}`);
+  // «Enviar formulario»: crea (o reutiliza) el enlace del formulario de onboarding y copia el mensaje para WhatsApp. Lo
+  // del formulario se carga al pulsar, no con la aplicación. Si el navegador no deja copiar, lo enseña Marca → Formulario.
+  const enviarFormulario = async () => {
+    if (!client || enviandoFormulario) return;
+    setEnviandoFormulario(true);
+    try {
+      const { mensajeDelFormulario } = await import("./lib/formularioApi");
+      const { texto } = await mensajeDelFormulario(client);
+      try {
+        await navigator.clipboard.writeText(texto);
+        setToast(`Mensaje del formulario copiado: pégalo en el WhatsApp de ${client.name}.`);
+      } catch {
+        irAPestana("marca", "formulario");
+        setToast("No se pudo copiar solo: copia el mensaje desde Marca → Formulario.");
+      }
+    } catch (e) {
+      setToast(`No se pudo crear el enlace del formulario: ${e.message}`);
+    } finally {
+      setEnviandoFormulario(false);
+    }
+  };
   const irAPestana = (p, seccion = ultimaSeccion.current[p] ?? null) =>
     (p === "tareas" ? irATareasDelCliente() : navegar(construirRuta({ cliente: slugCliente, pestana: p, seccion })));
   const pestanaVisible = PESTANAS_DEL_CLIENTE.some(([id]) => id === pestana);
@@ -1693,6 +1724,11 @@ function Workspace({ session, ruta }) {
                       >
                         <Icon name="pencil" />
                       </button>
+                      {!yo.soloLectura && (
+                        <button className="btn btn-secondary" onClick={enviarFormulario} disabled={enviandoFormulario} title="Copia el mensaje con el enlace de su formulario de onboarding, listo para WhatsApp">
+                          <Icon name="send" size={18} /> {enviandoFormulario ? "Copiando…" : "Enviar formulario"}
+                        </button>
+                      )}
                       {/* «Preparar el mes»: el asistente del mes, el MISMO botón que el de la barra del calendario (por eso
                           en esa pestaña no se repite). Ya no se crea un calendario por mes. */}
                       {pestana !== "calendario" && (

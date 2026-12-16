@@ -346,6 +346,13 @@ src/
     vozAlEstudio.js       «Llevar al estudio»: el pedido a la IA, la propuesta comprobada (testimonios sólo con permiso y con sus
                           palabras) y ponerla en el borrador del estudio (puro; aparte porque arrastra el estudio de mercado)
     whatsappApi.js        Cliente de /api/whatsapp y /api/publico-voz
+    formularioCampos.json Los CAMPOS del formulario de onboarding como dato (secciones → campos, los 7 elementos de venta):
+                          el JSON de la sesión del formulario nuevo se pone aquí con esta forma
+    formularioCliente.js  El formulario de onboarding (puro): normalizar los campos (también la forma de un formulario HTML:
+                          name/label/type/options; la versión lleva la huella de los campos), limpiar lo que manda el cliente,
+                          juntar por campo, el avance de los 7 elementos, las respuestas por sección y el texto de ver_formulario
+    formularioEnlace.js   El enlace del formulario y el mensaje para WhatsApp (aparte: el botón de la cabecera no carga los campos)
+    formularioApi.js      Cliente de /api/formulario y /api/publico-formulario, y `mensajeDelFormulario` («Enviar formulario»)
     numerosNegocio.js     Los NÚMEROS DEL NEGOCIO de un cliente (cada dato con su origen) y las tres calculadoras de la agencia,
                           con sus mismas cuentas: objetivo (la Calculadora de presupuesto), equilibrio (deeplook, «todo el
                           negocio» y «sólo la pauta»), el Simulador (5 modos y 3 escenarios), el número mágico con su alarma y
@@ -749,6 +756,8 @@ src/
                           propuesto y no guardado recordado en el navegador (lazy)
     negocio/VozDelCliente.jsx  «La voz de tus clientes» dentro de Marca → WhatsApp: el enlace, el mensaje para el cliente, las
                           respuestas y «Llevar al estudio» con casillas
+    negocio/FormularioOnboarding.jsx  Marca → «Formulario»: «Enviar formulario» (copia el mensaje con el enlace), el estado, el
+                          avance de los 7 elementos, las respuestas por sección y «Marcar como revisado» (lazy, con su .css)
     ChipsAnalisis.jsx     Las preguntas del curso sobre un anuncio de la competencia en chips (problema, nivel, tipo de arte,
                           sesgo, oferta, llamado): en las referencias del estudio de mercado y en la Biblioteca
     calendario/pautaPublicacion.jsx  «Se va a pautar» (pestaña Idea): etapa, nivel, cómo se monta y los textos del anuncio con «Copiar»
@@ -789,6 +798,8 @@ src/
     InformeAnuncios.jsx   Lo que ve el cliente al abrir su informe de anuncios (sin sesión)
     VentasCliente.jsx     Lo que abre el cliente con su enlace de ventas (sin sesión)
     VozCliente.jsx        Lo que abren los clientes del cliente con el enlace de la encuesta (sin sesión)
+    FormularioCliente.jsx /formulario?t=…: la ficha de la marca que llena el cliente nuevo desde el celular (sin sesión), que
+                          se guarda sola por campo (y espera en el navegador sin conexión) y se envía «por revisar» (con su .css)
     Ajustes.jsx           IA, presupuesto y consumo, integraciones, tareas, copia
     LoMejor.jsx           /lo-mejor: «Lo mejor del momento» de todos los clientes (Esta semana · Este mes · Nuevo, filtros) (lazy)
     Campanas.jsx          /campanas («Anuncios»): cuenta publicitaria, cifras, campañas, crear (lazy)
@@ -845,6 +856,8 @@ worker/
                           GET …/en-pauta, GET|POST …/para-pautar y `preferenciasDelCliente` (lote, director y plan)
     whatsapp.js           El kit de WhatsApp (leer, guardar con `actualizar`, la IA que propone) y la voz del cliente (el testigo
                           una vez, las respuestas, la encuesta pública, «Llevar al estudio» y aceptar en el borrador)
+    formulario.js         El formulario de onboarding: el testigo (una vez), lo que ve la agencia, «revisado», la página pública
+                          (guardar por campo con el updated_at como condición, enviar, avisar) y el texto de ver_formulario
     anuncios.js           Meta Ads: cuentas publicitarias, campañas e /insights, subir el medio
                           (/adimages, /advideos por file_url), crear en pausa, activar y pausar
     mcp.js                Las herramientas de Claude por MCP (consulta + escritura)
@@ -1029,6 +1042,7 @@ worker/
                           «Deshacer», «Usar de la agencia», «Pasar a la agencia» y el audio de la agencia por trozos)
     ventas.js             /api/ventas/<cliente> (8 semanas, escribir, quitar, el enlace) y /api/publico-ventas/<testigo>
     whatsapp.js           /api/whatsapp/<cliente> (kit, proponer, voz, enlace, estudio, aceptar, quitar) y /api/publico-voz/<testigo>
+    formulario.js         /api/formulario/<cliente> (ver, enlace, revisado) y /api/publico-formulario/<testigo> (ver, guardar, enviar)
 container/                El Container del video animado (Node + @napi-rs/canvas + ffmpeg, Dockerfile): /cuadro, /hoja, /revisar y
                           /render (render.mjs) con el MISMO motor de src/lib; los clips de video (clips.mjs, PUT /clip/<id>);
                           /golpes (golpes.mjs: el ritmo de una canción, con ffmpeg y src/lib/golpes.js); /unir (unir.mjs: la
@@ -1482,4 +1496,9 @@ worker/lib/kitDescargable.js  (cambia) estilos.json y los archivos de cada estil
 migraciones/d1/0087_marca_propuestas.sql  marca_propuestas: los cambios de marca propuestos (con dueño y cliente)
 tests/migracion/estilosMarca.test.js  Lo puro, que la puerta cubra TODA herramienta que escribe salvo las exentas, el manual y el
                           código (otro cliente, caducado) contra D1, el candado (Abri propone, Juan aprueba una vez) y /api/marca
+
+migraciones/d1/0088_formulario_cliente.sql  formulario_cliente: el formulario de onboarding de cada cliente (con dueño y
+                          cliente; uno por cliente, el testigo único)
+tests/migracion/formulario.test.js  Los campos como dato (y la forma HTML), limpiar y el avance, el enlace una vez, guardar por
+                          campo, enviar y revisado, los papeles y ver_formulario
 ```

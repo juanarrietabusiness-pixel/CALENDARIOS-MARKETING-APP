@@ -1,0 +1,206 @@
+{
+  "id": "onboarding",
+  "version": "2026-12-16",
+  "origen": "Formulario-de-cliente-nuevo (index.html, 7 elementos de venta), pasado a dato a mano. Cuando esa sesión entregue su JSON, se pone aquí con esta misma forma.",
+  "titulo": "Ficha de tu marca",
+  "intro": "Completa esta ficha con la información de tu marca. Las 7 secciones marcadas como prioridad son los 7 elementos de cualquier venta: sin ellos no podemos escribir los anuncios ni armar las campañas de Meta Ads. Ningún campo es obligatorio y tus respuestas se guardan solas mientras escribes: puedes seguir otro día o desde otro teléfono con el mismo enlace.",
+  "secciones": [
+    {
+      "id": "negocio",
+      "titulo": "Datos del negocio",
+      "descripcion": "Información básica y qué vendes.",
+      "campos": [
+        { "id": "nombre_negocio", "etiqueta": "Nombre del negocio", "tipo": "texto", "importante": true, "ejemplo": "Mi Tienda Panamá" },
+        { "id": "nombre_dueno", "etiqueta": "Nombre del dueño o contacto", "tipo": "texto", "importante": true, "ejemplo": "Nombre completo" },
+        { "id": "rubro", "etiqueta": "Rubro o industria", "tipo": "texto", "importante": true, "ejemplo": "Óptica, moda, panadería…" },
+        { "id": "ubicacion", "etiqueta": "Ubicación o mercado", "tipo": "texto", "ejemplo": "Ciudad de Panamá, 2 sucursales" },
+        { "id": "descripcion_producto", "etiqueta": "¿Qué productos o servicios vendes?", "tipo": "parrafo", "importante": true, "ayuda": "Tus principales, con precio si puedes. Sé específico: categorías, presentaciones, rangos.", "ejemplo": "1. Lentes con filtro azul ($120-$280)\n2. Lentes de sol de marca ($90-$350)\n3. Examen de vista ($25, gratis con la compra)" },
+        { "id": "producto_estrella", "etiqueta": "Tu producto o servicio más vendido", "tipo": "texto", "ayuda": "El que más sale y con el que atraes al cliente nuevo.", "ejemplo": "Lentes progresivos con filtro azul" },
+        { "id": "antiguedad", "etiqueta": "Antigüedad del negocio", "tipo": "texto", "ejemplo": "3 años, desde 2021" },
+        { "id": "whatsapp", "etiqueta": "WhatsApp", "tipo": "telefono", "importante": true, "ejemplo": "+507 6XXX-XXXX" },
+        { "id": "email", "etiqueta": "Correo", "tipo": "correo", "ejemplo": "correo@ejemplo.com" },
+        { "id": "instagram", "etiqueta": "Instagram", "tipo": "texto", "ejemplo": "@tucuenta" },
+        { "id": "sitio_web", "etiqueta": "Sitio web", "tipo": "web", "ejemplo": "https://…" },
+        { "id": "otras_redes", "etiqueta": "Otras redes sociales", "tipo": "parrafo", "ayuda": "TikTok, Facebook, LinkedIn, YouTube: pega los enlaces.", "ejemplo": "TikTok: @… / Facebook: …" },
+        { "id": "quien_atiende", "etiqueta": "¿Quién atiende los mensajes y en qué horario?", "tipo": "texto", "ayuda": "Quién responde WhatsApp e Instagram, y a qué horas.", "ejemplo": "Yo, de 9 a. m. a 6 p. m. de lunes a sábado" }
+      ]
+    },
+    {
+      "id": "publico",
+      "elemento": 1,
+      "titulo": "Público",
+      "descripcion": "Datos de tus clientes: edad, género, trabajo, etapa de vida…",
+      "porque": "Con esto segmentamos los públicos en Meta Ads y decidimos a quién le hablamos en cada anuncio.",
+      "campos": [
+        { "id": "rango_edad", "etiqueta": "Rango de edad de tus clientes", "tipo": "texto", "importante": true, "ejemplo": "25-45 años" },
+        { "id": "genero", "etiqueta": "Género predominante", "tipo": "opcion", "importante": true, "opciones": ["Mayormente mujeres", "Mayormente hombres", "Mixto o parejo", "No aplica"] },
+        { "id": "ocupacion", "etiqueta": "Trabajo u ocupación", "tipo": "texto", "importante": true, "ayuda": "¿A qué se dedica la mayoría de tus clientes?", "ejemplo": "Empleadas de oficina, dueños de pymes, mamás que trabajan…" },
+        { "id": "estado_civil", "etiqueta": "Estado civil o etapa de vida", "tipo": "opcion", "opciones": ["Mayormente solteros", "Mayormente en pareja o casados", "Con hijos pequeños", "Con hijos adolescentes o mayores", "Mixto", "No aplica"] },
+        { "id": "nivel_socioeconomico", "etiqueta": "Nivel socioeconómico", "tipo": "opcion", "opciones": ["Popular o accesible", "Clase media", "Clase media-alta", "Premium o lujo", "Mixto"] },
+        { "id": "ubicacion_clientes", "etiqueta": "Ubicación de tus clientes", "tipo": "texto", "ejemplo": "Panamá Oeste, todo el país, sólo mi barrio…" },
+        { "id": "persona_a_desc", "etiqueta": "Describe a tu mejor cliente", "tipo": "parrafo", "ayuda": "Piensa en una persona real que te compra seguido: ¿quién es?, ¿a qué se dedica?, ¿cómo vive?", "ejemplo": "Mujer de 35 años, mamá profesional, vive en Costa del Este, busca calidad y conveniencia…" },
+        { "id": "persona_b_desc", "etiqueta": "¿Tienes un segundo tipo de cliente? Descríbelo", "tipo": "parrafo", "ayuda": "Si sólo tienes un tipo de cliente, déjalo en blanco.", "ejemplo": "Hombre de 50+, empresario, viene referido, compra gama alta y decide rápido…" },
+        { "id": "intereses", "etiqueta": "Intereses y comportamientos de tus clientes", "tipo": "parrafo", "ayuda": "¿Qué les gusta?, ¿qué siguen en redes?, ¿cómo es su estilo de vida?", "ejemplo": "Les gusta la moda, siguen influencers de estilo de vida, van al gimnasio…" },
+        { "id": "fuente_clientes", "etiqueta": "¿De dónde vienen tus clientes hoy?", "tipo": "varias", "ayuda": "Marca todo lo que aplique.", "opciones": ["Referidos o boca a boca", "Instagram", "Google o búsqueda", "Pasan por el local", "Facebook", "TikTok", "Publicidad pagada", "Otro"] }
+      ]
+    },
+    {
+      "id": "problema",
+      "elemento": 2,
+      "titulo": "Problema",
+      "descripcion": "El problema más grande que tiene tu público: de todos, siempre el más grande.",
+      "porque": "El problema es el gancho del anuncio: los primeros 3 segundos de un reel o el titular de un anuncio salen de aquí. Céntrate en una sola necesidad principal, no en una lista.",
+      "campos": [
+        { "id": "problema_principal", "etiqueta": "El problema más grande de tu público", "tipo": "parrafo", "importante": true, "ayuda": "Uno solo, el principal: lo que más le duele o le frustra antes de encontrarte.", "ejemplo": "La gente compra lentes baratos que le dan dolor de cabeza y termina gastando dos veces porque nadie le midió bien la vista…" },
+        { "id": "problema_palabras", "etiqueta": "¿Cómo describe el cliente ese problema con sus propias palabras?", "tipo": "parrafo", "importante": true, "ayuda": "Frases textuales que te dicen por WhatsApp o en el local. Las usamos tal cual en los anuncios.", "ejemplo": "«Ya probé con otros lentes y no veo bien», «no tengo tiempo de ir», «siempre me sale carísimo»…" },
+        { "id": "problema_consecuencia", "etiqueta": "¿Qué le pasa si no resuelve ese problema?", "tipo": "parrafo", "ayuda": "La consecuencia real: dinero perdido, tiempo, salud, imagen, estrés.", "ejemplo": "Sigue con dolores de cabeza, rinde menos en el trabajo y termina gastando el doble en 6 meses…" }
+      ]
+    },
+    {
+      "id": "solucion",
+      "elemento": 3,
+      "titulo": "Solución",
+      "descripcion": "Cómo tu producto o servicio le resuelve el problema a tus clientes.",
+      "porque": "Problema y solución tienen que estar relacionados directamente: lo que escribas aquí debe responder, punto por punto, al problema.",
+      "campos": [
+        { "id": "solucion_problema", "etiqueta": "¿Cómo resuelve tu producto o servicio ese problema?", "tipo": "parrafo", "importante": true, "ayuda": "Explícalo como se lo explicarías a un cliente en el local.", "ejemplo": "Hacemos el examen de vista gratis con optómetra certificado y montamos el lente en nuestro laboratorio el mismo día…" },
+        { "id": "transformacion", "etiqueta": "¿Cómo queda el cliente después de comprarte?", "tipo": "parrafo", "ayuda": "La transformación: cómo se siente o qué logra que antes no podía.", "ejemplo": "Trabaja 8 horas frente a la computadora sin dolor de cabeza y se siente cómodo con cómo se ve…" },
+        { "id": "tiempo_resultado", "etiqueta": "¿En cuánto tiempo ve resultados el cliente?", "tipo": "texto", "ejemplo": "El mismo día, en 2 semanas, al primer mes" }
+      ]
+    },
+    {
+      "id": "diferenciales",
+      "elemento": 4,
+      "titulo": "Diferenciales",
+      "descripcion": "Por qué te comprarían a ti y no a otra persona o empresa.",
+      "porque": "Sabor, experiencia, tecnología, material, procedimiento… Aquí se apoyan la autoridad, la prueba social, la exclusividad y la urgencia que empujan la decisión de compra.",
+      "campos": [
+        { "id": "diferenciacion", "etiqueta": "¿Qué diferencia a tu negocio de la competencia?", "tipo": "parrafo", "importante": true, "ayuda": "Sé honesto: ¿por qué te eligen a ti y no al de al lado?", "ejemplo": "Somos la única óptica con laboratorio propio: entregamos el mismo día…" },
+        { "id": "tipo_diferencial", "etiqueta": "¿En qué se apoya tu diferencial?", "tipo": "varias", "importante": true, "ayuda": "Marca todo lo que aplique.", "opciones": ["Sabor o calidad del producto", "Experiencia y trayectoria", "Tecnología o equipos", "Material o ingredientes", "Procedimiento o método propio", "Rapidez o tiempo de entrega", "Atención personalizada", "Precio o financiamiento", "Garantía o posventa", "Exclusividad o edición limitada", "Autoridad: premios o certificaciones", "Prueba social: muchos clientes", "Ubicación o conveniencia", "Otro"] },
+        { "id": "autoridad", "etiqueta": "Pruebas de autoridad", "tipo": "parrafo", "ayuda": "Años de experiencia, certificaciones, premios, cifras, marcas que representas, apariciones en medios.", "ejemplo": "12 años en el mercado, único distribuidor autorizado de X en Panamá, +8,000 clientes atendidos…" },
+        { "id": "tu_ventaja", "etiqueta": "¿Qué haces tú que la competencia no hace?", "tipo": "parrafo", "ayuda": "Lo que sólo se consigue contigo.", "ejemplo": "Laboratorio propio, entrega el mismo día, atención personalizada…" },
+        { "id": "exclusividad", "etiqueta": "¿Hay algo exclusivo, limitado o difícil de copiar?", "tipo": "parrafo", "ayuda": "Receta, patente, fórmula, alianza, ubicación única, personal especializado.", "ejemplo": "La receta es de mi abuela y sólo la hacemos nosotros…" }
+      ]
+    },
+    {
+      "id": "testimonios",
+      "elemento": 5,
+      "titulo": "Testimonios",
+      "descripcion": "Qué clientes pasados o casos de éxito puedes mostrar para generar confianza.",
+      "porque": "La prueba social es lo que hace que un desconocido confíe en ti en Instagram. Un testimonio real convierte mejor que cualquier texto que escribamos nosotros.",
+      "campos": [
+        { "id": "tiene_testimonios", "etiqueta": "¿Tienes testimonios de clientes?", "tipo": "opcion", "importante": true, "opciones": ["Sí, tengo varios (capturas, reseñas, videos)", "Sí, algunos sueltos por WhatsApp", "Tengo reseñas en Google o Facebook", "No tengo todavía, pero puedo pedirlos", "No, y me cuesta conseguirlos"] },
+        { "id": "testimonios_texto", "etiqueta": "Pega aquí 2 o 3 testimonios reales", "tipo": "parrafo", "importante": true, "ayuda": "Copia y pega textual lo que te escribieron. Si tienes capturas o videos, envíalos también por WhatsApp.", "ejemplo": "1. «Llevaba años con dolores de cabeza y aquí me resolvieron en un día» — María, 42 años\n2. «Los mejores precios y me atendieron súper bien» — Luis" },
+        { "id": "caso_exito", "etiqueta": "Tu mejor caso de éxito", "tipo": "parrafo", "ayuda": "Un antes y después concreto, con números si se puede.", "ejemplo": "Un cliente venía de comprar 3 pares en otro lado sin resultado; hoy nos refiere a toda su familia (7 personas)…" },
+        { "id": "cifras_confianza", "etiqueta": "Cifras que dan confianza", "tipo": "texto", "ayuda": "Clientes atendidos, años, unidades vendidas, reseñas, clientes reconocidos.", "ejemplo": "+8,000 clientes, 4.9 estrellas en Google (230 reseñas)" },
+        { "id": "permiso_testimonios", "etiqueta": "¿Puedes mostrar nombres, fotos o videos de esos clientes?", "tipo": "opcion", "ayuda": "Necesitamos saberlo antes de usarlos en anuncios.", "opciones": ["Sí, tengo permiso para mostrar todo", "Sí, pero sólo el nombre de pila", "Sólo texto, sin fotos ni nombres", "Tengo que pedir permiso primero"] }
+      ]
+    },
+    {
+      "id": "objeciones",
+      "elemento": 6,
+      "titulo": "Objeciones",
+      "descripcion": "Lo que frena a la gente justo antes de comprarte.",
+      "porque": "Métodos de pago, envíos, precio, tiempo, desconfianza: cada objeción resuelta es un anuncio o una publicación más.",
+      "campos": [
+        { "id": "objeciones_principales", "etiqueta": "¿Qué ha impedido que te compren?", "tipo": "parrafo", "importante": true, "ayuda": "Los «peros»: lo que te dicen cuando están a punto de comprar y se frenan, o por lo que cotizan y no vuelven.", "ejemplo": "«Está caro», «lo voy a pensar», «no vivo cerca», «no confío en comprar por Instagram»…" },
+        { "id": "faq_clientes", "etiqueta": "Preguntas que tus clientes te hacen más seguido", "tipo": "parrafo", "importante": true, "ayuda": "Lo que preguntan por WhatsApp o en persona antes de comprar.", "ejemplo": "¿Cuánto cuesta? ¿Hacen envíos? ¿Aceptan Yappy? ¿Tienen garantía?…" },
+        { "id": "objecion_precio", "etiqueta": "¿Qué respondes cuando te dicen «está caro»?", "tipo": "parrafo", "ayuda": "Tu argumento real de venta frente al precio.", "ejemplo": "Le explico que el lente dura 3 años e incluye garantía, mientras el barato se raya en 3 meses…" },
+        { "id": "metodos_pago", "etiqueta": "Métodos de pago que aceptas", "tipo": "texto", "ejemplo": "Yappy, efectivo, tarjeta, transferencia ACH…" },
+        { "id": "envios", "etiqueta": "Envíos y entregas", "tipo": "texto", "ayuda": "A dónde envías, costo y tiempo.", "ejemplo": "Todo Panamá, $5, entrega en 24-48 h" }
+      ]
+    },
+    {
+      "id": "garantia",
+      "elemento": 7,
+      "titulo": "Garantía",
+      "descripcion": "Qué garantía le ofreces a la gente para quitarle el riesgo en el momento de la compra.",
+      "porque": "Si te da miedo dar garantía, el problema no es la garantía: es la calidad del producto. La garantía es el último empujón antes del «sí».",
+      "campos": [
+        { "id": "garantia", "etiqueta": "¿Qué garantía ofreces hoy (o podrías ofrecer)?", "tipo": "parrafo", "importante": true, "ayuda": "Devolución, cambio, repetición del servicio, satisfacción garantizada, garantía de fábrica. Di también qué cubre y qué no.", "ejemplo": "1 año contra defectos de fábrica y 30 días para cambiar la montura si no te gusta cómo te queda. No cubre golpes ni mal uso…" },
+        { "id": "garantia_tiempo", "etiqueta": "Tiempo de la garantía", "tipo": "texto", "ejemplo": "30 días, 6 meses, 1 año" },
+        { "id": "politica_devoluciones", "etiqueta": "Política de cambios y devoluciones", "tipo": "parrafo", "ejemplo": "Se cambia dentro de los 15 días con factura; no devolvemos dinero, pero damos crédito en tienda…" },
+        { "id": "postventa", "etiqueta": "¿Qué incluye tu posventa o seguimiento?", "tipo": "parrafo", "ayuda": "Ajustes, soporte, mantenimiento, acompañamiento.", "ejemplo": "Ajustes de montura gratis de por vida, limpieza gratuita cada mes…" }
+      ]
+    },
+    {
+      "id": "proceso_venta",
+      "titulo": "Proceso de venta y cierre",
+      "descripcion": "Qué pasa desde que te contactan hasta que te compran.",
+      "porque": "Esto define el objetivo de la campaña en Meta (mensajes a WhatsApp, formulario, visitas al local o ventas en la web) y cuánta pauta aguanta tu operación.",
+      "campos": [
+        { "id": "proceso_venta", "etiqueta": "Paso a paso desde el primer contacto hasta el cierre", "tipo": "parrafo", "importante": true, "ayuda": "Cómo es hoy, en la vida real, aunque no sea perfecto.", "ejemplo": "1. Me escriben por WhatsApp o Instagram\n2. Les paso precios y fotos\n3. Agendan el examen de vista\n4. Vienen al local, eligen montura y pagan" },
+        { "id": "forma_cierre", "etiqueta": "¿Cómo cierras normalmente la venta?", "tipo": "varias", "importante": true, "ayuda": "Marca por dónde se concreta el pago o el compromiso.", "opciones": ["Por WhatsApp", "Por llamada telefónica", "En el local o presencial", "Con cotización por correo", "Reunión o demostración", "Pago en línea o web", "Visita a domicilio", "Otro"] },
+        { "id": "duracion_ciclo", "etiqueta": "¿Cuánto tarda ese proceso normalmente?", "tipo": "opcion", "opciones": ["El mismo día", "2 a 3 días", "Alrededor de una semana", "2 a 4 semanas", "Más de un mes", "Varía mucho"] },
+        { "id": "tiempo_respuesta", "etiqueta": "¿En cuánto tiempo respondes un mensaje?", "tipo": "opcion", "ayuda": "Sé honesto: esto define si la pauta rinde o se pierde.", "opciones": ["En minutos", "En menos de 1 hora", "El mismo día", "Al día siguiente", "A veces se me pasan mensajes"] },
+        { "id": "capacidad_mes", "etiqueta": "¿Cuántos clientes nuevos puedes atender al mes sin colapsar?", "tipo": "texto", "ayuda": "Para dimensionar la inversión y no generar más mensajes de los que puedes responder.", "ejemplo": "Unos 40 clientes nuevos al mes" }
+      ]
+    },
+    {
+      "id": "identidad",
+      "titulo": "Identidad visual",
+      "descripcion": "Logo, colores, tipografía y estilo gráfico de tu marca.",
+      "campos": [
+        { "id": "tiene_logo", "etiqueta": "¿En qué formatos tienes el logo?", "tipo": "opcion", "ayuda": "Envíanos el logo por WhatsApp: mientras más formatos, mejor se ve en los anuncios.", "opciones": ["Tengo el logo en vector (AI, SVG, EPS o PDF)", "Sólo tengo PNG o JPG en buena calidad", "Sólo tengo una imagen de baja calidad", "Está en proceso", "No tengo, necesito uno"] },
+        { "id": "tiene_brandbook", "etiqueta": "¿Tienes manual de marca?", "tipo": "opcion", "ayuda": "Un PDF con colores, tipografía y reglas visuales de tu marca.", "opciones": ["Sí, lo tengo y puedo compartirlo", "Sí, pero no lo encuentro o está desactualizado", "No tengo"] },
+        { "id": "color1", "etiqueta": "Color principal", "tipo": "color", "ayuda": "El código (como #1E90FF) si lo sabes, y dónde se usa." },
+        { "id": "color2", "etiqueta": "Segundo color", "tipo": "color" },
+        { "id": "color3", "etiqueta": "Tercer color", "tipo": "color" },
+        { "id": "tipografia_principal", "etiqueta": "Tipografía principal", "tipo": "texto", "ayuda": "La letra de tus titulares o del logo.", "ejemplo": "Montserrat Bold" },
+        { "id": "tipografia_secundaria", "etiqueta": "Tipografía secundaria", "tipo": "texto", "ejemplo": "Open Sans para el texto" },
+        { "id": "estilo_visual", "etiqueta": "Estilo visual que te representa", "tipo": "varias", "ayuda": "Marca todos los que apliquen.", "opciones": ["Minimalista o limpio", "Colorido o vibrante", "Elegante o premium", "Divertido o informal", "Corporativo o serio", "Tecnológico o moderno", "Orgánico o natural", "No estoy seguro"] },
+        { "id": "marcas_admiras", "etiqueta": "Marcas que admiras visualmente", "tipo": "parrafo", "ayuda": "No tienen que ser de tu rubro: ¿qué marcas te gustan por cómo se ven?", "ejemplo": "Me gusta cómo se ve Apple, Nike, la cuenta de Instagram de @fulano…" }
+      ]
+    },
+    {
+      "id": "voz",
+      "titulo": "Voz y tono de marca",
+      "descripcion": "Cómo habla tu negocio: esto define todo el contenido que creemos.",
+      "campos": [
+        { "id": "personalidad_marca", "etiqueta": "Si tu marca fuera una persona, ¿cómo hablaría?", "tipo": "parrafo", "importante": true, "ayuda": "Descríbela como si describieras la personalidad de alguien.", "ejemplo": "Como un amigo que sabe mucho del tema pero te explica sin hacerte sentir mal…" },
+        { "id": "tuteo", "etiqueta": "¿Tuteas o hablas de usted a tus clientes?", "tipo": "opcion", "opciones": ["Tuteo siempre", "De usted siempre", "Depende del contexto", "No lo he pensado"] },
+        { "id": "palabras_si", "etiqueta": "Palabras o frases que tu marca sí usa", "tipo": "parrafo", "ayuda": "Muletillas, eslóganes, expresiones que te identifican.", "ejemplo": "«Calidad que se nota», «hecho con amor», siempre decimos «familia»…" },
+        { "id": "palabras_no", "etiqueta": "Palabras o cosas que tu marca nunca haría", "tipo": "parrafo", "ayuda": "Lo que te haría perder clientes o contradice tu identidad.", "ejemplo": "Nunca decir «barato» (decimos «accesible»), nada de humor negro…" }
+      ]
+    },
+    {
+      "id": "precios",
+      "titulo": "Precios y canales de venta",
+      "descripcion": "Cuánto cuesta y por dónde se compra.",
+      "campos": [
+        { "id": "rango_precios", "etiqueta": "Rango de precios", "tipo": "texto", "ayuda": "El precio más bajo y el más alto que manejas.", "ejemplo": "$15 - $500" },
+        { "id": "ticket_promedio", "etiqueta": "Ticket promedio de compra", "tipo": "texto", "ayuda": "Cuánto gasta en promedio un cliente.", "ejemplo": "$85 por compra" },
+        { "id": "canal_venta", "etiqueta": "¿Dónde vendes hoy?", "tipo": "varias", "opciones": ["Tienda física", "WhatsApp", "Instagram DM", "Sitio web o tienda en línea", "Apps de delivery", "Otro"] },
+        { "id": "promociones", "etiqueta": "Promociones o financiamiento que ofreces", "tipo": "parrafo", "ayuda": "Descuentos, cuotas, combos, programa de referidos.", "ejemplo": "10 % en la segunda compra, pago en 3 cuotas sin interés…" }
+      ]
+    },
+    {
+      "id": "competencia",
+      "titulo": "Competencia",
+      "descripcion": "Contra quién compites.",
+      "campos": [
+        { "id": "competidores", "etiqueta": "¿Quiénes son tus competidores directos?", "tipo": "parrafo", "importante": true, "ayuda": "Los negocios que tus clientes consideran antes de elegirte. Pega los enlaces de sus redes si los tienes.", "ejemplo": "1. Óptica Visión Total — instagram.com/… — están en 3 malls, precios más bajos\n2. LenteExpress — venden mucho por Instagram" }
+      ]
+    },
+    {
+      "id": "marketing",
+      "titulo": "Marketing actual y objetivos",
+      "descripcion": "Dónde estás hoy y a dónde quieres llegar.",
+      "campos": [
+        { "id": "experiencia_ads", "etiqueta": "¿Has invertido en publicidad digital antes?", "tipo": "opcion", "opciones": ["Nunca: sería mi primera vez", "Sí, pero sin mucho resultado", "Sí, con algo de resultado", "Sí, activamente y funciona bien"] },
+        { "id": "presupuesto_pauta", "etiqueta": "¿Cuánto estarías dispuesto a invertir en pauta (Meta Ads) al mes?", "tipo": "opcion", "ayuda": "Es lo que se le paga a Meta, aparte de los honorarios de la agencia.", "opciones": ["$100-$250 al mes", "$300-$600 al mes", "$700-$2,000 al mes", "Más de $2,000 al mes", "No estoy seguro todavía"] },
+        { "id": "servicio_interes", "etiqueta": "¿Qué servicio te interesa?", "tipo": "varias", "importante": true, "opciones": ["Campañas de Meta Ads", "Manejo de redes sociales", "Ambos (campañas y redes)", "Página web"] },
+        { "id": "objetivo", "etiqueta": "Tu objetivo principal con este servicio", "tipo": "parrafo", "importante": true, "ayuda": "¿Qué sería un éxito para ti en los próximos 3 meses?", "ejemplo": "Que me lleguen al menos 20 mensajes de WhatsApp al mes de gente interesada…" }
+      ]
+    },
+    {
+      "id": "adicional",
+      "titulo": "Información adicional",
+      "descripcion": "Cualquier cosa que nos ayude a entender mejor tu negocio.",
+      "campos": [
+        { "id": "restricciones", "etiqueta": "¿Hay algo que no quieres que hagamos o que te preocupa?", "tipo": "parrafo", "ejemplo": "No quiero que publiquen mi cara, no quiero humor…" },
+        { "id": "comentario_extra", "etiqueta": "Cualquier otro comentario", "tipo": "parrafo", "ejemplo": "Lo que creas importante y no hayamos preguntado…" }
+      ]
+    }
+  ]
+}

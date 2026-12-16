@@ -207,6 +207,75 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
     }
   }, 120_000);
 
+  it("«Enviar formulario» y el formulario de onboarding: el cliente lo llena en el teléfono, sigue después y lo envía", async () => {
+    // Juan (16-dic): enviarlo desde el calendario, sin buscar dónde estaba el programa. El cliente lo abre en el celular,
+    // se guarda solo (recargar no pierde nada: «que pueda seguir otro día») y al enviarlo la agencia lo ve «Por revisar».
+    const contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-PA" });
+    await contexto.grantPermissions(["clipboard-read", "clipboard-write"], { origin: espacio.base });
+    const pagina = await contexto.newPage();
+    const errores = vigilar(pagina);
+    const telefono = await navegador.newContext({ viewport: { width: 375, height: 740 }, locale: "es-PA", isMobile: true, hasTouch: true });
+    const cel = await telefono.newPage();
+    const erroresCel = vigilar(cel, { perdonar: [/status of 404/] });
+    try {
+      await pagina.goto(`${espacio.base}/`);
+      await pagina.getByLabel("Correo").fill(ANA.email);
+      await pagina.getByLabel("Contraseña").fill("contrasena-de-prueba-larga");
+      await pagina.getByRole("button", { name: /Entrar/ }).click();
+      await pagina.getByRole("navigation").first().waitFor({ timeout: 20_000 });
+
+      // El botón de la cabecera del cliente copia el mensaje con el enlace.
+      await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/marca/ficha`);
+      await pagina.getByRole("heading", { name: CLIENTE.nombre }).waitFor({ timeout: 20_000 });
+      await pagina.getByRole("button", { name: "Enviar formulario" }).first().click();
+      await pagina.getByText(/Mensaje del formulario copiado/).waitFor({ timeout: 20_000 });
+      const copiado = await pagina.evaluate(() => navigator.clipboard.readText());
+      const enlace = /https?:\/\/\S+\/formulario\?t=[0-9a-f]{48}/.exec(copiado)?.[0];
+      // Con el origen de la pestaña (aquí, el de `wrangler dev`), no el del dominio de producción.
+      expect(enlace?.startsWith(`${espacio.base}/formulario?t=`), copiado).toBe(true);
+
+      // Marca → Formulario: todavía sin empezar, con el mismo enlace.
+      await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/marca/formulario`);
+      const zona = pagina.getByRole("region", { name: "Formulario de onboarding" });
+      await zona.getByText("Sin empezar").waitFor({ timeout: 30_000 });
+      expect(await zona.getByRole("link", { name: /Abrir el formulario/ }).getAttribute("href")).toBe(enlace);
+
+      // El cliente, en el teléfono: escribe, escoge, y se guarda solo.
+      await cel.goto(enlace);
+      await cel.getByRole("heading", { name: "Ficha de tu marca" }).waitFor({ timeout: 30_000 });
+      await cel.getByLabel(/Rubro o industria/).fill("Óptica de barrio");
+      await cel.getByRole("radio", { name: "Mixto o parejo" }).check();
+      await cel.getByText("Guardado", { exact: true }).waitFor({ timeout: 20_000 });
+      await cel.getByLabel(/El problema más grande de tu público/).fill("Compran lentes baratos que les dan dolor de cabeza");
+      await cel.getByLabel(/Rango de edad/).click();
+      await cel.getByText("Guardado", { exact: true }).waitFor({ timeout: 20_000 });
+      // Nada se sale de la pantalla del teléfono.
+      expect(await cel.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+      // «Otro día»: recargar trae lo escrito.
+      await cel.reload();
+      await cel.getByRole("heading", { name: "Ficha de tu marca" }).waitFor({ timeout: 30_000 });
+      expect(await cel.getByLabel(/Rubro o industria/).inputValue()).toBe("Óptica de barrio");
+      expect(await cel.getByRole("radio", { name: "Mixto o parejo" }).isChecked()).toBe(true);
+
+      await cel.getByRole("button", { name: "Enviar mi ficha" }).click();
+      await cel.getByText(/¡Gracias! Recibimos tu ficha/).waitFor({ timeout: 20_000 });
+      await noEnBlanco(cel);
+
+      // La agencia lo ve «Por revisar» (llega por el socket) con lo que escribió, y lo marca revisado.
+      await zona.getByText("Por revisar", { exact: true }).waitFor({ timeout: 30_000 });
+      await zona.getByText("Óptica de barrio").waitFor();
+      await zona.getByRole("button", { name: "Marcar como revisado" }).click();
+      await zona.getByText("Revisado", { exact: true }).waitFor({ timeout: 20_000 });
+      await noEnBlanco(pagina);
+      expect(errores, errores.join("\n")).toEqual([]);
+      expect(erroresCel, erroresCel.join("\n")).toEqual([]);
+    } finally {
+      await contexto.close();
+      await telefono.close();
+    }
+  }, 150_000);
+
   it("«Ver el mes» → Feed y el panel → Publicar: la publicación se ve ENTERA en el teléfono y en una laptop (Juan, 25-nov)", async () => {
     // La imagen iba siempre al ancho del teléfono de la vista previa y se salía de la pantalla por abajo: había que achicar
     // el navegador, y en el celular no se podía. Ahora el teléfono es tan ancho como deje caber la imagen entera.

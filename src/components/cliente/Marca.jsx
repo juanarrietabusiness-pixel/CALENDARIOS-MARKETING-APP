@@ -53,9 +53,12 @@ const FechasEspecialesDialog = lazy(() => import("../calendario/fechasEspeciales
 const NumerosNegocio = lazy(() => import("../negocio/NumerosNegocio"));
 // El kit de WhatsApp Business y la voz de sus clientes (curso de campañas, entrega 8).
 const KitWhatsApp = lazy(() => import("../negocio/KitWhatsApp"));
+// El formulario de onboarding que llena el cliente por su enlace (`/formulario?t=…`): enviarlo y leer sus respuestas.
+const FormularioOnboarding = lazy(() => import("../negocio/FormularioOnboarding"));
 
 const SUBPESTANAS_MARCA = Object.freeze([
   ["ficha", "Ficha", "building"],
+  ["formulario", "Formulario", "clipboardCheck"],
   ["kit", "Kit y voz", "palette"],
   ["sonido", "Música y efectos", "music"],
   ["negocio", "Números del negocio", "calculator"],
@@ -262,6 +265,7 @@ export default function Marca({ client, seccion = null, pulso = 0, lectura = fal
       <div role="tabpanel" id={idDelPanel(ids)} aria-labelledby={idDePestana(ids, actual)} className="subseccion-panel">
         <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
           {actual === "ficha" && <FichaCliente client={client} onEditar={onEditar} />}
+          {actual === "formulario" && <FormularioOnboarding key={client.id} client={client} lectura={lectura} />}
           {actual === "kit" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} />}
           {actual === "sonido" && <BibliotecaSonido key={client.id} client={client} lectura={lectura} />}
           {actual === "negocio" && <NumerosNegocio key={client.id} client={client} lectura={lectura} pulso={pulso} />}
