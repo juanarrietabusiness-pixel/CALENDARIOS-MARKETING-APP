@@ -243,7 +243,8 @@ export function caminoDeLaPieza(pieza, metodo) {
   if (metodo === "edicion" || pieza === "grabado") return "Receta editar-video-grabado: guia_de_edicion (con el estilo de edición de arriba) y kit_edicion, en tu computadora.";
   if (metodo === "mano") return "Lo hace la agencia a mano: no lo produzcas tú; prepara textos o pregunta a la persona.";
   if (pieza === "video-letra") return "video_con_cancion (con el estilo de video de arriba en estilo_id), revisar_video, aprobar_video con el sí de la persona y renderizar_video.";
-  if (pieza === "video-animado") return "formato_video y crear_video (con el estilo de video de arriba en estilo_id, si lo hay), revisar_video, aprobar_video con el sí de la persona y renderizar_video.";
+  if (pieza === "video-animado" && metodo === "calendario") return "formato_video y crear_video (con el estilo de video de arriba en estilo_id), revisar_video, aprobar_video con el sí de la persona y renderizar_video.";
+  if (pieza === "video-animado") return "Receta crear-con-claude: lo produces TÚ con código en tu computadora, escena por escena, con las fotos, los logos y los productos oficiales de la galería, la voz de la marca y su música; lo subes con subir_a_galeria. La plantilla rápida (crear_video) sólo si la persona la pide.";
   if (pieza === "reel-ia") return "crear_reel (reel por planos), estado_reel y montar_reel.";
   return "Textos con ficha_de_textos (guárdalos con editar_publicacion) y diseño con guia_de_diseno + disenar_piezas (con la plantilla de arriba, si la hay).";
 }
