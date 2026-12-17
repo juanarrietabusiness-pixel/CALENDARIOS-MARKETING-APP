@@ -20,7 +20,7 @@ import { resolve } from 'node:path'
 // ============================================================
 
 const RAIZ = fileURLToPath(new URL('.', import.meta.url))
-export const PAGINAS_PUBLICAS = ['aprobar', 'informe', 'informe-anuncios', 'ventas', 'voz', 'auditoria']
+export const PAGINAS_PUBLICAS = ['aprobar', 'informe', 'informe-anuncios', 'ventas', 'voz', 'auditoria', 'formulario']
 
 function paginasPublicas() {
   let salida = ''

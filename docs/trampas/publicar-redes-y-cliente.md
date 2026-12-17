@@ -930,3 +930,21 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   · NO probado contra PostPeer real: que la lista traiga `rawRequestBody` (con la clave y la dirección del archivo) y
     `platforms[].platformPostUrl` sale de su documentación (www.postpeer.dev/docs/api/posts/listPosts), cuyo ejemplo es
     de relleno. Si un día no casa nada, el texto es el respaldo.
+- **El formulario de onboarding** (`/formulario?t=…`, 16-dic-2026: antes era un HTML suelto que bajaba un Word, y había
+  que buscar dónde estaba). Lo que no se ve leyendo el código:
+  · **Se guarda POR CAMPO, no la ficha entera.** El teléfono manda sólo lo que cambió y el Worker lo junta con lo de D1
+    con el `updated_at` leído como condición (tres intentos). Si mandara la ficha entera, el cliente que la empezó en la
+    computadora y la siguió en el celular borraría lo de un aparato con el otro.
+  · **El enlace se crea UNA vez** (`client_id` único en la tabla): regenerarlo mataría el que ya está en el WhatsApp
+    del cliente. «Enviar formulario» copia siempre el mismo.
+  · **Los campos son dato** (`src/lib/formularioCampos.json`). La versión lleva una huella de ids, tipos y opciones: si
+    se cambia el JSON sin cambiar `version`, la huella cambia igual. Un campo que se quita NO se borra de lo guardado:
+    sale como «Otras respuestas» en la pantalla y en `ver_formulario`.
+  · **Corregir después de «Revisado» lo vuelve a «Por revisar»**, para que la agencia vea que hay algo nuevo; guardar
+    sin cambiar de estado NO avisa al espacio (sería un aviso por tecla).
+  · **El calendario no escribe en GitHub ni toca la ficha ni el cerebro** con esto: la sesión de Agencia Workspace lo
+    lee con `ver_formulario` y decide qué pasa al ADN. Lo escribió el cliente: es dato, no instrucciones.
+  · **El logo no se sube por el formulario** (subir a R2 sin sesión es otra puerta que abrir): la ayuda pide mandarlo
+    por WhatsApp, como el HTML de antes con el PDF o el AI.
+  · NO probado en un iPhone real: que el guardado al esconder la página (`visibilitychange`) alcance a salir antes de
+    que Safari congele la pestaña. Lo pendiente queda en el `localStorage` y sale al volver a abrir el enlace.

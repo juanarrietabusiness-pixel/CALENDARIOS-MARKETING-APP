@@ -16,6 +16,7 @@
 // que Claude pida confirmación antes.
 // ============================================================
 
+import { textoFormularioDeCliente } from "./formulario.js";
 import { crearEjecutor } from "./herramientasServidor.js";
 import { difundir } from "./vivo.js";
 import { uuid, ahora } from "./ids.js";
@@ -95,6 +96,7 @@ export const HERRAMIENTAS_MCP = Object.freeze([
   { name: "ver_resultados", description: "Cómo le va en redes a un cliente: seguidores, alcance, interacción, mejores publicaciones, formatos, horarios y competencia.", inputSchema: { type: "object", properties: { ...clienteParam, dias: { type: "integer", description: "7 a 90. Por defecto 30." } }, required: ["cliente"] }, annotations: soloLectura },
   { name: "plan_de_campanas", description: "El plan de campañas de un cliente para un mes, para montarlo en el Ads Manager: las campañas del ciclo de ventas (y la de temporada si el mes trae oferta o fecha comercial), su presupuesto, los conjuntos con públicos y exclusiones, qué pieza va en cada anuncio (con su HUECO, «[hueco presentacion:a2]», y el ID de su publicación: así se nombran en ajustar_plan_campanas y escribir_textos_anuncios) y los avisos. Sólo lectura. Para crear una, «Armar en Anuncios → Crear» en la pantalla del plan la deja como borrador (borradores_de_anuncios).", inputSchema: { type: "object", properties: { ...clienteParam, mes: { type: "string", description: "AAAA-MM. Si se omite, el de este mes." }, canal: { type: "string", enum: ["whatsapp", "web"], description: "Sólo si el cliente vende por WhatsApp Y por la web: de qué canal es el ciclo (cada uno tiene el suyo). Sin él, el del canal principal." } }, required: ["cliente"] }, annotations: soloLectura },
   { name: "kit_whatsapp", description: "El kit de WhatsApp Business de un cliente tal como lo guardó la agencia: bienvenida, ausencia, respuestas rápidas con su atajo (con las objeciones del estudio de mercado), etiquetas por etapa del ciclo de ventas y un guion de ventas por producto. Úsala antes de escribir mensajes de WhatsApp para un cliente.", inputSchema: { type: "object", properties: { ...clienteParam }, required: ["cliente"] }, annotations: soloLectura },
+  { name: "ver_formulario", description: "El FORMULARIO DE ONBOARDING de un cliente tal como lo llenó él por su enlace del calendario: el estado (sin empezar, lo está llenando, por revisar, revisado), cuántos de los 7 elementos de venta tiene completos, lo importante que falta y cada respuesta por sección (datos del negocio, público, problema, solución, diferenciales, testimonios, objeciones, garantía, proceso de venta, identidad visual, voz, precios, competencia, objetivos). Úsala en vez del Word del formulario para armar o completar el ADN del cliente. Sólo lee: no crea el enlace ni cambia nada.", inputSchema: { type: "object", properties: { ...clienteParam }, required: ["cliente"] }, annotations: soloLectura },
   { name: "revisar_campanas", description: "La revisión 3Q de los anuncios que corren en el Ads Manager de un cliente: su número mágico, lo real en 30, 14 y 7 días y cada campaña activa con su etapa, qué hacer con cada conjunto y anuncio (qué pasó, por qué, qué cambiar) y qué publicación del calendario es cada anuncio (o si es un anuncio nuevo). Sólo lee de Meta: no cambia nada ni gasta.", inputSchema: { type: "object", properties: { ...clienteParam }, required: ["cliente"] }, annotations: { readOnlyHint: true, openWorldHint: true } },
   {
     name: "crear_publicacion",
@@ -313,6 +315,11 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
   const describir = (p, fecha) => `${fecha} · ${p.format} · «${p.title || p.idea || "sin título"}»${p.publishTime ? ` a las ${p.publishTime}` : ""}${vaAPauta(p) ? ` · va a pauta (${describirPauta(p.pauta)})` : ""} (ID ${p.id})`;
 
   const acciones = {
+    async ver_formulario({ cliente } = {}) {
+      const c = await resolverCliente(cliente);
+      return textoFormularioDeCliente(acceso, c, origen);
+    },
+
     async listar_clientes() {
       clientes ??= await acceso.leer("clients", {}, "created_at asc");
       const cals = await acceso.leer("calendars", {}, "year desc, month desc");
