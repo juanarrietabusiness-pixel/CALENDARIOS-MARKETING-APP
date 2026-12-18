@@ -7,6 +7,8 @@
 //   GET    /api/plataforma/altas           Las altas (pendientes, aceptadas, vencidas)
 //   POST   /api/plataforma/altas           { empresa, email? } → { id, testigo, expira }: el enlace del emprendedor
 //   DELETE /api/plataforma/altas/<id>      Quitar un alta sin usar
+//   PUT    /api/plataforma/espacios/<id>/creditos  { credito } → el plan: los créditos de IA al mes (Fase 2)
+//   POST   /api/plataforma/espacios/<id>/recargas  { usd } → el plan: créditos de más sólo para este mes
 //
 // Para cualquier otra persona, 404: ni siquiera se cuenta que esto existe. La lógica (y el SQL) en
 // worker/lib/plataforma.js; el enlace del alta lo contesta /api/invitacion/<testigo> (worker/rutas/equipo.js).
@@ -15,17 +17,30 @@
 import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import {
   listarEspacios, detalleEspacio, listarRegistro, registrar, listarAltas, crearAlta, cancelarAlta,
+  fijarCredito, recargar,
 } from "../lib/plataforma.js";
 
 export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
   if (!usuario?.plataforma) return noEncontrado("Ruta");
-  const [, seccion, id] = partes;
+  const [, seccion, id, sub] = partes;
   const db = env.DB;
 
   if (seccion === "espacios" && !id && metodo === "GET") {
     return json({ espacios: await listarEspacios(db), propio: usuario.ownerId });
   }
-  if (seccion === "espacios" && id && metodo === "GET") {
+  if (seccion === "espacios" && id && (sub === "creditos" || sub === "recargas")) {
+    if (metodo !== (sub === "creditos" ? "PUT" : "POST")) return noEncontrado("Ruta");
+    const datos = (await cuerpo(req)) ?? {};
+    try {
+      const plan = sub === "creditos"
+        ? await fijarCredito(db, id, datos.credito, usuario.id)
+        : await recargar(db, id, datos.usd, usuario.id);
+      return json({ plan });
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
+  if (seccion === "espacios" && id && !sub && metodo === "GET") {
     const detalle = await detalleEspacio(db, id);
     if (!detalle) return noEncontrado("Espacio");
     if (id !== usuario.ownerId) await registrar(db, usuario.id, "ver-espacio", id, detalle.empresa || detalle.fundador);
@@ -35,9 +50,9 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
 
   if (seccion === "altas" && !id && metodo === "GET") return json(await listarAltas(db));
   if (seccion === "altas" && !id && metodo === "POST") {
-    const { empresa, email } = (await cuerpo(req)) ?? {};
+    const { empresa, email, credito } = (await cuerpo(req)) ?? {};
     try {
-      return json(await crearAlta(db, { empresa, email, creadaPor: usuario.id }), 201);
+      return json(await crearAlta(db, { empresa, email, credito, creadaPor: usuario.id }), 201);
     } catch (e) {
       return error(e.message, 400);
     }

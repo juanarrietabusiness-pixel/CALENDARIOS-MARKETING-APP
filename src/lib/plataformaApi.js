@@ -11,8 +11,14 @@ export const cargarEspacios = () => pedir("/plataforma/espacios");
 export const cargarEspacio = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}`);
 export const cargarRegistro = () => pedir("/plataforma/registro");
 export const cargarAltas = () => pedir("/plataforma/altas");
-export const crearAlta = ({ empresa, email = "" }) =>
-  pedir("/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa, email }) });
+export const crearAlta = ({ empresa, email = "", credito }) =>
+  pedir("/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa, email, credito }) });
+/** Los créditos de IA al mes de una empresa (Fase 2). → { plan } */
+export const fijarCredito = (id, credito) =>
+  pedir(`/plataforma/espacios/${encodeURIComponent(id)}/creditos`, { method: "PUT", body: JSON.stringify({ credito }) });
+/** Créditos de más sólo para este mes. → { plan } */
+export const recargar = (id, usd) =>
+  pedir(`/plataforma/espacios/${encodeURIComponent(id)}/recargas`, { method: "POST", body: JSON.stringify({ usd }) });
 export const cancelarAlta = (id) => pedir(`/plataforma/altas/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 /** El enlace del alta: el mismo /invitacion/<testigo> del equipo (el servidor sabe que es un alta). */
@@ -36,6 +42,11 @@ const ACCIONES = {
   "alta-creada": "Dio un alta para",
   "alta-aceptada": "Abrió su cuenta:",
   "alta-cancelada": "Quitó un alta",
+  creditos: "Cambió los créditos de",
+  recarga: "Recargó a",
 };
+// Las que llevan la cifra en el detalle («Floristería · 10 $ al mes»): se cuenta el detalle, no sólo el nombre.
+const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga"]);
 /** Una línea del rastro, en palabras. */
-export const textoDelRegistro = (r) => `${ACCIONES[r.accion] ?? r.accion} ${r.empresa || r.detalle || ""}`.trim();
+export const textoDelRegistro = (r) =>
+  `${ACCIONES[r.accion] ?? r.accion} ${(CON_CIFRA.has(r.accion) ? r.detalle : r.empresa) || r.detalle || r.empresa || ""}`.trim();

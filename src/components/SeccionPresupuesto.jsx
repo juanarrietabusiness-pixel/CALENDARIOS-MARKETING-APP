@@ -177,6 +177,16 @@ export default function SeccionPresupuesto({ esAdmin, pulso = 0 }) {
       </p>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-4)" }}>
+        {consumo?.plataforma && (
+          // Los créditos que puso la plataforma (0090): el tope que esta empresa no puede subir. Sólo lo ve una empresa
+          // dada de alta; la agencia no tiene plan y esto no aparece.
+          <p className="notice" role="note" style={{ display: "block" }}>
+            Tu plan incluye <strong>{formatoUSD(consumo.plataforma.credito)}</strong> de IA al mes
+            {consumo.plataforma.extra > 0 ? <> y una recarga de {formatoUSD(consumo.plataforma.extra)} para este mes</> : null}.
+            Al gastarlos, la IA se detiene hasta el mes siguiente; para seguir antes, pide una recarga a Juancito Ads.
+            {consumo.plataforma.manda ? "" : " Tu propio presupuesto, más bajo, llega antes."}
+          </p>
+        )}
         <form onSubmit={guardarPresupuesto} style={{ display: "flex", gap: "var(--sp-3)", alignItems: "flex-end", flexWrap: "wrap" }}>
           <div className="field" style={{ flex: "0 1 200px", marginBottom: 0 }}>
             <label className="label" htmlFor={`${ids}-tope`}>Presupuesto mensual (US$)</label>

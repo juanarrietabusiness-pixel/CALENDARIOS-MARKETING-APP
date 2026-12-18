@@ -22,7 +22,7 @@ consulta trabajando.
 |---|---|---|---|
 | 0 | Preparar: términos, privacidad y borrado de datos; prueba de dos espacios; verificación del negocio y configuración de la app en Meta | No | Hecha y desplegada (PR #323); lo de Meta lo hace Juan con la lista de abajo |
 | 1 | Cuentas y vista de dueño: alta de un emprendedor con su propio espacio (primero la da Juan; registro libre después), el papel de dueño de la plataforma que ve todos los espacios con rastro, y que la capa compruebe el `client_id` (ver trampas) | No | Hecha: /plataforma, altas por enlace y el registro. El registro libre y el inicio con Google, aplazados; el `client_id`, antes de la Fase 4 |
-| 2 | Créditos y cobro: créditos por plan, topes, recargas, pago | No | Pendiente |
+| 2 | Créditos y cobro: créditos por plan, topes, recargas, pago | No | Créditos, topes y recargas hechos (los pone Juan a mano); el cobro (Stripe u otro) y los precios de los planes esperan a Juan |
 | 3 | Piloto con los primeros emprendedores: Juan conecta sus redes como socio; medir gasto y preguntas | No | Pendiente |
 | 4 | Registro libre: cada cliente conecta Facebook, Instagram y anuncios solo | Sí: app aprobada | Pendiente |
 | 5 | Escalar: cron por espacio en cola, marca propia para agencias, tienda de plantillas | No | Pendiente |
@@ -75,6 +75,24 @@ corto es que Juan añada la cuenta de Facebook de cada emprendedor como **evalua
 → la app → Roles de la app → Evaluadores), el emprendedor lo acepte, y conecte desde su propio espacio con
 «Conectar Meta»: con ese papel, Meta deja usar todos los permisos sin la revisión de la app. La otra opción es un modo
 «entrar como soporte» para que Juan conecte por ellos, que es más trabajo y más delicado; no está hecha.
+
+## Lo que hizo la Fase 2 en el código
+
+- `migraciones/d1/0090_plataforma_creditos.sql`: `plataforma_planes`, un plan por espacio con lo que incluye al mes
+  (`credito_usd`) y las recargas del mes en curso (`extra_usd` + `extra_mes`). Lleva `owner_id` para que el espacio
+  lo LEA por la capa; sólo lo escribe `worker/lib/plataforma.js`.
+- Toda empresa nace con sus créditos al aceptar el alta (el formulario propone 10 $ al mes; Juan pone lo que quiera).
+- `worker/lib/configIA.js`: `situacionPresupuesto` junta el presupuesto propio (Ajustes → IA) con el de la plataforma.
+  Manda el más bajo; el de la plataforma siempre DETIENE al agotarse (aunque la empresa haya elegido «avisar» o
+  «bajar») y la empresa no puede subirlo. Sin plan —la agencia— es exactamente lo de antes: lo comprueban
+  `tests/migracion/plataforma.creditos.test.js` (con el mismo gasto, la empresa se detiene y la agencia no) y la foto de
+  `tests/vivo/plataforma.test.js`, que ahora incluye lo que contestan Ajustes y el medidor de gasto.
+- En /plataforma, cada empresa con lo gastado este mes de lo que tiene, «Guardar al mes» y «Recargar» (sólo este
+  mes; el mes que viene vuelve a lo del plan). Todo queda en el registro. A la agencia no se le pueden poner.
+- En Ajustes → Presupuesto, la empresa ve «Tu plan incluye … de IA al mes» y que, para seguir antes, pida una recarga.
+
+**Lo que espera a Juan:** la cuenta de cobro (Stripe u otra) y sus claves, y los precios de cada plan. Con eso, la
+recarga y el cambio de plan pasan de hacerse a mano a cobrarse solos.
 
 ## La lista para Meta, paso a paso
 

@@ -13,9 +13,20 @@
 import { json, error } from "../lib/respuesta.js";
 import {
   modelosDeLaCuenta, leerConfigIA, resolverIA, etiquetaModelo,
-  gastoDelMes, estadoPresupuesto, mesActual,
+  gastoDelMes, situacionPresupuesto, mesActual,
   FUNCIONES_IA, modeloParaHueco, llaveMeta, motorDeImagen, motorDeVideo, sinIADeTexto,
 } from "../lib/configIA.js";
+
+/**
+ * Lo del presupuesto que ve la pantalla: el tope que MANDA (el propio o el de la plataforma, el más bajo) y, aparte,
+ * el plan, para decir «Tu plan incluye…». Sin plan es lo de siempre: presupuesto, alLimite, estado y porcentaje.
+ */
+function presupuestoDeSalida(config, total) {
+  const { tope, alLimite, estado, porcentaje, dePlataforma } = situacionPresupuesto(config, total);
+  const salida = { presupuesto: tope, alLimite, estado, porcentaje };
+  if (config.plataforma) salida.plataforma = { ...config.plataforma, manda: dePlataforma };
+  return salida;
+}
 
 export async function rutaGasto(req, env, { acceso }) {
   const config = await leerConfigIA(acceso);
@@ -24,9 +35,7 @@ export async function rutaGasto(req, env, { acceso }) {
   return json({
     mes,
     total,
-    presupuesto: config.presupuesto_usd,
-    alLimite: config.al_limite,
-    ...estadoPresupuesto(total, config.presupuesto_usd),
+    ...presupuestoDeSalida(config, total),
   });
 }
 
@@ -112,9 +121,7 @@ export async function rutaConsumo(req, env, { acceso }) {
     total,
     llamadas: filas.length,
     busquedas: filas.reduce((s, f) => s + Number(f.busquedas ?? 0), 0),
-    presupuesto: config.presupuesto_usd,
-    alLimite: config.al_limite,
-    ...estadoPresupuesto(total, config.presupuesto_usd),
+    ...presupuestoDeSalida(config, total),
     porFuncion: sumar("funcion"),
     porModelo: sumar("modelo"),
     porProveedor: sumar("proveedor"),

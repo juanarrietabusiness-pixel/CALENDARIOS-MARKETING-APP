@@ -179,6 +179,9 @@ export const TABLAS_CON_DUENO = Object.freeze([
   "invitaciones",
   "responsables",
   "ajustes_espacio",
+  // El plan de la plataforma (0090): sus créditos de IA al mes. El espacio sólo lo LEE (configIA.js); lo escribe
+  // worker/lib/plataforma.js, para quien lleva la plataforma.
+  "plataforma_planes",
 ]);
 
 /**

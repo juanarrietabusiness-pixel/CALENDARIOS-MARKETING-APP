@@ -455,7 +455,9 @@ no aquí.
   para verificar el negocio y la app en Meta. Fase 0 hecha y desplegada (términos, privacidad, /borrar-datos y la prueba
   de dos espacios, `tests/vivo/aislamiento.test.js`). Fase 1 hecha: /plataforma y las altas por enlace (0089,
   `worker/lib/plataforma.js`), con la prueba de que la agencia no cambia (`tests/vivo/plataforma.test.js`); el registro
-  abierto y el inicio con Google, aplazados. Lo de Meta y las Fases 2–5, pendientes.
+  abierto y el inicio con Google, aplazados. Fase 2: los créditos de IA por empresa (0090, `situacionPresupuesto` en
+  configIA.js: el tope de la plataforma detiene y la agencia, sin plan, sigue igual); el cobro y los precios esperan a
+  Juan. Lo de Meta y las Fases 3–5, pendientes.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

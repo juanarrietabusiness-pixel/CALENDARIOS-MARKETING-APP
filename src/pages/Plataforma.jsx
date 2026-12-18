@@ -3,7 +3,7 @@ import Icon from "../components/Icon";
 import { navegar } from "../lib/rutas";
 import { fmtDate } from "../utils";
 import {
-  cargarEspacios, cargarEspacio, cargarRegistro, cargarAltas, crearAlta, cancelarAlta,
+  cargarEspacios, cargarEspacio, cargarRegistro, cargarAltas, crearAlta, cancelarAlta, fijarCredito, recargar,
   enlaceDeAlta, mensajeDeAlta, nombreDeEspacio, textoDelRegistro,
 } from "../lib/plataformaApi";
 
@@ -16,6 +16,8 @@ import {
 //   · Dar de alta una empresa: un enlace de una semana con el que el emprendedor crea su cuenta y SU espacio.
 //   · Las empresas: cada una con personas, clientes, gasto de 30 días y la última actividad; «Ver» abre el detalle,
 //     SÓLO LECTURA, y queda en el registro.
+//   · Los créditos de IA de cada empresa (Fase 2): lo que incluye al mes y las recargas de este mes. Al gastarlos, su IA
+//     se detiene; la agencia no lleva créditos de la plataforma.
 //   · Las altas dadas y el registro de lo que se miró.
 // ============================================================
 
@@ -65,10 +67,65 @@ function Detalle({ id }) {
   );
 }
 
+/** Los créditos de IA de una empresa: lo gastado este mes, cambiar lo que incluye y recargar. */
+function Creditos({ espacio, onCambio }) {
+  const ids = useId();
+  const plan = espacio.plan;
+  const [credito, setCredito] = useState(plan ? String(plan.credito) : "");
+  const [recarga, setRecarga] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState(null);
+
+  const hacer = async (accion, ok) => {
+    setOcupado(true);
+    setAviso(null);
+    try {
+      await accion();
+      setAviso({ tipo: "ok", texto: ok });
+      onCambio();
+    } catch (e) {
+      setAviso({ tipo: "error", texto: e.message || "No se pudo guardar." });
+    }
+    setOcupado(false);
+  };
+
+  const gastado = espacio.gastoMes ?? 0;
+  const pct = plan?.limite > 0 ? Math.min(100, Math.round((gastado / plan.limite) * 100)) : plan ? 100 : 0;
+  return (
+    <div className="plataforma-creditos" role="group" aria-labelledby={`${ids}-t`}>
+      <p id={`${ids}-t`} className="hint">
+        {plan
+          ? <>IA este mes: <strong>{usd(gastado)}</strong> de {usd(plan.limite)}{plan.extra > 0 ? ` (${usd(plan.credito)} del plan + ${usd(plan.extra)} de recarga)` : ""}{pct >= 100 ? " · agotados: su IA está detenida" : pct >= 80 ? " · cerca del tope" : ""}</>
+          : <>Sin créditos de la plataforma: su IA sólo tiene el tope que ella misma se ponga. IA este mes: {usd(gastado)}.</>}
+      </p>
+      <div className="plataforma-acciones">
+        <label className="sr-only" htmlFor={`${ids}-c`}>Créditos de IA al mes en US$ para {nombreDeEspacio(espacio)}</label>
+        <input id={`${ids}-c`} className="input plataforma-cifra" inputMode="decimal" value={credito} placeholder="Al mes"
+          onChange={(e) => setCredito(e.target.value)} />
+        <button type="button" className="btn btn-secondary btn-sm" disabled={ocupado || !credito.trim()}
+          onClick={() => hacer(() => fijarCredito(espacio.id, credito), `Créditos al mes: ${usd(credito.replace(",", "."))}.`)}>
+          Guardar al mes
+        </button>
+        <label className="sr-only" htmlFor={`${ids}-r`}>Recarga en US$ sólo para este mes</label>
+        <input id={`${ids}-r`} className="input plataforma-cifra" inputMode="decimal" value={recarga} placeholder="Recarga"
+          onChange={(e) => setRecarga(e.target.value)} />
+        <button type="button" className="btn btn-secondary btn-sm" disabled={ocupado || !recarga.trim()}
+          onClick={() => hacer(async () => { await recargar(espacio.id, recarga); setRecarga(""); }, `Recargado ${usd(recarga.replace(",", "."))} para este mes.`)}>
+          Recargar
+        </button>
+      </div>
+      <div role="status" aria-live="polite">
+        {aviso && <p className={`notice notice-${aviso.tipo === "ok" ? "ok" : "error"}`} style={{ display: "block" }}>{aviso.texto}</p>}
+      </div>
+    </div>
+  );
+}
+
 function DarAlta({ onCreada }) {
   const ids = useId();
   const [empresa, setEmpresa] = useState("");
   const [email, setEmail] = useState("");
+  const [credito, setCredito] = useState("10");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
   const [hecha, setHecha] = useState(null);
@@ -80,7 +137,7 @@ function DarAlta({ onCreada }) {
     setEnviando(true);
     setError("");
     try {
-      const r = await crearAlta({ empresa, email });
+      const r = await crearAlta({ empresa, email, credito });
       setHecha({ empresa: empresa.trim(), enlace: enlaceDeAlta(r.testigo) });
       setEmpresa("");
       setEmail("");
@@ -113,7 +170,13 @@ function DarAlta({ onCreada }) {
           <input id={`${ids}-email`} className="input" type="email" value={email} autoComplete="off"
             onChange={(e) => setEmail(e.target.value)} placeholder="Si lo sabes, va escrito en el enlace" />
         </div>
-        <button className="btn btn-primary" type="submit" disabled={!empresa.trim() || enviando}>
+        <div className="field">
+          <label className="label" htmlFor={`${ids}-credito`}>Créditos de IA al mes (US$)</label>
+          <input id={`${ids}-credito`} className="input" inputMode="decimal" value={credito} required
+            onChange={(e) => setCredito(e.target.value)} aria-describedby={`${ids}-credito-pista`} />
+          <p id={`${ids}-credito-pista`} className="hint">Al gastarlos, su IA se detiene hasta el mes siguiente o una recarga.</p>
+        </div>
+        <button className="btn btn-primary" type="submit" disabled={!empresa.trim() || !credito.trim() || enviando}>
           <Icon name="link" size={16} /> {enviando ? "Creando…" : "Crear enlace"}
         </button>
       </form>
@@ -148,7 +211,7 @@ export default function Plataforma({ yo }) {
   const [quitar, setQuitar] = useState(null);
   const [error, setError] = useState("");
 
-  const recargar = useCallback(async () => {
+  const releer = useCallback(async () => {
     try {
       const [e, a, r] = await Promise.all([cargarEspacios(), cargarAltas(), cargarRegistro()]);
       setEspacios(e.espacios);
@@ -159,7 +222,7 @@ export default function Plataforma({ yo }) {
       setError(err.message || "No se pudo cargar la plataforma.");
     }
   }, []);
-  useEffect(() => { recargar(); }, [recargar]);
+  useEffect(() => { releer(); }, [releer]);
   // Al abrir un detalle se escribe una línea del registro: se relee para que se vea.
   useEffect(() => { if (abierto) cargarRegistro().then(setRegistro, () => {}); }, [abierto]);
 
@@ -168,7 +231,7 @@ export default function Plataforma({ yo }) {
   }
 
   const quitarAlta = async (id) => {
-    try { await cancelarAlta(id); setQuitar(null); recargar(); } catch (err) { setError(err.message || "No se pudo quitar."); }
+    try { await cancelarAlta(id); setQuitar(null); releer(); } catch (err) { setError(err.message || "No se pudo quitar."); }
   };
   const total = (espacios ?? []).reduce((n, e) => n + e.gasto, 0);
 
@@ -193,7 +256,7 @@ export default function Plataforma({ yo }) {
 
       {error && <p role="alert" className="notice notice-error" style={{ display: "block" }}>{error}</p>}
 
-      <DarAlta onCreada={recargar} />
+      <DarAlta onCreada={releer} />
 
       <section aria-labelledby={`${ids}-e`} className="plataforma-seccion">
         <h2 className="label" id={`${ids}-e`}>
@@ -216,6 +279,7 @@ export default function Plataforma({ yo }) {
                     <Icon name="eye" size={16} /> {abierto === e.id ? "Cerrar" : "Ver"}
                   </button>
                 </div>
+                {!e.agencia && <Creditos key={`${e.id}-${e.plan?.credito ?? "x"}`} espacio={e} onCambio={releer} />}
                 {abierto === e.id && <div id={`${ids}-d-${e.id}`}><Detalle id={e.id} /></div>}
               </li>
             ))}
@@ -229,7 +293,7 @@ export default function Plataforma({ yo }) {
           <ul className="plataforma-lista">
             {altas.map((a) => (
               <li key={a.id} className="plataforma-fila">
-                <span>{a.empresa}{a.email ? ` · ${a.email}` : ""} · {a.estado === "aceptada" ? `aceptada el ${dia(a.aceptada)}` : a.estado === "vencida" ? "vencida" : `pendiente hasta el ${dia(a.expira)}`}</span>
+                <span>{a.empresa}{a.email ? ` · ${a.email}` : ""}{a.credito > 0 ? ` · ${usd(a.credito)} al mes` : ""} · {a.estado === "aceptada" ? `aceptada el ${dia(a.aceptada)}` : a.estado === "vencida" ? "vencida" : `pendiente hasta el ${dia(a.expira)}`}</span>
                 {a.estado !== "aceptada" && (quitar === a.id ? (
                   <span className="plataforma-acciones">
                     <button type="button" className="btn btn-danger btn-sm" onClick={() => quitarAlta(a.id)}>Sí, quitar</button>
