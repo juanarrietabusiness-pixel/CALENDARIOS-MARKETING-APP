@@ -948,3 +948,19 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
     por WhatsApp, como el HTML de antes con el PDF o el AI.
   · NO probado en un iPhone real: que el guardado al esconder la página (`visibilitychange`) alcance a salir antes de
     que Safari congele la pestaña. Lo pendiente queda en el `localStorage` y sale al volver a abrir el enlace.
+- **Borrar de la red lo ya publicado** (`worker/lib/borrarDeRed.js`, `src/lib/borrarDeRed.js`, `BorrarDeRed.jsx`;
+  `POST /api/publicar/:id/borrar`, sólo admin). Verificado en la documentación oficial el 2026-12-16:
+  · **Instagram sí**: DELETE /<IG_MEDIA_ID> desde dic-2025, SÓLO con «Instagram API con inicio de sesión de Facebook» y
+    `instagram_manage_contents` (con acceso estándar vale para quien tiene rol en la app, sin App Review). Posts, reels,
+    historias y carruseles ENTEROS; lo creado como anuncio contesta 2207073. La página de Meta se contradice (DELETE en
+    el ejemplo, POST en la sintaxis): se usa DELETE. Se prueba con el token de la PÁGINA y, si falta permiso
+    (10/190/200), con el de la persona. «Does not exist» (100/33) = ya se borró a mano: cuenta como borrado.
+  · **TikTok no**: la API de publicar no documenta ninguna llamada de borrado (el permiso `video.manage` dice «borrar»
+    pero no tiene endpoint; lo de `DELETE /v2/video/delete/` de guías de terceros no está en la documentación). El
+    botón abre el video, o el perfil (`perfil`, que la ruta de la cola añade) porque PostPeer muchas veces no da el
+    enlace del video. Lo de Instagram que salió por PostPeer, igual: no hay token de Meta de esa cuenta.
+  · **La fila no se borra: pasa a `cancelada`** (cambiar el CHECK de `estado` para un «borrada» es reconstruir la tabla).
+    Así deja de contar como publicada y la pieza se puede volver a programar corregida (`planificar` sólo salta las
+    `procesando`/`publicada`). Quién y cuándo, en `carga.borrada`; el `externo_id` se queda. Una tanda de historias
+    borra cada id de `carga.tanda.ids`: si una falla, lo borrado se apunta y otro intento sigue con el resto.
+  · Facebook y YouTube no entran: no se pidió. NO probado contra Meta real: los tests usan un `fetch` de mentira.

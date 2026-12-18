@@ -27,6 +27,7 @@ import { resumenDestino } from "../../lib/subir";
 import { navegar } from "../../lib/rutas";
 import { esAdmin } from "../../lib/sesionActual";
 import { useCopiaDrive } from "./copiaDrive";
+import BorrarDeRed from "./BorrarDeRed";
 
 const MODOS = [["ahora", "Ahora", "send"], ["programar", "Programar", "clock"], ["mano", "La publico yo", "photo"]];
 
@@ -37,7 +38,7 @@ const irAIntegraciones = (e) => {
 
 export default function CuandoSale({
   post, sf, day, clientId, filas = [], estadoRedes, errores = [], enlaceAMano = null,
-  onPublicar, onCancelar, onReintentar, inicio = null, conDrive = false,
+  onPublicar, onCancelar, onReintentar, onRecargar = null, inicio = null, conDrive = false,
 }) {
   const ids = useId();
   const [modo, setModo] = useState(post.asistida ? "mano" : "programar");
@@ -129,6 +130,7 @@ export default function CuandoSale({
                 {f.estado === "programada" && f.variante === "historia" && ` · ${fechaHora(f.programadaPara)}`}
                 {f.enlace && <a href={f.enlace} target="_blank" rel="noreferrer"> Ver</a>}
                 {f.aviso && <span className="cuando-aviso"> — {f.aviso}</span>}
+                <BorrarDeRed fila={f} onBorrada={(texto) => { setMensaje({ tipo: "ok", texto }); onRecargar?.(); }} />
               </li>
             ))}
           </ul>

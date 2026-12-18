@@ -358,6 +358,64 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
     }
   }, 180_000);
 
+  it("«Borrar de Instagram» y «Borrar en TikTok» en lo publicado: el panel → Publicar y Producción → Publicadas (Juan, 17-dic)", async () => {
+    // Instagram se borra desde la app tras confirmar en la línea; TikTok abre la red (no deja borrar desde fuera). Aquí no
+    // se pulsa «Sí, borrar»: eso llamaría a Meta. El borrado de verdad lo cubre tests/migracion/borrarDeRed.test.js.
+    const CLI = "c0ffee00-0000-4000-8000-0000000000d1";
+    const CAL = "c0ffee00-0000-4000-8000-0000000000d2";
+    const hoy = fechaEnZona();
+    const [ano, mes] = hoy.split("-").map(Number);
+    const posts = [{ id: "pb1", format: "post", status: "published", title: "Ya publicada", descripcion: "Texto", publishTime: "09:00", redes: ["instagram", "tiktok"] }];
+    await espacio.d1(`insert into clients (id, owner_id, name, industry) values ('${CLI}', '${ANA.id}', 'Cliente Borrar', 'Muebles');`);
+    await espacio.d1(`insert into calendars (id, client_id, owner_id, month, year, days) values ('${CAL}', '${CLI}', '${ANA.id}', ${mes - 1}, ${ano}, '${JSON.stringify([{ date: hoy, posts }])}');`);
+    await espacio.d1(`insert into cuentas_sociales (id, owner_id, red, externo_id, client_id, usuario, token_cifrado) values ('igb', '${ANA.id}', 'instagram', 'IGB', '${CLI}', 'clienteborrar', 'x');`);
+    await espacio.d1(`insert into cuentas_sociales (id, owner_id, red, externo_id, client_id, usuario, datos) values ('ttb', '${ANA.id}', 'tiktok', 'TTB', '${CLI}', 'clienteborrar.tt', '{"via":"postpeer"}');`);
+    const ya = new Date().toJSON();
+    await espacio.d1(`insert into publicaciones_programadas (id, owner_id, client_id, calendar_id, post_id, red, cuenta_id, programada_para, estado, externo_id, enlace, carga, publicada_at)
+      values ('fb-ig', '${ANA.id}', '${CLI}', '${CAL}', 'pb1', 'instagram', 'igb', '${ya}', 'publicada', '17900000000000009', 'https://www.instagram.com/p/x/', '{"post":{"title":"Ya publicada"}}', '${ya}'),
+             ('fb-tt', '${ANA.id}', '${CLI}', '${CAL}', 'pb1', 'tiktok', 'ttb', '${ya}', 'publicada', 'pp-9', '', '{"post":{"title":"Ya publicada"},"postpeer":{}}', '${ya}');`);
+
+    const contexto = await navegador.newContext({ viewport: { width: 1366, height: 900 }, locale: "es-PA", deviceScaleFactor: 2 });
+    const pagina = await contexto.newPage();
+    const errores = vigilar(pagina);
+    const captura = (nombre) => (process.env.CAPTURAS ? pagina.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png` }) : null);
+    try {
+      await pagina.goto(`${espacio.base}/`);
+      await pagina.getByLabel("Correo").fill(ANA.email);
+      await pagina.getByLabel("Contraseña").fill("contrasena-de-prueba-larga");
+      await pagina.getByRole("button", { name: /Entrar/ }).click();
+      await pagina.getByRole("navigation").first().waitFor({ timeout: 20_000 });
+
+      // El panel de la publicación → Publicar.
+      await pagina.goto(`${espacio.base}/cliente/cliente-borrar/${slugDeMes(ano, mes - 1)}`);
+      await pagina.locator("button.cal-post").first().click();
+      const panel = pagina.getByRole("dialog").filter({ has: pagina.getByRole("tablist", { name: "Secciones de la publicación" }) });
+      await panel.getByRole("tab", { name: "Publicar" }).click();
+      const boton = panel.getByRole("button", { name: "Borrar de Instagram" });
+      await boton.waitFor({ timeout: 20_000 });
+      const tiktok = panel.getByRole("link", { name: /Borrar en TikTok/ });
+      expect(await tiktok.getAttribute("href")).toBe("https://www.tiktok.com/@clienteborrar.tt");
+      await captura("borrar-panel");
+      await boton.click();
+      await panel.getByText("¿Borrar la publicación de Instagram? No se puede deshacer.").waitFor();
+      await panel.getByRole("button", { name: "Sí, borrar" }).waitFor();
+      await captura("borrar-panel-confirmar");
+      await panel.getByRole("button", { name: "No", exact: true }).click();
+      await boton.waitFor();
+      await pagina.keyboard.press("Escape");
+
+      // Producción → Publicadas.
+      await pagina.goto(`${espacio.base}/produccion`);
+      await pagina.getByRole("tab", { name: /Publicadas/ }).click();
+      await pagina.getByRole("button", { name: "Borrar de Instagram" }).waitFor({ timeout: 20_000 });
+      expect(await pagina.getByRole("link", { name: /Borrar en TikTok/ }).getAttribute("href")).toBe("https://www.tiktok.com/@clienteborrar.tt");
+      await captura("borrar-produccion");
+      expect(errores, errores.join("\n")).toEqual([]);
+    } finally {
+      await contexto.close();
+    }
+  }, 120_000);
+
   it("Galería en el TELÉFONO: «Descargar» baja la imagen (Juan, 24-nov: «desde el celular no puedo descargar»)", async () => {
     // Chromium no tiene hoja de compartir: aquí se ve el respaldo (el archivo ya bajado, con su nombre). La hoja de iOS
     // (Guardar imagen / video) no se puede probar sin un iPhone: lib/descargar.js y su test cubren ese camino.

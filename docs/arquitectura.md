@@ -448,6 +448,7 @@ src/
     resumenCliente.js     Por aprobar / con cambios / a medias; mes por defecto (puro)
     publicacion.js        Qué se publica, límites de cada red, qué ve el cliente, a qué
                           hora sale (puro; también lo importa el Worker)
+    borrarDeRed.js        Qué se puede borrar de la red y cómo (API en Instagram; abrir la red en TikTok y PostPeer)
     cola.js               La cola de publicación resumida para la rejilla y el panel, la
                           página Programación y «Programar lo aprobado» (puro)
     vistaMes.js           «Ver el mes como se verá»: qué entra en la cuadrícula del perfil y en qué orden, el feed del mes, qué está
@@ -570,6 +571,8 @@ src/
                           también lo que llega por «Compartir» (/compartir) y cómo dejarlo en la hoja de compartir
     calendario/BankPanel.jsx  El banco de ideas (junto al calendario y en la pestaña Ideas): filtros, empresa, enlace
     calendario/cuandoSale.jsx   «¿Cuándo sale?» del panel: Ahora / Programar / La publico yo
+    calendario/BorrarDeRed.jsx  «Borrar de Instagram» (confirma en la línea, sólo admin) / «Borrar en TikTok» (abre la red)
+                          en lo ya publicado: panel de la publicación y Producción → Publicadas
     calendario/configYouTube.jsx «Configuración de YouTube» del panel (lazy; sólo con YouTube elegido): título, descripción
                           propia o la misma (y «Armar con la letra y los capítulos»), etiquetas, categoría, privacidad,
                           miniatura (galería o «Crear miniatura»), lista de reproducción, primer comentario, contenido
@@ -826,6 +829,7 @@ worker/
     firmas.js             Cifrar y firmar con el secreto de una integración (HKDF)
     meta.js               OAuth de Meta, cliente de la Graph API, cuentas, medios firmados
     publicador.js         La cola: programar, procesar (Instagram/Facebook/TikTok/YouTube), reintentos
+    borrarDeRed.js        Borrar de Instagram lo ya publicado (DELETE /<id>, `instagram_manage_contents`) y dejar la fila cancelada
     redesServidor.js      Preparar una publicación para sus redes en el Container al aprobarla (JPEG y copias), y guardarla
     historiasAuto.js      Historias automáticas: ajustes, lo que falta preparar, guardar la pieza y el paso del cron
                           que pone en la cola la del día

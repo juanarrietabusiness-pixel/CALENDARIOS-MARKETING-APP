@@ -111,6 +111,8 @@ export function filaPublica(f) {
     envios: enviosDe(carga),
     publicadaAt: f.publicada_at ?? null,
     ahoraMismo: Boolean(carga.ahoraMismo),
+    // Salió por PostPeer: no hay token de Meta con qué borrarla (src/lib/borrarDeRed.js).
+    viaPostPeer: Boolean(carga.postpeer),
   };
 }
 
