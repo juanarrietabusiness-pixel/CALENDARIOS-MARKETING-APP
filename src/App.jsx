@@ -48,6 +48,8 @@ const HoyInicio = lazy(() => import("./components/HoyInicio"));
 const Tareas = lazy(() => import("./pages/Tareas"));
 // Igual Equipo y Ajustes, que no se abren en cada visita.
 const Equipo = lazy(() => import("./pages/Equipo"));
+// La plataforma (todas las empresas): sólo para quien la lleva, aparte del panel de la agencia.
+const Plataforma = lazy(() => import("./pages/Plataforma"));
 const Ajustes = lazy(() => import("./pages/Ajustes"));
 // Resultados de un cliente: Redes (pages/Resultados.jsx) y Anuncios (la revisión 3Q), como sub-secciones.
 const Resultados = lazy(() => import("./components/cliente/ResultadosCliente"));
@@ -1631,6 +1633,10 @@ function Workspace({ session, ruta }) {
             ) : ruta.vista === "equipo" ? (
               <Suspense fallback={<p style={{ color: "var(--text-dim)", fontSize: "var(--fs-xs)" }}>Cargando Equipo…</p>}>
                 <Equipo presentes={presentes} yo={yo} pulso={pulso} clients={clients} onVolver={() => navegar("/")} />
+              </Suspense>
+            ) : ruta.vista === "plataforma" && yo?.plataforma ? (
+              <Suspense fallback={<Cargando />}>
+                <Plataforma yo={yo} />
               </Suspense>
             ) : ruta.vista === "bandeja" ? (
               <Suspense fallback={<Cargando />}>

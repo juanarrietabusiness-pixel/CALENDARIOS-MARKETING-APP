@@ -125,7 +125,8 @@ export async function usuarioDeLaPeticion(db, req) {
   if (!bruto) return null;
   const fila = await db
     .prepare(
-      `select u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes, m.puede_lanzar
+      `select u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes, m.puede_lanzar,
+              exists (select 1 from plataforma_duenos p where p.user_id = u.id) as plataforma
          from sessions s
          join users u on u.id = s.user_id
          left join memberships m on m.user_id = u.id
@@ -167,6 +168,9 @@ function comoPerfil(id, email, m) {
     // Encender lo que gasta (campañas, conjuntos, anuncios, presupuesto): el administrador siempre; un editor, si el
     // administrador se lo dio en Equipo (0086); quien sólo mira, nunca.
     puedeLanzar: m.rol === "admin" || (!(m.solo_lectura === 1 || m.solo_lectura === true) && (m.puede_lanzar === 1 || m.puede_lanzar === true)),
+    // Quien lleva la PLATAFORMA (0089): ve todas las empresas en /plataforma, aparte y sin poder cambiarlas. Su espacio
+    // —`ownerId`— sigue siendo el de su agencia: esto no cambia qué filas toca, sólo abre esa otra pantalla.
+    plataforma: m.plataforma === 1 || m.plataforma === true,
   };
 }
 
@@ -191,7 +195,11 @@ const COLOR_ADMIN = "#1E90FF";
 /** Igual que lo que resuelve la cookie, pero partiendo del id: lo usa el acceso. */
 export async function perfilDeUsuario(db, id, email) {
   const m = await db
-    .prepare("select owner_id, rol, nombre, color, solo_lectura, clientes, puede_lanzar from memberships where user_id = ?")
+    .prepare(
+      `select owner_id, rol, nombre, color, solo_lectura, clientes, puede_lanzar,
+              exists (select 1 from plataforma_duenos p where p.user_id = memberships.user_id) as plataforma
+         from memberships where user_id = ?`,
+    )
     .bind(id)
     .first();
   return m ? comoPerfil(id, email, m) : fundarEspacio(db, id, email);
@@ -206,7 +214,7 @@ async function fundarEspacio(db, id, email) {
     )
     .bind(id, id, nombre, COLOR_ADMIN, ahora())
     .run();
-  return { id, email, ownerId: id, rol: "admin", nombre, color: COLOR_ADMIN, soloLectura: false, clientes: null, puedeLanzar: true };
+  return { id, email, ownerId: id, rol: "admin", nombre, color: COLOR_ADMIN, soloLectura: false, clientes: null, puedeLanzar: true, plataforma: false };
 }
 
 export async function iniciarSesion(db, email, contrasena, userAgent = "") {
@@ -425,6 +433,41 @@ export async function aceptarInvitacion(db, bruto, { email, contrasena, nombre, 
 }
 
 /**
+ * Crea una cuenta con SU PROPIO espacio: el alta de una empresa (worker/lib/plataforma.js, `aceptarAlta`). Igual que
+ * aceptar una invitación —mismas reglas de correo y contraseña, la sesión abierta al terminar— pero la persona funda
+ * su espacio (`owner_id` = su id, administradora) en vez de entrar en el de otro. Nace vacío: nada de otro espacio se
+ * copia ni se ve.
+ */
+export async function crearCuentaConEspacio(db, { email, contrasena, nombre, userAgent = "" }) {
+  const limpio = String(email ?? "").trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(limpio)) throw new Error("Ese correo no es válido.");
+  if (String(contrasena ?? "").length < MIN_CONTRASENA) {
+    throw new Error(`La contraseña debe tener ${MIN_CONTRASENA} caracteres como mínimo.`);
+  }
+  const yaExiste = await db.prepare("select id from users where email = ?").bind(limpio).first();
+  if (yaExiste) throw new Error("Ya hay una cuenta con ese correo. Entra con ella.");
+
+  const id = uuid();
+  const visible = String(nombre ?? "").trim().slice(0, 60) || nombrePorCorreo(limpio);
+  const { salt, password_hash } = await hashearContrasena(contrasena);
+  const t = ahora();
+  const bruto = testigo(32);
+  // En una tanda: la persona, su espacio y su sesión, o nada (a medias quedaría una cuenta sin espacio).
+  await db.batch([
+    db.prepare("insert into users (id, email, password_hash, salt, created_at) values (?,?,?,?,?)")
+      .bind(id, limpio, password_hash, salt, t),
+    db.prepare("insert into memberships (user_id, owner_id, rol, nombre, color, created_at) values (?,?,'admin',?,?,?)")
+      .bind(id, id, visible, colorDeNombre(visible), t),
+    db.prepare("insert into sessions (token_hash, user_id, created_at, expires_at, user_agent) values (?,?,?,?,?)")
+      .bind(await sha256(bruto), id, t, enHoras(HORAS_SESION), String(userAgent).slice(0, 300)),
+  ]);
+  return {
+    testigo: bruto,
+    usuario: comoPerfil(id, limpio, { owner_id: id, rol: "admin", nombre: visible, color: colorDeNombre(visible) }),
+  };
+}
+
+/**
  * Un color estable por nombre.
  *
  * Estable y no aleatorio para que la misma persona tenga siempre el
@@ -562,7 +605,8 @@ export async function usuarioDeTokenMCP(db, bruto) {
   if (!bruto) return null;
   const fila = await db
     .prepare(
-      `select t.id as token_id, u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes, m.puede_lanzar
+      `select t.id as token_id, u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes, m.puede_lanzar,
+              exists (select 1 from plataforma_duenos p where p.user_id = u.id) as plataforma
          from mcp_tokens t
          join users u on u.id = t.user_id
          join memberships m on m.user_id = u.id and m.owner_id = t.owner_id

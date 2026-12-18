@@ -146,6 +146,7 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/a-mano/<calendario>/<publicación>` | Publicar a mano desde el teléfono |
 | `/mcp` | El servidor MCP (del Worker, no de la SPA) |
 | `/equipo` | Quién entra en el espacio |
+| `/plataforma` | Todas las empresas que usan el calendario, sólo para quien lleva la plataforma (`plataforma_duenos`): dar altas (el enlace `/invitacion/<testigo>` con el que un emprendedor abre su cuenta y su espacio), el detalle de sólo lectura (queda en el registro) y el registro. Para cualquier otra persona, el panel; la API contesta 404 |
 | `/invitacion/<testigo>` | Enlace de invitación (sin sesión) |
 | `/aprobar?t=<testigo>` | Página del cliente final (sin sesión) |
 | `/informe?t=<testigo>` | Informe mensual del cliente final (sin sesión) |
@@ -451,8 +452,10 @@ no aquí.
   Nada implementado.
 - `docs/propuesta-calendario-para-empresas.md` — el calendario para otras empresas (emprendedores primero, agencias
   después) con su cuenta y su Claude: las decisiones de la agencia (2026-12-18), las seis fases y la lista paso a paso
-  para verificar el negocio y la app en Meta. Fase 0 hecha en el código (términos, privacidad, /borrar-datos y la prueba
-  de dos espacios, `tests/vivo/aislamiento.test.js`); lo de Meta y las Fases 1–5, pendientes.
+  para verificar el negocio y la app en Meta. Fase 0 hecha y desplegada (términos, privacidad, /borrar-datos y la prueba
+  de dos espacios, `tests/vivo/aislamiento.test.js`). Fase 1 hecha: /plataforma y las altas por enlace (0089,
+  `worker/lib/plataforma.js`), con la prueba de que la agencia no cambia (`tests/vivo/plataforma.test.js`); el registro
+  abierto y el inicio con Google, aplazados. Lo de Meta y las Fases 2–5, pendientes.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

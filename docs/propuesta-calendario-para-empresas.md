@@ -20,8 +20,8 @@ consulta trabajando.
 
 | Fase | Qué | Depende de Meta | Estado |
 |---|---|---|---|
-| 0 | Preparar: términos, privacidad y borrado de datos; prueba de dos espacios; verificación del negocio y configuración de la app en Meta | No | Código hecho (este PR); lo de Meta lo hace Juan con la lista de abajo |
-| 1 | Cuentas y vista de dueño: alta de un emprendedor con su propio espacio (primero la da Juan; registro libre después), el papel de dueño de la plataforma que ve todos los espacios con rastro, y que la capa compruebe el `client_id` (ver trampas) | No | Pendiente |
+| 0 | Preparar: términos, privacidad y borrado de datos; prueba de dos espacios; verificación del negocio y configuración de la app en Meta | No | Hecha y desplegada (PR #323); lo de Meta lo hace Juan con la lista de abajo |
+| 1 | Cuentas y vista de dueño: alta de un emprendedor con su propio espacio (primero la da Juan; registro libre después), el papel de dueño de la plataforma que ve todos los espacios con rastro, y que la capa compruebe el `client_id` (ver trampas) | No | Hecha: /plataforma, altas por enlace y el registro. El registro libre y el inicio con Google, aplazados; el `client_id`, antes de la Fase 4 |
 | 2 | Créditos y cobro: créditos por plan, topes, recargas, pago | No | Pendiente |
 | 3 | Piloto con los primeros emprendedores: Juan conecta sus redes como socio; medir gasto y preguntas | No | Pendiente |
 | 4 | Registro libre: cada cliente conecta Facebook, Instagram y anuncios solo | Sí: app aprobada | Pendiente |
@@ -41,6 +41,40 @@ cuentas sin que Meta tenga que aprobar nada nuevo (`business_management` está e
 - `tests/vivo/aislamiento.test.js`: Ana y Carla en espacios distintos; ni la API, ni el socket, ni el MCP dejan ver,
   cambiar o borrar lo del otro. Encontró un fallo menor ya corregido (guardar con el id de otro espacio contestaba 200
   y avisaba en vacío) y uno a corregir antes del registro libre (`client_id` ajeno en una fila propia).
+
+## La cuenta de Juan: todo sigue igual
+
+Juan sigue entrando con su correo y su contraseña de siempre, en **su espacio de agencia de siempre**: los mismos
+clientes, calendarios, Bandeja, anuncios, equipo y Claude. Nada se movió ni se copió; la migración 0089 sólo añade tres
+tablas nuevas y apunta a Juan (el fundador del espacio más antiguo) como quien lleva la plataforma.
+
+- **«Mi agencia»** es el panel de siempre. **«Plataforma»** es una pantalla aparte (`/plataforma`, en el menú de la
+  cuenta: «Plataforma (todas las empresas)») con dos botones arriba para ir y volver. Desde la plataforma no se edita
+  nada de otra empresa: se mira, y cada vez que se abre una queda en el registro.
+- La socia de la agencia (la otra admin) sigue igual y no ve la plataforma: es de Juan, no del espacio.
+- Lo que lo asegura: `tests/vivo/plataforma.test.js` saca una foto de la cuenta de la agencia (quién es, de qué espacio,
+  qué clientes y calendarios ve) antes de dar un alta y después de que la empresa abra su cuenta, contra el Worker de
+  verdad, y tienen que ser iguales; `tests/migracion/plataforma.test.js` lo repite contra D1 y comprueba que una
+  invitación de equipo de siempre sigue entrando en la agencia. Si falla, CI no deja desplegar.
+
+## Lo que hizo la Fase 1 en el código
+
+- `migraciones/d1/0089_plataforma.sql`: `plataforma_duenos`, `plataforma_altas` y `plataforma_registro`, sin `owner_id`
+  (son de la plataforma, no de un espacio).
+- `worker/lib/plataforma.js`: el cuarto módulo que habla con D1, declarado en `tests/despliegue/acceso.test.js`. Cruza
+  espacios a propósito y sólo para LEER; lo que escribe son sus tablas y, al aceptar un alta, la cuenta nueva (por
+  `crearCuentaConEspacio` de `sesion.js`).
+- El alta: Juan escribe el nombre de la empresa (y, si quiere, el correo), copia el enlace o lo manda por WhatsApp. Es el
+  mismo `/invitacion/<testigo>` del equipo; el servidor distingue que es un alta, y quien lo abre pone su nombre, correo
+  y contraseña y entra en SU espacio vacío. Vale una semana y una sola vez; si crear la cuenta falla, sigue libre.
+- `/api/yo` dice `plataforma: true` sólo a Juan; `/api/plataforma/*` contesta 404 a cualquier otra persona.
+
+**Lo que queda abierto para el piloto (Fase 3): cómo se conectan las redes de cada emprendedor.** La conexión con Meta
+es por espacio, y Juan no entra en el espacio de otra empresa. Mientras la app esté en modo desarrollo, el camino más
+corto es que Juan añada la cuenta de Facebook de cada emprendedor como **evaluador** de la app (developers.facebook.com
+→ la app → Roles de la app → Evaluadores), el emprendedor lo acepte, y conecte desde su propio espacio con
+«Conectar Meta»: con ese papel, Meta deja usar todos los permisos sin la revisión de la app. La otra opción es un modo
+«entrar como soporte» para que Juan conecte por ellos, que es más trabajo y más delicado; no está hecha.
 
 ## La lista para Meta, paso a paso
 

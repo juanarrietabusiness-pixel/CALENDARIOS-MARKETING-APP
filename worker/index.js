@@ -38,6 +38,7 @@ import { barrerRendersVencidos } from "./lib/estudio/render.js";
 import { avisarRespuestaCliente, avisarRevisionCliente } from "./lib/equipo.js";
 import { aprobarTodas } from "./lib/aprobarTodas.js";
 import { rutasEquipo, rutaInvitacionPublica } from "./rutas/equipo.js";
+import { rutasPlataforma } from "./rutas/plataforma.js";
 import { rutaIA } from "./rutas/ia.js";
 import { rutaChat, rutaResumenChat, rutaTurnoChat } from "./rutas/chat.js";
 import { rutasConversaciones } from "./rutas/conversaciones.js";
@@ -490,6 +491,8 @@ const trabajador = {
       if (partes[0] === "ia" && partes[1] === "gasto" && metodo === "GET") return await rutaGasto(req, env, { acceso });
 
       if (partes[0] === "equipo") return await rutasEquipo(req, env, { acceso, partes, metodo, usuario });
+      // Todas las empresas, para quien lleva la plataforma (404 para los demás). Ver worker/rutas/plataforma.js.
+      if (partes[0] === "plataforma") return await rutasPlataforma(req, env, { partes, metodo, usuario });
 
       // ---------- Google Drive: el banco de contenido ----------
       if (partes[0] === "drive") return await rutasDrive(req, env, { acceso, usuario, partes, metodo });

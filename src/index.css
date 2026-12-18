@@ -2679,3 +2679,18 @@ a.btn, a.btn-icon { text-decoration: none; }
 .hoy-inicio-titulo { flex: 1; min-width: 0; font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .hoy-inicio-nueva { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .hoy-inicio-nueva .input { flex: 1 1 220px; }
+
+/* ---- Plataforma (src/pages/Plataforma.jsx): todas las empresas, aparte del panel de la agencia ---- */
+.plataforma { display: grid; gap: var(--sp-5); }
+.plataforma .card { padding: var(--sp-4); }
+.plataforma-seccion { display: grid; gap: var(--sp-3); }
+.plataforma-cambio { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.plataforma-form { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: end; }
+.plataforma-enlace { display: grid; gap: var(--sp-2); }
+.plataforma-url { font-family: var(--font-mono, monospace); font-size: var(--fs-xs); word-break: break-all; }
+.plataforma-acciones { display: inline-flex; gap: var(--sp-2); flex-wrap: wrap; }
+.plataforma-espacios { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
+.plataforma-fila { display: flex; gap: var(--sp-3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.plataforma-nombre { font-weight: 600; font-size: var(--fs-md); }
+.plataforma-lista { margin: 0; padding-left: var(--sp-4); display: grid; gap: var(--sp-1); font-size: var(--fs-sm); }
+.plataforma-detalle { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--border); }

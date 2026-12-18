@@ -204,6 +204,9 @@ export function analizarRuta(url = window.location) {
   if (partes[0] === "conectar-claude") return { vista: "conectar-claude" };
   if (partes[0] === "a-mano") return { vista: "a-mano", calendario: partes[1] ?? null, publicacion: partes[2] ?? null };
   if (partes[0] === "equipo") return { vista: "equipo" };
+  // Todas las empresas, para quien lleva la plataforma (docs/propuesta-calendario-para-empresas.md). A los demás, App.jsx
+  // les enseña el panel: la dirección existe, la pantalla no.
+  if (partes[0] === "plataforma") return { vista: "plataforma" };
   if (partes[0] === "tareas") return { vista: "tareas" };
   if (partes[0] === "ajustes") return { vista: "ajustes" };
   if (partes[0] === "resultados") return { vista: "resultados" };
@@ -228,7 +231,7 @@ export function analizarRuta(url = window.location) {
 
 /** La dirección de una vista. El inverso exacto de `analizarRuta`. */
 /** Las vistas que son una dirección fija (la de Producción se llama distinto que su vista, por su nombre de antes). */
-const DIRECTAS = ["equipo", "tareas", "ajustes", "resultados", "bandeja", "anuncios", "campanas", "plan-campanas", "auditorias", "biblioteca", "lo-mejor"];
+const DIRECTAS = ["equipo", "plataforma", "tareas", "ajustes", "resultados", "bandeja", "anuncios", "campanas", "plan-campanas", "auditorias", "biblioteca", "lo-mejor"];
 
 export function construirRuta({ vista = "panel", cliente = null, calendario = null, pestana = "calendario", seccion = null, testigo = "", publicacion = null } = {}) {
   if (DIRECTAS.includes(vista)) return `/${vista}`;
