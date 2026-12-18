@@ -2,6 +2,7 @@ import { lazy, Suspense, useId } from "react";
 import BarraPestanas from "../BarraPestanas";
 import { idDePestana, idDelPanel } from "../../lib/pestanas";
 import "./cliente.css";
+import { apagada } from "../../lib/sesionActual";
 
 // ============================================================
 // La pestaña «Resultados» de un cliente, con sus dos sub-secciones (curso de campañas, entrega 5)
@@ -28,12 +29,14 @@ const SUBPESTANAS_RESULTADOS = Object.freeze([
  */
 export default function ResultadosCliente({ client, seccion = null, pulso = 0, yo = {}, onIr, onPersistClient }) {
   const ids = useId();
-  const actual = seccion === "anuncios" ? "anuncios" : "redes";
+  // Sin anuncios en su plan (0092), sólo redes.
+  const sinAnuncios = apagada("anuncios");
+  const actual = seccion === "anuncios" && !sinAnuncios ? "anuncios" : "redes";
   return (
     <div className="subseccion resultados-cliente">
       <BarraPestanas
         etiqueta={`Resultados de ${client.name}`}
-        pestanas={SUBPESTANAS_RESULTADOS}
+        pestanas={sinAnuncios ? SUBPESTANAS_RESULTADOS.filter(([id]) => id !== "anuncios") : SUBPESTANAS_RESULTADOS}
         actual={actual}
         base={ids}
         clase="subpestanas"

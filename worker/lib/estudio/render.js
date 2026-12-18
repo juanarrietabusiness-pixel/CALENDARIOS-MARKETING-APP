@@ -22,6 +22,7 @@ import { uuid, ahora } from "../ids.js";
 import { crearAcceso, rendersVencidos } from "../acceso.js";
 import { difundir } from "../vivo.js";
 import { ErrorVideo, deFila, publicacionDelCliente, ID_VIDEO } from "../videosProyectos.js";
+import { puertaDeFuncion } from "../configIA.js";
 import { marcarUso } from "./galeria.js";
 import { cambiarPublicacion } from "./ponerEnPost.js";
 import { conVideoEnPost, rellenarVacios } from "../../../src/lib/resultadoEnPost.js";
@@ -55,6 +56,9 @@ const avisar = (env, ownerId, clienteId, id, por = SISTEMA) => difundir(env, own
  */
 export async function pedirRender(env, acceso, cliente, fila, { version, usuario, por, calidad = "normal", formatos = null }) {
   if (!Number.isInteger(version)) throw new ErrorVideo("Falta la versión que tenías abierta.", 400);
+  // El video que la plataforma le apagó a esta empresa (0092): el render lo pide también el MCP, que no pasa por /api.
+  const apagado = await puertaDeFuncion(acceso, { funcion: "video" });
+  if (apagado) throw new ErrorVideo(apagado, 403, { codigo: "plan" });
   if (version !== fila.version) throw new ErrorVideo("Otra persona cambió este video mientras lo tenías abierto. Vuelve a abrirlo.", 409, { video: deFila(fila) });
   const puede = puedeRenderizar({ ...fila, locucion: leerJSON(fila.locucion, {}), guion: leerJSON(fila.guion, null) });
   if (!puede.ok) throw new ErrorVideo(puede.motivo, 409);

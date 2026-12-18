@@ -28,7 +28,11 @@ src/
     auth.js               Sesión, inicio y cierre
     db.js                 Llama a /api/*; conserva todas sus firmas
     equipo.js             Miembros, invitaciones y perfil propio
-    plataformaApi.js      La plataforma desde el navegador: empresas, detalle, altas, registro; el enlace y el mensaje del alta
+    plataformaApi.js      La plataforma desde el navegador: empresas, detalle, altas, registro; el enlace y el mensaje del alta;
+                          las funciones de cada empresa y «Copiar mi método»
+    funcionesPlataforma.js  Lo que la plataforma le APAGA a una empresa (0092, puro, de los dos lados): las funciones (video,
+                          voz, música, anuncios), qué herramientas del MCP y qué rutas de /api son de cada una, modelo a modelo
+                          y el texto con el que se niega
     rutas.js              Slugs, análisis y construcción de direcciones (puro)
     pestanas.js           Las barras de pestañas: el id de cada pestaña y de su panel, y las teclas (puro)
     semaforoKit.js        El SEMÁFORO del kit: qué le falta a un cliente para que el diseño salga bien (logo, fotos del
@@ -493,7 +497,7 @@ src/
     encajarLienzo.js      Encajar o reducir una imagen en un lienzo que se le da (puro: navegador y Container)
     prepararEnvio.js      Al enviar el mes con «Programar al aprobar»: preparar las piezas (JPEG, 4:5) para que el servidor
                           las programe solo (en diferido: la carga inicial está en su tope)
-    sesionActual.js       Quién está dentro (papel), para las piezas que no reciben `yo`
+    sesionActual.js       Quién está dentro (papel), para las piezas que no reciben `yo`; `apagada` y `modeloApagadoAqui` (0092)
     auditoria.js          Auditoría de perfil: cifras, usuario, límites de Instagram (puro;
                           también lo importa el Worker)
     biblioteca.js         Biblioteca de anuncios de Meta: la consulta (topes), los parámetros de
@@ -823,7 +827,10 @@ worker/
                           detalle de los espacios, las altas (el enlace con el que un emprendedor abre su cuenta y su
                           espacio), los créditos de IA de cada empresa (fijar y recargar), las redes por el portafolio
                           (`portafolio`, `asignarPortafolio`: copias en la empresa con SU capa; `conexionEfectiva`: el token de
-                          la agencia para una conexión delegada) y el registro de lo que se mira
+                          la agencia para una conexión delegada), las funciones de cada empresa (`fijarFunciones`, 0092),
+                          el método de la agencia copiado a cada empresa (`copiarMetodo`, al alta y con el botón), el nombre de
+                          la empresa para su Claude (`empresaDelEspacio`), `envDeGithub` (el token de GitHub, sólo la agencia)
+                          y el registro de lo que se mira
     vivo.js               Difundir un cambio al espacio; la firma de quién lo hizo
     publico.js            El enlace de aprobación, sin sesión
     meses.js              Calendario siempre activo: obtener o crear el mes; mover una
@@ -1006,7 +1013,8 @@ worker/
   rutas/
     datos.js              CRUD: clientes, calendarios, chat, tareas, banco
     equipo.js             Miembros e invitaciones; la ruta pública del enlace
-    plataforma.js         /api/plataforma: espacios, detalle, registro, altas, créditos y redes; 404 para quien no la lleva
+    plataforma.js         /api/plataforma: espacios, detalle, registro, altas, créditos, redes, funciones y «Copiar mi método»;
+                          404 para quien no la lleva
     ia.js                 Generación del calendario (Anthropic)
     iaEspacio.js          Modelos de la cuenta y consumo del mes
     chat.js               El asistente: streaming, bucle de herramientas de
@@ -1533,6 +1541,12 @@ migraciones/d1/0091_plataforma_portafolio.sql  integracion_meta.delegada_de: la 
                           redes del portafolio de la agencia (sin token de persona; las filas de antes, null)
 tests/migracion/plataforma.portafolio.test.js  Asignar por el portafolio: copias en la empresa, la agencia idéntica, una
                           cuenta en una sola empresa, nada lista /me ni revoca el permiso de la agencia, quitar, límites
+migraciones/d1/0092_plataforma_funciones.sql  plataforma_funciones: lo que la plataforma le apagó a cada empresa (funciones
+                          y modelos del Estudio; sin fila, todo encendido: la agencia)
+tests/migracion/plataforma.funciones.test.js  Apagar desde /plataforma (registro; la agencia, nunca), /api/yo igual en la
+                          agencia, anuncios 403 salvo lo de todos, el Estudio por modelo, la música, el MCP sin lo apagado
+tests/migracion/plataforma.metodo.test.js  El método de la agencia en una empresa nueva (copiado como suyo, sin pisar ni tocar
+                          la agencia), su cerebro aparte, las instrucciones de su Claude con su nombre, GitHub sólo de la agencia
 tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la foto de Ana (yo, espacio, clientes, IA, redes y
                           cuentas publicitarias) igual antes y después de que una empresa abra su cuenta y reciba sus redes por
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)

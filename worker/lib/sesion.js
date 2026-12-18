@@ -36,6 +36,7 @@
 // ============================================================
 
 import { sha256, testigo, uuid, ahora, enHoras } from "./ids.js";
+import { limpiarApagadas, hayApagadas } from "../../src/lib/funcionesPlataforma.js";
 
 export const COOKIE = "__Host-sesion";
 
@@ -126,7 +127,9 @@ export async function usuarioDeLaPeticion(db, req) {
   const fila = await db
     .prepare(
       `select u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes, m.puede_lanzar,
-              exists (select 1 from plataforma_duenos p where p.user_id = u.id) as plataforma
+              exists (select 1 from plataforma_duenos p where p.user_id = u.id) as plataforma,
+              (select f.apagadas from plataforma_funciones f where f.id = m.owner_id) as fun_apagadas,
+              (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos
          from sessions s
          join users u on u.id = s.user_id
          left join memberships m on m.user_id = u.id
@@ -154,6 +157,7 @@ export async function usuarioDeLaPeticion(db, req) {
  * dos campos distintos es justo lo que faltaba cuando eran uno solo.
  */
 function comoPerfil(id, email, m) {
+  const apagadas = limpiarApagadas(m.fun_apagadas, m.fun_modelos);
   return {
     id,
     email,
@@ -171,6 +175,9 @@ function comoPerfil(id, email, m) {
     // Quien lleva la PLATAFORMA (0089): ve todas las empresas en /plataforma, aparte y sin poder cambiarlas. Su espacio
     // —`ownerId`— sigue siendo el de su agencia: esto no cambia qué filas toca, sólo abre esa otra pantalla.
     plataforma: m.plataforma === 1 || m.plataforma === true,
+    // Lo que la plataforma le apagó a este espacio (0092): funciones y modelos del Estudio. Sin nada apagado (la
+    // agencia, y todo lo de antes) la clave ni aparece: /api/yo contesta lo mismo de siempre.
+    ...(hayApagadas(apagadas) ? { apagadas } : {}),
   };
 }
 
@@ -197,7 +204,9 @@ export async function perfilDeUsuario(db, id, email) {
   const m = await db
     .prepare(
       `select owner_id, rol, nombre, color, solo_lectura, clientes, puede_lanzar,
-              exists (select 1 from plataforma_duenos p where p.user_id = memberships.user_id) as plataforma
+              exists (select 1 from plataforma_duenos p where p.user_id = memberships.user_id) as plataforma,
+              (select f.apagadas from plataforma_funciones f where f.id = memberships.owner_id) as fun_apagadas,
+              (select f.modelos from plataforma_funciones f where f.id = memberships.owner_id) as fun_modelos
          from memberships where user_id = ?`,
     )
     .bind(id)
@@ -606,7 +615,9 @@ export async function usuarioDeTokenMCP(db, bruto) {
   const fila = await db
     .prepare(
       `select t.id as token_id, u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes, m.puede_lanzar,
-              exists (select 1 from plataforma_duenos p where p.user_id = u.id) as plataforma
+              exists (select 1 from plataforma_duenos p where p.user_id = u.id) as plataforma,
+              (select f.apagadas from plataforma_funciones f where f.id = m.owner_id) as fun_apagadas,
+              (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos
          from mcp_tokens t
          join users u on u.id = t.user_id
          join memberships m on m.user_id = u.id and m.owner_id = t.owner_id

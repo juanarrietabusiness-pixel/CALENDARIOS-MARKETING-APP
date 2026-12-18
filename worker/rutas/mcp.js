@@ -34,6 +34,8 @@ import { URI_VISTA, MIME_VISTA, conMetaDeVista, conEnlace, metaDeVista } from ".
 import { PAGINA_VISTA } from "../lib/mcpVista/pagina.generada.js";
 import { pideCandado, proponer } from "../lib/marca/candado.js";
 import { pidePuerta, conCodigoManual, comprobarCodigo, textoDePuerta } from "../lib/marca/manual.js";
+import { herramientaApagada, funcionDeHerramienta, textoApagada } from "../../src/lib/funcionesPlataforma.js";
+import { empresaDelEspacio } from "../lib/plataforma.js";
 
 const VERSIONES = ["2025-06-18", "2025-03-26", "2024-11-05"];
 // El MÉTODO de la agencia (el curso de campañas: estudio de mercado, ángulos, formas de gancho, lenguaje del cliente, regla del
@@ -51,6 +53,19 @@ const METODO = "EL MÉTODO DE LA AGENCIA VIVE EN EL CALENDARIO: no lo reinventes
   + "Para mandarle el mes al cliente, enlace_del_cliente da el enlace de aprobación y el mismo mensaje de «Enviar al cliente» (nunca crea ni cambia el enlace); ver_avisos es la campana de quien conecta, ver_bandeja lo que espera respuesta en la Bandeja de un cliente y ver_informes sus informes con su enlace. "
   + "Lo que pida confirmado: true, enséñaselo antes a la persona y sólo con su sí. ";
 const INSTRUCCIONES = `Herramientas de la agencia Juancito Ads: sus clientes, sus calendarios de contenido, la cola de publicación en Instagram, Facebook y TikTok, las tareas, el banco de ideas y los resultados. Consulta antes de escribir (listar_clientes, ver_calendario) y confirma con la persona antes de borrar o cancelar. Las horas son de Panamá. ${METODO}Para DISEÑAR piezas de un cliente, lee antes guia_de_diseno. El SONIDO de un video animado: no oyes, así que no calcules segundos ni volúmenes; los efectos se anclan a lo que pasa en el video (efectos_sonido para escoger, sonido_video con «colocados» para ponerlos) y se comprueban MIDIENDO con escuchar_video antes de renderizar; los momentos que te dé, que los escuche la persona. EDITAR UN VIDEO GRABADO (clips de una persona: «edita este video de…») va por la receta editar-video-grabado (con guia_de_edicion y kit_edicion): no lo montes con crear_video, que es el montaje rápido (montaje-ugc) sólo si la persona lo pide. ${REGLA_RECETAS}`;
+
+/**
+ * Las instrucciones para el Claude de una EMPRESA de la plataforma (0089): el mismo método, palabra por palabra, pero
+ * sin decirle que trabaja para la agencia Juancito Ads. Quien aprueba la marca es quien fundó su espacio. Pura.
+ */
+export function instruccionesPara(empresa) {
+  if (!empresa) return INSTRUCCIONES;
+  return INSTRUCCIONES
+    .replace("Herramientas de la agencia Juancito Ads: sus clientes,", `Herramientas del calendario de contenido de ${empresa} (la plataforma de Juancito Ads): sus clientes (sus marcas),`)
+    .replace("EL MÉTODO DE LA AGENCIA VIVE EN EL CALENDARIO", "EL MÉTODO DE JUANCITO ADS VIVE EN EL CALENDARIO")
+    .replace("para que los apruebe quien lleva la agencia", "para que los apruebe quien administra este espacio")
+    .replace("la agencia trabaja contigo por su membresía de Claude", "la empresa trabaja contigo por su membresía de Claude");
+}
 
 // Claude (y cualquier cliente MCP) llama desde otro origen, con Bearer:
 // sin cookies, así que abrir CORS no expone ninguna sesión.
@@ -190,7 +205,8 @@ async function servidorMCP(req, env) {
           protocolVersion: VERSIONES.includes(pedida) ? pedida : VERSIONES[0],
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           serverInfo: { name: "juancito-ads", title: "Juancito Ads", version: "1.0.0" },
-          instructions: INSTRUCCIONES,
+          // Una empresa de la plataforma: el mismo método, con su nombre (la agencia, las de siempre).
+          instructions: instruccionesPara(await empresaDelEspacio(env.DB, usuario.ownerId)),
         }));
         break;
       }
@@ -198,7 +214,8 @@ async function servidorMCP(req, env) {
         respuestas.push(rpc(m.id, {}));
         break;
       case "tools/list":
-        respuestas.push(rpc(m.id, { tools: HERRAMIENTAS_CON_VISTA }));
+        // Lo que la plataforma le apagó a esta empresa (0092) ni aparece: su Claude no lo ofrece.
+        respuestas.push(rpc(m.id, { tools: usuario.apagadas ? HERRAMIENTAS_CON_VISTA.filter((h) => !herramientaApagada(usuario.apagadas, h.name)) : HERRAMIENTAS_CON_VISTA }));
         break;
       case "resources/list":
         respuestas.push(rpc(m.id, { resources: [{ ...RECURSO_VISTA, _meta: metaDeVista(origenDe(req)) }] }));
@@ -221,6 +238,10 @@ async function servidorMCP(req, env) {
         }
         // Sólo lectura: Claude puede consultar por esa persona, no escribir.
         const herramienta = HERRAMIENTAS_MCP.find((h) => h.name === nombre);
+        if (herramientaApagada(usuario.apagadas, nombre)) {
+          respuestas.push(rpc(m.id, { content: [{ type: "text", text: textoApagada(funcionDeHerramienta(nombre)) }], isError: true }));
+          break;
+        }
         if (usuario.soloLectura && !herramienta.annotations?.readOnlyHint) {
           respuestas.push(rpc(m.id, { content: [{ type: "text", text: "Tu papel es de sólo lectura: puedo consultar, pero no cambiar nada." }], isError: true }));
           break;

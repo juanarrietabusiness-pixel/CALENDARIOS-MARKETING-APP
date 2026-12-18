@@ -27,7 +27,7 @@
 import { uuid } from "../ids.js";
 import { difundir } from "../vivo.js";
 import { despertar } from "../despertar.js";
-import { bloqueoPorPresupuesto, registrarConsumoFijo } from "../configIA.js";
+import { bloqueoPorPresupuesto, registrarConsumoFijo, puertaDeFuncion } from "../configIA.js";
 import { MOTORES } from "./motores.js";
 import { ErrorMotor } from "./gemini.js";
 import { abrirDescarga, guardarDescarga } from "./descarga.js";
@@ -87,6 +87,9 @@ const delDirector = (pr) => (pr ? {
  * con él, crea el trabajo. → { trabajoId, costo, pedido, propuesta, aviso }.
  */
 export async function pedirMusica(env, acceso, cliente, { estilo, letra, instrumental, duracion, titulo, evitar, modelo, proveedor: pedido = undefined, video = null, confirmado = false, usuario = null, origen = "persona" } = {}) {
+  // La música que la plataforma le apagó a esta empresa (0092): antes de todo, también de la cotización.
+  const apagada = await puertaDeFuncion(acceso, { funcion: "musica" });
+  if (apagada) throw new ErrorMusica(apagada, 403, { codigo: "plan" });
   const hayKie = Boolean(MOTORES.kie?.activo(env));
   const hayEleven = Boolean(MOTORES.elevenlabs?.activo(env));
   let proveedor = proveedorDeMusica(pedido);

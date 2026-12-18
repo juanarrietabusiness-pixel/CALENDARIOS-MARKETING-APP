@@ -11,6 +11,9 @@
 //   POST   /api/plataforma/espacios/<id>/recargas  { usd } → el plan: créditos de más sólo para este mes
 //   GET    /api/plataforma/espacios/<id>/redes     Lo que ve el Meta de la agencia y qué tiene esa empresa (Fase 3)
 //   PUT    /api/plataforma/espacios/<id>/redes     { redes, anuncios } → deja en la empresa justo esas (copias)
+//   GET    /api/plataforma/espacios/<id>/funciones { funciones, modelos }: lo que tiene apagado (0092)
+//   PUT    /api/plataforma/espacios/<id>/funciones { funciones, modelos } → deja apagado justo eso
+//   POST   /api/plataforma/espacios/<id>/metodo    Le copia lo que le falte del método guardado de la agencia
 //
 // Para cualquier otra persona, 404: ni siquiera se cuenta que esto existe. La lógica (y el SQL) en
 // worker/lib/plataforma.js; el enlace del alta lo contesta /api/invitacion/<testigo> (worker/rutas/equipo.js).
@@ -19,7 +22,7 @@
 import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import {
   listarEspacios, detalleEspacio, listarRegistro, registrar, listarAltas, crearAlta, cancelarAlta,
-  fijarCredito, recargar, portafolio, asignarPortafolio,
+  fijarCredito, recargar, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA,
 } from "../lib/plataforma.js";
 import { difundir } from "../lib/vivo.js";
 
@@ -52,6 +55,28 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
       // La pantalla de esa empresa (Ajustes, Anuncios) relee sus cuentas sin recargar.
       difundir(env, id, { tipo: "ajustes", por: { userId: usuario.id, nombre: "Meta", color: "#1877F2" } });
       return json(hecho);
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
+  if (seccion === "espacios" && id && sub === "metodo" && metodo === "POST") {
+    try {
+      const hecho = await copiarMetodoA(db, { agenciaId: usuario.ownerId, espacioId: id, userId: usuario.id });
+      difundir(env, id, { tipo: "formulas-ugc", por: { userId: usuario.id, nombre: "Juancito Ads", color: "#1E90FF" } });
+      return json(hecho);
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
+  if (seccion === "espacios" && id && sub === "funciones") {
+    try {
+      if (metodo === "GET") return json({ apagadas: await funcionesDe(db, id) });
+      if (metodo !== "PUT") return noEncontrado("Ruta");
+      const { funciones, modelos } = (await cuerpo(req)) ?? {};
+      const apagadas = await fijarFunciones(db, id, { funciones, modelos }, usuario.id);
+      // Las pantallas abiertas de esa empresa vuelven a pedir la sesión (y con ella lo apagado) sin recargar.
+      difundir(env, id, { tipo: "plan", por: { userId: usuario.id, nombre: "Juancito Ads", color: "#1E90FF" } });
+      return json({ apagadas });
     } catch (e) {
       return error(e.message, 400);
     }

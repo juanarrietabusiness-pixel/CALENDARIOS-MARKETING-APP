@@ -7,6 +7,7 @@ import { ETIQUETA_AJUSTE, valorDeAjuste } from "../lib/estudio";
 import { TIPOS_PRESET, ESTILOS_VISUALES, LINEA_LOGO } from "../lib/kitMarca";
 import { TOMAS, MAX_NOTA } from "../lib/referencias";
 import "./EstudioCompositor.css";
+import { apagada } from "../lib/sesionActual";
 
 // Sólo en el clip de video: aparte.
 const GuionCorto = lazy(() => import("./EstudioGuionCorto"));
@@ -55,7 +56,8 @@ const TIPOS_VIDEO = Object.freeze([
  */
 export function QueCrear({ formato, tipoVideo = "guion", onFormato, onTipoVideo, conGuiados = true }) {
   const ids = useId();
-  const opciones = FORMATOS_A_MANO.filter(([id]) => conGuiados || id !== "carrusel");
+  // Sin video en el plan de la empresa (0092), no se ofrece.
+  const opciones = FORMATOS_A_MANO.filter(([id]) => (conGuiados || id !== "carrusel") && (id !== "video" || !apagada("video")));
   return (
     <div className="est-que-crear">
       <div className="est-tipos" role="radiogroup" aria-label="Qué crear">

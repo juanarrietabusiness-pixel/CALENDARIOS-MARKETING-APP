@@ -28,7 +28,8 @@ import { useSession, signOut } from "./lib/auth";
 import * as db from "./lib/db";
 import { rowToClient } from "./lib/filas";
 import { vivo } from "./lib/vivo";
-import { fijarYo, esAdmin } from "./lib/sesionActual";
+import { fijarYo, esAdmin, apagada } from "./lib/sesionActual";
+import { textoApagada } from "./lib/funcionesPlataforma";
 import { leerFoco, guardarFoco } from "./lib/foco";
 import { fechaEnZona } from "./lib/agenda";
 import { resumenCalendario } from "./lib/resumenCliente";
@@ -178,7 +179,7 @@ function Panel({ ruta }) {
   // Login, entrar dejaba la cookie puesta y la pantalla quieta. Ver
   // src/lib/auth.js.
   if (!session) return <Login onAcceso={setSession} />;
-  return <Workspace session={session} ruta={ruta} />;
+  return <Workspace session={session} ruta={ruta} setSession={setSession} />;
 }
 
 /** Lista de clientes. Se reutiliza en la barra fija y en el cajón móvil. */
@@ -355,7 +356,7 @@ function Inicio({ yo, clients, pulso, presentes, onAbrir, onNuevo }) {
   );
 }
 
-function Workspace({ session, ruta }) {
+function Workspace({ session, ruta, setSession }) {
   // El dueño de las filas es el ESPACIO, no la persona: los clientes son
   // de la agencia y los ve igual quien los creó que quien entró ayer.
   // `?? id` cubre la sesión de antes de que existiera el equipo.
@@ -703,6 +704,14 @@ function Workspace({ session, ruta }) {
           setPulso((n) => n + 1);
           break;
 
+        // La plataforma cambió lo que esta empresa tiene apagado (0092): se vuelve a pedir la sesión, que lo trae, y
+        // lo apagado desaparece (o aparece lo encendido) sin recargar.
+        case "plan":
+          void db.pedir("/yo")
+            .then((d) => { if (d?.usuario) setSession?.({ user: d.usuario }); })
+            .catch(() => {});
+          break;
+
         // Las conversaciones del asistente (una por tema, de todo el equipo): el panel abierto relee su lista y,
         // si es la conversación que tiene delante, sus mensajes.
         case "chat:conversaciones":
@@ -831,7 +840,7 @@ function Workspace({ session, ruta }) {
       bajaEstado();
       vivo.desconectar();
     };
-  }, [cargar, ocupado, ponerMes, recargarMes]);
+  }, [cargar, ocupado, ponerMes, recargarMes, setSession]);
 
   useEffect(() => {
     const flush = () => { for (const calId of [...pendingSaves.current.keys()]) vaciarRef.current(calId).catch(() => {}); };
@@ -1501,7 +1510,9 @@ function Workspace({ session, ruta }) {
   };
   const irAPestana = (p, seccion = ultimaSeccion.current[p] ?? null) =>
     (p === "tareas" ? irATareasDelCliente() : navegar(construirRuta({ cliente: slugCliente, pestana: p, seccion })));
-  const pestanaVisible = PESTANAS_DEL_CLIENTE.some(([id]) => id === pestana);
+  // Lo que la plataforma le apagó a esta empresa (0092): la pestaña Anuncios ni aparece.
+  const pestanasDelCliente = apagada("anuncios") ? PESTANAS_DEL_CLIENTE.filter(([id]) => id !== "anuncios") : PESTANAS_DEL_CLIENTE;
+  const pestanaVisible = pestanasDelCliente.some(([id]) => id === pestana);
   // En pantalla ancha el asistente se acopla a la derecha y el contenido
   // se aparta: se trabaja con el calendario a la vista, sin fondo oscuro.
   const chatAcoplado = showChat && anchoAmplio;
@@ -1669,6 +1680,8 @@ function Workspace({ session, ruta }) {
               <Suspense fallback={<Cargando />}>
                 <LoMejor clients={clients} pulso={pulso} yo={yo} />
               </Suspense>
+            ) : ["anuncios", "campanas", "biblioteca", "plan-campanas"].includes(ruta.vista) && apagada("anuncios") ? (
+              <p role="status" className="hint">{textoApagada("anuncios")}</p>
             ) : ["anuncios", "campanas", "biblioteca", "plan-campanas"].includes(ruta.vista) ? (
               <Suspense fallback={<Cargando />}>
                 <Anuncios vista={ruta.vista} clients={clients} pulso={pulso} yo={yo} onClienteNuevo={async (datos) => {
@@ -1752,7 +1765,7 @@ function Workspace({ session, ruta }) {
                       sub-secciones (Marca → Kit…) las pinta cada pestaña. */}
                   <BarraPestanas
                     etiqueta={`Secciones de ${client.name}`}
-                    pestanas={PESTANAS_DEL_CLIENTE}
+                    pestanas={pestanasDelCliente}
                     actual={pestana}
                     base={idsPestanas}
                     onElegir={(id) => (id === "calendario" ? irA(client.id, selectedCalId) : irAPestana(id))}
@@ -1825,7 +1838,8 @@ function Workspace({ session, ruta }) {
                   <Resultados client={client} seccion={ruta.seccion} pulso={pulso} yo={yo} onIr={(p, seccion) => irAPestana(p, seccion)} onPersistClient={persistClient} />
                 )}
 
-                {pestana === "anuncios" && (
+                {pestana === "anuncios" && apagada("anuncios") && <p role="status" className="hint">{textoApagada("anuncios")}</p>}
+                {pestana === "anuncios" && !apagada("anuncios") && (
                   <AnunciosCliente client={client} clients={clients} slug={slugCliente} seccion={ruta.seccion} pulso={pulso} yo={yo} onIr={(p, seccion) => irAPestana(p, seccion)} />
                 )}
                 </Suspense>

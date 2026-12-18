@@ -25,6 +25,13 @@ export const cargarPortafolio = (id) => pedir(`/plataforma/espacios/${encodeURIC
 /** Deja en esa empresa justo estas páginas/Instagram («red:externo») y cuentas publicitarias («act_…»). */
 export const asignarPortafolio = (id, { redes, anuncios }) =>
   pedir(`/plataforma/espacios/${encodeURIComponent(id)}/redes`, { method: "PUT", body: JSON.stringify({ redes, anuncios }) });
+/** Lo que tiene apagado una empresa (0092). → { apagadas: { funciones, modelos } } */
+export const cargarFunciones = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/funciones`);
+/** Deja apagadas justo esas funciones y esos modelos del Estudio (lo demás, encendido). → { apagadas } */
+export const fijarFunciones = (id, { funciones, modelos }) =>
+  pedir(`/plataforma/espacios/${encodeURIComponent(id)}/funciones`, { method: "PUT", body: JSON.stringify({ funciones, modelos }) });
+/** Le copia a esa empresa lo que le falte del método guardado de la agencia. → { empresa, estructuras, recetas, … } */
+export const copiarMetodo = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/metodo`, { method: "POST" });
 export const cancelarAlta = (id) => pedir(`/plataforma/altas/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 /** El enlace del alta: el mismo /invitacion/<testigo> del equipo (el servidor sabe que es un alta). */
@@ -51,9 +58,11 @@ const ACCIONES = {
   creditos: "Cambió los créditos de",
   recarga: "Recargó a",
   redes: "Cambió las redes de",
+  funciones: "Cambió las funciones de",
+  metodo: "Copió el método a",
 };
 // Las que llevan la cifra en el detalle («Floristería · 10 $ al mes»): se cuenta el detalle, no sólo el nombre.
-const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes"]);
+const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes", "funciones", "metodo"]);
 /** Una línea del rastro, en palabras. */
 export const textoDelRegistro = (r) =>
   `${ACCIONES[r.accion] ?? r.accion} ${(CON_CIFRA.has(r.accion) ? r.detalle : r.empresa) || r.detalle || r.empresa || ""}`.trim();

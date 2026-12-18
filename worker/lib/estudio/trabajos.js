@@ -29,7 +29,7 @@
 import { uuid } from "../ids.js";
 import { difundir } from "../vivo.js";
 import { despertar } from "../despertar.js";
-import { bloqueoPorPresupuesto, registrarConsumoFijo, topeSinPreguntar } from "../configIA.js";
+import { bloqueoPorPresupuesto, registrarConsumoFijo, topeSinPreguntar, puertaDeFuncion } from "../configIA.js";
 import { MOTORES } from "./motores.js";
 import { esEdicion } from "./meta.js";
 import { ErrorMotor, aBase64 } from "./gemini.js";
@@ -143,6 +143,11 @@ export async function crearTrabajo(env, acceso, cliente, datos, { usuario = null
   const v = validarPedido(datos);
   if (!v.ok) throw new ErrorEstudio(v.error, 400);
   const { modelo, prompt, n, ajustes, medios, costoEstimado } = v.pedido;
+
+  // Lo que la plataforma le apagó a esta empresa (0092): el modelo, o todo el video. Antes que la llave: no es que
+  // falte, es que no lo tiene.
+  const apagado = await puertaDeFuncion(acceso, { modelo });
+  if (apagado) throw new ErrorEstudio(apagado, 403, { codigo: "plan" });
 
   const motor = MOTORES[modelo.motor];
   if (!motor?.activo(env)) {

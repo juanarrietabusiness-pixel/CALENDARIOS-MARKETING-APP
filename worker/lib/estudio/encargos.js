@@ -65,6 +65,7 @@ import { mediosDe } from "../../../src/lib/publicacion.js";
 import { avisarEncargo } from "../equipo.js";
 import { limpiarMejora, pasoUnion, unionTerminada, mejoraPublica } from "./mejoraVideo.js";
 import { textoDeMejora } from "../../../src/lib/mejoraVideo.js";
+import { puertaDeFuncion } from "../configIA.js";
 
 /**
  * La plantilla del kit que escogió el DIRECTOR (o la de su tipo) en el pedido de una pieza, como lo hace la pantalla
@@ -218,6 +219,10 @@ export async function crearEncargo(env, acceso, cliente, cuerpo = {}, { usuario 
   if (!tipo) throw new ErrorEstudio("Ese encargo no existe.", 400);
   // Una MEJORA la arma el servidor (mejoraVideo.js: comprueba el video, mide y pregunta el costo), nunca el navegador.
   if (tipo === "mejora" && !interno) throw new ErrorEstudio("«Mejorar mi video» se pide por /mejorar-video.", 400);
+  // Lo que la plataforma le apagó a esta empresa (0092): un reel por planos y una mejora son video; el modelo de las
+  // piezas de un lote o un carrusel se mira abajo (y otra vez en cada trabajo, crearTrabajo).
+  const sinVideo = tipo === "reel" || tipo === "mejora" ? await puertaDeFuncion(acceso, { funcion: "video" }) : null;
+  if (sinVideo) throw new ErrorEstudio(sinVideo, 403, { codigo: "plan" });
   const datos = {
     mejorar: tipo === "lote" && cuerpo.mejorar !== false, controlar: tipo !== "reel" && cuerpo.controlar === true,
     // Un carrusel y el storyboard de un reel van en ORDEN: cada lámina (o fotograma) lleva la anterior de referencia.
@@ -249,6 +254,8 @@ export async function crearEncargo(env, acceso, cliente, cuerpo = {}, { usuario 
   } else if (tipo === "carrusel") {
     datos.comun = limpiarComun(cuerpo.comun);
     if (!datos.comun.modelo) throw new ErrorEstudio("Falta el modelo de las láminas.", 400);
+    const sinModelo = await puertaDeFuncion(acceso, { modelo: modeloPorId(datos.comun.modelo) });
+    if (sinModelo) throw new ErrorEstudio(sinModelo, 403, { codigo: "plan" });
     datos.logoEstampado = cuerpo.logoEstampado === true;
     datos.conSistema = cuerpo.conSistema !== false;
     datos.sistema = objeto(cuerpo.sistema, 4000);
