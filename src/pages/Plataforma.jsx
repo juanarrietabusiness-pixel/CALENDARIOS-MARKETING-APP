@@ -4,8 +4,11 @@ import { navegar } from "../lib/rutas";
 import { fmtDate } from "../utils";
 import {
   cargarEspacios, cargarEspacio, cargarRegistro, cargarAltas, crearAlta, cancelarAlta, fijarCredito, recargar,
-  cargarPortafolio, asignarPortafolio, enlaceDeAlta, mensajeDeAlta, nombreDeEspacio, textoDelRegistro,
+  cargarPortafolio, asignarPortafolio, cargarFunciones, fijarFunciones, copiarMetodo, enlaceDeAlta, mensajeDeAlta, nombreDeEspacio,
+  textoDelRegistro,
 } from "../lib/plataformaApi";
+import { FUNCIONES_PLAN, CARO_DESDE } from "../lib/funcionesPlataforma";
+import { MODELOS, costoDePieza, etiquetaDeCosto, NOMBRE_MOTOR } from "../lib/estudioCatalogo";
 
 // ============================================================
 // «Plataforma»: todas las empresas, para quien lleva la plataforma
@@ -20,6 +23,8 @@ import {
 //     se detiene; la agencia no lleva créditos de la plataforma.
 //   · Las redes de cada empresa por el portafolio de la agencia (Fase 3): de lo que ve el Meta de la agencia, qué
 //     página, Instagram y cuenta publicitaria van a esa empresa. Se copian a su espacio; en la agencia no se mueve nada.
+//   · Las funciones y los motores de cada empresa (0092): qué se le apaga —video, voz, música, anuncios y los modelos
+//     caros del Estudio—. Lo apagado no le aparece, su Claude no lo ve y el servidor se niega.
 //   · Las altas dadas y el registro de lo que se miró.
 // ============================================================
 
@@ -219,6 +224,150 @@ function Redes({ espacio, onCambio }) {
   );
 }
 
+// Los modelos del Estudio que se pueden apagar, del más caro al más barato (la prueba, gratis, no cuenta).
+const MODELOS_PLAN = Object.freeze(
+  MODELOS.filter((m) => m.motor !== "prueba" && (m.tipo === "imagen" || m.tipo === "video"))
+    .map((m) => ({ m, costo: costoDePieza(m) }))
+    .sort((a, b) => b.costo - a.costo || a.m.nombre.localeCompare(b.m.nombre, "es")),
+);
+
+/**
+ * Las FUNCIONES y los MOTORES de una empresa (0092): las casillas marcadas son lo que TIENE. Lo que se desmarca, se le
+ * apaga: no lo ve en su pantalla, su Claude no lo ofrece y el servidor se niega a hacerlo.
+ */
+function Funciones({ espacio, onCambio }) {
+  const ids = useId();
+  const [listo, setListo] = useState(false);
+  const [funciones, setFunciones] = useState(() => new Set());
+  const [modelos, setModelos] = useState(() => new Set());
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState(null);
+
+  const tomar = (a) => {
+    setFunciones(new Set(a?.funciones ?? []));
+    setModelos(new Set(a?.modelos ?? []));
+    setListo(true);
+  };
+  useEffect(() => {
+    let vivo = true;
+    cargarFunciones(espacio.id).then((x) => vivo && tomar(x.apagadas), (e) => vivo && setAviso({ tipo: "error", texto: e.message || "No se pudo leer." }));
+    return () => { vivo = false; };
+  }, [espacio.id]);
+
+  const alternar = (conjunto, poner, id) => {
+    const nuevo = new Set(conjunto);
+    if (nuevo.has(id)) nuevo.delete(id); else nuevo.add(id);
+    poner(nuevo);
+  };
+  const sinVideo = funciones.has("video");
+  const caros = MODELOS_PLAN.filter((x) => x.costo >= CARO_DESDE).map((x) => x.m.id);
+  const guardar = async () => {
+    setOcupado(true);
+    setAviso(null);
+    try {
+      const { apagadas } = await fijarFunciones(espacio.id, { funciones: [...funciones], modelos: [...modelos] });
+      tomar(apagadas);
+      const cuantas = apagadas.funciones.length + apagadas.modelos.length;
+      setAviso({ tipo: "ok", texto: cuantas ? `Guardado: ${nombreDeEspacio(espacio)} tiene apagadas ${apagadas.funciones.length} ${apagadas.funciones.length === 1 ? "función" : "funciones"} y ${apagadas.modelos.length} ${apagadas.modelos.length === 1 ? "modelo" : "modelos"}.` : `Guardado: ${nombreDeEspacio(espacio)} lo tiene todo.` });
+      onCambio();
+    } catch (e) {
+      setAviso({ tipo: "error", texto: e.message || "No se pudo guardar." });
+    }
+    setOcupado(false);
+  };
+
+  const copiar = async () => {
+    setOcupado(true);
+    setAviso(null);
+    try {
+      const h = await copiarMetodo(espacio.id);
+      const partes = [
+        h.estructuras && `${h.estructuras} ${h.estructuras === 1 ? "estructura" : "estructuras"} de guion`,
+        h.recetas && `${h.recetas} ${h.recetas === 1 ? "receta" : "recetas"}`,
+        h.plantillas && `${h.plantillas} ${h.plantillas === 1 ? "plantilla" : "plantillas"} del plan`,
+        h.editor && "el manual del editor", h.campanas && "el manual de campañas",
+      ].filter(Boolean);
+      setAviso({ tipo: "ok", texto: partes.length ? `Copiado a ${nombreDeEspacio(espacio)}: ${partes.join(", ")}.` : `${nombreDeEspacio(espacio)} ya tenía todo tu método.` });
+      onCambio();
+    } catch (e) {
+      setAviso({ tipo: "error", texto: e.message || "No se pudo copiar." });
+    }
+    setOcupado(false);
+  };
+  const lista = (tipo) => MODELOS_PLAN.filter((x) => x.m.tipo === tipo);
+  const casillasModelos = (tipo) => (
+    <ul className="plataforma-opciones" aria-labelledby={`${ids}-${tipo}`}>
+      {lista(tipo).map(({ m }) => (
+        <li key={m.id}>
+          <label className="plataforma-check">
+            <input type="checkbox" checked={!modelos.has(m.id) && !(tipo === "video" && sinVideo)} disabled={ocupado || (tipo === "video" && sinVideo)}
+              onChange={() => alternar(modelos, setModelos, m.id)} />
+            <span>{m.nombre} <span className="hint">· {etiquetaDeCosto(m)} · {NOMBRE_MOTOR[m.motor] ?? m.motor}</span></span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <div className="plataforma-redes" role="group" aria-labelledby={`${ids}-t`}>
+      <h3 className="label" id={`${ids}-t`}>Funciones y motores</h3>
+      <p className="hint">
+        Lo marcado es lo que tiene. Lo que desmarques no le aparece, su Claude no lo ve y el calendario se niega a hacerlo.
+        El método (textos, el mes, el cerebro, diseñar) lo tiene siempre.
+      </p>
+      {!listo && !aviso && <p role="status" className="hint">Leyendo…</p>}
+      {listo && (
+        <>
+          <ul className="plataforma-opciones" aria-label="Funciones">
+            {FUNCIONES_PLAN.map((f) => (
+              <li key={f.id}>
+                <label className="plataforma-check">
+                  <input type="checkbox" checked={!funciones.has(f.id)} disabled={ocupado} onChange={() => alternar(funciones, setFunciones, f.id)} />
+                  <span>{f.nombre} <span className="hint">· {f.detalle}</span></span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <div className="plataforma-acciones">
+            <button type="button" className="btn btn-secondary btn-sm" disabled={ocupado} onClick={() => setModelos(new Set([...modelos, ...caros]))}>
+              Apagar los caros (desde {usd(CARO_DESDE)} por pieza)
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={ocupado || modelos.size === 0} onClick={() => setModelos(new Set())}>
+              Encender todos los modelos
+            </button>
+          </div>
+          <details className="plataforma-modelos">
+            <summary>Modelos de imagen ({lista("imagen").length - lista("imagen").filter(({ m }) => modelos.has(m.id)).length} de {lista("imagen").length} encendidos)</summary>
+            <p className="label" id={`${ids}-imagen`}>Imagen, del más caro al más barato</p>
+            {casillasModelos("imagen")}
+          </details>
+          <details className="plataforma-modelos">
+            <summary>
+              Modelos de video {sinVideo ? "(el video está apagado)" : `(${lista("video").length - lista("video").filter(({ m }) => modelos.has(m.id)).length} de ${lista("video").length} encendidos)`}
+            </summary>
+            <p className="label" id={`${ids}-video`}>Video, del más caro al más barato (el precio es de un clip con su duración por defecto)</p>
+            {casillasModelos("video")}
+          </details>
+          <button type="button" className="btn btn-primary btn-sm" disabled={ocupado} onClick={guardar}>
+            {ocupado ? "Guardando…" : "Guardar funciones"}
+          </button>
+          <p className="hint">
+            Tu método ya viene en el calendario. Lo que guardaste aparte (estructuras de guion, recetas cambiadas, plantillas
+            del plan, el manual del editor y el de campañas) se le copió al abrir su cuenta. Si añadiste algo después:
+          </p>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={ocupado} onClick={copiar}>
+            <Icon name="copy" size={16} /> Copiar mi método
+          </button>
+        </>
+      )}
+      <div role="status" aria-live="polite">
+        {aviso && <p className={`notice notice-${aviso.tipo === "ok" ? "ok" : "error"}`} style={{ display: "block" }}>{aviso.texto}</p>}
+      </div>
+    </div>
+  );
+}
+
 function DarAlta({ onCreada }) {
   const ids = useId();
   const [empresa, setEmpresa] = useState("");
@@ -307,6 +456,7 @@ export default function Plataforma({ yo }) {
   const [registro, setRegistro] = useState([]);
   const [abierto, setAbierto] = useState(null);
   const [conRedes, setConRedes] = useState(null);
+  const [conFunciones, setConFunciones] = useState(null);
   const [quitar, setQuitar] = useState(null);
   const [error, setError] = useState("");
 
@@ -381,6 +531,15 @@ export default function Plataforma({ yo }) {
                         <Icon name="link" size={16} /> Redes
                       </button>
                     )}
+                    {!e.agencia && (
+                      <button type="button" className="btn btn-secondary btn-sm" aria-expanded={conFunciones === e.id}
+                        aria-controls={`${ids}-f-${e.id}`} aria-label={`Funciones de ${nombreDeEspacio(e)}`}
+                        onClick={() => setConFunciones(conFunciones === e.id ? null : e.id)}>
+                        <Icon name="settings" size={16} /> Funciones
+                        {(e.apagadas?.funciones?.length || e.apagadas?.modelos?.length)
+                          ? <span className="hint"> · {e.apagadas.funciones.length + e.apagadas.modelos.length} apagadas</span> : null}
+                      </button>
+                    )}
                     <button type="button" className="btn btn-secondary btn-sm" aria-expanded={abierto === e.id}
                       aria-controls={`${ids}-d-${e.id}`} onClick={() => setAbierto(abierto === e.id ? null : e.id)}>
                       <Icon name="eye" size={16} /> {abierto === e.id ? "Cerrar" : "Ver"}
@@ -389,6 +548,7 @@ export default function Plataforma({ yo }) {
                 </div>
                 {!e.agencia && <Creditos key={`${e.id}-${e.plan?.credito ?? "x"}`} espacio={e} onCambio={releer} />}
                 {conRedes === e.id && <div id={`${ids}-n-${e.id}`}><Redes espacio={e} onCambio={releer} /></div>}
+                {conFunciones === e.id && <div id={`${ids}-f-${e.id}`}><Funciones espacio={e} onCambio={releer} /></div>}
                 {abierto === e.id && <div id={`${ids}-d-${e.id}`}><Detalle id={e.id} /></div>}
               </li>
             ))}

@@ -95,6 +95,8 @@ import { avisosAManoPendiente } from "./lib/avisosAMano.js";
 import { encargosDelCron } from "./lib/estudio/bomba.js";
 import { encargosPorTerminar } from "./lib/estudio/encargos.js";
 import { rutasBandeja, rutaWebhookMeta } from "./rutas/bandeja.js";
+import { funcionDeRuta, funcionApagada, textoApagada } from "../src/lib/funcionesPlataforma.js";
+import { envDeGithub } from "./lib/plataforma.js";
 
 // El Durable Object del espacio. Se reexporta desde aquí porque
 // `wrangler.jsonc` apunta su `class_name` al módulo de entrada: si se
@@ -403,9 +405,17 @@ const trabajador = {
         return error("Tu papel es de sólo lectura: puedes mirar, pero no cambiar nada.", 403);
       }
 
+      // Lo que la plataforma le apagó a esta empresa (0092, src/lib/funcionesPlataforma.js): las áreas enteras se cortan
+      // aquí, como el sólo lectura; lo demás se niega donde se gasta (un trabajo, una voz, una música, un render).
+      if (usuario.apagadas) {
+        const apagada = funcionDeRuta(partes, metodo);
+        if (apagada && funcionApagada(usuario.apagadas, apagada)) return json({ error: textoApagada(apagada), codigo: "plan" }, 403);
+      }
+
       // ---------- 4. IA ----------
-      if (partes[0] === "adn" && partes[1] === "imagen" && metodo === "POST") return rutaImagenADN(req, env);
-      if (partes[0] === "adn" && !partes[1] && metodo === "POST") return rutaADN(req, env);
+      // El token de GitHub es de la agencia: una empresa lee sólo repositorios públicos (worker/lib/plataforma.js).
+      if (partes[0] === "adn" && partes[1] === "imagen" && metodo === "POST") return rutaImagenADN(req, await envDeGithub(env, usuario.ownerId));
+      if (partes[0] === "adn" && !partes[1] && metodo === "POST") return rutaADN(req, await envDeGithub(env, usuario.ownerId));
 
       // ---------- 5. Tiempo real ----------
       //

@@ -45,6 +45,7 @@ import {
   textoComparable, rutaUnica, slug,
 } from "./notas.js";
 import { leerArbol, descargar, MAX_ARCHIVOS, ErrorRepositorio } from "./repositorio.js";
+import { envDeGithub } from "../plataforma.js";
 import { leerNotasLigeras, reindexar } from "./cerebro.js";
 import { tomarSync, soltarSync } from "./estadoSync.js";
 import { uuid, ahora } from "../ids.js";
@@ -79,7 +80,9 @@ const claveMarca = (fuente, titulo) => `${fuente}\u0000${titulo}`;
  * @returns {{ archivos, notas, conflictos: { nuevos, total, avisar: object[] }, internas: string[], revisar: string[],
  *             truncado: boolean, fuera: object, sinSitio: string[], trajo: boolean, sinCambios?: boolean, sinActualizar: [] }}
  */
-export async function importarDelRepositorio(env, acceso, cliente, { carpeta = "", actualizar = false, pisar = [], forzar = [], soloSiCambio = false } = {}) {
+export async function importarDelRepositorio(envServidor, acceso, cliente, { carpeta = "", actualizar = false, pisar = [], forzar = [], soloSiCambio = false } = {}) {
+  // El token de GitHub del servidor es de la agencia: una empresa sólo lee repositorios públicos (plataforma.js).
+  const env = await envDeGithub(envServidor, acceso?.ownerId);
   const clientId = cliente.id;
   const estado = await tomarSync(acceso, clientId);
   if (!estado) {

@@ -3,6 +3,7 @@ import ContadorAtrasadas from "./ContadorAtrasadas";
 import ContadorFallidas from "./ContadorFallidas";
 import ContadorBandeja from "./ContadorBandeja";
 import { navegar } from "../lib/rutas";
+import { apagada } from "../lib/sesionActual";
 
 // ============================================================
 // Las secciones de la aplicación
@@ -24,7 +25,7 @@ const SECCIONES = [
   { vista: "programacion", ruta: "/produccion", nombre: "Producción", icono: "clock", fallidas: true },
   { vista: "bandeja", ruta: "/bandeja", nombre: "Bandeja", icono: "inbox", bandeja: true },
   { vista: "resultados", ruta: "/resultados", nombre: "Resultados", icono: "chart" },
-  { vista: "anuncios", ruta: "/anuncios", nombre: "Anuncios", icono: "megaphone", tambien: ["campanas", "biblioteca", "plan-campanas"] },
+  { vista: "anuncios", ruta: "/anuncios", nombre: "Anuncios", icono: "megaphone", tambien: ["campanas", "biblioteca", "plan-campanas"], funcion: "anuncios" },
   { vista: "auditorias", ruta: "/auditorias", nombre: "Auditorías", icono: "search" },
 ];
 const DEL_ESPACIO = [
@@ -52,7 +53,8 @@ export default function NavPrincipal({ ruta, pulso = 0, onIr }) {
   );
   return (
     <nav aria-label="Secciones" className="nav-principal">
-      <ul>{SECCIONES.map(item)}</ul>
+      {/* Lo que la plataforma le apagó a esta empresa (0092) ni aparece. */}
+      <ul>{SECCIONES.filter((s) => !s.funcion || !apagada(s.funcion)).map(item)}</ul>
       <ul aria-label="El espacio">{DEL_ESPACIO.map(item)}</ul>
     </nav>
   );

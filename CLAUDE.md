@@ -146,7 +146,7 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/a-mano/<calendario>/<publicación>` | Publicar a mano desde el teléfono |
 | `/mcp` | El servidor MCP (del Worker, no de la SPA) |
 | `/equipo` | Quién entra en el espacio |
-| `/plataforma` | Todas las empresas que usan el calendario, sólo para quien lleva la plataforma (`plataforma_duenos`): dar altas (el enlace `/invitacion/<testigo>` con el que un emprendedor abre su cuenta y su espacio), sus créditos de IA, «Redes» (la página, el Instagram y la cuenta publicitaria que van a cada empresa por el portafolio de la agencia), el detalle de sólo lectura (queda en el registro) y el registro. Para cualquier otra persona, el panel; la API contesta 404 |
+| `/plataforma` | Todas las empresas que usan el calendario, sólo para quien lleva la plataforma (`plataforma_duenos`): dar altas (el enlace `/invitacion/<testigo>` con el que un emprendedor abre su cuenta y su espacio), sus créditos de IA, «Redes» (la página, el Instagram y la cuenta publicitaria que van a cada empresa por el portafolio de la agencia), «Funciones» (qué se le apaga: video, voz, música, anuncios y los modelos caros del Estudio; y «Copiar mi método»), el detalle de sólo lectura (queda en el registro) y el registro. Para cualquier otra persona, el panel; la API contesta 404 |
 | `/invitacion/<testigo>` | Enlace de invitación (sin sesión) |
 | `/aprobar?t=<testigo>` | Página del cliente final (sin sesión) |
 | `/informe?t=<testigo>` | Informe mensual del cliente final (sin sesión) |
@@ -458,8 +458,10 @@ no aquí.
   abierto y el inicio con Google, aplazados. Fase 2: los créditos de IA por empresa (0090, `situacionPresupuesto` en
   configIA.js: el tope de la plataforma detiene y la agencia, sin plan, sigue igual); el cobro y los precios esperan a
   Juan. Fase 3: las redes de cada empresa por el portafolio de la agencia (0091, `asignarPortafolio` y la conexión
-  delegada con `conexionEfectiva`; nada lista /me en su espacio), sin probar contra Meta real. Lo de Meta y las Fases
-  4–5, pendientes.
+  delegada con `conexionEfectiva`; nada lista /me en su espacio), sin probar contra Meta real. Fase 3b: las funciones y
+  los motores de cada empresa (0092, `src/lib/funcionesPlataforma.js`: lo apagado no aparece, su Claude no lo ve y el
+  servidor se niega), el método guardado de la agencia copiado al alta (`copiarMetodo`), las instrucciones de su Claude
+  con su nombre y el token de GitHub sólo para la agencia. Lo de Meta y las Fases 4–5, pendientes.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

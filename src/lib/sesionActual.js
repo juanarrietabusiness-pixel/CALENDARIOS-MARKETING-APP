@@ -15,3 +15,9 @@ export const esAdmin = () => actual?.rol === "admin";
 export const soloLectura = () => Boolean(actual?.soloLectura);
 /** Puede cambiar lo que vale para toda la agencia (las plantillas de plan): quien administra o un editor que no es colaborador. */
 export const editaLaAgencia = () => !soloLectura() && (actual?.rol === "admin" || (actual?.rol === "editor" && !Array.isArray(actual?.clientes)));
+
+// Lo que la plataforma le apagó a esta empresa (0092, src/lib/funcionesPlataforma.js). Sin `apagadas` (la agencia) todo
+// está encendido. Lo que decide es el servidor (contesta 403); esto sólo evita enseñar lo que no tiene.
+export const apagada = (funcion) => Boolean(actual?.apagadas?.funciones?.includes(funcion));
+/** ¿Está apagado este modelo del Estudio? Suyo, o un video con el video apagado. */
+export const modeloApagadoAqui = (m) => Boolean(m && actual?.apagadas && ((m.tipo === "video" && apagada("video")) || actual.apagadas.modelos?.includes(m.id)));

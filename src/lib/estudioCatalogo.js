@@ -25,6 +25,9 @@
 
 import MODELOS_HIGGSFIELD from "./estudioHiggsfield.json";
 import { CONFIRMAR_DESDE } from "./sinPreguntar.js";
+// Lo que la plataforma le apagó a la empresa que mira (0092): en el navegador, las listas no lo enseñan; en el Worker
+// no hay sesión fijada y no filtra nada (allí se niega crearTrabajo, con configIA.js).
+import { modeloApagadoAqui } from "./sesionActual.js";
 
 /** De cuándo son los precios de abajo (AAAA-MM-DD). */
 export const PRECIOS_AL = "2026-09-30";
@@ -827,7 +830,7 @@ const RAPIDEZ = Object.freeze({ "muy rápido": 4, rápido: 3, normal: 2, lento: 
  *   · A igualdad de criterio manda el orden del catálogo: la lista no salta de sitio entre una visita y otra.
  */
 export function modelosParaLista(tipo, { orden = "recomendado", creador = "", activos = {}, seleccionado = "" } = {}) {
-  const base = MODELOS.map((m, i) => ({ m, i })).filter(({ m }) => m.tipo === tipo);
+  const base = MODELOS.map((m, i) => ({ m, i })).filter(({ m }) => m.tipo === tipo && !modeloApagadoAqui(m));
   const filtrados = base.filter(({ m }) => !creador || m.creador === creador || m.id === seleccionado);
   const activo = ({ m }) => (activos[m.motor] ? 0 : 1);
   // Lo que cuesta UNA pieza (un video, con su duración por defecto): por segundo y por imagen no se comparan.
@@ -865,7 +868,7 @@ export const etiquetaDeCosto = (m) => (m?.tipo === "video" ? `${textoCosto(costo
  */
 export function porPrecio(modelos = [], activos = {}) {
   const rango = (m) => (m.motor === "prueba" ? 1 : activos[m.motor] ? 0 : 2);
-  return modelos.map((m, i) => ({ m, i }))
+  return modelos.filter((m) => !modeloApagadoAqui(m)).map((m, i) => ({ m, i }))
     .sort((a, b) => rango(a.m) - rango(b.m) || costoDePieza(a.m) - costoDePieza(b.m) || (b.m.calidad ?? 2) - (a.m.calidad ?? 2) || a.i - b.i)
     .map(({ m }) => m);
 }

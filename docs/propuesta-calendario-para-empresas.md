@@ -23,7 +23,7 @@ consulta trabajando.
 | 0 | Preparar: términos, privacidad y borrado de datos; prueba de dos espacios; verificación del negocio y configuración de la app en Meta | No | Hecha y desplegada (PR #323); lo de Meta lo hace Juan con la lista de abajo |
 | 1 | Cuentas y vista de dueño: alta de un emprendedor con su propio espacio (primero la da Juan; registro libre después), el papel de dueño de la plataforma que ve todos los espacios con rastro, y que la capa compruebe el `client_id` (ver trampas) | No | Hecha: /plataforma, altas por enlace y el registro. El registro libre y el inicio con Google, aplazados; el `client_id`, antes de la Fase 4 |
 | 2 | Créditos y cobro: créditos por plan, topes, recargas, pago | No | Créditos, topes y recargas hechos (los pone Juan a mano); el cobro (Stripe u otro) y los precios de los planes esperan a Juan |
-| 3 | Piloto con los primeros emprendedores: Juan conecta sus redes como socio; medir gasto y preguntas | No | Hecha la conexión por el portafolio (0091): Juan asigna desde /plataforma la página, el Instagram y la cuenta publicitaria de cada empresa. Sin probar contra Meta real; el piloto (medir gasto y preguntas), con el primer emprendedor |
+| 3 | Piloto con los primeros emprendedores: Juan conecta sus redes como socio; medir gasto y preguntas | No | Hecha la conexión por el portafolio (0091): Juan asigna desde /plataforma la página, el Instagram y la cuenta publicitaria de cada empresa. Sin probar contra Meta real; el piloto (medir gasto y preguntas), con el primer emprendedor. 3b: las funciones y los motores de cada empresa (0092), el método de la agencia copiado al alta y su Claude con su nombre |
 | 4 | Registro libre: cada cliente conecta Facebook, Instagram y anuncios solo | Sí: app aprobada | Pendiente |
 | 5 | Escalar: cron por espacio en cola, marca propia para agencias, tienda de plantillas | No | Pendiente |
 
@@ -118,6 +118,51 @@ recarga y el cambio de plan pasan de hacerse a mano a cobrarse solos.
 falta comprobar con el primer emprendedor es que su página compartida al portafolio aparece en «Actualizar cuentas» de
 Juan (si no aparece, «Volver a conectar» y marcarla en la ventana de Meta) y que su cuenta publicitaria se lee con el
 usuario de Juan (Juan tiene que tener papel en esa cuenta dentro de su portafolio).
+
+## Lo que hizo la Fase 3b en el código: crear como la agencia, con su cerebro y con lo que Juan le dé
+
+Pedidos de Juan (2026-12-18): «¿el crearía con toda estrategia y seguiría todo mi sistema verdad?», «que tenga su
+cerebro independiente y todo tal cual como yo» y «me gustaría escoger qué podemos asignar y todo».
+
+**Lo que una empresa tiene igual que la agencia, desde el primer día** (porque vive en el código, no en filas de la
+agencia): manual_de_pieza y la puerta del código, ficha_de_textos y el motor de textos (formas de gancho, ángulos, la
+regla del anuncio, la revisión), las 19 recetas de la casa, el manual de diseño y el del editor de base, el kit de
+edición, las plantillas de video, el plan de campañas y el número mágico, la estrategia del mes, preparar y revisar el
+mes, y las mismas herramientas de su Claude. El candado de la marca lo aprueba quien fundó SU espacio (el emprendedor),
+no Juan. Comprobado en producción (solo lectura, 18-12): aparte del código, la agencia tenía guardada UNA estructura de
+guion («Montaña Rusa»), ninguna receta cambiada, ninguna plantilla del plan, ninguna versión del manual del editor y el
+manual de campañas vacío.
+
+**Lo que es de cada espacio y empieza vacío** (como un cliente nuevo de la agencia): el cerebro de cada cliente (notas,
+índice en R2), el estudio de mercado y las 7 maletas, el lenguaje del cliente, la ficha, el kit, los estilos de marca,
+de video y de edición, y la biblioteca de sonido. Cada herramienta dice qué llenar cuando está vacío, y cada cliente
+tiene sus «Primeros pasos». Va acotado por espacio y por cliente en la capa de acceso: una empresa no ve el cerebro de la
+agencia ni al revés (`tests/migracion/plataforma.metodo.test.js`).
+
+Lo hecho:
+
+- `copiarMetodo` (worker/lib/plataforma.js): al aceptar el alta, la empresa recibe como SUYO lo que la agencia guardó
+  aparte: sus estructuras de guion, sus recetas cambiadas, sus plantillas del plan semanal, la última versión de su manual
+  del editor y su manual de campañas (las reglas y el de diseño). Nunca pisa ni repite, y lo que la empresa cambie no
+  toca a la agencia. «Copiar mi método» en /plataforma lo repite para lo que Juan añada después. Queda en el registro.
+- Las FUNCIONES y los MOTORES de cada empresa (`migraciones/d1/0092_plataforma_funciones.sql`,
+  `src/lib/funcionesPlataforma.js`): en /plataforma → «Funciones», Juan apaga video, voz, música o anuncios, y modelo a
+  modelo los del Estudio (con «Apagar los caros», desde 0,50 $ por pieza). Lo apagado: (1) no aparece —la sesión lo trae
+  en `usuario.apagadas` y la barra, la pestaña Anuncios, las listas de modelos y el «Video» del compositor lo esconden—;
+  (2) su Claude no lo ve —`tools/list` lo quita y `tools/call` lo niega—; (3) el servidor se niega donde se gasta:
+  `crearTrabajo` (el modelo, o todo el video), la voz, la música, el render, los encargos de reel y de mejora, y las áreas
+  enteras de anuncios en worker/index.js (salvo el estado, el manual, los números del negocio y leer lo que va en pauta,
+  que usan pantallas de todos). Sin fila, todo encendido: la agencia sigue igual y su /api/yo no cambia.
+- Las instrucciones de su Claude: el mismo método palabra por palabra, con el nombre de su empresa en vez de «la agencia
+  Juancito Ads», y los cambios de marca los aprueba «quien administra este espacio».
+- El token de GitHub del servidor es de la agencia: una empresa ya no puede usarlo para importar un repositorio privado
+  de Juan (`envDeGithub`); lee repositorios públicos.
+
+**Lo que decide Juan (no es código):** si las páginas que ve el cliente FINAL de un emprendedor (aprobar el mes, el
+informe, la auditoría) dicen «Juancito Ads» —hoy sí: «Preparado por Juancito Ads»— o el nombre del emprendedor; y si
+quiere darle más método guardado (estructuras, reglas de campañas) antes de las primeras altas, porque eso es lo que se
+copia. Pendiente sin decisión: crear un cliente desde su Claude (hoy se crea en el panel) y la zona horaria (Panamá para
+todos).
 
 ## La lista para Meta, paso a paso
 

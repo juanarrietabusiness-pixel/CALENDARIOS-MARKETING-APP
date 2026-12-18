@@ -23,6 +23,8 @@ import { sha256, testigo, uuid, ahora, enHoras } from "./ids.js";
 import { crearCuentaConEspacio, HORAS_INVITACION } from "./sesion.js";
 import { mesActual } from "./configIA.js";
 import { crearAcceso } from "./acceso.js";
+import { FUNCIONES_PLAN, limpiarApagadas, hayApagadas } from "../../src/lib/funcionesPlataforma.js";
+import { modeloPorId } from "../../src/lib/estudioCatalogo.js";
 
 /** Cuántos días mide el gasto de la lista. */
 export const DIAS_GASTO = 30;
@@ -96,6 +98,8 @@ export async function listarEspacios(db) {
               (select case when extra_mes = ? then extra_usd else 0 end from plataforma_planes pl where pl.owner_id = e.owner_id) as extra,
               (select max(k.updated_at) from calendars k where k.owner_id = e.owner_id) as actividad,
               (select empresa from plataforma_altas a where a.espacio_id = e.owner_id order by a.created_at desc limit 1) as empresa,
+              (select f.apagadas from plataforma_funciones f where f.owner_id = e.owner_id) as fun_apagadas,
+              (select f.modelos from plataforma_funciones f where f.owner_id = e.owner_id) as fun_modelos,
               exists (select 1 from plataforma_duenos p where p.user_id = e.owner_id) as agencia
          from memberships e
         group by e.owner_id
@@ -119,6 +123,8 @@ export async function listarEspacios(db) {
       credito: numero(f.credito), extra: numero(f.extra), limite: Math.round((numero(f.credito) + numero(f.extra)) * 100) / 100,
     },
     actividad: f.actividad || null,
+    // Lo que tiene apagado (0092): { funciones, modelos }, vacías si lo tiene todo.
+    apagadas: limpiarApagadas(f.fun_apagadas, f.fun_modelos),
     // El espacio de quien lleva la plataforma: la agencia de siempre.
     agencia: f.agencia === 1 || f.agencia === true,
   }));
@@ -260,6 +266,13 @@ export async function aceptarAlta(db, bruto, { email, contrasena, nombre, userAg
   // de 0090 (sin créditos) toma los de por defecto.
   await guardarPlan(db, sesion.usuario.ownerId, alta.credito > 0 ? alta.credito : CREDITO_POR_DEFECTO, alta.creadaPor);
   await registrar(db, alta.creadaPor, "alta-aceptada", sesion.usuario.ownerId, alta.empresa);
+  // Nace con el MÉTODO de la agencia: lo que Juan guardó aparte del código (estructuras de guion, reglas de campañas…).
+  // Si falla, el alta sigue: se repite desde /plataforma («Copiar mi método»).
+  const agencia = await db.prepare("select owner_id from memberships where user_id = ?").bind(alta.creadaPor).first().catch(() => null);
+  if (agencia?.owner_id) {
+    await copiarMetodo(db, { agenciaId: agencia.owner_id, espacioId: sesion.usuario.ownerId, userId: alta.creadaPor })
+      .catch((e) => console.error("plataforma: no se copió el método al alta", e));
+  }
   return { ...sesion, empresa: alta.empresa };
 }
 
@@ -327,6 +340,161 @@ export async function recargar(db, espacioId, usd, userId) {
     .run();
   await registrar(db, userId, "recarga", id, `${nombre} · ${n} $ para ${mes}`);
   return planDe(db, id);
+}
+
+// ------------------------------------------------------------
+// El MÉTODO de la agencia en cada empresa
+//
+// Casi todo el método vive en el CÓDIGO (manual_de_pieza, ficha_de_textos, el motor de textos, las recetas de la casa,
+// el manual de diseño y del editor de base, el plan de campañas): eso lo tiene cualquier espacio desde el primer día.
+// Lo que la agencia guarda APARTE, en sus filas, es lo que se copia: sus estructuras de guion, sus recetas cambiadas,
+// sus plantillas del plan semanal, la última versión de su manual del editor y su manual de campañas (las reglas, el
+// de diseño). Se copia como algo SUYO de la empresa: lo que ella cambie después no toca a la agencia, ni al revés.
+// Nunca pisa: sólo añade lo que la empresa no tiene. El cerebro, la marca y los clientes NO se copian: son de cada uno.
+// ------------------------------------------------------------
+
+const leerObjeto = (t) => { try { const o = typeof t === "string" ? JSON.parse(t) : t; return o && typeof o === "object" ? o : {}; } catch { return {}; } };
+
+/** Copia a una empresa lo que le falte del método guardado de la agencia. → { estructuras, recetas, plantillas, editor, campanas } */
+export async function copiarMetodo(db, { agenciaId, espacioId, userId, registrarlo = false }) {
+  if (!agenciaId || !espacioId || agenciaId === espacioId) throw new Error("A tu agencia no se le copia su propio método.");
+  const de = crearAcceso(db, agenciaId);
+  const a = crearAcceso(db, espacioId);
+  const t = ahora();
+  const hecho = { estructuras: 0, recetas: 0, plantillas: 0, editor: 0, campanas: 0 };
+
+  // Las estructuras de guion, por su nombre: una que la empresa ya tenga con ese nombre no se repite.
+  const tiene = new Set((await a.leer("formulas_ugc", {})).map((f) => String(leerObjeto(f.datos).nombre ?? "").trim().toLowerCase()));
+  for (const f of await de.leer("formulas_ugc", {})) {
+    const nombre = String(leerObjeto(f.datos).nombre ?? "").trim().toLowerCase();
+    if (nombre && tiene.has(nombre)) continue;
+    await a.insertar("formulas_ugc", { id: uuid(), datos: f.datos, creada_por: userId ?? null, created_at: t, updated_at: t });
+    tiene.add(nombre);
+    hecho.estructuras += 1;
+  }
+  // Las recetas cambiadas y las plantillas del plan, por su id (una por espacio: índice único).
+  for (const [tabla, clave, cuenta] of [["recetas", "receta_id", "recetas"], ["plantillas_plan", "plantilla_id", "plantillas"]]) {
+    for (const f of await de.leer(tabla, {})) {
+      if (await a.leerUno(tabla, { [clave]: f[clave] })) continue;
+      await a.insertar(tabla, { id: uuid(), [clave]: f[clave], datos: f.datos, creado_por: userId ?? null, created_at: t, updated_at: t });
+      hecho[cuenta] += 1;
+    }
+  }
+  // El manual del editor: la última versión de la agencia, como la primera de la empresa (si no tiene ninguna).
+  if (!(await a.leer("manual_editor_versiones", {}, "version desc", 1)).length) {
+    const [ultima] = await de.leer("manual_editor_versiones", {}, "version desc", 1);
+    if (ultima) {
+      await a.insertar("manual_editor_versiones", {
+        id: uuid(), version: 1, partes: ultima.partes, bases: ultima.bases, motivo: "El manual de la agencia, al empezar.",
+        por: userId ?? null, por_nombre: "Juancito Ads", created_at: t,
+      });
+      hecho.editor = 1;
+    }
+  }
+  // El manual de campañas (con el de diseño dentro), si la empresa no tiene el suyo.
+  const manual = leerObjeto((await de.leerUno("ajustes_espacio", { id: agenciaId }))?.manual_campanas);
+  const suyo = await a.leerUno("ajustes_espacio", { id: espacioId });
+  if (Object.keys(manual).length && !Object.keys(leerObjeto(suyo?.manual_campanas)).length) {
+    if (suyo) await a.actualizar("ajustes_espacio", { id: espacioId }, { manual_campanas: JSON.stringify(manual) });
+    else await a.insertar("ajustes_espacio", { id: espacioId, manual_campanas: JSON.stringify(manual) });
+    hecho.campanas = 1;
+  }
+  const total = Object.values(hecho).reduce((x, y) => x + y, 0);
+  if (registrarlo || total) {
+    const partes = [
+      hecho.estructuras && `${hecho.estructuras} estructura${hecho.estructuras === 1 ? "" : "s"} de guion`,
+      hecho.recetas && `${hecho.recetas} receta${hecho.recetas === 1 ? "" : "s"}`,
+      hecho.plantillas && `${hecho.plantillas} plantilla${hecho.plantillas === 1 ? "" : "s"} del plan`,
+      hecho.editor && "el manual del editor", hecho.campanas && "el manual de campañas",
+    ].filter(Boolean);
+    await registrar(db, userId, "metodo", espacioId, partes.length ? partes.join(", ") : "Ya lo tenía todo");
+  }
+  return hecho;
+}
+
+/** «Copiar mi método» de /plataforma: a una empresa (nunca a la agencia). */
+export async function copiarMetodoA(db, { agenciaId, espacioId, userId }) {
+  const nombre = await espacioDeEmpresa(db, espacioId, "A tu agencia no se le copia su propio método.");
+  return { empresa: nombre, ...(await copiarMetodo(db, { agenciaId, espacioId: String(espacioId), userId, registrarlo: true })) };
+}
+
+// ------------------------------------------------------------
+// El TOKEN DE GITHUB del servidor es de la agencia: con él se leen sus repositorios privados (el cerebro de sus clientes,
+// el ADN). Una empresa que pusiera en su ficha la dirección de un repositorio de la agencia lo importaría entero. Así
+// que sólo lo lleva el espacio de quien lleva la plataforma; los demás leen repositorios PÚBLICOS. En una base sin
+// dueños de la plataforma (local, pruebas de antes) todo sigue como estaba.
+// ------------------------------------------------------------
+
+/**
+ * El nombre de la EMPRESA de un espacio dado de alta por la plataforma, o null si es la agencia (o un espacio de antes
+ * de las altas): lo usan las instrucciones de su Claude (worker/rutas/mcp.js).
+ */
+export async function empresaDelEspacio(db, ownerId) {
+  const f = await db
+    .prepare(
+      `select (select empresa from plataforma_altas where espacio_id = ? order by created_at desc limit 1) as empresa,
+              exists (select 1 from plataforma_duenos where user_id = ?) as agencia`,
+    )
+    .bind(String(ownerId ?? ""), String(ownerId ?? ""))
+    .first()
+    .catch(() => null);
+  return f && !f.agencia && f.empresa ? String(f.empresa) : null;
+}
+
+/** El `env` con el que este espacio habla con GitHub: sin `GITHUB_TOKEN` si no es el de la plataforma. */
+export async function envDeGithub(env, ownerId) {
+  if (!env?.GITHUB_TOKEN || !env.DB) return env;
+  const f = await env.DB
+    .prepare("select exists (select 1 from plataforma_duenos where user_id = ?) as suyo, exists (select 1 from plataforma_duenos) as hay")
+    .bind(String(ownerId ?? ""))
+    .first()
+    .catch(() => null);
+  if (!f || !f.hay || f.suyo) return env;
+  return { ...env, GITHUB_TOKEN: "" };
+}
+
+// ------------------------------------------------------------
+// Las FUNCIONES y los MOTORES de cada empresa (0092): qué se le apaga. La lista y las reglas, en
+// src/lib/funcionesPlataforma.js; quién se niega, en worker/lib/configIA.js (`puertaDeFuncion`), worker/index.js (las
+// áreas enteras), worker/rutas/mcp.js (las herramientas) y la sesión (lo que esconde la pantalla).
+// ------------------------------------------------------------
+
+/** Lo que tiene apagado una empresa → { funciones, modelos }. */
+export async function funcionesDe(db, espacioId) {
+  const f = await db.prepare("select apagadas, modelos from plataforma_funciones where id = ?").bind(String(espacioId ?? "")).first();
+  return limpiarApagadas(f?.apagadas, f?.modelos);
+}
+
+/**
+ * Deja apagadas en una empresa justo esas funciones y esos modelos del Estudio (lo que no venga, encendido). Sin nada
+ * apagado, se borra su fila: vuelve a tenerlo todo. A la agencia no se le apaga nada. → lo que queda apagado.
+ */
+export async function fijarFunciones(db, espacioId, { funciones = [], modelos = [] } = {}, userId) {
+  const nombre = await espacioDeEmpresa(db, espacioId, "A tu agencia no se le apaga nada: lo tiene todo.");
+  const id = String(espacioId);
+  if (!Array.isArray(funciones) || !Array.isArray(modelos)) throw new Error("Faltan las listas de funciones y de modelos.");
+  const desconocido = modelos.map(String).find((m) => !modeloPorId(m));
+  if (desconocido) throw new Error(`El modelo «${desconocido.slice(0, 60)}» no está en el catálogo del Estudio.`);
+  const limpias = limpiarApagadas(funciones, modelos);
+  const t = ahora();
+  if (hayApagadas(limpias)) {
+    await db
+      .prepare(
+        `insert into plataforma_funciones (id, owner_id, apagadas, modelos, updated_by, created_at, updated_at) values (?,?,?,?,?,?,?)
+         on conflict(id) do update set apagadas = excluded.apagadas, modelos = excluded.modelos,
+           updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+      )
+      .bind(id, id, JSON.stringify(limpias.funciones), JSON.stringify(limpias.modelos), userId, t, t)
+      .run();
+  } else {
+    await db.prepare("delete from plataforma_funciones where id = ?").bind(id).run();
+  }
+  const nombres = limpias.funciones.map((f) => FUNCIONES_PLAN.find((x) => x.id === f)?.nombre ?? f);
+  const detalle = hayApagadas(limpias)
+    ? `Apagado: ${[...nombres, limpias.modelos.length ? `${limpias.modelos.length} modelo${limpias.modelos.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")}`
+    : "Todo encendido";
+  await registrar(db, userId, "funciones", id, `${nombre} · ${detalle}`);
+  return limpias;
 }
 
 async function planDe(db, espacioId) {

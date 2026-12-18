@@ -525,3 +525,20 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **Guardar un cliente con el id de otro espacio contestaba 200 y avisaba en vacío** (`PUT /api/clientes/<id>`): el
   upsert no tocaba nada —lo acota la capa—, pero la ruta leía `null`, lo devolvía y mandaba `difundir` con
   `cliente: null` al espacio de quien lo intentó. Ahora contesta 404 sin avisar. Lo cazó tests/vivo/aislamiento.test.js.
+- **Lo que la plataforma le apaga a una empresa se niega DONDE SE GASTA, no sólo en la pantalla** (0092,
+  `src/lib/funcionesPlataforma.js`). Esconder el botón no basta: su Claude llama por MCP, el asistente por sus
+  herramientas y el cron por su cuenta. Por eso la puerta (`puertaDeFuncion`, configIA.js) está en `crearTrabajo`, en la
+  toma de voz (`crearToma`), en `pedirMusica`, en `pedirRender` y en los encargos de reel y mejora; las áreas enteras
+  (anuncios, biblioteca) se cortan en worker/index.js. Una función o herramienta NUEVA de video, voz, música o anuncios
+  va en `HERRAMIENTAS_DE_FUNCION` (el test falla si una que está ahí deja de existir, pero no si falta una nueva) y, si
+  gasta, con su puerta. `/api/anuncios` NO es sólo el Ads Manager: el estado, el manual (con el de diseño), los números
+  del negocio y leer lo que va «en pauta» los usan pantallas de todos y quedan abiertos (`funcionDeRuta`).
+- **`usuario.apagadas` sólo existe si hay algo apagado**: la sesión de la agencia (y su /api/yo, que comparan las
+  fotos de tests/vivo/plataforma.test.js) no lleva la clave. La pantalla lo lee con `apagada()` de sesionActual.js; en el
+  Worker no hay sesión fijada y `porPrecio`/`modelosParaLista` no filtran nada allí (no lo uses para decidir en el
+  servidor). Al cambiarlo desde /plataforma, el evento «plan» hace que las pantallas abiertas vuelvan a pedir /api/yo.
+- **El `GITHUB_TOKEN` del servidor es de la agencia**: con él se leen sus repositorios PRIVADOS (el cerebro de sus
+  clientes, el ADN). Cualquier espacio podía poner en la ficha de un cliente la dirección de uno de ellos e importarlo.
+  Ahora sólo lo lleva el espacio de quien lleva la plataforma (`envDeGithub` en plataforma.js, en el ADN y en
+  `importarDelRepositorio`); en una base sin dueños de la plataforma, como antes. Una ruta nueva que hable con GitHub
+  pasa su `env` por ahí.

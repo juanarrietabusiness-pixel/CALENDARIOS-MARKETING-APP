@@ -28,6 +28,7 @@
 
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { limpiarSinPreguntar } from "../../src/lib/sinPreguntar.js";
+import { limpiarApagadas, hayApagadas, funcionApagada, modeloApagado, textoApagada } from "../../src/lib/funcionesPlataforma.js";
 
 export const MODELO_SONNET = "claude-sonnet-5";
 
@@ -242,6 +243,39 @@ export async function planDePlataforma(acceso) {
   }
   planes.set(acceso, { plan, hasta: Date.now() + 60_000 });
   return plan;
+}
+
+const apagadasPorAcceso = new WeakMap();
+
+/**
+ * Lo que la plataforma le apagó al espacio (0092): { funciones, modelos }, o null si no tiene nada apagado (la agencia,
+ * y todo lo de antes). Una lectura por acceso y por minuto, como el plan.
+ */
+export async function apagadasDelEspacio(acceso) {
+  if (!acceso?.leerUno || !acceso.ownerId) return null;
+  const guardado = apagadasPorAcceso.get(acceso);
+  if (guardado && guardado.hasta > Date.now()) return guardado.apagadas;
+  const f = await acceso.leerUno("plataforma_funciones", { id: acceso.ownerId }).catch(() => null);
+  // Sólo una fila de verdad (con su dueño): un doble de pruebas que contesta cualquier cosa no apaga nada.
+  const limpias = f && f.owner_id === acceso.ownerId ? limpiarApagadas(f.apagadas, f.modelos) : null;
+  const apagadas = hayApagadas(limpias) ? limpias : null;
+  apagadasPorAcceso.set(acceso, { apagadas, hasta: Date.now() + 60_000 });
+  return apagadas;
+}
+
+/**
+ * La PUERTA de lo que la plataforma apagó: el texto con el que negarse, o null si se puede. Se llama donde se gasta
+ * (crear un trabajo del Estudio, una voz, una música, un render, un encargo de video), así vale para la pantalla, el
+ * MCP y el cron a la vez. `modelo` es un modelo del catálogo del Estudio.
+ */
+export async function puertaDeFuncion(acceso, { funcion = null, modelo = null } = {}) {
+  const apagadas = await apagadasDelEspacio(acceso);
+  if (!apagadas) return null;
+  if (funcion && funcionApagada(apagadas, funcion)) return textoApagada(funcion);
+  if (modelo && modeloApagado(apagadas, modelo)) {
+    return modelo.tipo === "video" && funcionApagada(apagadas, "video") ? textoApagada("video") : textoApagada(null, { modelo: modelo.nombre ?? modelo.id });
+  }
+  return null;
 }
 
 /**

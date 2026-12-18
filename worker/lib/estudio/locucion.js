@@ -27,7 +27,7 @@
 import { uuid, sha256 } from "../ids.js";
 import { difundir } from "../vivo.js";
 import { despertar } from "../despertar.js";
-import { bloqueoPorPresupuesto, registrarConsumoFijo } from "../configIA.js";
+import { bloqueoPorPresupuesto, registrarConsumoFijo, puertaDeFuncion } from "../configIA.js";
 import { verVideo } from "../geminiVideo.js";
 import { MOTORES } from "./motores.js";
 import { abrirDescarga, guardarDescarga } from "./descarga.js";
@@ -164,6 +164,9 @@ function sinLlaveDeVoz() {
  */
 async function crearToma(env, acceso, cliente, { modelo, via, texto, voz, costo, ajustes, usuario = null, origen = "persona" }) {
   if (!via) throw sinLlaveDeVoz();
+  // La voz que la plataforma le apagó a esta empresa (0092): toda toma pasa por aquí (muestra, locución y suelta).
+  const apagada = await puertaDeFuncion(acceso, { funcion: "voz" });
+  if (apagada) throw new ErrorVoz(apagada, 403, { codigo: "plan" });
   const bloqueo = await bloqueoPorPresupuesto(acceso);
   if (bloqueo) throw new ErrorVoz(bloqueo, 402, { codigo: "presupuesto" });
   const m = MODELOS_VOZ[modelo];
