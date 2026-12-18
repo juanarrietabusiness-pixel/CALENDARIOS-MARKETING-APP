@@ -1,8 +1,9 @@
 // ------------------------------------------------------------
 // La plataforma, desde el navegador: todas las empresas para quien la lleva (worker/rutas/plataforma.js)
 //
-// Nada de aquí escribe en el espacio de otra empresa: la lista y el detalle son de sólo lectura, y lo único que se crea
-// son las altas (el enlace con el que un emprendedor abre su cuenta y su espacio).
+// La lista y el detalle son de sólo lectura. Lo que se escribe: las altas (el enlace con el que un emprendedor abre su
+// cuenta y su espacio), sus créditos de IA y las redes que el portafolio de la agencia le da (copias: en la agencia no
+// se mueve nada).
 // ------------------------------------------------------------
 
 import { pedir } from "./db";
@@ -19,6 +20,11 @@ export const fijarCredito = (id, credito) =>
 /** Créditos de más sólo para este mes. → { plan } */
 export const recargar = (id, usd) =>
   pedir(`/plataforma/espacios/${encodeURIComponent(id)}/recargas`, { method: "POST", body: JSON.stringify({ usd }) });
+/** Lo que ve el Meta de la agencia y qué tiene esa empresa (Fase 3). → { conectada, propia, delegada, redes, anuncios } */
+export const cargarPortafolio = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/redes`);
+/** Deja en esa empresa justo estas páginas/Instagram («red:externo») y cuentas publicitarias («act_…»). */
+export const asignarPortafolio = (id, { redes, anuncios }) =>
+  pedir(`/plataforma/espacios/${encodeURIComponent(id)}/redes`, { method: "PUT", body: JSON.stringify({ redes, anuncios }) });
 export const cancelarAlta = (id) => pedir(`/plataforma/altas/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 /** El enlace del alta: el mismo /invitacion/<testigo> del equipo (el servidor sabe que es un alta). */
@@ -44,9 +50,10 @@ const ACCIONES = {
   "alta-cancelada": "Quitó un alta",
   creditos: "Cambió los créditos de",
   recarga: "Recargó a",
+  redes: "Cambió las redes de",
 };
 // Las que llevan la cifra en el detalle («Floristería · 10 $ al mes»): se cuenta el detalle, no sólo el nombre.
-const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga"]);
+const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes"]);
 /** Una línea del rastro, en palabras. */
 export const textoDelRegistro = (r) =>
   `${ACCIONES[r.accion] ?? r.accion} ${(CON_CIFRA.has(r.accion) ? r.detalle : r.empresa) || r.detalle || r.empresa || ""}`.trim();

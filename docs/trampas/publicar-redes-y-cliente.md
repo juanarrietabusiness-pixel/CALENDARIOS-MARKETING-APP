@@ -964,3 +964,22 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
     `procesando`/`publicada`). Quién y cuándo, en `carga.borrada`; el `externo_id` se queda. Una tanda de historias
     borra cada id de `carga.tanda.ids`: si una falla, lo borrado se apunta y otro intento sigue con el resto.
   · Facebook y YouTube no entran: no se pidió. NO probado contra Meta real: los tests usan un `fetch` de mentira.
+- **Las redes de una empresa por el PORTAFOLIO de la agencia: la conexión DELEGADA** (18-dic-2026, Fase 3 de
+  `docs/propuesta-calendario-para-empresas.md`, `migraciones/d1/0091_plataforma_portafolio.sql`, `worker/lib/plataforma.js`).
+  · Una empresa con `integracion_meta.delegada_de` NO guarda token de persona (`token_cifrado` = ""): publicar, medir y la
+    Bandeja usan el token de la PÁGINA copiado en su `cuentas_sociales`; los anuncios y la biblioteca piden el de la agencia
+    en el momento con `conexionEfectiva`. **Una función nueva que use el token de persona de `integracion_meta` pasa por
+    `conexionEfectiva` (o por `conexionMeta`, que ya lo hace)**: con `fila.token_cifrado` a secas, en una empresa no hay
+    nada que descifrar.
+  · **Nada lista `/me` en un espacio delegado**: con el token de la agencia, `/me/accounts` y `/me/adaccounts` traerían
+    TODAS sus páginas y cuentas (las de sus clientes y las de otras empresas) y la sincronización de anuncios BORRARÍA las
+    asignadas. Las dos rutas contestan 409 y `sincronizarCuentasMeta` / `sincronizarCuentasAnuncios` lo vuelven a
+    comprobar. Una ruta nueva que lea `/me/...` necesita la misma puerta.
+  · **Desconectar desde la empresa no llama a Meta**: `DELETE /me/permissions` con el token de la agencia le quitaría el
+    permiso a TODA la agencia. Se borran su fila y sus copias, nada más.
+  · **El OAuth pone `delegada_de: null`**: `acceso.guardar` es un upsert que sólo toca las columnas que se le dan; sin
+    decirlo, una empresa que conectara su propio Meta seguiría pidiendo el token de la agencia.
+  · Las copias se escriben con la capa de acceso DE ESA EMPRESA (`crearAcceso(db, empresa)`), no con SQL a mano; una
+    cuenta va a una sola empresa; quitarla borra sus métricas allí (cascada de `cuentas_sociales`), no en la agencia.
+  · Los tokens de página copiados son los del día en que se guardó: si Juan reconecta y Meta los cambia, «Guardar redes»
+    otra vez los renueva. NO probado contra Meta real (los tests usan un `fetch` que falla si se le llama).

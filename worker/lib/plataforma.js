@@ -8,7 +8,9 @@
 // sería la forma más fácil de que un día pasara sin querer. Aquí, en cambio, todo es así a la vista:
 //
 //   · sólo lo llama worker/rutas/plataforma.js, y sólo para quien está en plataforma_duenos;
-//   · de los otros espacios sólo LEE (personas, clientes, calendarios, gasto, conexiones): no escribe ni una fila suya;
+//   · de los otros espacios sólo LEE (personas, clientes, calendarios, gasto, conexiones): no escribe ni una fila suya,
+//     salvo las redes que el portafolio de la agencia le da a una empresa (Fase 3), y esas con la capa de acceso DE
+//     ESE espacio (`crearAcceso(db, empresa)`), nunca con una consulta a mano;
 //   · cada vez que se abre el detalle de otro espacio queda en plataforma_registro;
 //   · lo único que escribe son sus propias tablas (altas y registro) y, al aceptar un alta, la cuenta nueva —por
 //     sesion.js, que es quien crea cuentas—.
@@ -20,6 +22,7 @@
 import { sha256, testigo, uuid, ahora, enHoras } from "./ids.js";
 import { crearCuentaConEspacio, HORAS_INVITACION } from "./sesion.js";
 import { mesActual } from "./configIA.js";
+import { crearAcceso } from "./acceso.js";
 
 /** Cuántos días mide el gasto de la lista. */
 export const DIAS_GASTO = 30;
@@ -331,4 +334,222 @@ async function planDe(db, espacioId) {
   if (!f) return null;
   const extra = f.extra_mes === mesActual() ? numero(f.extra_usd) : 0;
   return { credito: numero(f.credito_usd), extra, limite: Math.round((numero(f.credito_usd) + extra) * 100) / 100 };
+}
+
+// ------------------------------------------------------------
+// Las redes de cada empresa por el PORTAFOLIO de la agencia (Fase 3, migraciones/d1/0091_plataforma_portafolio.sql)
+//
+// El emprendedor añade el portafolio de la agencia como socio en Meta y le comparte su página, su Instagram y su
+// cuenta publicitaria. La agencia ya las ve con SU conexión (Ajustes → Integraciones → «Actualizar cuentas», y en
+// Anuncios, «Releer cuentas»), y aquí quien lleva la plataforma escoge cuáles van a cada empresa. Llegan como COPIAS
+// escritas con la capa de acceso DE ESA EMPRESA: en la agencia no se mueve ni se borra nada, y una cuenta va a una sola
+// empresa (dos emprendedores no comparten una página por un clic de más).
+//
+// La empresa queda con una conexión DELEGADA (`integracion_meta.delegada_de`): sin token de persona en su fila. Lo que
+// necesita el de la persona lo pide `conexionEfectiva` en el momento; lo que lista todo lo que ve ese token, se niega.
+// ------------------------------------------------------------
+
+/** Lo que contesta un espacio con la conexión DELEGADA cuando pide releer sus cuentas de Meta (/me/accounts, /me/adaccounts). */
+export const DELEGADA = "Las cuentas de Meta de esta empresa las asigna la agencia desde su portafolio: pídeselas a ella.";
+
+/** Cuántas páginas/Instagram y cuentas publicitarias se pueden asignar de una vez a una empresa. */
+export const PORTAFOLIO_MAXIMO = 30;
+
+const leerDatos = (t) => { try { return JSON.parse(t ?? "{}") ?? {}; } catch { return {}; } };
+/** Una página de Facebook o un Instagram de la conexión de Meta (no los de PostPeer, que no tienen token de página). */
+const esDeMeta = (c) => (c.red === "facebook" || c.red === "instagram") && leerDatos(c.datos).via !== "postpeer" && Boolean(c.token_cifrado);
+/** La copia que el portafolio dejó en el espacio de una empresa. */
+const esCopia = (c) => (c.red === "facebook" || c.red === "instagram") && Boolean(leerDatos(c.datos).portafolio);
+const claveRed = (c) => `${c.red}:${c.externo_id}`;
+
+/**
+ * La conexión de Meta que vale para un espacio: la suya, o —si es delegada— la de la agencia, para que los anuncios y
+ * la biblioteca usen el token de la persona que conectó allí. Sólo si `delegada_de` es de verdad el espacio de quien
+ * lleva la plataforma y su conexión es propia (no otra delegada). → la fila con el token y los permisos de la agencia, o
+ * null si la agencia ya no tiene Meta conectado.
+ */
+export async function conexionEfectiva(db, fila) {
+  if (!fila?.delegada_de) return fila ?? null;
+  const agencia = await db
+    .prepare(
+      `select m.token_cifrado, m.permisos, m.expira from integracion_meta m
+        where m.id = ? and m.owner_id = ? and m.delegada_de is null
+          and exists (select 1 from plataforma_duenos p join memberships s on s.user_id = p.user_id where s.owner_id = m.owner_id)`,
+    )
+    .bind(String(fila.delegada_de), String(fila.delegada_de))
+    .first();
+  if (!agencia?.token_cifrado) return null;
+  return { ...fila, token_cifrado: agencia.token_cifrado, permisos: agencia.permisos, expira: agencia.expira };
+}
+
+/** El espacio de una EMPRESA (existe y no es el de quien lleva la plataforma). → su nombre. Lanza si no lo es. */
+async function espacioDeEmpresa(db, espacioId, siEsLaAgencia) {
+  const id = String(espacioId ?? "");
+  const f = await db
+    .prepare(
+      `select (select nombre from memberships where user_id = ?) as fundador,
+              exists (select 1 from memberships where owner_id = ?) as existe,
+              exists (select 1 from plataforma_duenos where user_id = ?) as agencia,
+              (select empresa from plataforma_altas where espacio_id = ? order by created_at desc limit 1) as empresa`,
+    )
+    .bind(id, id, id, id)
+    .first();
+  if (!f?.existe) throw new Error("Ese espacio no existe.");
+  if (f.agencia) throw new Error(siEsLaAgencia);
+  return f.empresa || f.fundador || "";
+}
+
+/** Lo que ya está copiado en OTRAS empresas desde esta agencia: «red:externo» y «act_…» → el nombre de la empresa. */
+async function asignadasEnOtras(db, agenciaId, espacioId) {
+  const nombre = `coalesce((select empresa from plataforma_altas a where a.espacio_id = m.owner_id order by a.created_at desc limit 1),
+                           (select nombre from memberships where user_id = m.owner_id), '')`;
+  const [redes, anuncios] = await Promise.all([
+    db.prepare(
+      `select s.red, s.externo_id, ${nombre} as empresa from cuentas_sociales s
+         join integracion_meta m on m.owner_id = s.owner_id and m.delegada_de = ?
+        where s.owner_id <> ? and s.red in ('facebook', 'instagram') and json_extract(s.datos, '$.portafolio') is not null`,
+    ).bind(agenciaId, espacioId).all(),
+    db.prepare(
+      `select c.externo_id, ${nombre} as empresa from cuentas_anuncios c
+         join integracion_meta m on m.owner_id = c.owner_id and m.delegada_de = ?
+        where c.owner_id <> ?`,
+    ).bind(agenciaId, espacioId).all(),
+  ]);
+  const mapa = new Map();
+  for (const r of redes.results ?? []) mapa.set(`${r.red}:${r.externo_id}`, r.empresa || "otra empresa");
+  for (const r of anuncios.results ?? []) mapa.set(r.externo_id, r.empresa || "otra empresa");
+  return mapa;
+}
+
+/**
+ * Para la pantalla de una empresa en /plataforma: todo lo que ve la conexión de Meta de la agencia (páginas, Instagram
+ * y cuentas publicitarias), cuáles están en esta empresa y cuáles en otra. Nada de tokens.
+ */
+export async function portafolio(env, { agenciaId, espacioId }) {
+  const db = env.DB;
+  await espacioDeEmpresa(db, espacioId, "Tu agencia ya tiene sus redes: esto es para dar las de una empresa.");
+  const agencia = crearAcceso(db, agenciaId);
+  const empresa = crearAcceso(db, String(espacioId));
+  const [metaAgencia, metaEmpresa, propias, anunciosAgencia, copias, anunciosEmpresa, otras, clientes] = await Promise.all([
+    agencia.leerUno("integracion_meta", { id: agenciaId }),
+    empresa.leerUno("integracion_meta", { id: String(espacioId) }),
+    agencia.leer("cuentas_sociales", {}, "red asc, nombre asc"),
+    agencia.leer("cuentas_anuncios", {}, "nombre asc"),
+    empresa.leer("cuentas_sociales", {}, "red asc, nombre asc"),
+    empresa.leer("cuentas_anuncios", {}, "nombre asc"),
+    asignadasEnOtras(db, agenciaId, String(espacioId)),
+    agencia.leerColumnas("clients", ["id", "name"]),
+  ]);
+  // El cliente de la AGENCIA al que va cada una: para no darle a una empresa la página de un cliente propio sin querer.
+  const cliente = new Map(clientes.map((c) => [c.id, c.name]));
+  const delegada = Boolean(metaEmpresa?.delegada_de);
+  const enEmpresa = new Set(copias.filter(esCopia).map(claveRed));
+  const anunciosEn = new Set(delegada ? anunciosEmpresa.map((c) => c.externo_id) : []);
+  return {
+    // La agencia tiene Meta conectado por sí misma (sin eso no hay nada que dar).
+    conectada: Boolean(metaAgencia && !metaAgencia.delegada_de),
+    // La empresa conectó su PROPIO Meta: sus cuentas las lleva ella y aquí no se tocan.
+    propia: Boolean(metaEmpresa && !metaEmpresa.delegada_de),
+    delegada,
+    redes: propias.filter(esDeMeta).map((c) => ({
+      clave: claveRed(c), red: c.red, nombre: c.nombre || "", usuario: c.usuario || "", paginaId: c.pagina_id || null,
+      enEsta: enEmpresa.has(claveRed(c)), enOtra: otras.get(claveRed(c)) ?? null, cliente: cliente.get(c.client_id) ?? null,
+    })),
+    anuncios: anunciosAgencia.map((c) => ({
+      clave: c.externo_id, nombre: c.nombre || "", moneda: c.moneda || "", negocio: c.negocio || "",
+      enEsta: anunciosEn.has(c.externo_id), enOtra: otras.get(c.externo_id) ?? null, cliente: cliente.get(c.client_id) ?? null,
+    })),
+  };
+}
+
+/**
+ * Deja en el espacio de una empresa EXACTAMENTE las páginas/Instagram (`redes`, claves «red:externo») y las cuentas
+ * publicitarias (`anuncios`, «act_…») escogidas, de las que ve la conexión de la agencia. Las nuevas se copian (con el
+ * token de la página de hoy: guardar otra vez lo renueva), las que ya estaban conservan su cliente, y las que se quitan
+ * se borran DE ESA EMPRESA (con sus métricas allí; en la agencia siguen). Sin ninguna, la conexión delegada se va.
+ * → el portafolio como lo ve la pantalla.
+ */
+export async function asignarPortafolio(env, { agenciaId, espacioId, redes = [], anuncios = [], userId }) {
+  const db = env.DB;
+  const id = String(espacioId ?? "");
+  const nombreEmpresa = await espacioDeEmpresa(db, id, "Tu agencia ya tiene sus redes: esto es para dar las de una empresa.");
+  const pedidasRedes = [...new Set((Array.isArray(redes) ? redes : []).map(String))];
+  const pedidosAnuncios = [...new Set((Array.isArray(anuncios) ? anuncios : []).map(String))];
+  if (pedidasRedes.length > PORTAFOLIO_MAXIMO || pedidosAnuncios.length > PORTAFOLIO_MAXIMO) {
+    throw new Error(`Como mucho ${PORTAFOLIO_MAXIMO} páginas y ${PORTAFOLIO_MAXIMO} cuentas publicitarias por empresa.`);
+  }
+
+  const agencia = crearAcceso(db, agenciaId);
+  const empresa = crearAcceso(db, id);
+  const [metaAgencia, metaEmpresa, propias, anunciosAgencia, copias, anunciosEmpresa, otras] = await Promise.all([
+    agencia.leerUno("integracion_meta", { id: agenciaId }),
+    empresa.leerUno("integracion_meta", { id }),
+    agencia.leer("cuentas_sociales"),
+    agencia.leer("cuentas_anuncios"),
+    empresa.leer("cuentas_sociales"),
+    empresa.leer("cuentas_anuncios"),
+    asignadasEnOtras(db, agenciaId, id),
+  ]);
+  if (!metaAgencia || metaAgencia.delegada_de) throw new Error("Primero conecta Meta en tu agencia (Ajustes → Integraciones).");
+  if (metaEmpresa && !metaEmpresa.delegada_de) throw new Error("Esta empresa conectó su propio Meta: sus redes las maneja ella.");
+
+  const deLaAgencia = new Map(propias.filter(esDeMeta).map((c) => [claveRed(c), c]));
+  const anunciosDeLaAgencia = new Map(anunciosAgencia.map((c) => [c.externo_id, c]));
+  const ajena = [...pedidasRedes.filter((k) => !deLaAgencia.has(k)), ...pedidosAnuncios.filter((k) => !anunciosDeLaAgencia.has(k))];
+  if (ajena.length) throw new Error("Alguna de esas cuentas ya no la ve tu conexión de Meta. Actualiza las cuentas y vuelve a abrir esta empresa.");
+  const ocupadas = [...pedidasRedes, ...pedidosAnuncios].filter((k) => otras.has(k));
+  if (ocupadas.length) {
+    const quien = [...new Set(ocupadas.map((k) => otras.get(k)))].join(", ");
+    throw new Error(`${ocupadas.length === 1 ? "Una de esas cuentas ya está" : "Algunas de esas cuentas ya están"} en ${quien}. Quítala de allí primero.`);
+  }
+
+  const t = ahora();
+  const previasRedes = new Map(copias.filter(esCopia).map((c) => [claveRed(c), c]));
+  const previosAnuncios = new Map((metaEmpresa ? anunciosEmpresa : []).map((c) => [c.externo_id, c]));
+
+  // La conexión delegada va PRIMERO: la cola de esa empresa la exige para publicar, y sin cuentas no sirve de nada.
+  if (pedidasRedes.length || pedidosAnuncios.length) {
+    await empresa.guardar("integracion_meta", {
+      id, usuario_meta: "", nombre: "Portafolio de la agencia", token_cifrado: "", expira: null,
+      origen: metaAgencia.origen || "", conectado_por: userId ?? null, permisos: null, delegada_de: agenciaId,
+      created_at: metaEmpresa?.created_at ?? t, updated_at: t,
+    });
+  }
+
+  for (const clave of pedidasRedes) {
+    const c = deLaAgencia.get(clave);
+    const previa = previasRedes.get(clave);
+    await empresa.guardar("cuentas_sociales", {
+      id: `${id}:${c.red}:${c.externo_id}`, red: c.red, externo_id: c.externo_id, nombre: c.nombre ?? "", usuario: c.usuario ?? "",
+      avatar: c.avatar ?? "", pagina_id: c.pagina_id ?? null, token_cifrado: c.token_cifrado, refresh_cifrado: null, expira: c.expira ?? null,
+      client_id: previa?.client_id ?? null,
+      datos: JSON.stringify({ ...leerDatos(previa?.datos), portafolio: agenciaId }),
+      created_at: previa?.created_at ?? t, updated_at: t,
+    });
+  }
+  const filasAnuncios = pedidosAnuncios.map((externo) => {
+    const c = anunciosDeLaAgencia.get(externo);
+    const previa = previosAnuncios.get(externo);
+    return {
+      id: `${id}:${externo}`, externo_id: externo, nombre: c.nombre ?? "", moneda: c.moneda ?? "USD", zona_horaria: c.zona_horaria ?? "",
+      estado: Number(c.estado ?? 1), negocio: c.negocio ?? "", minimo_diario: c.minimo_diario ?? null,
+      client_id: previa?.client_id ?? null, created_at: previa?.created_at ?? t, updated_at: t,
+    };
+  });
+  if (filasAnuncios.length) await empresa.guardarVarios("cuentas_anuncios", filasAnuncios);
+
+  // Lo que se quitó: SÓLO copias del portafolio (las suyas por PostPeer, TikTok o YouTube no se tocan).
+  const quedan = new Set(pedidasRedes);
+  for (const [clave, c] of previasRedes) if (!quedan.has(clave)) await empresa.borrar("cuentas_sociales", { id: c.id });
+  const quedanAnuncios = new Set(pedidosAnuncios);
+  const fuera = [...previosAnuncios.values()].filter((c) => !quedanAnuncios.has(c.externo_id)).map((c) => c.id);
+  if (fuera.length) await empresa.borrarVarios("cuentas_anuncios", fuera);
+
+  if (!pedidasRedes.length && !pedidosAnuncios.length && metaEmpresa?.delegada_de) {
+    await empresa.borrar("integracion_meta", { id });
+  }
+
+  await registrar(db, userId, "redes", id,
+    `${nombreEmpresa} · ${pedidasRedes.length} ${pedidasRedes.length === 1 ? "página o Instagram" : "páginas o Instagram"}, ${pedidosAnuncios.length} ${pedidosAnuncios.length === 1 ? "cuenta publicitaria" : "cuentas publicitarias"}`);
+  return portafolio(env, { agenciaId, espacioId: id });
 }

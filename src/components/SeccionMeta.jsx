@@ -155,9 +155,25 @@ export default function SeccionMeta({ esAdmin, clients = [], pulso = 0 }) {
         )
       )}
 
+      {meta?.conectado && meta.delegada && (
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-3)", flexWrap: "wrap" }}>
+          {/* Por el portafolio de la agencia (Fase 3, 0091): las cuentas las asigna ella; aquí no se releen de Meta. */}
+          <p style={{ fontSize: "var(--fs-2xs)", flex: 1, minWidth: 200 }}>
+            Conectado por el <strong>portafolio de la agencia</strong>: ella te asigna tu página, tu Instagram y tu cuenta
+            publicitaria. Si falta alguna, pídesela.
+          </p>
+          {esAdmin && (
+            <button type="button" className="btn btn-ghost btn-sm" disabled={!!trabajando}
+              onClick={() => hacer("desc", db.desconectarMeta)}>
+              Desconectar
+            </button>
+          )}
+        </div>
+      )}
+
       {meta?.conectado && (
         <>
-          <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-3)", flexWrap: "wrap" }}>
+          {!meta.delegada && <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-3)", flexWrap: "wrap" }}>
             <p style={{ fontSize: "var(--fs-2xs)", flex: 1, minWidth: 200 }}>
               Conectado como <strong>{meta.nombre || "la cuenta de la agencia"}</strong>.
               {" "}Publicar y medir no caducan: cada página guarda su propio permiso, y ése no vence.
@@ -178,11 +194,11 @@ export default function SeccionMeta({ esAdmin, clients = [], pulso = 0 }) {
                 </button>
               </>
             )}
-          </div>
+          </div>}
           {/* Lo que el token lleva DE VERDAD (/me/permissions). Marcar un
               permiso en la app no lo mete en el token: tiene que estar en la
               configuración del inicio de sesión y hay que volver a conectar. */}
-          {meta.permisos === null ? (
+          {meta.delegada ? null : meta.permisos === null ? (
             <p className="hint">Pulsa «Actualizar cuentas» para comprobar qué permisos trae el token.</p>
           ) : meta.faltan?.length ? (
             <div className="notice notice-warn" role="status" style={{ display: "block" }}>
@@ -201,8 +217,10 @@ export default function SeccionMeta({ esAdmin, clients = [], pulso = 0 }) {
 
           {cuentas.length === 0 ? (
             <p className="hint">
-              No llegó ninguna página. Revisa que tu usuario administre las páginas de los clientes (o que te hayan dado
-              acceso como socio en su Business Suite) y pulsa «Actualizar cuentas».
+              {meta.delegada ? "La agencia todavía no te asignó ninguna página." : <>
+                No llegó ninguna página. Revisa que tu usuario administre las páginas de los clientes (o que te hayan dado
+                acceso como socio en su Business Suite) y pulsa «Actualizar cuentas».
+              </>}
             </p>
           ) : (
             <ul className="cuentas-sociales" aria-label="Cuentas y a qué cliente van">
@@ -233,8 +251,10 @@ export default function SeccionMeta({ esAdmin, clients = [], pulso = 0 }) {
             </ul>
           )}
           <p style={{ fontSize: "var(--fs-3xs)", color: "var(--text-faint)" }}>
-            Cada cliente, una cuenta por red. ¿Falta alguna? El cliente te da acceso a su página (y su Instagram) como socio
-            desde su Business Suite, y luego pulsas «Actualizar cuentas».
+            {meta.delegada ? "Cada cliente, una cuenta por red." : <>
+              Cada cliente, una cuenta por red. ¿Falta alguna? El cliente te da acceso a su página (y su Instagram) como socio
+              desde su Business Suite, y luego pulsas «Actualizar cuentas».
+            </>}
           </p>
         </>
       )}

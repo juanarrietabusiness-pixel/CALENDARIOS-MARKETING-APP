@@ -38,6 +38,7 @@ import { youtubeConfigurado, urlVueltaYouTube, extraCuentaYouTube } from "../lib
 import { rutaLotes } from "../lib/programarServidor.js";
 import { borrarDeInstagram } from "../lib/borrarDeRed.js";
 import { despertar } from "../lib/despertar.js";
+import { DELEGADA } from "../lib/plataforma.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
 
@@ -121,6 +122,9 @@ export async function rutaMetaCallback(req, env) {
       origen: url.origin,
       conectado_por: estado.userId ?? null,
       permisos: permisos ? JSON.stringify(permisos) : null,
+      // Conectar su propio Meta deja de ser la conexión DELEGADA del portafolio (0091): el upsert sólo toca las
+      // columnas que se le dan, así que hay que decirlo, o seguiría pidiendo el token de la agencia.
+      delegada_de: null,
       created_at: previa?.created_at ?? ahora(),
       updated_at: ahora(),
     });
@@ -194,6 +198,8 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
       meta: {
         configurado: metaConfigurado(env),
         conectado: Boolean(fila),
+        // Por el portafolio de la agencia (Fase 3): las cuentas las asigna ella y aquí no se releen de Meta.
+        delegada: Boolean(fila?.delegada_de),
         nombre: fila?.nombre ?? "",
         expira: fila?.expira ?? null,
         desde: fila?.updated_at ?? null,
@@ -240,6 +246,8 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
     if (!esAdmin) return error("Sólo el administrador actualiza las cuentas de Meta", 403);
     const fila = await acceso.leerUno("integracion_meta", { id: acceso.ownerId });
     if (!fila) return error("Meta no está conectado", 409);
+    // Releer /me/accounts con el token de la agencia traería TODAS sus páginas a este espacio.
+    if (fila.delegada_de) return error(DELEGADA, 409);
     try {
       const token = await descifrarMeta(env, fila.token_cifrado);
       const total = await sincronizarCuentasMeta(env, acceso, token);
@@ -257,7 +265,12 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
   if (grupo === "meta" && accion === "desconectar" && metodo === "POST") {
     if (!esAdmin) return error("Sólo el administrador desconecta Meta", 403);
     const fila = await acceso.leerUno("integracion_meta", { id: acceso.ownerId });
-    if (fila) {
+    // Delegada: no hay token de persona en esta fila, y el de la agencia NO se revoca desde una empresa (le quitaría el
+    // permiso a toda la agencia). Se quita la conexión de este espacio y sus copias, nada más.
+    if (fila?.delegada_de) {
+      await acceso.borrar("integracion_meta", { id: acceso.ownerId });
+      for (const c of await acceso.leer("cuentas_anuncios")) await acceso.borrar("cuentas_anuncios", { id: c.id });
+    } else if (fila) {
       try {
         await graph(env, await descifrarMeta(env, fila.token_cifrado), "/me/permissions", { metodo: "DELETE" });
       } catch { /* se borra igual */ }

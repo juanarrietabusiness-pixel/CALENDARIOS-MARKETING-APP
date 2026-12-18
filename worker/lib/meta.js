@@ -222,6 +222,10 @@ export async function paginasDeMeta(env, tokenUsuario) {
  * cliente estaba asignada cada una. Devuelve cuántas hay.
  */
 export async function sincronizarCuentasMeta(env, acceso, tokenUsuario) {
+  // En un espacio con las cuentas del portafolio de la agencia (0091), /me/accounts traería TODAS sus páginas.
+  if ((await acceso.leerUno("integracion_meta", { id: acceso.ownerId }))?.delegada_de) {
+    throw new Error("Las cuentas de Meta de esta empresa las asigna la agencia desde su portafolio: pídeselas a ella.");
+  }
   const paginas = await paginasDeMeta(env, tokenUsuario);
   const ahora = new Date().toISOString();
   let total = 0;

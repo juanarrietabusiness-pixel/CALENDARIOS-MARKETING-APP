@@ -42,6 +42,7 @@ import { fechaEnZona } from "../../src/lib/agenda.js";
 import { claveDelCliente } from "./estudio/archivos.js";
 import { mediosDe } from "../../src/lib/publicacion.js";
 import { ahora, uuid } from "./ids.js";
+import { conexionEfectiva, DELEGADA } from "./plataforma.js";
 
 export class ErrorAnuncios extends Error {
   constructor(mensaje, estado = 400, datos = null) {
@@ -72,10 +73,18 @@ export function mensajeAnuncios(e) {
 
 /** La conexión con Meta del espacio: el token y lo concedido. */
 export async function conexionMeta(env, acceso) {
-  const fila = await acceso.leerUno("integracion_meta", { id: acceso.ownerId });
-  if (!fila) throw new ErrorAnuncios("Meta no está conectado. El administrador lo conecta en Ajustes → Integraciones.", 409);
+  const propia = await acceso.leerUno("integracion_meta", { id: acceso.ownerId });
+  if (!propia) throw new ErrorAnuncios("Meta no está conectado. El administrador lo conecta en Ajustes → Integraciones.", 409);
+  // Una empresa con las redes por el PORTAFOLIO de la agencia (0091) usa el token de la agencia, pedido en el momento,
+  // y sólo con SUS cuentas publicitarias: todo lo de aquí abajo lee la cuenta asignada al cliente y comprueba que cada
+  // campaña, conjunto o anuncio sea de ella (`campanaDeLaCuenta`, `objetoDeLaCuenta`). Lo que lista /me se niega.
+  const fila = await conexionEfectiva(env.DB, propia);
+  if (!fila) throw new ErrorAnuncios("La conexión de Meta de la agencia no está activa: pídele que la vuelva a conectar.", 409);
   const permisos = fila.permisos ? leerJSON(fila.permisos, null) : null;
-  return { fila, permisos, faltan: permisosAnunciosQueFaltan(permisos), token: () => descifrarMeta(env, fila.token_cifrado) };
+  return {
+    fila, permisos, faltan: permisosAnunciosQueFaltan(permisos), delegada: Boolean(propia.delegada_de),
+    token: () => descifrarMeta(env, fila.token_cifrado),
+  };
 }
 
 export const cuentaPublica = (c) => c && ({
@@ -92,6 +101,9 @@ const CAMPOS_CUENTA = "id,account_id,name,currency,account_status,timezone_name,
  * leer.
  */
 export async function sincronizarCuentasAnuncios(env, acceso, token) {
+  // Segunda puerta (la primera, en la ruta): en un espacio con las cuentas del portafolio, /me/adaccounts traería las de
+  // TODA la agencia y borraría las asignadas.
+  if ((await acceso.leerUno("integracion_meta", { id: acceso.ownerId }))?.delegada_de) throw new ErrorAnuncios(DELEGADA, 409);
   const lista = [];
   let datos = await graph(env, token, "/me/adaccounts", { params: { fields: CAMPOS_CUENTA, limit: 100 } });
   for (let vuelta = 0; vuelta < 5; vuelta++) {
