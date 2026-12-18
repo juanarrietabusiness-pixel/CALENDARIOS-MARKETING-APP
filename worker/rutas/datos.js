@@ -40,6 +40,7 @@ import { limpiarPlanCliente } from "../../src/lib/plantillasPlan.js";
 import { limpiarRitmo } from "../../src/lib/pilares.js";
 import { TOPE_MAXIMO_SIN_PREGUNTAR } from "../../src/lib/sinPreguntar.js";
 import { motivoParaNoContar, huellaPieza } from "../../src/lib/aprobacion.js";
+import { zonaValida, ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
 
 /**
  * Lo que va después de responder (avisos, historial): con el `waitUntil`
@@ -204,11 +205,13 @@ export async function rutasDatos(req, env, ctx) {
   // cambiarlo cualquiera sin querer. Se guarda lo que llega y nada más:
   // cada ajuste se valida por su cuenta.
   if (seccion === "ajustes") {
+    // La zona horaria (0093) sólo si no es Panamá: sin ella, la agencia contesta lo mismo de siempre.
+    const zonaDeAjustes = (fila) => (zonaValida(fila?.zona_horaria) && fila.zona_horaria !== ZONA_POR_DEFECTO ? { zona_horaria: fila.zona_horaria } : {});
     if (metodo === "GET") {
       const fila = await acceso.leerUno("ajustes_espacio", { id: acceso.ownerId });
       // `meta`: si hay llave de Meta. Con ella, redacción y guiones escriben con Muse por defecto, y la pantalla tiene
       // que saberlo para no rotular «Sonnet 5» lo que escribe Muse.
-      return json({ purga_tareas: fila?.purga_tareas ?? "nunca", ...(await leerConfigIA(acceso)), meta: Boolean(llaveMeta(env)) });
+      return json({ purga_tareas: fila?.purga_tareas ?? "nunca", ...zonaDeAjustes(fila), ...(await leerConfigIA(acceso)), meta: Boolean(llaveMeta(env)) });
     }
     if (metodo === "PUT") {
       const datos = (await cuerpo(req)) ?? {};
@@ -216,6 +219,13 @@ export async function rutasDatos(req, env, ctx) {
       if ("purga_tareas" in datos) {
         if (!(datos.purga_tareas in MODOS_PURGA)) return error("Modo de borrado inválido");
         cambios.purga_tareas = datos.purga_tareas;
+      }
+      // La zona horaria del espacio (0093): sólo el administrador. Vacía o la de por defecto, Panamá (se guarda NULL).
+      if ("zona_horaria" in datos) {
+        if (ctx.usuario?.rol !== "admin") return error("Sólo el administrador cambia la zona horaria", 403);
+        const z = datos.zona_horaria;
+        if (z !== null && z !== "" && !zonaValida(z)) return error("Esa zona horaria no existe");
+        cambios.zona_horaria = !z || z === ZONA_POR_DEFECTO ? null : z;
       }
       const CAMPOS_ADMIN = ["ia_modelo", "ia_razonamiento", "ia_razonamiento_chat", "ia_modelos", "presupuesto_usd", "al_limite", "sin_preguntar_usd"];
       if (CAMPOS_ADMIN.some((c) => c in datos)) {
@@ -283,10 +293,12 @@ export async function rutasDatos(req, env, ctx) {
         created_at: previa?.created_at ?? ahora(), updated_at: ahora(),
       });
       difundir(env, acceso.ownerId, { tipo: "ajustes", por: firma(ctx.usuario, req) });
+      // La zona va en la sesión (/api/yo): las demás pestañas la releen con el mismo aviso que el plan (App.jsx).
+      if ("zona_horaria" in cambios) difundir(env, acceso.ownerId, { tipo: "plan", por: firma(ctx.usuario, req) });
       const fila = await acceso.leerUno("ajustes_espacio", { id: acceso.ownerId });
       // `meta`: si hay llave de Meta. Con ella, redacción y guiones escriben con Muse por defecto, y la pantalla tiene
       // que saberlo para no rotular «Sonnet 5» lo que escribe Muse.
-      return json({ purga_tareas: fila?.purga_tareas ?? "nunca", ...(await leerConfigIA(acceso)), meta: Boolean(llaveMeta(env)) });
+      return json({ purga_tareas: fila?.purga_tareas ?? "nunca", ...zonaDeAjustes(fila), ...(await leerConfigIA(acceso)), meta: Boolean(llaveMeta(env)) });
     }
   }
 

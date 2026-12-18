@@ -8,6 +8,8 @@
 // ============================================================
 
 /** Límites de cada red que hacen fallar una publicación si se pasan. */
+import { desfaseZona, zonaDelEspacio } from "./zona.js";
+
 export const LIMITES = Object.freeze({
   instagram: { caracteres: 2200, hashtags: 30, menciones: 20, carruselMin: 2, carruselMax: 10, reelMaxSeg: 900, historiaMaxSeg: 60 },
   facebook: { caracteres: 63206 },
@@ -83,13 +85,15 @@ export function colaboradoresDe(post) {
 
 /**
  * El momento exacto en que sale una publicación: el día del calendario y
- * su hora, en Panamá (UTC−5 todo el año, sin horario de verano). Sin
- * hora, a las 9:00. Devuelve ISO en UTC, o null si la fecha no vale.
+ * su hora, en la zona del ESPACIO (Panamá por defecto: UTC−5 todo el año;
+ * otra zona con su horario de verano, 0093). Sin hora, a las 9:00.
+ * Devuelve ISO en UTC, o null si la fecha no vale. En el Worker la zona se
+ * pasa a mano (`zonaDe(acceso)`): ahí `zonaDelEspacio()` es siempre Panamá.
  */
-export function momentoPublicacion(fecha, hora) {
+export function momentoPublicacion(fecha, hora, zona = zonaDelEspacio()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha ?? ""))) return null;
   const h = /^\d{2}:\d{2}$/.test(String(hora ?? "")) ? hora : "09:00";
-  const d = new Date(`${fecha}T${h}:00-05:00`);
+  const d = new Date(`${fecha}T${h}:00${desfaseZona(zona, fecha)}`);
   // Un INSTANTE, no una fecha: aquí UTC es lo correcto (`toJSON` da el
   // mismo ISO; la guarda de fechas vigila `toISOString` a propósito).
   return Number.isNaN(d.getTime()) ? null : d.toJSON();
@@ -271,8 +275,8 @@ export function publicacionDeVariante(post, variante = "post") {
 }
 
 /** A qué hora sale una variante: la historia, unos minutos después del post. */
-export function momentoDeVariante(fecha, hora, post, variante = "post") {
-  const base = momentoPublicacion(fecha, hora);
+export function momentoDeVariante(fecha, hora, post, variante = "post", zona = zonaDelEspacio()) {
+  const base = momentoPublicacion(fecha, hora, zona);
   if (!base || variante !== "historia") return base;
   const retraso = Number.isFinite(Number(post?.historiaRetraso)) ? Math.min(Math.max(Number(post.historiaRetraso), 0), 240) : RETRASO_HISTORIA_MIN;
   return new Date(Date.parse(base) + retraso * 60_000).toJSON();

@@ -24,6 +24,7 @@ import { uid } from "../utils";
 import { esAdmin } from "../lib/sesionActual";
 import { medioDeArchivo, apuntarUso } from "../lib/estudio";
 import { useCrearConIA } from "../hooks/useCrearConIA";
+import { zonaDelEspacio } from "../lib/zona";
 
 // ============================================================
 // «Subir»: el archivo primero, todo lo demás después
@@ -55,7 +56,7 @@ import { useCrearConIA } from "../hooks/useCrearConIA";
 const MODOS = [["ahora", "Ahora", "send"], ["programar", "Programar", "clock"], ["mano", "La publico yo", "photo"]];
 
 /** La hora de Panamá de ahora, «HH:MM». */
-const horaAhora = () => new Intl.DateTimeFormat("en-GB", { timeZone: "America/Panama", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+const horaAhora = () => new Intl.DateTimeFormat("en-GB", { timeZone: zonaDelEspacio(), hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
 /** La siguiente hora en punto con al menos 30 min de margen: una hora por defecto que no ha pasado. */
 function proximaHora() {
   const [h, m] = horaAhora().split(":").map(Number);

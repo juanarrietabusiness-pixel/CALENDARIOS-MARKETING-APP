@@ -184,6 +184,7 @@ export const TABLAS_CON_DUENO = Object.freeze([
   "plataforma_planes",
   // Las funciones y los motores que la plataforma le apagó (0092). Igual: el espacio sólo la LEE.
   "plataforma_funciones",
+  "plataforma_metodo",
 ]);
 
 /**

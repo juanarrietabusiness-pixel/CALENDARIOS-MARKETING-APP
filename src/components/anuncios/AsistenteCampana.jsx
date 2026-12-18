@@ -11,6 +11,7 @@ import {
   formatoMoneda, nombrePais, diasEntre, deMenores, destinoDe, presupuestoDelBorrador, MODOS_GUARDAR, resumenDeLanzar,
 } from "../../lib/anuncios";
 import { fechaEnZona } from "../../lib/agenda";
+import { zonaDelEspacio } from "../../lib/zona";
 
 // ============================================================
 // Anuncios → Crear: el editor de una campaña, en tres columnas
@@ -854,7 +855,7 @@ export default function AsistenteCampana({
   rutaLoMejor = "", onCerrar, onGuardado,
 }) {
   const ids = useId();
-  const hoy = useMemo(() => fechaEnZona(new Date(), cuenta.zona || "America/Panama"), [cuenta.zona]);
+  const hoy = useMemo(() => fechaEnZona(new Date(), cuenta.zona || zonaDelEspacio()), [cuenta.zona]);
   const [b, setB] = useState(() => normalizarBorrador(inicial ? { ...borradorVacio(hoy), ...inicial, inicio: inicial.inicio && inicial.inicio >= hoy ? inicial.inicio : hoy } : borradorVacio(hoy)));
   const [paso, setPaso] = useState(1);
   const [activo, setActivo] = useState(0);

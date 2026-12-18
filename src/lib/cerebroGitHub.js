@@ -9,6 +9,7 @@
 // ============================================================
 
 import { nombreDeArchivo } from "./cerebroVista";
+import { zonaDelEspacio } from "./zona.js";
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
@@ -31,9 +32,9 @@ const fechaCorta = (iso, ahora) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   const hoy = new Date(ahora);
-  const mismoDia = d.toLocaleDateString("es-PA", { timeZone: "America/Panama" }) === hoy.toLocaleDateString("es-PA", { timeZone: "America/Panama" });
-  const hora = d.toLocaleTimeString("es-PA", { timeZone: "America/Panama", hour: "numeric", minute: "2-digit" });
-  return mismoDia ? `hoy a las ${hora}` : `el ${d.toLocaleDateString("es-PA", { timeZone: "America/Panama", day: "numeric", month: "short" })} a las ${hora}`;
+  const mismoDia = d.toLocaleDateString("es-PA", { timeZone: zonaDelEspacio() }) === hoy.toLocaleDateString("es-PA", { timeZone: zonaDelEspacio() });
+  const hora = d.toLocaleTimeString("es-PA", { timeZone: zonaDelEspacio(), hour: "numeric", minute: "2-digit" });
+  return mismoDia ? `hoy a las ${hora}` : `el ${d.toLocaleDateString("es-PA", { timeZone: zonaDelEspacio(), day: "numeric", month: "short" })} a las ${hora}`;
 };
 
 /**

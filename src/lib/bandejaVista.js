@@ -8,6 +8,8 @@
 // ============================================================
 
 /** Meta sólo deja responder por API dentro de las 24 h siguientes al último mensaje DE LA PERSONA. */
+import { zonaDelEspacio } from "./zona.js";
+
 export const VENTANA_MS = 24 * 3600 * 1000;
 
 /** Cuándo avisar de que la ventana se cierra pronto. */
@@ -65,7 +67,7 @@ export function haceCuanto(iso, ahora = Date.now()) {
   if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
   if (s < 86_400) return `hace ${Math.floor(s / 3600)} h`;
   if (s < 2 * 86_400) return "ayer";
-  return new Date(t).toLocaleDateString("es-PA", { day: "numeric", month: "short", timeZone: "America/Panama" });
+  return new Date(t).toLocaleDateString("es-PA", { day: "numeric", month: "short", timeZone: zonaDelEspacio() });
 }
 
 /**

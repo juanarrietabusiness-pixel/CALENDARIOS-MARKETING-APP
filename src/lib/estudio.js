@@ -18,6 +18,7 @@ import { estaVivo, diasQueQuedan, modeloPorId, modeloPorDefecto, modeloQueRespet
 import { productosDelPost, composicionDe } from "./pilares";
 import { piezasDeGrupo, textoDeLaPieza, fotosDeVariosProductos } from "./galeriaPura.js";
 import { coincideConBusqueda, formaDe, enFecha, esDelProducto, esCarpetaCompetencia } from "./galeriaVistas.js";
+import { zonaDelEspacio } from "./zona.js";
 export { coincideConBusqueda, formaDe, esCarpetaAutomatica, esCarpetaCompetencia, porSemanas, FORMAS_GALERIA, FECHAS_GALERIA, palabrasDeBusqueda } from "./galeriaVistas.js";
 export { piezasDeGrupo, textoDeLaPieza, fotosDelProducto, fotosDeVariosProductos, esVideoReal, medioDeArchivo, IGUALAR_TEXTO, ejemploParaIgualar } from "./galeriaPura.js";
 // Lo de editar una imagen vive en un módulo puro: también lo usa el Worker (los encargos del servidor).
@@ -227,7 +228,7 @@ export const ordenarCarpeta = (clienteId, id, orden) => pedir(`${base(clienteId)
  * carpeta (falla la red), las piezas van a la galería igual: devuelve null.
  */
 export async function carpetaDeGrupo(clienteId, tipo, titulo) {
-  const dia = new Date().toLocaleDateString("es-PA", { day: "numeric", month: "short", timeZone: "America/Panama" }).replace(/\./g, "");
+  const dia = new Date().toLocaleDateString("es-PA", { day: "numeric", month: "short", timeZone: zonaDelEspacio() }).replace(/\./g, "");
   const nombre = `${tipo === "reel" ? "Reel" : "Carrusel"} · ${String(titulo ?? "").split("\n")[0].slice(0, 18).trim()} · ${dia}`.slice(0, 40);
   try {
     return (await crearCarpeta(clienteId, nombre, { tipo }))?.carpeta?.id ?? null;
@@ -378,7 +379,7 @@ export function textoDelUso(u, hoy = fechaEnZona()) {
   const estado = estadoDelUso(u, hoy);
   const momento = u?.publicadaAt || u?.programadaPara;
   const hora = momento
-    ? new Date(momento).toLocaleTimeString("es-PA", { timeZone: "America/Panama", hour: "numeric", minute: "2-digit" })
+    ? new Date(momento).toLocaleTimeString("es-PA", { timeZone: zonaDelEspacio(), hour: "numeric", minute: "2-digit" })
     : u?.hora ? horaLegible(u.hora) : "";
   const cuando = [dia && `el ${dia}`, hora].filter(Boolean).join(", ");
   const redes = (u?.redes ?? []).map((r) => NOMBRE_RED_USO[r] ?? r);

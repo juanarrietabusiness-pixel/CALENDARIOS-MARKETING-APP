@@ -7,6 +7,7 @@ import {
   cargarPortafolio, asignarPortafolio, cargarFunciones, fijarFunciones, copiarMetodo, enlaceDeAlta, mensajeDeAlta, nombreDeEspacio,
   textoDelRegistro,
 } from "../lib/plataformaApi";
+import { ZONAS, ZONA_POR_DEFECTO } from "../lib/zona";
 import { FUNCIONES_PLAN, CARO_DESDE } from "../lib/funcionesPlataforma";
 import { MODELOS, costoDePieza, etiquetaDeCosto, NOMBRE_MOTOR } from "../lib/estudioCatalogo";
 
@@ -287,10 +288,11 @@ function Funciones({ espacio, onCambio }) {
         h.plantillas && `${h.plantillas} ${h.plantillas === 1 ? "plantilla" : "plantillas"} del plan`,
         h.editor && "el manual del editor", h.campanas && "el manual de campañas",
       ].filter(Boolean);
-      setAviso({ tipo: "ok", texto: partes.length ? `Copiado a ${nombreDeEspacio(espacio)}: ${partes.join(", ")}.` : `${nombreDeEspacio(espacio)} ya tenía todo tu método.` });
+      const suyas = h.suyas ? ` ${h.suyas === 1 ? "Una pieza la cambió" : `${h.suyas} piezas las cambió`} ${nombreDeEspacio(espacio)}: se quedan las suyas.` : "";
+      setAviso({ tipo: "ok", texto: partes.length ? `Al día en ${nombreDeEspacio(espacio)}: ${partes.join(", ")}.${suyas}` : `${nombreDeEspacio(espacio)} ya tenía todo tu método al día.${suyas}` });
       onCambio();
     } catch (e) {
-      setAviso({ tipo: "error", texto: e.message || "No se pudo copiar." });
+      setAviso({ tipo: "error", texto: e.message || "No se pudo pasar el método." });
     }
     setOcupado(false);
   };
@@ -353,11 +355,12 @@ function Funciones({ espacio, onCambio }) {
             {ocupado ? "Guardando…" : "Guardar funciones"}
           </button>
           <p className="hint">
-            Tu método ya viene en el calendario. Lo que guardaste aparte (estructuras de guion, recetas cambiadas, plantillas
-            del plan, el manual del editor y el de campañas) se le copió al abrir su cuenta. Si añadiste algo después:
+            Tu método ya viene en el calendario. Lo que guardas aparte (estructuras de guion, recetas cambiadas, plantillas
+            del plan, el manual del editor y el de campañas) lo HEREDA: le llega solo cuando lo añades o lo mejoras, salvo lo
+            que ella haya cambiado, que es suyo y no se pisa. Su cerebro y sus clientes no se tocan. Para que le llegue ya:
           </p>
           <button type="button" className="btn btn-secondary btn-sm" disabled={ocupado} onClick={copiar}>
-            <Icon name="copy" size={16} /> Copiar mi método
+            <Icon name="copy" size={16} /> Pasarle mi método ahora
           </button>
         </>
       )}
@@ -373,6 +376,7 @@ function DarAlta({ onCreada }) {
   const [empresa, setEmpresa] = useState("");
   const [email, setEmail] = useState("");
   const [credito, setCredito] = useState("10");
+  const [zona, setZona] = useState(ZONA_POR_DEFECTO);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
   const [hecha, setHecha] = useState(null);
@@ -384,10 +388,11 @@ function DarAlta({ onCreada }) {
     setEnviando(true);
     setError("");
     try {
-      const r = await crearAlta({ empresa, email, credito });
+      const r = await crearAlta({ empresa, email, credito, zona });
       setHecha({ empresa: empresa.trim(), enlace: enlaceDeAlta(r.testigo) });
       setEmpresa("");
       setEmail("");
+      setZona(ZONA_POR_DEFECTO);
       onCreada();
     } catch (err) {
       setError(err.message || "No se pudo crear el alta.");
@@ -422,6 +427,13 @@ function DarAlta({ onCreada }) {
           <input id={`${ids}-credito`} className="input" inputMode="decimal" value={credito} required
             onChange={(e) => setCredito(e.target.value)} aria-describedby={`${ids}-credito-pista`} />
           <p id={`${ids}-credito-pista`} className="hint">Al gastarlos, su IA se detiene hasta el mes siguiente o una recarga.</p>
+        </div>
+        <div className="field">
+          <label className="label" htmlFor={`${ids}-zona`}>Zona horaria</label>
+          <select id={`${ids}-zona`} className="input" value={zona} onChange={(e) => setZona(e.target.value)} aria-describedby={`${ids}-zona-pista`}>
+            {ZONAS.map((z) => <option key={z.id} value={z.id}>{z.nombre}</option>)}
+          </select>
+          <p id={`${ids}-zona-pista`} className="hint">La de su calendario y su programación. Después la puede cambiar en sus Ajustes.</p>
         </div>
         <button className="btn btn-primary" type="submit" disabled={!empresa.trim() || !credito.trim() || enviando}>
           <Icon name="link" size={16} /> {enviando ? "Creando…" : "Crear enlace"}

@@ -14,6 +14,7 @@ import SeccionComoTrabajamos from "../components/SeccionComoTrabajamos";
 import SeccionPlantillas from "../components/SeccionPlantillas";
 import SeccionManualCampanas from "../components/SeccionManualCampanas";
 import LimpiezaTerminadas from "../components/LimpiezaTerminadas";
+import SeccionZona from "../components/SeccionZona";
 import { TaskTemplatesManager } from "../components/TaskPanel";
 
 // Salud y avisos: su chunk (la salud del sistema y la suscripción a los avisos en el teléfono).
@@ -39,6 +40,7 @@ const INDICE = [
   // Recetas, fórmulas UGC, plantillas de plan y manuales, juntos (fase 7).
   ["como-trabajamos", "Cómo trabajamos"],
   ["editor-video", "Editor de video"],
+  ["zona", "Zona horaria"],
   ["tareas", "Tareas"],
   ["copia", "Copia de seguridad"],
   ["salud", "Salud y avisos"],
@@ -107,6 +109,8 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
             <SeccionEditorVideo pulso={pulso} />
           </Suspense>
         </section>
+
+        <SeccionZona esAdmin={esAdmin} pulso={pulso} />
 
         <section id="tareas" className="ajustes-seccion" aria-labelledby="ajustes-tareas">
           <h2 className="ajustes-titulo" id="ajustes-tareas">

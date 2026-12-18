@@ -36,6 +36,7 @@
 // ============================================================
 
 import { sha256, testigo, uuid, ahora, enHoras } from "./ids.js";
+import { zonaValida, ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
 import { limpiarApagadas, hayApagadas } from "../../src/lib/funcionesPlataforma.js";
 
 export const COOKIE = "__Host-sesion";
@@ -129,7 +130,8 @@ export async function usuarioDeLaPeticion(db, req) {
       `select u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes, m.puede_lanzar,
               exists (select 1 from plataforma_duenos p where p.user_id = u.id) as plataforma,
               (select f.apagadas from plataforma_funciones f where f.id = m.owner_id) as fun_apagadas,
-              (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos
+              (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos,
+              (select z.zona_horaria from ajustes_espacio z where z.id = m.owner_id) as zona_horaria
          from sessions s
          join users u on u.id = s.user_id
          left join memberships m on m.user_id = u.id
@@ -178,6 +180,8 @@ function comoPerfil(id, email, m) {
     // Lo que la plataforma le apagó a este espacio (0092): funciones y modelos del Estudio. Sin nada apagado (la
     // agencia, y todo lo de antes) la clave ni aparece: /api/yo contesta lo mismo de siempre.
     ...(hayApagadas(apagadas) ? { apagadas } : {}),
+    // La zona horaria del espacio (0093), sólo si no es la de por defecto: la agencia en Panamá contesta lo de siempre.
+    ...(zonaValida(m.zona_horaria) && m.zona_horaria !== ZONA_POR_DEFECTO ? { zona: m.zona_horaria } : {}),
   };
 }
 
@@ -206,7 +210,8 @@ export async function perfilDeUsuario(db, id, email) {
       `select owner_id, rol, nombre, color, solo_lectura, clientes, puede_lanzar,
               exists (select 1 from plataforma_duenos p where p.user_id = memberships.user_id) as plataforma,
               (select f.apagadas from plataforma_funciones f where f.id = memberships.owner_id) as fun_apagadas,
-              (select f.modelos from plataforma_funciones f where f.id = memberships.owner_id) as fun_modelos
+              (select f.modelos from plataforma_funciones f where f.id = memberships.owner_id) as fun_modelos,
+              (select z.zona_horaria from ajustes_espacio z where z.id = memberships.owner_id) as zona_horaria
          from memberships where user_id = ?`,
     )
     .bind(id)
@@ -617,7 +622,8 @@ export async function usuarioDeTokenMCP(db, bruto) {
       `select t.id as token_id, u.id, u.email, m.owner_id, m.rol, m.nombre, m.color, m.solo_lectura, m.clientes, m.puede_lanzar,
               exists (select 1 from plataforma_duenos p where p.user_id = u.id) as plataforma,
               (select f.apagadas from plataforma_funciones f where f.id = m.owner_id) as fun_apagadas,
-              (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos
+              (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos,
+              (select z.zona_horaria from ajustes_espacio z where z.id = m.owner_id) as zona_horaria
          from mcp_tokens t
          join users u on u.id = t.user_id
          join memberships m on m.user_id = u.id and m.owner_id = t.owner_id

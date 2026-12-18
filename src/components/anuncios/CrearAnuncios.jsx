@@ -6,6 +6,7 @@ import { armarArbol, mejoresAnuncios } from "../../lib/arbolCampanas";
 import { formatoMoneda } from "../../lib/anuncios";
 import { etapaCiclo } from "../../lib/cicloVentas";
 import { construirRuta, navegar } from "../../lib/rutas";
+import { zonaDelEspacio } from "../../lib/zona";
 
 // ============================================================
 // Anuncios → Crear (la pestaña Anuncios del cliente)
@@ -24,7 +25,7 @@ const AsistenteCampana = lazy(() => import("./AsistenteCampana"));
 
 const cuando = (iso) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("es", { day: "numeric", month: "short", timeZone: "America/Panama" });
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("es", { day: "numeric", month: "short", timeZone: zonaDelEspacio() });
 };
 
 export default function CrearAnuncios({ client, slug = "", yo = {}, pulso = 0, onBorradores = null }) {

@@ -12,6 +12,7 @@ import { fechaEnZona } from "../../lib/agenda";
 import { leerNegocio } from "../../lib/negocioApi";
 import { equilibrio, numeroMagicoDelCliente } from "../../lib/numerosNegocio";
 import "./Estratega.css";
+import { zonaDelEspacio } from "../../lib/zona";
 
 // ============================================================
 // El estratega de campañas
@@ -141,7 +142,7 @@ function Plan({ r, moneda, diario, dias }) {
   );
 }
 
-export default function Estratega({ clients = [], clienteId = "", moneda = "USD", zona = "America/Panama", onPlan, onClienteNuevo, onCerrar }) {
+export default function Estratega({ clients = [], clienteId = "", moneda = "USD", zona = zonaDelEspacio(), onPlan, onClienteNuevo, onCerrar }) {
   const ids = useId();
   const [para, setPara] = useState(clienteId ? "cliente" : "fuera");
   const [cliente, setCliente] = useState(clienteId);

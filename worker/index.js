@@ -96,7 +96,7 @@ import { encargosDelCron } from "./lib/estudio/bomba.js";
 import { encargosPorTerminar } from "./lib/estudio/encargos.js";
 import { rutasBandeja, rutaWebhookMeta } from "./rutas/bandeja.js";
 import { funcionDeRuta, funcionApagada, textoApagada } from "../src/lib/funcionesPlataforma.js";
-import { envDeGithub } from "./lib/plataforma.js";
+import { envDeGithub, alDiaDelMetodo } from "./lib/plataforma.js";
 
 // El Durable Object del espacio. Se reexporta desde aquí porque
 // `wrangler.jsonc` apunta su `class_name` al módulo de entrada: si se
@@ -392,6 +392,10 @@ const trabajador = {
       // ---------- 3. Sesión ----------
       const usuario = await usuarioDeLaPeticion(env.DB, req);
       if (!usuario) return noAutenticado();
+
+      // El método heredado de la agencia (0093): una empresa de la plataforma lo pone al día sola, en segundo plano y
+      // como mucho cada diez minutos (worker/lib/plataforma.js, `alDiaDelMetodo`). Nunca retrasa la respuesta.
+      ctx?.waitUntil?.(alDiaDelMetodo(env.DB, usuario.ownerId));
 
       if (partes[0] === "yo" && metodo === "GET") return json({ usuario });
 

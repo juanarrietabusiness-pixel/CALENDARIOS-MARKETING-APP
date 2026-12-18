@@ -7,6 +7,8 @@
 // pantalla (ChatPanel).
 // ============================================================
 
+import { zonaDelEspacio } from "./zona.js";
+
 export const MAX_TITULO = 80;
 /** Lo que se le enseña a la IA para titular: el principio basta. */
 const MAX_MUESTRA = 1500;
@@ -50,11 +52,11 @@ export function tituloProvisional(pregunta) {
 export function cuandoFue(iso, ahora = new Date()) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  const dia = (x) => x.toLocaleDateString("es-PA", { timeZone: "America/Panama" });
-  if (dia(d) === dia(ahora)) return `hoy, ${d.toLocaleTimeString("es-PA", { timeZone: "America/Panama", hour: "numeric", minute: "2-digit" })}`;
+  const dia = (x) => x.toLocaleDateString("es-PA", { timeZone: zonaDelEspacio() });
+  if (dia(d) === dia(ahora)) return `hoy, ${d.toLocaleTimeString("es-PA", { timeZone: zonaDelEspacio(), hour: "numeric", minute: "2-digit" })}`;
   const ayer = new Date(ahora.getTime() - 86_400_000);
   if (dia(d) === dia(ayer)) return "ayer";
-  return d.toLocaleDateString("es-PA", { timeZone: "America/Panama", day: "numeric", month: "short", ...(d.getFullYear() !== ahora.getFullYear() ? { year: "numeric" } : {}) });
+  return d.toLocaleDateString("es-PA", { timeZone: zonaDelEspacio(), day: "numeric", month: "short", ...(d.getFullYear() !== ahora.getFullYear() ? { year: "numeric" } : {}) });
 }
 
 /** La lista en el orden en que se enseña: la de la última vez arriba. Filtra por lo escrito en el buscador. */

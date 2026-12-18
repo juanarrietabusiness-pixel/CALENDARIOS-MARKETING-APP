@@ -29,7 +29,10 @@ src/
     db.js                 Llama a /api/*; conserva todas sus firmas
     equipo.js             Miembros, invitaciones y perfil propio
     plataformaApi.js      La plataforma desde el navegador: empresas, detalle, altas, registro; el enlace y el mensaje del alta;
-                          las funciones de cada empresa y «Copiar mi método»
+                          las funciones de cada empresa y «Pasarle mi método ahora»
+    zona.js               La ZONA HORARIA del espacio (0093, pura, de los dos lados): Panamá por defecto, la lista de la
+                          pantalla, `desfaseZona`; en el navegador la fija la sesión (`zonaDelEspacio`), en el Worker se pasa
+                          a mano (`zonaDe(acceso)`, configIA.js)
     funcionesPlataforma.js  Lo que la plataforma le APAGA a una empresa (0092, puro, de los dos lados): las funciones (video,
                           voz, música, anuncios), qué herramientas del MCP y qué rutas de /api son de cada una, modelo a modelo
                           y el texto con el que se niega
@@ -608,6 +611,7 @@ src/
                           para [cliente]», guardar en ideas, extraer guion, fórmula, «Crear con Claude», llevar a un día
     RecrearLoMejor.jsx    «Recrear para [cliente]»: UN recreador (también el del estudio de mercado): camino, producto, el costo
                           y el día antes de crear (lazy)
+    SeccionZona.jsx       Ajustes → Zona horaria del espacio (0093; sólo el administrador; al guardar, recarga)
     SeccionScrapeCreators.jsx  Ajustes → Integraciones: la llave de Scrape Creators, el tope de créditos por semana, lo gastado, lo
                           que espera su lectura (cuentas de TikTok, palabras, anuncios) y el interruptor de las tendencias de TikTok
     TendenciasTikTok.jsx  Las palabras o #hashtags de las tendencias de TikTok de un cliente (en Inspiración → Cuentas)
@@ -828,7 +832,8 @@ worker/
                           espacio), los créditos de IA de cada empresa (fijar y recargar), las redes por el portafolio
                           (`portafolio`, `asignarPortafolio`: copias en la empresa con SU capa; `conexionEfectiva`: el token de
                           la agencia para una conexión delegada), las funciones de cada empresa (`fijarFunciones`, 0092),
-                          el método de la agencia copiado a cada empresa (`copiarMetodo`, al alta y con el botón), el nombre de
+                          el método que HEREDA cada empresa (`sincronizarMetodo`, 0093: lo nuevo y lo mejorado, sin pisar lo
+                          suyo; al alta, sola con `alDiaDelMetodo` y con el botón), el nombre de
                           la empresa para su Claude (`empresaDelEspacio`), `envDeGithub` (el token de GitHub, sólo la agencia)
                           y el registro de lo que se mira
     vivo.js               Difundir un cambio al espacio; la firma de quién lo hizo
@@ -1547,6 +1552,11 @@ tests/migracion/plataforma.funciones.test.js  Apagar desde /plataforma (registro
                           agencia, anuncios 403 salvo lo de todos, el Estudio por modelo, la música, el MCP sin lo apagado
 tests/migracion/plataforma.metodo.test.js  El método de la agencia en una empresa nueva (copiado como suyo, sin pisar ni tocar
                           la agencia), su cerebro aparte, las instrucciones de su Claude con su nombre, GitHub sólo de la agencia
+migraciones/d1/0093_zona_y_metodo_heredado.sql  ajustes_espacio.zona_horaria y plataforma_altas.zona_horaria (NULL =
+                          Panamá) y plataforma_metodo: la huella de cada pieza del método que heredó cada empresa
+tests/migracion/plataforma.herencia.test.js  El método heredado (lo nuevo y lo mejorado llegan, lo suyo no se pisa, sola al
+                          usar el calendario, la agencia intacta) y la zona horaria (alta, Ajustes, /api/yo de la agencia
+                          igual, programar en su zona, su Claude)
 tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la foto de Ana (yo, espacio, clientes, IA, redes y
                           cuentas publicitarias) igual antes y después de que una empresa abra su cuenta y reciba sus redes por
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)

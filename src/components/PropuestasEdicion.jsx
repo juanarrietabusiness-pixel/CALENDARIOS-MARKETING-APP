@@ -1,6 +1,7 @@
 import { useState } from "react";
 import "./IdentidadVideo.css";
 import { aplicarPropuestaEdicion, descartarPropuestaEdicion } from "../lib/edicionApi";
+import { zonaDelEspacio } from "../lib/zona";
 
 // ============================================================
 // Las PROPUESTAS de lo que aprende el editor de video grabado (Fase 5): las enseña Ajustes → Editor de video (las
@@ -8,7 +9,7 @@ import { aplicarPropuestaEdicion, descartarPropuestaEdicion } from "../lib/edici
 // texto EXACTO que cambia y las palabras de la persona que la respaldan. Nada se aplica sin que alguien pulse «Aceptar».
 // ============================================================
 
-const cuando = (iso) => (iso ? new Date(iso).toLocaleDateString("es-PA", { timeZone: "America/Panama", day: "numeric", month: "short" }) : "");
+const cuando = (iso) => (iso ? new Date(iso).toLocaleDateString("es-PA", { timeZone: zonaDelEspacio(), day: "numeric", month: "short" }) : "");
 
 /** Lo que haría, en una frase con el texto exacto. */
 function queHace(p) {

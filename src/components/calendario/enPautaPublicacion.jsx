@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import Icon from "../Icon";
 import { enPautaDelCliente } from "../../lib/enPautaApi";
 import { analizarRuta, construirRuta, navegar } from "../../lib/rutas";
+import { zonaDelEspacio } from "../../lib/zona";
 
 // ============================================================
 // «En pauta» en la pestaña Idea de una publicación (curso de campañas, entrega 7)
@@ -17,7 +18,7 @@ import { analizarRuta, construirRuta, navegar } from "../../lib/rutas";
 
 const fecha = (iso) => {
   const t = Date.parse(iso ?? "");
-  return Number.isFinite(t) ? new Date(t).toLocaleDateString("es-PA", { day: "numeric", month: "short", timeZone: "America/Panama" }) : "";
+  return Number.isFinite(t) ? new Date(t).toLocaleDateString("es-PA", { day: "numeric", month: "short", timeZone: zonaDelEspacio() }) : "";
 };
 
 export function EnPautaPublicacion({ clienteId, calId, postId }) {

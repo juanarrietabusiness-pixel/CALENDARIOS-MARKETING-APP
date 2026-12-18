@@ -24,6 +24,7 @@ import {
 import { difundir } from "./vivo.js";
 import { uuid, ahora } from "./ids.js";
 import { momentoPublicacion } from "../../src/lib/publicacion.js";
+import { zonaDe } from "./configIA.js";
 import {
   limpiarAjustes, proximaFecha, porPreparar, elegirPiezas, horasDelDia, publicacionDeRepost, DIAS_ATRAS, claveDeEstilo, estiloDeClave, ESTILOS_HISTORIA, colorDeMarca, estiloRetirado,
   baseDeClave,
@@ -435,8 +436,9 @@ export async function programarHistoriaDelDia(env, acceso, clientId, fecha, mome
     return 0;
   }
 
+  const zona = await zonaDe(acceso);
   const filas = elegidas.flatMap((pieza, i) => {
-    const cuando = momentoPublicacion(fecha, horas[i]);
+    const cuando = momentoPublicacion(fecha, horas[i], zona);
     const post = publicacionDeRepost(pieza, fecha);
     return destinos.map((c) => ({
       id: uuid(), client_id: clientId, calendar_id: null, post_id: `${post.id}-${fecha}`, red: c.red, variante: "historia",
@@ -447,7 +449,7 @@ export async function programarHistoriaDelDia(env, acceso, clientId, fecha, mome
   });
   await acceso.guardarVarios("publicaciones_programadas", filas);
   for (const [i, pieza] of elegidas.entries()) {
-    await acceso.actualizar("historias_auto_piezas", { id: pieza.id }, { usos: (pieza.usos ?? 0) + 1, usada_at: momentoPublicacion(fecha, horas[i]) });
+    await acceso.actualizar("historias_auto_piezas", { id: pieza.id }, { usos: (pieza.usos ?? 0) + 1, usada_at: momentoPublicacion(fecha, horas[i], zona) });
   }
   const faltaron = horas.length - elegidas.length;
   await cerrar(`${fecha}: ${elegidas.map((p, i) => `«${p.titulo || "Publicación"}» (${horas[i]})`).join(", ")} en ${destinos.map((c) => NOMBRE_RED[c.red]).join(" y ")}.${faltaron ? ` ${faltaron === 1 ? "Faltó una" : `Faltaron ${faltaron}`}: no hay más preparadas que puedan salir hoy.` : ""}`);

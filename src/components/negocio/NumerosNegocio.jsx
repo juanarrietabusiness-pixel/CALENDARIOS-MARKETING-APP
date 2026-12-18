@@ -10,6 +10,7 @@ import {
 import QueEs from "../anuncios/QueEs";
 import { leerNegocio, guardarNegocio, proponerNegocio } from "../../lib/negocioApi";
 import "./NumerosNegocio.css";
+import { zonaDelEspacio } from "../../lib/zona";
 
 // «Tus ventas de la semana» (entrega 4): en su chunk, dentro de esta pantalla.
 const VentasSemana = lazy(() => import("./VentasSemana"));
@@ -58,7 +59,7 @@ function formatos(moneda = "USD") {
 }
 
 /** «6 de noviembre, 3:06 p. m.», en la hora de Panamá. */
-const cuando = (iso) => new Date(iso).toLocaleString("es-PA", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Panama" });
+const cuando = (iso) => new Date(iso).toLocaleString("es-PA", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: zonaDelEspacio() });
 
 /** El formulario: cada número como texto (se escribe «12,5» sin que salte), con su origen. */
 function formDe(negocio) {

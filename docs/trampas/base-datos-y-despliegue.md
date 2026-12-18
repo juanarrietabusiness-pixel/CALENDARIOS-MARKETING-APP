@@ -542,3 +542,17 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   Ahora sólo lo lleva el espacio de quien lleva la plataforma (`envDeGithub` en plataforma.js, en el ADN y en
   `importarDelRepositorio`); en una base sin dueños de la plataforma, como antes. Una ruta nueva que hable con GitHub
   pasa su `env` por ahí.
+- **La zona horaria NO se lee de un global en el Worker** (0093, `src/lib/zona.js`). En el navegador hay una sola zona
+  —la de quien entró— y `fijarYo` la fija: `fechaEnZona()`, `momentoPublicacion()` y las horas de la pantalla la toman
+  solas. Un isolate del Worker atiende a varios espacios A LA VEZ: si alguien llamara a `fijarZona` allí, la zona de una
+  empresa se colaría en la programación de otra. Por eso en el Worker `zonaDelEspacio()` es siempre Panamá y la zona se
+  pasa a mano con `zonaDe(acceso)` (configIA.js) donde importa: `programar`, `programarLote`, la re-sincronización (sin
+  ella, guardar el calendario de una empresa de Madrid movería sus publicaciones a la hora de Panamá), los avisos a mano,
+  las historias automáticas, mover de mes y la cola y las tareas de su Claude. Una ruta nueva que calcule un momento a
+  partir de «día + hora del calendario» pasa la zona del espacio.
+- **El método heredado compara HUELLAS, no fechas** (`sincronizarMetodo`, `plataforma_metodo`). Una pieza se mejora sola
+  sólo si el texto de la empresa sigue siendo exactamente el que se le copió (su SHA-256 coincide con la huella guardada);
+  si la empresa lo tocó, aunque sea un espacio, es suya y no se pisa. Una pieza copiada antes de 0093 (sin huella) que
+  coincide con la de la agencia queda anotada; si no coincide, es suya. Lo que la agencia borra NO se borra en la
+  empresa. Mejorar el manual del editor es una VERSIÓN NUEVA de la empresa (su historial queda). La herencia sola corre
+  en `waitUntil` cada diez minutos por empresa y por isolate: en una prueba sin `waitUntil` no corre (se llama a mano).

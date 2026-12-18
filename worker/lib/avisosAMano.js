@@ -20,6 +20,8 @@ import { crearAcceso, avisosAManoPendientes, NULO } from "./acceso.js";
 import { avisar, miembrosDe } from "./equipo.js";
 import { ahora } from "./ids.js";
 import { momentoPublicacion } from "../../src/lib/publicacion.js";
+import { ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
+import { zonaDe } from "./configIA.js";
 
 const leerJSON = (t, d) => { try { return typeof t === "string" ? JSON.parse(t) : (t ?? d); } catch { return d; } };
 
@@ -35,14 +37,14 @@ export const idAviso = (calId, postId) => `${calId}|${postId}`;
 
 /**
  * Lo que se publica a mano en un calendario: [{ id, post_id, para }] por publicación `asistida` sin publicar y con día.
- * `para` es su momento (Panamá, sin hora a las 9:00) en ISO UTC. Pura.
+ * `para` es su momento (en la zona del espacio, Panamá por defecto; sin hora a las 9:00) en ISO UTC. Pura.
  */
-export function aManoDelCalendario(calId, days) {
+export function aManoDelCalendario(calId, days, zona = ZONA_POR_DEFECTO) {
   const salida = [];
   for (const d of Array.isArray(days) ? days : []) {
     for (const p of d?.posts ?? []) {
       if (!p?.id || !p.asistida || p.status === "published") continue;
-      const para = momentoPublicacion(d.date, p.publishTime);
+      const para = momentoPublicacion(d.date, p.publishTime, zona);
       if (para) salida.push({ id: idAviso(calId, p.id), post_id: String(p.id), para });
     }
   }
@@ -56,8 +58,9 @@ export function aManoDelCalendario(calId, days) {
  */
 export async function sincronizarAvisosAMano(acceso, cal) {
   try {
-    const quiero = aManoDelCalendario(cal?.id, leerJSON(cal?.days, []));
-    if (!quiero.length || !cal?.client_id) return 0;
+    // Sin nada a mano, ni una consulta (tampoco la de la zona del espacio).
+    if (!aManoDelCalendario(cal?.id, leerJSON(cal?.days, [])).length || !cal?.client_id) return 0;
+    const quiero = aManoDelCalendario(cal.id, leerJSON(cal.days, []), await zonaDe(acceso));
     const hay = await acceso.leer("avisos_a_mano", { calendar_id: cal.id });
     const porId = new Map(hay.map((f) => [f.id, f]));
     const momento = ahora();
@@ -115,7 +118,7 @@ export async function avisosAManoPendiente(env, cuando = new Date()) {
         const p = (d?.posts ?? []).find((x) => x?.id === f.post_id);
         if (p) { post = p; fecha = d.date; break; }
       }
-      if (!post?.asistida || post.status === "published" || momentoPublicacion(fecha, post.publishTime) !== f.para) continue;
+      if (!post?.asistida || post.status === "published" || momentoPublicacion(fecha, post.publishTime, await zonaDe(acceso)) !== f.para) continue;
       const cliente = await acceso.leerUno("clients", { id: f.client_id });
       const para = post.responsableId ? [post.responsableId] : (await miembrosDe(acceso)).map((m) => m.userId);
       await avisar(env, acceso, {

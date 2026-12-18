@@ -29,6 +29,7 @@
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { limpiarSinPreguntar } from "../../src/lib/sinPreguntar.js";
 import { limpiarApagadas, hayApagadas, funcionApagada, modeloApagado, textoApagada } from "../../src/lib/funcionesPlataforma.js";
+import { ZONA_POR_DEFECTO, zonaOPorDefecto } from "../../src/lib/zona.js";
 
 export const MODELO_SONNET = "claude-sonnet-5";
 
@@ -261,6 +262,23 @@ export async function apagadasDelEspacio(acceso) {
   const apagadas = hayApagadas(limpias) ? limpias : null;
   apagadasPorAcceso.set(acceso, { apagadas, hasta: Date.now() + 60_000 });
   return apagadas;
+}
+
+const zonaPorAcceso = new WeakMap();
+
+/**
+ * La ZONA HORARIA del espacio (0093): la suya si la puso en Ajustes, Panamá si no (la agencia, todo lo de antes). En
+ * el Worker se pasa a mano a `momentoPublicacion` y a `fechaEnZona` donde importa —programar, el «hoy» de su Claude—:
+ * un isolate atiende a varios espacios a la vez y no hay una zona «actual». Una lectura por acceso y por minuto.
+ */
+export async function zonaDe(acceso) {
+  if (!acceso?.leerUno || !acceso.ownerId) return ZONA_POR_DEFECTO;
+  const guardado = zonaPorAcceso.get(acceso);
+  if (guardado && guardado.hasta > Date.now()) return guardado.zona;
+  const f = await acceso.leerUno("ajustes_espacio", { id: acceso.ownerId }).catch(() => null);
+  const zona = zonaOPorDefecto(f && f.id === acceso.ownerId ? f.zona_horaria : null);
+  zonaPorAcceso.set(acceso, { zona, hasta: Date.now() + 60_000 });
+  return zona;
 }
 
 /**
