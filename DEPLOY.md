@@ -188,8 +188,10 @@ Una vez, con el Facebook de la AGENCIA (el que administra las páginas):
    **usuario**, y los permisos `pages_show_list`, `pages_read_engagement`,
    `pages_read_user_content`, `pages_manage_posts`, `read_insights`,
    `business_management`, `instagram_basic`, `instagram_content_publish`,
-   `instagram_manage_insights`, `instagram_manage_comments`. Copiar el
-   **ID de configuración**.
+   `instagram_manage_insights`, `instagram_manage_comments` y
+   `instagram_manage_contents` (borrar de Instagram desde la app). Copiar el
+   **ID de configuración**. Las configuraciones de la Bandeja y de Anuncios
+   llevan también todos estos: si no, al conectar por ellas se pierde alguno.
 
    Un permiso que se añada DESPUÉS (como `pages_read_user_content`, que
    deja leer reacciones y comentarios de Facebook) hay que marcarlo en

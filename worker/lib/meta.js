@@ -47,6 +47,8 @@ export const PERMISOS_META = [
   "instagram_content_publish",
   "instagram_manage_insights",
   "instagram_manage_comments",
+  // Borrar de Instagram lo publicado (worker/lib/borrarDeRed.js). Con acceso estándar, sin revisión de Meta.
+  "instagram_manage_contents",
 ];
 
 /**

@@ -819,6 +819,11 @@ export async function reintentarPublicacion(id) {
   return pedir(`/publicar/${encodeURIComponent(id)}/reintentar`, { method: "POST" });
 }
 
+/** Borra de Instagram una publicación ya publicada (sólo quien administra). TikTok no se borra por aquí. */
+export async function borrarDeLaRed(id) {
+  return pedir(`/publicar/${encodeURIComponent(id)}/borrar`, { method: "POST" });
+}
+
 // ------------------------------------------------------------
 // Resultados: las métricas guardadas por el cron
 // ------------------------------------------------------------

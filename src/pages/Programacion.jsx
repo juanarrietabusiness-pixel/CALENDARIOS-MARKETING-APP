@@ -9,6 +9,7 @@ import {
 } from "../lib/cola";
 import { FORMAT_ICONS } from "../constants";
 import PorProgramar from "../components/PorProgramar";
+import BorrarDeRed from "../components/calendario/BorrarDeRed";
 
 // Las historias automáticas, en su chunk: sólo las mira quien abre esta página.
 const HistoriasAutomaticas = lazy(() => import("../components/HistoriasAutomaticas"));
@@ -263,6 +264,7 @@ export default function Programacion({ clients = [], pulso = 0, onAbrir, onSubir
                         </a>
                       )}
                       {f.calendarId && <button type="button" className="btn btn-ghost btn-sm" onClick={() => abrir(f)}>Abrir</button>}
+                      <BorrarDeRed fila={f} onBorrada={(t) => { setAviso(t); void cargar(); }} />
                       {/* Pautarla después: el motor escribe su texto como anuncio y sus textos aparte, para copiar. */}
                       {f.calendarId && f.variante !== "historia" && publicacionDe(f) && (
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setVersion(publicacionDe(f))}

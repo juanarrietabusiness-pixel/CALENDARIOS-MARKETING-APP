@@ -1036,6 +1036,7 @@ export default function PestanaPublicar({ post, sf, setForm, client, clientId, d
           onPublicar={(op) => publicacion.onPublicar(post, setForm, op)}
           onCancelar={publicacion?.onCancelar}
           onReintentar={publicacion?.onReintentar}
+          onRecargar={publicacion?.onRecargar}
           inicio={ancho ? <>{acciones}{children}</> : null}
           conDrive={Boolean(client?.driveFolder)}
         />

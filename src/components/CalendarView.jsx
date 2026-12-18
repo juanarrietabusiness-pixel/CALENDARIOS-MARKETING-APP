@@ -1754,6 +1754,7 @@ export default function CalendarView({
               onPublicar: publicarDesdePanel,
               onCancelar: async (id) => { await cancelarPublicacion(id); recargarCola(); },
               onReintentar: async (id) => { const r = await reintentarPublicacion(id); recargarCola(); return r; },
+              onRecargar: recargarCola,
             }}
             onUpdate={updatePost}
             onDelete={deletePost}

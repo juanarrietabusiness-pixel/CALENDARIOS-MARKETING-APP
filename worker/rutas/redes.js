@@ -36,6 +36,7 @@ import {
 } from "../lib/postpeer.js";
 import { youtubeConfigurado, urlVueltaYouTube, extraCuentaYouTube } from "../lib/youtube.js";
 import { rutaLotes } from "../lib/programarServidor.js";
+import { borrarDeInstagram } from "../lib/borrarDeRed.js";
 import { despertar } from "../lib/despertar.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
@@ -386,6 +387,17 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
 }
 
 /**
+ * El usuario de la cuenta en las publicadas de TikTok e Instagram: para borrar a mano se abre el video, y si no se
+ * guardó su enlace, el perfil (src/lib/borrarDeRed.js). Una lectura de las cuentas, sólo si hace falta.
+ */
+async function conPerfiles(acceso, filas) {
+  const hace = (f) => f.estado === "publicada" && (f.red === "tiktok" || f.red === "instagram") && f.cuentaId;
+  if (!filas.some(hace)) return filas;
+  const usuarios = new Map((await acceso.leer("cuentas_sociales")).map((c) => [c.id, c.usuario ?? ""]));
+  return filas.map((f) => (hace(f) && usuarios.get(f.cuentaId) ? { ...f, perfil: usuarios.get(f.cuentaId) } : f));
+}
+
+/**
  * /api/publicar
  *
  *   GET  ?calendario=:id       La cola de un calendario (o ?cliente=:id)
@@ -394,6 +406,7 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
  *   POST /lote { calendarId, postIds }  Programar varias (lo aprobado)
  *   DELETE /:id                Cancelar lo que aún no salió
  *   POST /:id/reintentar       Volver a intentar una que falló
+ *   POST /:id/borrar           Borrar de Instagram lo que ya salió (worker/lib/borrarDeRed.js)
  */
 export async function rutasPublicar(req, env, { acceso, usuario, partes, metodo, ctx }) {
   // «Programar lo aprobado» en el servidor (prepara en el Container y programa aunque se cierre la pestaña).
@@ -425,10 +438,10 @@ export async function rutasPublicar(req, env, { acceso, usuario, partes, metodo,
         ? await acceso.leerVarios("metricas_publicacion", ["externo_id", "red", "alcance", "vistas", "interacciones"], "externo_id", ids)
         : [];
       const porId = new Map(medidas.map((m) => [`${m.red}:${m.externo_id}`, m]));
-      return json(filas.map((f) => {
+      return json(await conPerfiles(acceso, filas.map((f) => {
         const m = f.externo_id ? porId.get(`${f.red}:${f.externo_id}`) : null;
         return { ...filaConResumen(f), ...(m ? { metricas: { alcance: m.alcance, vistas: m.vistas, interacciones: m.interacciones } } : {}) };
-      }));
+      })));
     }
     if (!calendario && !cliente) return error("Falta el calendario o el cliente");
     const filas = await acceso.leer(
@@ -436,7 +449,7 @@ export async function rutasPublicar(req, env, { acceso, usuario, partes, metodo,
       calendario ? { calendar_id: calendario } : { client_id: cliente },
       "programada_para asc",
     );
-    return json(filas.filter((f) => f.estado !== "cancelada").map(filaPublica));
+    return json(await conPerfiles(acceso, filas.filter((f) => f.estado !== "cancelada").map(filaPublica)));
   }
 
   if (!id && metodo === "POST") {
@@ -503,6 +516,20 @@ export async function rutasPublicar(req, env, { acceso, usuario, partes, metodo,
       estado: "cancelada", siguiente_intento: null, updated_at: ahora(),
     });
     if (!n) return error("Se está publicando en este momento. Prueba en unos segundos.", 409);
+    difundir(env, acceso.ownerId, { tipo: "publicacion", calId: fila.calendar_id, postId: fila.post_id, por: firma(usuario, req) });
+    return json({ ok: true });
+  }
+
+  // Borrar de Instagram lo publicado. No tiene vuelta atrás en la cuenta del cliente: es de quien administra, como
+  // «Publicar ahora». TikTok (y lo que salió por PostPeer) no se borra desde aquí: la pantalla abre la red.
+  if (sub === "borrar" && metodo === "POST") {
+    if (usuario.rol !== "admin") return error("Sólo quien administra puede borrar de la red.", 403);
+    try {
+      await borrarDeInstagram(env, acceso, fila, usuario);
+    } catch (e) {
+      if (e instanceof ErrorPublicar) return error(e.message, 409);
+      throw e;
+    }
     difundir(env, acceso.ownerId, { tipo: "publicacion", calId: fila.calendar_id, postId: fila.post_id, por: firma(usuario, req) });
     return json({ ok: true });
   }
