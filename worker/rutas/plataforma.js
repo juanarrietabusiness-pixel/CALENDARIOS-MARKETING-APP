@@ -9,6 +9,8 @@
 //   DELETE /api/plataforma/altas/<id>      Quitar un alta sin usar
 //   PUT    /api/plataforma/espacios/<id>/creditos  { credito } → el plan: los créditos de IA al mes (Fase 2)
 //   POST   /api/plataforma/espacios/<id>/recargas  { usd } → el plan: créditos de más sólo para este mes
+//   GET    /api/plataforma/espacios/<id>/redes     Lo que ve el Meta de la agencia y qué tiene esa empresa (Fase 3)
+//   PUT    /api/plataforma/espacios/<id>/redes     { redes, anuncios } → deja en la empresa justo esas (copias)
 //
 // Para cualquier otra persona, 404: ni siquiera se cuenta que esto existe. La lógica (y el SQL) en
 // worker/lib/plataforma.js; el enlace del alta lo contesta /api/invitacion/<testigo> (worker/rutas/equipo.js).
@@ -17,8 +19,9 @@
 import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import {
   listarEspacios, detalleEspacio, listarRegistro, registrar, listarAltas, crearAlta, cancelarAlta,
-  fijarCredito, recargar,
+  fijarCredito, recargar, portafolio, asignarPortafolio,
 } from "../lib/plataforma.js";
+import { difundir } from "../lib/vivo.js";
 
 export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
   if (!usuario?.plataforma) return noEncontrado("Ruta");
@@ -36,6 +39,19 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
         ? await fijarCredito(db, id, datos.credito, usuario.id)
         : await recargar(db, id, datos.usd, usuario.id);
       return json({ plan });
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
+  if (seccion === "espacios" && id && sub === "redes") {
+    try {
+      if (metodo === "GET") return json(await portafolio(env, { agenciaId: usuario.ownerId, espacioId: id }));
+      if (metodo !== "PUT") return noEncontrado("Ruta");
+      const { redes, anuncios } = (await cuerpo(req)) ?? {};
+      const hecho = await asignarPortafolio(env, { agenciaId: usuario.ownerId, espacioId: id, redes, anuncios, userId: usuario.id });
+      // La pantalla de esa empresa (Ajustes, Anuncios) relee sus cuentas sin recargar.
+      difundir(env, id, { tipo: "ajustes", por: { userId: usuario.id, nombre: "Meta", color: "#1877F2" } });
+      return json(hecho);
     } catch (e) {
       return error(e.message, 400);
     }

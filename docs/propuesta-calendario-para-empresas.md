@@ -23,7 +23,7 @@ consulta trabajando.
 | 0 | Preparar: términos, privacidad y borrado de datos; prueba de dos espacios; verificación del negocio y configuración de la app en Meta | No | Hecha y desplegada (PR #323); lo de Meta lo hace Juan con la lista de abajo |
 | 1 | Cuentas y vista de dueño: alta de un emprendedor con su propio espacio (primero la da Juan; registro libre después), el papel de dueño de la plataforma que ve todos los espacios con rastro, y que la capa compruebe el `client_id` (ver trampas) | No | Hecha: /plataforma, altas por enlace y el registro. El registro libre y el inicio con Google, aplazados; el `client_id`, antes de la Fase 4 |
 | 2 | Créditos y cobro: créditos por plan, topes, recargas, pago | No | Créditos, topes y recargas hechos (los pone Juan a mano); el cobro (Stripe u otro) y los precios de los planes esperan a Juan |
-| 3 | Piloto con los primeros emprendedores: Juan conecta sus redes como socio; medir gasto y preguntas | No | Pendiente |
+| 3 | Piloto con los primeros emprendedores: Juan conecta sus redes como socio; medir gasto y preguntas | No | Hecha la conexión por el portafolio (0091): Juan asigna desde /plataforma la página, el Instagram y la cuenta publicitaria de cada empresa. Sin probar contra Meta real; el piloto (medir gasto y preguntas), con el primer emprendedor |
 | 4 | Registro libre: cada cliente conecta Facebook, Instagram y anuncios solo | Sí: app aprobada | Pendiente |
 | 5 | Escalar: cron por espacio en cola, marca propia para agencias, tienda de plantillas | No | Pendiente |
 
@@ -69,12 +69,8 @@ tablas nuevas y apunta a Juan (el fundador del espacio más antiguo) como quien 
   y contraseña y entra en SU espacio vacío. Vale una semana y una sola vez; si crear la cuenta falla, sigue libre.
 - `/api/yo` dice `plataforma: true` sólo a Juan; `/api/plataforma/*` contesta 404 a cualquier otra persona.
 
-**Lo que queda abierto para el piloto (Fase 3): cómo se conectan las redes de cada emprendedor.** La conexión con Meta
-es por espacio, y Juan no entra en el espacio de otra empresa. Mientras la app esté en modo desarrollo, el camino más
-corto es que Juan añada la cuenta de Facebook de cada emprendedor como **evaluador** de la app (developers.facebook.com
-→ la app → Roles de la app → Evaluadores), el emprendedor lo acepte, y conecte desde su propio espacio con
-«Conectar Meta»: con ese papel, Meta deja usar todos los permisos sin la revisión de la app. La otra opción es un modo
-«entrar como soporte» para que Juan conecte por ellos, que es más trabajo y más delicado; no está hecha.
+**Cómo se conectan las redes de cada emprendedor (Fase 3): por el portafolio de la agencia.** Juan escogió ese camino
+(2026-12-18) frente a hacer a cada emprendedor evaluador de la app. Está abajo, en «Lo que hizo la Fase 3».
 
 ## Lo que hizo la Fase 2 en el código
 
@@ -93,6 +89,35 @@ corto es que Juan añada la cuenta de Facebook de cada emprendedor como **evalua
 
 **Lo que espera a Juan:** la cuenta de cobro (Stripe u otra) y sus claves, y los precios de cada plan. Con eso, la
 recarga y el cambio de plan pasan de hacerse a mano a cobrarse solos.
+
+## Lo que hizo la Fase 3 en el código
+
+- `migraciones/d1/0091_plataforma_portafolio.sql`: `integracion_meta.delegada_de`. Una empresa con las redes del
+  portafolio tiene una conexión DELEGADA: su fila no guarda ningún token de persona, sólo de qué agencia viene.
+- `worker/lib/plataforma.js`: `portafolio` (lo que ve el Meta de la agencia —sus `cuentas_sociales` de Facebook e
+  Instagram y sus `cuentas_anuncios`—, qué tiene esa empresa, qué está en otra y de qué cliente de la agencia es cada
+  una) y `asignarPortafolio` (deja en la empresa EXACTAMENTE lo escogido). Las cuentas llegan como COPIAS escritas con la
+  capa de acceso de esa empresa: la página y su Instagram con el token de la página (el mismo que ya usa la agencia para
+  publicar), la cuenta publicitaria con su fila. En la agencia no se mueve ni se quita nada, y una cuenta va a una sola
+  empresa. Queda en el registro.
+- `conexionEfectiva`: lo que necesita el token de la PERSONA (los anuncios por `conexionMeta`, la biblioteca) lo pide
+  en el momento a la fila de la agencia, sólo si `delegada_de` es de verdad el espacio de quien lleva la plataforma. Los
+  anuncios ya leían sólo la cuenta asignada al cliente y comprueban que cada campaña, conjunto o anuncio sea de ella.
+- Lo que lista TODO lo que ve el token de la agencia se niega en un espacio delegado: «Actualizar cuentas» de Meta
+  (`/me/accounts`) y de Anuncios (`/me/adaccounts`), con 409 en la ruta y una segunda puerta en la función. Desconectar
+  desde la empresa quita su conexión y sus copias sin revocar el permiso de la agencia en Meta. Si la empresa conecta un
+  día su PROPIO Meta, el OAuth pone `delegada_de` a null y desde ahí las lleva ella.
+- /plataforma: «Redes» en la fila de cada empresa, con los pasos para el emprendedor, casillas para sus páginas,
+  Instagram y cuentas publicitarias, y «Guardar redes» (guardar otra vez renueva los tokens copiados). En Ajustes de la
+  empresa: «Conectado por el portafolio de la agencia», sin «Actualizar cuentas» ni «Volver a conectar».
+- Pruebas: `tests/migracion/plataforma.portafolio.test.js` (la agencia idéntica fila a fila, la empresa sólo ve lo suyo,
+  Meta no recibe ni una llamada) y la foto de `tests/vivo/plataforma.test.js`, que ahora incluye las cuentas de Meta y las
+  publicitarias de la agencia.
+
+**Sin probar contra Meta real.** Publicar con el token de la página copiado es lo mismo que hace la agencia hoy; lo que
+falta comprobar con el primer emprendedor es que su página compartida al portafolio aparece en «Actualizar cuentas» de
+Juan (si no aparece, «Volver a conectar» y marcarla en la ventana de Meta) y que su cuenta publicitaria se lee con el
+usuario de Juan (Juan tiene que tener papel en esa cuenta dentro de su portafolio).
 
 ## La lista para Meta, paso a paso
 

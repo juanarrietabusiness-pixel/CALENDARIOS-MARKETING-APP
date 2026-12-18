@@ -2696,3 +2696,7 @@ a.btn, a.btn-icon { text-decoration: none; }
 .plataforma-creditos { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
 .plataforma-cifra { width: 8.5rem; }
 .plataforma-detalle { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--border); }
+.plataforma-redes { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--border); justify-items: start; }
+.plataforma-opciones { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); width: 100%; }
+.plataforma-check { display: flex; gap: var(--sp-2); align-items: center; min-height: var(--tap-sm); font-size: var(--fs-sm); cursor: pointer; }
+.plataforma-check input { width: 20px; height: 20px; flex: none; }

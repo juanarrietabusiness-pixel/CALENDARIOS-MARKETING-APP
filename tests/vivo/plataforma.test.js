@@ -5,6 +5,9 @@
 // de Juan (su espacio de agencia + la plataforma). Se le saca una FOTO —quién es, de qué espacio, qué clientes y
 // calendarios ve— antes de dar un alta y después de que la empresa nueva abra su cuenta, y tienen que ser iguales.
 // Contra workerd, D1 y el Durable Object de verdad: si esto falla, no se despliega.
+//
+// Fase 3: lo mismo al darle a una empresa una página, su Instagram y una cuenta publicitaria por el PORTAFOLIO de la
+// agencia (0091). La foto incluye las cuentas de Meta de la agencia, y la empresa sólo ve las suyas.
 // ============================================================
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -22,7 +25,10 @@ const foto = async () => {
   // Y su IA: lo que contestan Ajustes y el medidor de gasto (los créditos de la plataforma no la tocan).
   const ajustes = await (await espacio.api(ANA, "/api/ajustes")).json();
   const gasto = await (await espacio.api(ANA, "/api/ia/gasto")).json();
-  return { yo, clientes: datos.clients.map((c) => [c.id, c.name]), calendarios: datos.calendars.length, ajustes, gasto };
+  // Y sus redes: las páginas e Instagram (con su cliente) y las cuentas publicitarias que ve.
+  const redes = (await (await espacio.api(ANA, "/api/redes/estado")).json()).cuentas.map((c) => [c.id, c.clientId]);
+  const anuncios = (await (await espacio.api(ANA, "/api/anuncios/estado")).json()).cuentas.map((c) => [c.id, c.clientId]);
+  return { yo, clientes: datos.clients.map((c) => [c.id, c.name]), calendarios: datos.calendars.length, ajustes, gasto, redes, anuncios };
 };
 
 beforeAll(async () => {
@@ -32,6 +38,24 @@ beforeAll(async () => {
   await espacio.entrar(CARLA);
   const r = await espacio.api(ANA, `/api/clientes/${CLIENTE.id}`, { method: "PUT", body: JSON.stringify(CLIENTE) });
   if (!r.ok) throw new Error(`Ana no pudo crear su cliente: ${r.status} ${await r.text()}`);
+  // Su Meta, como el de Juan: la página de su cliente (asignada) y la de una floristería que le compartieron por el
+  // portafolio, con su Instagram, y dos cuentas publicitarias. Los «tokens» son de mentira: aquí no se habla con Meta.
+  const t = new Date().toISOString();
+  await espacio.d1(
+    `insert into integracion_meta (id, owner_id, token_cifrado, origen, created_at, updated_at)
+       values ('${ANA.id}', '${ANA.id}', 'token-de-ana', 'http://localhost', '${t}', '${t}');`,
+  );
+  await espacio.d1(
+    `insert into cuentas_sociales (id, owner_id, red, externo_id, nombre, pagina_id, token_cifrado, client_id, datos, created_at, updated_at) values
+       ('${ANA.id}:facebook:111', '${ANA.id}', 'facebook', '111', 'Cliente de siempre', '111', 'pagina-111', '${CLIENTE.id}', '{}', '${t}', '${t}'),
+       ('${ANA.id}:facebook:222', '${ANA.id}', 'facebook', '222', 'Floristería', '222', 'pagina-222', null, '{}', '${t}', '${t}'),
+       ('${ANA.id}:instagram:333', '${ANA.id}', 'instagram', '333', 'Floristería', '222', 'pagina-222', null, '{}', '${t}', '${t}');`,
+  );
+  await espacio.d1(
+    `insert into cuentas_anuncios (id, owner_id, externo_id, nombre, client_id, created_at, updated_at) values
+       ('${ANA.id}:act_1', '${ANA.id}', 'act_1', 'Cliente de siempre', '${CLIENTE.id}', '${t}', '${t}'),
+       ('${ANA.id}:act_2', '${ANA.id}', 'act_2', 'Floristería', null, '${t}', '${t}');`,
+  );
   socketAna = await espacio.conectar(ANA);
 }, ARRANQUE);
 
@@ -75,6 +99,43 @@ describe("la plataforma, aparte de la agencia", () => {
     await new Promise((r) => setTimeout(r, 500));
     expect(socketAna.de("miembro")).toEqual([]);
     expect(JSON.stringify(socketAna.recibidos)).not.toContain("flor@prueba.local");
+  });
+
+  it("darle a una empresa sus redes por el portafolio no cambia nada de la agencia, y ella sólo ve las suyas", async () => {
+    const antes = await foto();
+    expect(antes.redes).toHaveLength(3);
+    expect(antes.anuncios).toHaveLength(2);
+    socketAna.recibidos.length = 0;
+
+    const { testigo } = await (await espacio.api(ANA, "/api/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa: "Floristería Redes", credito: 10 }) })).json();
+    const acepta = await fetch(`${espacio.base}/api/invitacion/${testigo}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "redes@prueba.local", password: "una-clave-larga-1", nombre: "Flor" }),
+    });
+    const { usuario } = await acepta.json();
+    const cookie = (acepta.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
+    const deLaEmpresa = (ruta, init = {}) => fetch(`${espacio.base}${ruta}`, { ...init, headers: { Cookie: cookie, "content-type": "application/json" } });
+
+    const asignar = await espacio.api(ANA, `/api/plataforma/espacios/${usuario.ownerId}/redes`, {
+      method: "PUT", body: JSON.stringify({ redes: ["facebook:222", "instagram:333"], anuncios: ["act_2"] }),
+    });
+    expect(asignar.status).toBe(200);
+    expect((await asignar.json()).delegada).toBe(true);
+
+    // La empresa: su página, su Instagram y su cuenta publicitaria; nada del cliente de la agencia.
+    const suyas = (await (await deLaEmpresa("/api/redes/estado")).json()).cuentas.map((c) => c.externoId).sort();
+    expect(suyas).toEqual(["222", "333"]);
+    const susAnuncios = (await (await deLaEmpresa("/api/anuncios/estado")).json()).cuentas.map((c) => c.externoId);
+    expect(susAnuncios).toEqual(["act_2"]);
+    // Y no puede releer /me con la conexión de la agencia.
+    expect((await deLaEmpresa("/api/redes/meta/sincronizar", { method: "POST" })).status).toBe(409);
+    expect((await deLaEmpresa("/api/anuncios/cuentas/sincronizar", { method: "POST" })).status).toBe(409);
+
+    expect(await foto()).toEqual(antes);
+    // El aviso fue al espacio de la empresa, no al de la agencia.
+    await new Promise((r) => setTimeout(r, 500));
+    expect(socketAna.de("ajustes")).toEqual([]);
   });
 
   it("sólo quien lleva la plataforma la ve: Bruno (de la misma agencia) y Carla (otra empresa) reciben 404", async () => {

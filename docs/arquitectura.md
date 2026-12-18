@@ -788,7 +788,8 @@ src/
     Equipo.jsx            Quién entra en el espacio; invitar y sacar; papeles y «Puede lanzar anuncios» (0086)
     Invitacion.jsx        Lo que ve quien abre un enlace de invitación
     Plataforma.jsx        /plataforma: todas las empresas, sólo para quien lleva la plataforma (`yo.plataforma`); dar altas,
-                          el detalle de sólo lectura (queda en el registro), las altas y el registro. «Mi agencia» vuelve al panel
+                          el detalle de sólo lectura (queda en el registro), los créditos, «Redes» (lo que va a cada empresa
+                          por el portafolio de la agencia), las altas y el registro. «Mi agencia» vuelve al panel
     Aprobar.jsx           Página pública que ve el cliente final
     Tareas.jsx            «Mi día»: la semana (por defecto), la lista Atrasadas/Hoy/Próximas y la vista por empresa (`?empresa=`)
     Resultados.jsx        La pestaña Resultados de un cliente y /resultados (la agencia)
@@ -820,7 +821,9 @@ worker/
     sesion.js             PBKDF2, cookie __Host-, espacio de trabajo e invitaciones
     plataforma.js         La PLATAFORMA: el cuarto módulo con D1 (cruza espacios a propósito, sólo para leer): la lista y el
                           detalle de los espacios, las altas (el enlace con el que un emprendedor abre su cuenta y su
-                          espacio), los créditos de IA de cada empresa (fijar y recargar) y el registro de lo que se mira
+                          espacio), los créditos de IA de cada empresa (fijar y recargar), las redes por el portafolio
+                          (`portafolio`, `asignarPortafolio`: copias en la empresa con SU capa; `conexionEfectiva`: el token de
+                          la agencia para una conexión delegada) y el registro de lo que se mira
     vivo.js               Difundir un cambio al espacio; la firma de quién lo hizo
     publico.js            El enlace de aprobación, sin sesión
     meses.js              Calendario siempre activo: obtener o crear el mes; mover una
@@ -1003,7 +1006,7 @@ worker/
   rutas/
     datos.js              CRUD: clientes, calendarios, chat, tareas, banco
     equipo.js             Miembros e invitaciones; la ruta pública del enlace
-    plataforma.js         /api/plataforma: espacios, detalle, registro y altas; 404 para quien no la lleva
+    plataforma.js         /api/plataforma: espacios, detalle, registro, altas, créditos y redes; 404 para quien no la lleva
     ia.js                 Generación del calendario (Anthropic)
     iaEspacio.js          Modelos de la cuenta y consumo del mes
     chat.js               El asistente: streaming, bucle de herramientas de
@@ -1526,6 +1529,11 @@ migraciones/d1/0090_plataforma_creditos.sql  plataforma_planes (los créditos de
                           mes; con owner_id para leerla por la capa) y plataforma_altas.credito_usd
 tests/migracion/plataforma.creditos.test.js  situacionPresupuesto (sin plan, lo de siempre; con plan, el más bajo y detiene),
                           el alta con créditos, recargas del mes, la agencia sin créditos y con el mismo gasto sin bloqueo
-tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la foto de Ana (yo, espacio, clientes) igual antes y
-                          después de que una empresa abra su cuenta; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
+migraciones/d1/0091_plataforma_portafolio.sql  integracion_meta.delegada_de: la conexión DELEGADA de una empresa con las
+                          redes del portafolio de la agencia (sin token de persona; las filas de antes, null)
+tests/migracion/plataforma.portafolio.test.js  Asignar por el portafolio: copias en la empresa, la agencia idéntica, una
+                          cuenta en una sola empresa, nada lista /me ni revoca el permiso de la agencia, quitar, límites
+tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la foto de Ana (yo, espacio, clientes, IA, redes y
+                          cuentas publicitarias) igual antes y después de que una empresa abra su cuenta y reciba sus redes por
+                          el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
 ```

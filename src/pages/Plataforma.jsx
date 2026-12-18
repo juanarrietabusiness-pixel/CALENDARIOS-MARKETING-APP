@@ -4,7 +4,7 @@ import { navegar } from "../lib/rutas";
 import { fmtDate } from "../utils";
 import {
   cargarEspacios, cargarEspacio, cargarRegistro, cargarAltas, crearAlta, cancelarAlta, fijarCredito, recargar,
-  enlaceDeAlta, mensajeDeAlta, nombreDeEspacio, textoDelRegistro,
+  cargarPortafolio, asignarPortafolio, enlaceDeAlta, mensajeDeAlta, nombreDeEspacio, textoDelRegistro,
 } from "../lib/plataformaApi";
 
 // ============================================================
@@ -18,6 +18,8 @@ import {
 //     SÓLO LECTURA, y queda en el registro.
 //   · Los créditos de IA de cada empresa (Fase 2): lo que incluye al mes y las recargas de este mes. Al gastarlos, su IA
 //     se detiene; la agencia no lleva créditos de la plataforma.
+//   · Las redes de cada empresa por el portafolio de la agencia (Fase 3): de lo que ve el Meta de la agencia, qué
+//     página, Instagram y cuenta publicitaria van a esa empresa. Se copian a su espacio; en la agencia no se mueve nada.
 //   · Las altas dadas y el registro de lo que se miró.
 // ============================================================
 
@@ -121,6 +123,102 @@ function Creditos({ espacio, onCambio }) {
   );
 }
 
+const NOMBRE_RED = { facebook: "Facebook", instagram: "Instagram" };
+
+/**
+ * Las redes de una empresa por el PORTAFOLIO de la agencia: el emprendedor añade el portafolio de la agencia como socio
+ * en Meta y le comparte su página, su Instagram y su cuenta publicitaria; aquí se escogen cuáles van a su espacio.
+ */
+function Redes({ espacio, onCambio }) {
+  const ids = useId();
+  const [p, setP] = useState(null);
+  const [redes, setRedes] = useState(() => new Set());
+  const [anuncios, setAnuncios] = useState(() => new Set());
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState(null);
+
+  const tomar = (x) => {
+    setP(x);
+    setRedes(new Set(x.redes.filter((r) => r.enEsta).map((r) => r.clave)));
+    setAnuncios(new Set(x.anuncios.filter((a) => a.enEsta).map((a) => a.clave)));
+  };
+  useEffect(() => {
+    let vivo = true;
+    cargarPortafolio(espacio.id).then((x) => vivo && tomar(x), (e) => vivo && setAviso({ tipo: "error", texto: e.message || "No se pudo leer." }));
+    return () => { vivo = false; };
+  }, [espacio.id]);
+
+  const alternar = (conjunto, poner, clave) => {
+    const nuevo = new Set(conjunto);
+    if (nuevo.has(clave)) nuevo.delete(clave); else nuevo.add(clave);
+    poner(nuevo);
+  };
+  const guardar = async () => {
+    setOcupado(true);
+    setAviso(null);
+    try {
+      tomar(await asignarPortafolio(espacio.id, { redes: [...redes], anuncios: [...anuncios] }));
+      setAviso({ tipo: "ok", texto: `Guardado: ${redes.size} ${redes.size === 1 ? "página o Instagram" : "páginas o Instagram"} y ${anuncios.size} ${anuncios.size === 1 ? "cuenta publicitaria" : "cuentas publicitarias"} en ${nombreDeEspacio(espacio)}.` });
+      onCambio();
+    } catch (e) {
+      setAviso({ tipo: "error", texto: e.message || "No se pudo guardar." });
+    }
+    setOcupado(false);
+  };
+
+  const opcion = (item, marcado, alCambiar, texto) => (
+    <li key={item.clave}>
+      <label className="plataforma-check">
+        <input type="checkbox" checked={marcado} disabled={ocupado || Boolean(item.enOtra)} onChange={alCambiar} />
+        <span>
+          {texto}{item.enOtra ? ` · ya está en ${item.enOtra}` : ""}
+          {item.cliente && <span className="hint"> · en tu agencia es de {item.cliente}</span>}
+        </span>
+      </label>
+    </li>
+  );
+
+  return (
+    <div className="plataforma-redes" role="group" aria-labelledby={`${ids}-t`}>
+      <h3 className="label" id={`${ids}-t`}>Redes por tu portafolio</h3>
+      <p className="hint">
+        El emprendedor entra en Meta Business Suite → Configuración → Socios, añade el portafolio de tu agencia y le
+        comparte su página, su Instagram y su cuenta publicitaria. Después pulsa «Actualizar cuentas» en tus Ajustes →
+        Integraciones (y también en Anuncios, para la cuenta publicitaria) y aquí aparecen. Marca las suyas: se copian a su espacio y en tu
+        agencia no se mueve nada. Él sólo ve las que le marques.
+      </p>
+      {!p && !aviso && <p role="status" className="hint">Leyendo tus cuentas de Meta…</p>}
+      {p && !p.conectada && <p className="notice notice-warn" style={{ display: "block" }}>Tu agencia no tiene Meta conectado: conéctalo en Ajustes → Integraciones.</p>}
+      {p && p.propia && <p className="notice notice-warn" style={{ display: "block" }}>Esta empresa conectó su propio Meta: sus redes las maneja ella.</p>}
+      {p && p.conectada && !p.propia && (
+        <>
+          <p className="label" id={`${ids}-r`}>Páginas e Instagram ({p.redes.length})</p>
+          {p.redes.length === 0 ? <p className="hint">Tu conexión de Meta no ve ninguna página todavía.</p> : (
+            <ul className="plataforma-opciones" aria-labelledby={`${ids}-r`}>
+              {p.redes.map((r) => opcion(r, redes.has(r.clave), () => alternar(redes, setRedes, r.clave),
+                `${NOMBRE_RED[r.red] ?? r.red}: ${r.nombre}${r.usuario ? ` (@${r.usuario})` : ""}`))}
+            </ul>
+          )}
+          <p className="label" id={`${ids}-a`}>Cuentas publicitarias ({p.anuncios.length})</p>
+          {p.anuncios.length === 0 ? <p className="hint">Tu conexión de Meta no ve ninguna cuenta publicitaria todavía.</p> : (
+            <ul className="plataforma-opciones" aria-labelledby={`${ids}-a`}>
+              {p.anuncios.map((a) => opcion(a, anuncios.has(a.clave), () => alternar(anuncios, setAnuncios, a.clave),
+                `${a.nombre || a.clave}${a.negocio ? ` · ${a.negocio}` : ""}${a.moneda ? ` · ${a.moneda}` : ""}`))}
+            </ul>
+          )}
+          <p className="hint">Quitar una la borra de esa empresa (con sus métricas allí). Guardar otra vez renueva los permisos copiados.</p>
+          <button type="button" className="btn btn-primary btn-sm" disabled={ocupado} onClick={guardar}>
+            {ocupado ? "Guardando…" : "Guardar redes"}
+          </button>
+        </>
+      )}
+      <div role="status" aria-live="polite">
+        {aviso && <p className={`notice notice-${aviso.tipo === "ok" ? "ok" : "error"}`} style={{ display: "block" }}>{aviso.texto}</p>}
+      </div>
+    </div>
+  );
+}
+
 function DarAlta({ onCreada }) {
   const ids = useId();
   const [empresa, setEmpresa] = useState("");
@@ -157,7 +255,7 @@ function DarAlta({ onCreada }) {
       <h2 className="label" id={`${ids}-t`}>Dar de alta una empresa</h2>
       <p className="hint">
         El emprendedor recibe un enlace, pone su correo y una contraseña, y entra en SU espacio, vacío y aparte del tuyo.
-        Sus redes las conectas tú como socio hasta que Meta apruebe la app.
+        Sus redes se las das tú desde tu portafolio de Meta («Redes» en su fila, abajo).
       </p>
       <form onSubmit={enviar} className="plataforma-form">
         <div className="field">
@@ -208,6 +306,7 @@ export default function Plataforma({ yo }) {
   const [altas, setAltas] = useState([]);
   const [registro, setRegistro] = useState([]);
   const [abierto, setAbierto] = useState(null);
+  const [conRedes, setConRedes] = useState(null);
   const [quitar, setQuitar] = useState(null);
   const [error, setError] = useState("");
 
@@ -274,12 +373,22 @@ export default function Plataforma({ yo }) {
                       {e.clientes} {e.clientes === 1 ? "cliente" : "clientes"} · {usd(e.gasto)} en 30 días · último mes guardado {dia(e.actividad)}
                     </p>
                   </div>
-                  <button type="button" className="btn btn-secondary btn-sm" aria-expanded={abierto === e.id}
-                    aria-controls={`${ids}-d-${e.id}`} onClick={() => setAbierto(abierto === e.id ? null : e.id)}>
-                    <Icon name="eye" size={16} /> {abierto === e.id ? "Cerrar" : "Ver"}
-                  </button>
+                  <div className="plataforma-acciones">
+                    {!e.agencia && (
+                      <button type="button" className="btn btn-secondary btn-sm" aria-expanded={conRedes === e.id}
+                        aria-controls={`${ids}-n-${e.id}`} aria-label={`Redes de ${nombreDeEspacio(e)}`}
+                        onClick={() => setConRedes(conRedes === e.id ? null : e.id)}>
+                        <Icon name="link" size={16} /> Redes
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-secondary btn-sm" aria-expanded={abierto === e.id}
+                      aria-controls={`${ids}-d-${e.id}`} onClick={() => setAbierto(abierto === e.id ? null : e.id)}>
+                      <Icon name="eye" size={16} /> {abierto === e.id ? "Cerrar" : "Ver"}
+                    </button>
+                  </div>
                 </div>
                 {!e.agencia && <Creditos key={`${e.id}-${e.plan?.credito ?? "x"}`} espacio={e} onCambio={releer} />}
+                {conRedes === e.id && <div id={`${ids}-n-${e.id}`}><Redes espacio={e} onCambio={releer} /></div>}
                 {abierto === e.id && <div id={`${ids}-d-${e.id}`}><Detalle id={e.id} /></div>}
               </li>
             ))}

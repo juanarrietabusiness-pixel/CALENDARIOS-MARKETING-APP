@@ -54,6 +54,7 @@ import { json, error, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import { difundir, firma } from "../lib/vivo.js";
 import { ahora, uuid } from "../lib/ids.js";
 import { ErrorMeta, metaConfigurado } from "../lib/meta.js";
+import { conexionEfectiva, DELEGADA } from "../lib/plataforma.js";
 import {
   ErrorAnuncios, mensajeAnuncios, conexionMeta, cuentaPublica, sincronizarCuentasAnuncios, clienteYCuenta,
   listarCampanas, campanaDeLaCuenta, detalleCampana, estadisticasCuenta, buscarCiudades, pixelesDeLaCuenta,
@@ -109,15 +110,18 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   const esAdmin = usuario?.rol === "admin";
 
   if (grupo === "estado" && metodo === "GET") {
-    const fila = metaConfigurado(env) ? await acceso.leerUno("integracion_meta", { id: acceso.ownerId }) : null;
+    const propia = metaConfigurado(env) ? await acceso.leerUno("integracion_meta", { id: acceso.ownerId }) : null;
+    // Por el portafolio (0091): los permisos son los de la conexión de la agencia, y no se conceden desde aquí.
+    const fila = propia?.delegada_de ? await conexionEfectiva(env.DB, propia) : propia;
     const permisos = fila?.permisos ? leerJSON(fila.permisos, null) : null;
     const cuentas = await acceso.leer("cuentas_anuncios", {}, "nombre asc");
     return json({
       configurado: metaConfigurado(env),
       conectado: Boolean(fila),
+      delegada: Boolean(propia?.delegada_de),
       permisos,
       faltan: fila ? permisosAnunciosQueFaltan(permisos) : null,
-      puedeConceder: esAdmin,
+      puedeConceder: esAdmin && !propia?.delegada_de,
       cuentas: cuentas.map(cuentaPublica),
     });
   }
@@ -125,6 +129,8 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   if (grupo === "cuentas" && id === "sincronizar" && metodo === "POST") {
     if (!esAdmin) return error("Sólo el administrador actualiza las cuentas publicitarias", 403);
     const conexion = await conexionMeta(env, acceso);
+    // Releer /me/adaccounts con el token de la agencia traería TODAS sus cuentas publicitarias a este espacio.
+    if (conexion.delegada) return error(DELEGADA, 409);
     const total = await sincronizarCuentasAnuncios(env, acceso, await exigirPermisos(conexion));
     difundir(env, acceso.ownerId, { tipo: "ajustes", por: firma(usuario, req) });
     return json({ ok: true, total });

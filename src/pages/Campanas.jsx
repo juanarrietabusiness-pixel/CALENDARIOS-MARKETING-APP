@@ -306,7 +306,7 @@ export default function Campanas({ clients = [], pulso = 0, yo = {}, onClienteNu
             <p className="hint">Las campañas de Meta de cada cliente: cifras, conjuntos y anuncios. Las campañas se montan en el Ads Manager; la estrategia, con sus anuncios y textos, se arma en «Plan de campañas».</p>
           </div>
           <div className="page-header-actions">
-            {esAdmin && estado?.conectado && !(faltan?.length) && (
+            {esAdmin && estado?.conectado && !estado?.delegada && !(faltan?.length) && (
               <button type="button" className="btn btn-secondary" onClick={sincronizar} disabled={sincronizando}>
                 <Icon name="refresh" size={16} /> {sincronizando ? "Leyendo…" : "Actualizar cuentas"}
               </button>

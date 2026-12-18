@@ -59,7 +59,8 @@ export async function borrarDeInstagram(env, acceso, fila, usuario) {
   if (!meta) throw new ErrorPublicar("Meta no está conectado. Conéctalo en Ajustes → Integraciones.");
   const tokens = [];
   if (cuenta?.token_cifrado) tokens.push(await descifrarMeta(env, cuenta.token_cifrado));
-  tokens.push(await descifrarMeta(env, meta.token_cifrado));
+  // La conexión delegada del portafolio (0091) no guarda token de persona: basta el de la página.
+  if (meta.token_cifrado) tokens.push(await descifrarMeta(env, meta.token_cifrado));
 
   const borrados = [...(carga.borrada?.ids ?? [])];
   let fallo = null;

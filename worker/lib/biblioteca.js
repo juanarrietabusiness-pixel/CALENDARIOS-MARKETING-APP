@@ -20,6 +20,7 @@
 
 import { graph, descifrarMeta, metaConfigurado, mensajeMeta, ErrorMeta } from "./meta.js";
 import { normalizarConsulta, parametrosAdsArchive, tarjetaDeAnuncio, cursorValido, urlBibliotecaWeb, MAX_PAGINAS, AVISO_COBERTURA } from "../../src/lib/biblioteca.js";
+import { conexionEfectiva } from "./plataforma.js";
 
 export const MENSAJE_IDENTIDAD = "Verifica tu identidad en facebook.com/ID y vuelve a intentar.";
 
@@ -57,7 +58,8 @@ export async function buscarAnuncios(env, acceso, entrada, { after = "", pagina 
   if (after && !cursorValido(after)) throw new ErrorBiblioteca("El cursor de la página siguiente no es válido. Vuelve a buscar.");
 
   if (!metaConfigurado(env)) throw new ErrorBiblioteca("Falta configurar META_APP_ID y META_APP_SECRET en el Worker.", 503);
-  const fila = await acceso.leerUno("integracion_meta", { id: acceso.ownerId });
+  // Por el portafolio (0091), con el token de la agencia: la biblioteca es pública y no enseña nada suyo.
+  const fila = await conexionEfectiva(env.DB, await acceso.leerUno("integracion_meta", { id: acceso.ownerId }));
   if (!fila) throw new ErrorBiblioteca("Meta no está conectado. Conéctalo en Ajustes → Integraciones.", 409);
 
   let datos;
