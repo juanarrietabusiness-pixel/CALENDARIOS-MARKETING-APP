@@ -1,0 +1,49 @@
+// ============================================================
+// /api/plataforma — todas las empresas, para quien lleva la plataforma (Fase 1)
+//
+//   GET    /api/plataforma/espacios        La lista: cada empresa con personas, clientes, gasto de 30 días, actividad
+//   GET    /api/plataforma/espacios/<id>   El detalle de una, SÓLO LECTURA (queda en el rastro si no es la propia)
+//   GET    /api/plataforma/registro        El rastro: qué se miró y qué altas se dieron
+//   GET    /api/plataforma/altas           Las altas (pendientes, aceptadas, vencidas)
+//   POST   /api/plataforma/altas           { empresa, email? } → { id, testigo, expira }: el enlace del emprendedor
+//   DELETE /api/plataforma/altas/<id>      Quitar un alta sin usar
+//
+// Para cualquier otra persona, 404: ni siquiera se cuenta que esto existe. La lógica (y el SQL) en
+// worker/lib/plataforma.js; el enlace del alta lo contesta /api/invitacion/<testigo> (worker/rutas/equipo.js).
+// ============================================================
+
+import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
+import {
+  listarEspacios, detalleEspacio, listarRegistro, registrar, listarAltas, crearAlta, cancelarAlta,
+} from "../lib/plataforma.js";
+
+export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
+  if (!usuario?.plataforma) return noEncontrado("Ruta");
+  const [, seccion, id] = partes;
+  const db = env.DB;
+
+  if (seccion === "espacios" && !id && metodo === "GET") {
+    return json({ espacios: await listarEspacios(db), propio: usuario.ownerId });
+  }
+  if (seccion === "espacios" && id && metodo === "GET") {
+    const detalle = await detalleEspacio(db, id);
+    if (!detalle) return noEncontrado("Espacio");
+    if (id !== usuario.ownerId) await registrar(db, usuario.id, "ver-espacio", id, detalle.empresa || detalle.fundador);
+    return json(detalle);
+  }
+  if (seccion === "registro" && metodo === "GET") return json(await listarRegistro(db));
+
+  if (seccion === "altas" && !id && metodo === "GET") return json(await listarAltas(db));
+  if (seccion === "altas" && !id && metodo === "POST") {
+    const { empresa, email } = (await cuerpo(req)) ?? {};
+    try {
+      return json(await crearAlta(db, { empresa, email, creadaPor: usuario.id }), 201);
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
+  if (seccion === "altas" && id && metodo === "DELETE") {
+    return (await cancelarAlta(db, id, usuario.id)) ? sinContenido() : noEncontrado("Alta");
+  }
+  return noEncontrado("Ruta");
+}

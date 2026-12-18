@@ -138,9 +138,18 @@ export default function Invitacion({ onAcceso }) {
   return marco(
     <>
       <p style={{ fontSize: "var(--fs-xs)", color: "var(--text-dim)", marginBottom: "var(--sp-5)", textAlign: "center" }}>
-        <strong>{info.invita}</strong> te ha invitado a los calendarios de la
-        agencia{info.rol === "admin" ? ", con permiso para administrar el espacio" : ""}.
-        Elige tu contraseña y entras.
+        {info.alta ? (
+          <>
+            <strong>{info.invita}</strong> te da una cuenta para «{info.empresa}»: tu propio espacio,
+            sólo tuyo, para planificar y aprobar tu contenido. Elige tu contraseña y entras.
+          </>
+        ) : (
+          <>
+            <strong>{info.invita}</strong> te ha invitado a los calendarios de la
+            agencia{info.rol === "admin" ? ", con permiso para administrar el espacio" : ""}.
+            Elige tu contraseña y entras.
+          </>
+        )}
       </p>
 
       <form onSubmit={submit} noValidate>

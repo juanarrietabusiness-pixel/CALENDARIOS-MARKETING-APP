@@ -146,6 +146,9 @@ export async function levantarEspacio() {
        ('${BRUNO.id}', '${ANA.id}', 'editor', '${BRUNO.nombre}', '#EC4899'),
        ('${CARLA.id}', '${CARLA.id}', 'admin', '${CARLA.nombre}', '#22C55E');`,
   );
+  // Ana lleva además la plataforma, como Juan en producción (migraciones/d1/0089_plataforma.sql lo siembra para el
+  // fundador del espacio más antiguo; aquí la base estaba vacía al migrar). Bruno, de su mismo espacio, no.
+  await d1(`insert or ignore into plataforma_duenos (user_id) values ('${ANA.id}');`);
 
   // `detached` hace del hijo el LÍDER DE SU GRUPO, y eso es lo que
   // permite matarlo entero después. Sin esto, `npx` deja detrás al

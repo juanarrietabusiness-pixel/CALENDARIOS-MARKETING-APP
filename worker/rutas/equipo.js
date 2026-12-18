@@ -28,6 +28,7 @@ import {
 } from "../lib/sesion.js";
 import { difundir, firma } from "../lib/vivo.js";
 import { reasignarTrabajoDe } from "../lib/equipo.js";
+import { altaPorTestigo, aceptarAlta } from "../lib/plataforma.js";
 
 const COLOR_VALIDO = /^#[0-9a-fA-F]{6}$/;
 const EMAIL_VALIDO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -239,9 +240,13 @@ export async function rutasEquipo(req, env, ctx) {
 export async function rutaInvitacionPublica(req, env, { partes, metodo }) {
   const bruto = partes[1] ?? "";
 
+  // El mismo enlace sirve para el ALTA de una empresa (worker/lib/plataforma.js): si el testigo no es de una
+  // invitación al equipo, se mira si es de un alta. La invitación entra en el espacio de quien invita; el alta funda
+  // uno nuevo, de quien la acepta.
+  const inv = await invitacionPorTestigo(env.DB, bruto);
+  if (!inv) return rutaAltaPublica(req, env, { bruto, metodo });
+
   if (metodo === "GET") {
-    const inv = await invitacionPorTestigo(env.DB, bruto);
-    if (!inv) return noEncontrado("Invitación");
     // El `ownerId` NO sale: es el identificador del espacio, y quien
     // todavía no ha entrado no tiene por qué recibirlo.
     return json({
@@ -283,5 +288,29 @@ export async function rutaInvitacionPublica(req, env, { partes, metodo }) {
     }
   }
 
+  return noEncontrado("Ruta");
+}
+
+/** El enlace de alta de una empresa: GET cuenta quién da la cuenta y para qué empresa; POST crea la cuenta y su espacio. */
+async function rutaAltaPublica(req, env, { bruto, metodo }) {
+  if (metodo === "GET") {
+    const alta = await altaPorTestigo(env.DB, bruto);
+    if (!alta) return noEncontrado("Invitación");
+    return json({
+      alta: true, empresa: alta.empresa, email: alta.email, nombre: "", rol: "admin",
+      invita: alta.invita, caducada: alta.caducada, aceptada: alta.aceptada,
+    });
+  }
+  if (metodo === "POST") {
+    const { email, password, nombre } = (await cuerpo(req)) ?? {};
+    try {
+      const sesion = await aceptarAlta(env.DB, bruto, {
+        email, contrasena: password, nombre, userAgent: req.headers.get("User-Agent") ?? "",
+      });
+      return json({ usuario: sesion.usuario }, 201, { "Set-Cookie": cookieSesion(sesion.testigo) });
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
   return noEncontrado("Ruta");
 }

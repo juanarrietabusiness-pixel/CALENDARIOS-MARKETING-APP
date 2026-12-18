@@ -23,6 +23,10 @@ const ESQUEMA = "migraciones/d1/";
  *   acceso.js   las tablas con dueño. Acota por owner_id siempre.
  *   sesion.js   users y sessions. No tienen dueño: LO DEFINEN.
  *   publico.js  el enlace de aprobación, sin sesión. Acota por testigo.
+ *   plataforma.js  TODAS las empresas, para quien lleva la plataforma
+ *               (0089): cruza espacios a propósito, sólo lee los ajenos y
+ *               deja rastro. No va en acceso.js para que la capa no tenga
+ *               ninguna puerta que salte el dueño.
  *
  * Añadir un cuarto es una decisión, no un descuido: hay que escribirlo
  * aquí y explicar por qué sus consultas no caben en ninguno de los tres.
@@ -31,6 +35,7 @@ const MODULOS_CON_ACCESO = [
   CAPA,
   "worker/lib/sesion.js",
   "worker/lib/publico.js",
+  "worker/lib/plataforma.js",
 ];
 
 /**

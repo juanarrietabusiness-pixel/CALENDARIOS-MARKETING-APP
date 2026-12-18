@@ -65,6 +65,11 @@ export default function MenuCuenta({ yo, onSalir }) {
           <button type="button" className="menu-cuenta-item" onClick={() => ir("/equipo")}>
             <Icon name="users" size={16} /> Equipo y perfil
           </button>
+          {yo.plataforma && (
+            <button type="button" className="menu-cuenta-item" onClick={() => ir("/plataforma")}>
+              <Icon name="building" size={16} /> Plataforma (todas las empresas)
+            </button>
+          )}
           <button type="button" className="menu-cuenta-item" onClick={() => ir("/equipo#contrasena")}>
             <Icon name="lock" size={16} /> Cambiar contraseña
           </button>
