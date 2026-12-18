@@ -820,7 +820,7 @@ worker/
     sesion.js             PBKDF2, cookie __Host-, espacio de trabajo e invitaciones
     plataforma.js         La PLATAFORMA: el cuarto módulo con D1 (cruza espacios a propósito, sólo para leer): la lista y el
                           detalle de los espacios, las altas (el enlace con el que un emprendedor abre su cuenta y su
-                          espacio) y el registro de lo que se mira
+                          espacio), los créditos de IA de cada empresa (fijar y recargar) y el registro de lo que se mira
     vivo.js               Difundir un cambio al espacio; la firma de quién lo hizo
     publico.js            El enlace de aprobación, sin sesión
     meses.js              Calendario siempre activo: obtener o crear el mes; mover una
@@ -829,7 +829,7 @@ worker/
     flujoAnthropic.js     El SSE de Anthropic, reconstruido en mensaje (puro)
     anthropic.js          La llamada a Anthropic: streaming, reintento, rechazo con motivo
     configIA.js           Modelo y razonamiento del espacio, Opus de la cuenta, costo,
-                          presupuesto (`prepararIA`, `bloqueoPorPresupuesto`)
+                          presupuesto (`prepararIA`, `bloqueoPorPresupuesto`; con el tope de la plataforma, `situacionPresupuesto`)
     google.js             OAuth de Drive, refresh token cifrado, llamadas a Drive,
                           «¿está dentro de la carpeta del cliente?»
     firmas.js             Cifrar y firmar con el secreto de una integración (HKDF)
@@ -1522,6 +1522,10 @@ migraciones/d1/0089_plataforma.sql  plataforma_duenos (quién lleva la plataform
                           antiguo), plataforma_altas y plataforma_registro; sin owner_id: son de la plataforma, no de un espacio
 tests/migracion/plataforma.test.js  La siembra de 0089, 404 para quien no la lleva, el alta que funda un espacio vacío (una
                           vez; si falla, sigue libre), el rastro, y la agencia igual antes y después
+migraciones/d1/0090_plataforma_creditos.sql  plataforma_planes (los créditos de IA al mes de cada empresa y la recarga del
+                          mes; con owner_id para leerla por la capa) y plataforma_altas.credito_usd
+tests/migracion/plataforma.creditos.test.js  situacionPresupuesto (sin plan, lo de siempre; con plan, el más bajo y detiene),
+                          el alta con créditos, recargas del mes, la agencia sin créditos y con el mismo gasto sin bloqueo
 tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la foto de Ana (yo, espacio, clientes) igual antes y
                           después de que una empresa abra su cuenta; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
 ```

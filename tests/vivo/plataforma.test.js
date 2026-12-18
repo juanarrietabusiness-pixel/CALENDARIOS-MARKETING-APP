@@ -19,7 +19,10 @@ let socketAna;
 const foto = async () => {
   const yo = (await (await espacio.api(ANA, "/api/yo")).json()).usuario;
   const datos = await (await espacio.api(ANA, "/api/espacio")).json();
-  return { yo, clientes: datos.clients.map((c) => [c.id, c.name]), calendarios: datos.calendars.length };
+  // Y su IA: lo que contestan Ajustes y el medidor de gasto (los créditos de la plataforma no la tocan).
+  const ajustes = await (await espacio.api(ANA, "/api/ajustes")).json();
+  const gasto = await (await espacio.api(ANA, "/api/ia/gasto")).json();
+  return { yo, clientes: datos.clients.map((c) => [c.id, c.name]), calendarios: datos.calendars.length, ajustes, gasto };
 };
 
 beforeAll(async () => {
@@ -41,8 +44,10 @@ describe("la plataforma, aparte de la agencia", () => {
     const antes = await foto();
     expect(antes.yo).toMatchObject({ id: ANA.id, ownerId: ANA.id, rol: "admin", plataforma: true });
     expect(antes.clientes).toEqual([[CLIENTE.id, CLIENTE.name]]);
+    expect(antes.ajustes.plataforma).toBeUndefined();
+    expect(antes.gasto.plataforma).toBeUndefined();
 
-    const alta = await espacio.api(ANA, "/api/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa: "Floristería Prueba" }) });
+    const alta = await espacio.api(ANA, "/api/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa: "Floristería Prueba", credito: 12 }) });
     expect(alta.status).toBe(201);
     const { testigo } = await alta.json();
 
@@ -60,6 +65,8 @@ describe("la plataforma, aparte de la agencia", () => {
     const cookie = (acepta.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
     const suyo = await (await fetch(`${espacio.base}/api/espacio`, { headers: { Cookie: cookie } })).json();
     expect(suyo).toEqual({ clients: [], calendars: [] });
+    const suGasto = await (await fetch(`${espacio.base}/api/ia/gasto`, { headers: { Cookie: cookie } })).json();
+    expect(suGasto).toMatchObject({ presupuesto: 12, alLimite: "detener", plataforma: { credito: 12 } });
     expect((await fetch(`${espacio.base}/api/plataforma/espacios`, { headers: { Cookie: cookie } })).status).toBe(404);
 
     expect(await foto()).toEqual(antes);

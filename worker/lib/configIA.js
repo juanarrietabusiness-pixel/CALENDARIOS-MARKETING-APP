@@ -204,6 +204,7 @@ export async function leerConfigIA(acceso) {
   const modelo = modelos.general ?? (MODELOS_ELEGIBLES.includes(fila?.ia_modelo) ? fila.ia_modelo : POR_DEFECTO.ia_modelo);
   const razonamiento = fila?.ia_razonamiento in RAZONAMIENTOS ? fila.ia_razonamiento : POR_DEFECTO.ia_razonamiento;
   const presupuesto = Number(fila?.presupuesto_usd);
+  const plan = await planDePlataforma(acceso);
   return {
     ia_modelo: modelo,
     ia_razonamiento: razonamiento,
@@ -212,7 +213,35 @@ export async function leerConfigIA(acceso) {
     presupuesto_usd: Number.isFinite(presupuesto) && presupuesto >= 0 && fila?.presupuesto_usd != null ? presupuesto : POR_DEFECTO.presupuesto_usd,
     al_limite: ACCIONES_LIMITE.includes(fila?.al_limite) ? fila.al_limite : POR_DEFECTO.al_limite,
     sin_preguntar_usd: limpiarSinPreguntar(fila?.sin_preguntar_usd),
+    // Los créditos que puso la plataforma (0090). Sin plan (la agencia, y todo lo de antes) la clave ni aparece: lo que
+    // contesta /api/ajustes a la agencia es lo mismo de siempre (tests/migracion/enrutado.test.js).
+    ...(plan ? { plataforma: plan } : {}),
   };
+}
+
+// El plan se lee una vez por acceso y por minuto: leerConfigIA se llama en cada llamada de IA, y el cron tiene un tope
+// de 50 consultas por invocación (regla de oro 11). Un minuto basta para que una recarga se note enseguida.
+const planes = new WeakMap();
+
+/**
+ * Los créditos de IA del espacio que puso la plataforma: { credito, extra, limite } en US$, o null si no tiene plan.
+ * `extra` son las recargas del mes en curso (las de otro mes ya no cuentan).
+ */
+export async function planDePlataforma(acceso) {
+  if (!acceso?.leerUno || !acceso.ownerId) return null;
+  const guardado = planes.get(acceso);
+  if (guardado && guardado.hasta > Date.now()) return guardado.plan;
+  const f = await acceso.leerUno("plataforma_planes", { id: acceso.ownerId }).catch(() => null);
+  // Sólo una fila de plan de verdad (con su columna y su dueño): un doble de pruebas que contesta cualquier cosa no
+  // pone tope.
+  let plan = null;
+  if (f && f.credito_usd != null && f.owner_id === acceso.ownerId) {
+    const credito = Math.max(Number(f.credito_usd) || 0, 0);
+    const extra = f.extra_mes === mesActual() ? Math.max(Number(f.extra_usd) || 0, 0) : 0;
+    plan = { credito, extra, limite: Math.round((credito + extra) * 100) / 100 };
+  }
+  planes.set(acceso, { plan, hasta: Date.now() + 60_000 });
+  return plan;
 }
 
 /**
@@ -293,9 +322,31 @@ export function estadoPresupuesto(gasto, presupuesto) {
   return { estado: porcentaje >= 100 ? "agotado" : porcentaje >= 80 ? "aviso" : "ok", porcentaje };
 }
 
-const textoBloqueo = (config) =>
-  `Se alcanzó el presupuesto de IA del mes ($${config.presupuesto_usd.toFixed(2)}). ` +
-  "El administrador puede subirlo en Ajustes → Presupuesto.";
+/**
+ * El presupuesto que MANDA este mes, con el plan de la plataforma. Pura.
+ *
+ *   · Sin plan (la agencia y todo lo de antes): exactamente `estadoPresupuesto` con el presupuesto propio.
+ *   · Con plan: el tope es el más bajo de los dos. El de la plataforma siempre DETIENE al agotarse («bajar» seguiría
+ *     gastando créditos que no hay); y con créditos en 0, agotado desde el principio.
+ *
+ * → { estado, porcentaje, tope, alLimite, dePlataforma }
+ */
+export function situacionPresupuesto(config, gasto) {
+  const plan = config?.plataforma ?? null;
+  const propio = { ...estadoPresupuesto(gasto, config.presupuesto_usd), tope: config.presupuesto_usd, alLimite: config.al_limite, dePlataforma: false };
+  if (!plan) return propio;
+  const base = plan.limite > 0 ? estadoPresupuesto(gasto, plan.limite) : { estado: "agotado", porcentaje: 100 };
+  const dePlataforma = { ...base, tope: plan.limite, alLimite: "detener", dePlataforma: true };
+  if (dePlataforma.estado === "agotado") return dePlataforma;
+  return config.presupuesto_usd > 0 && config.presupuesto_usd < plan.limite ? propio : dePlataforma;
+}
+
+const textoBloqueo = (config, situacion = null) =>
+  situacion?.dePlataforma
+    ? `Se acabaron los créditos de IA de este mes ($${situacion.tope.toFixed(2)}). ` +
+      "Para seguir, pide una recarga a Juancito Ads; el mes que viene vuelven solos."
+    : `Se alcanzó el presupuesto de IA del mes ($${config.presupuesto_usd.toFixed(2)}). ` +
+      "El administrador puede subirlo en Ajustes → Presupuesto.";
 
 /**
  * Para las llamadas que no son de Anthropic (Gemini): sólo si el
@@ -305,8 +356,8 @@ const textoBloqueo = (config) =>
 export async function bloqueoPorPresupuesto(acceso) {
   if (!acceso) return null;
   const config = await leerConfigIA(acceso);
-  const { estado } = estadoPresupuesto(await gastoDelMes(acceso), config.presupuesto_usd);
-  return estado === "agotado" && config.al_limite === "detener" ? textoBloqueo(config) : null;
+  const s = situacionPresupuesto(config, await gastoDelMes(acceso));
+  return s.estado === "agotado" && s.alLimite === "detener" ? textoBloqueo(config, s) : null;
 }
 
 /**
@@ -321,18 +372,19 @@ export async function bloqueoPorPresupuesto(acceso) {
 export async function prepararIA(env, acceso, { para = "texto", funcion = null } = {}) {
   const config = acceso ? await leerConfigIA(acceso) : { ...POR_DEFECTO };
   const gasto = acceso ? await gastoDelMes(acceso) : 0;
-  const { estado } = estadoPresupuesto(gasto, config.presupuesto_usd);
+  const situacion = situacionPresupuesto(config, gasto);
+  const { estado } = situacion;
   const hueco = para === "chat" ? "asistente" : huecoDe(funcion);
   // Lo que cae en el hueco del asistente (el director de arte del lote, «Producir el mes», los carruseles, el post)
   // razona con el nivel del ASISTENTE: con el mismo modelo pero menos razonamiento, sus piezas salían peores que las
   // del chat.
   const nivel = hueco === "asistente" && config.ia_razonamiento_chat ? config.ia_razonamiento_chat : config.ia_razonamiento;
-  const tope = `$${config.presupuesto_usd.toFixed(2)}`;
+  const tope = `$${Number(situacion.tope || 0).toFixed(2)}`;
 
-  if (estado === "agotado" && config.al_limite === "detener") {
-    return { bloqueo: textoBloqueo(config), config, gasto };
+  if (estado === "agotado" && situacion.alLimite === "detener") {
+    return { bloqueo: textoBloqueo(config, situacion), config, gasto };
   }
-  if (estado === "agotado" && config.al_limite === "bajar") {
+  if (estado === "agotado" && situacion.alLimite === "bajar") {
     // Se baja dentro del proveedor que escogió la agencia: con Meta, a Muse Spark Contributor (el más barato), no a Claude.
     const barato = String(config.ia_modelo).startsWith("muse") && llaveMeta(env) ? "muse-contribuidor" : "sonnet";
     const ia = await resolverIA(env, { ia_modelo: barato, ia_razonamiento: "bajo" });
