@@ -1,0 +1,114 @@
+# El calendario para otras empresas
+
+Propuesta y plan para que emprendedores, microempresarios y, más adelante, agencias usen el calendario con su
+propia cuenta y su propio Claude, con Juancito Ads como espacio principal. El análisis completo (salud del código,
+redes, Google, costos y fases) está en el documento compartido «El Calendario como producto para emprendedores y
+agencias» (Claude Docs, 2026-12-18). Aquí van las decisiones, el estado y la lista para Meta, que es lo que se
+consulta trabajando.
+
+## Decisiones de la agencia (2026-12-18)
+
+| Tema | Decisión |
+|---|---|
+| Con quién empezar | Emprendedores y microempresarios que Juan conoce, YA. Juan los da de alta y conecta sus redes desde su portafolio (como socio) hasta que Meta verifique. Las agencias, después, cuando todo esté muy probado |
+| Quién pide la verificación de Meta | Juancito Ads, persona natural con aviso de operación |
+| Plantillas | Se definen más adelante, analizando lo que más se usa y se repite (planes mensuales de contenido, el sistema y el método de marketing del calendario) |
+| Créditos o llaves propias | Lo más fácil para el cliente; si las dos son factibles, las dos (créditos incluidos por defecto) |
+| Dominio | `calendario.juancitoads.com` (el que ya sirve el Worker) |
+
+## Fases
+
+| Fase | Qué | Depende de Meta | Estado |
+|---|---|---|---|
+| 0 | Preparar: términos, privacidad y borrado de datos; prueba de dos espacios; verificación del negocio y configuración de la app en Meta | No | Código hecho (este PR); lo de Meta lo hace Juan con la lista de abajo |
+| 1 | Cuentas y vista de dueño: alta de un emprendedor con su propio espacio (primero la da Juan; registro libre después), el papel de dueño de la plataforma que ve todos los espacios con rastro, y que la capa compruebe el `client_id` (ver trampas) | No | Pendiente |
+| 2 | Créditos y cobro: créditos por plan, topes, recargas, pago | No | Pendiente |
+| 3 | Piloto con los primeros emprendedores: Juan conecta sus redes como socio; medir gasto y preguntas | No | Pendiente |
+| 4 | Registro libre: cada cliente conecta Facebook, Instagram y anuncios solo | Sí: app aprobada | Pendiente |
+| 5 | Escalar: cron por espacio en cola, marca propia para agencias, tienda de plantillas | No | Pendiente |
+
+**«Conectar como socio»** quiere decir: el emprendedor entra en su Meta Business Suite → Configuración → Socios y
+añade el portafolio comercial de Juancito Ads, compartiendo su página, su Instagram y su cuenta publicitaria. Juan
+conecta desde el calendario con su propio usuario, que ya tiene papel en la app, y el calendario publica en esas
+cuentas sin que Meta tenga que aprobar nada nuevo (`business_management` está en `PERMISOS_META` justo para eso).
+
+## Lo que hizo la Fase 0 en el código
+
+- `public/privacidad.html` y `public/terminos.html`, al día: el responsable (persona natural con aviso de operación),
+  las empresas con cuenta, la bandeja, los anuncios, todos los proveedores de IA, Claude conectado por MCP, cuánto se
+  guardan los datos y el enlace a borrarlos.
+- `public/borrar-datos.html`: la «URL de instrucciones para eliminar datos» de Meta.
+- `tests/vivo/aislamiento.test.js`: Ana y Carla en espacios distintos; ni la API, ni el socket, ni el MCP dejan ver,
+  cambiar o borrar lo del otro. Encontró un fallo menor ya corregido (guardar con el id de otro espacio contestaba 200
+  y avisaba en vacío) y uno a corregir antes del registro libre (`client_id` ajeno en una fila propia).
+
+## La lista para Meta, paso a paso
+
+Escrita con lo que pide Meta según lo que se sabía a diciembre de 2026, **sin consultar sus páginas hoy**: confirmar
+cada paso en el panel antes de enviar.
+
+### Lo que hay que tener a mano
+
+1. El **aviso de operación** de Panamá Emprende, en PDF, con el nombre legal tal como aparecerá en Meta (el de Juan como
+   persona natural, y el nombre comercial Juancito Ads si figura).
+2. Un **segundo documento con la misma dirección o teléfono**: recibo de servicios, estado de cuenta bancario o el RUC.
+   Meta compara nombre, dirección y teléfono entre documentos y con lo que se escribe en el formulario: deben coincidir
+   letra por letra.
+3. **Cédula** de Juan, por si pide confirmar identidad.
+4. Un **teléfono** que conteste llamadas o SMS y un **correo con el dominio** (`…@juancitoads.com`): la verificación por
+   correo del dominio es la más rápida. Si no hay buzón en el dominio, crearlo antes.
+5. El **dominio verificado** en el portafolio: Configuración del negocio → Seguridad de la marca → Dominios →
+   `juancitoads.com`, con el registro TXT de DNS (en Cloudflare, donde ya está el dominio).
+6. Un **sitio web público** con el nombre del negocio, qué hace y un contacto (la página de la agencia sirve).
+
+### Paso 1: verificar el negocio
+
+1. business.facebook.com → Configuración del negocio → Centro de seguridad → «Iniciar verificación».
+2. Elegir Panamá, escribir el nombre legal, la dirección y el teléfono exactamente como en el aviso de operación.
+3. Subir el aviso de operación y el segundo documento.
+4. Elegir cómo confirmar: correo del dominio (lo mejor), teléfono o SMS.
+5. Esperar: de unos días a unas dos semanas. Si lo rechazan, el motivo suele ser que algo no coincide entre documentos.
+
+Riesgo: a una persona natural a veces le cuesta más que a una sociedad. Si lo rechazan por eso, la salida es un
+documento oficial donde el nombre comercial y el de Juan aparezcan juntos.
+
+### Paso 2: la ficha de la app
+
+En developers.facebook.com → la app del calendario → Configuración → Básica:
+
+| Campo | Valor |
+|---|---|
+| Dominios de la app | `calendario.juancitoads.com` |
+| URL de la política de privacidad | `https://calendario.juancitoads.com/privacidad` |
+| URL de las condiciones del servicio | `https://calendario.juancitoads.com/terminos` |
+| Instrucciones para eliminar datos | `https://calendario.juancitoads.com/borrar-datos` |
+| Icono | 1024 × 1024, el monograma de la agencia |
+| Categoría | Negocios y páginas |
+| Correo de contacto | El de la agencia |
+| Portafolio comercial | El de Juancito Ads, ya verificado |
+
+Y en «Inicio de sesión para empresas» → URI de redirección válidos, la de `calendario.juancitoads.com` que ya usa
+«Conectar».
+
+### Paso 3: la revisión de la app (acceso avanzado)
+
+Sólo hace falta para el registro libre (Fase 4); para los emprendedores conectados como socio, no. Se pide por
+permiso, con un video por cada uno que muestre, en la app de verdad, el inicio de sesión y para qué se usa:
+
+| Grupo | Permisos (los que pide el código) | Qué enseñar en el video |
+|---|---|---|
+| Publicar | `pages_show_list`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`, `business_management` | Conectar, elegir la página y la cuenta, programar una publicación aprobada y verla salir |
+| Métricas | `pages_read_engagement`, `read_insights`, `instagram_manage_insights` | Resultados de un cliente y el informe mensual |
+| Comentarios | `pages_read_user_content`, `instagram_manage_comments`, `instagram_manage_contents` | El primer comentario y borrar de la red lo publicado |
+| Bandeja | `pages_manage_metadata`, `pages_manage_engagement`, `pages_messaging`, `instagram_manage_messages` | Contestar un comentario y un mensaje desde la Bandeja |
+| Anuncios | `ads_read`, `ads_management` | Ver el árbol de campañas con el 3Q y pausar una campaña (con su confirmación) |
+
+Consejos que suelen decidir la revisión: videos en inglés o con subtítulos en inglés, una cuenta de prueba con datos
+reales para la revisora, explicar en una frase por qué cada permiso es imprescindible, y pedir primero sólo «Publicar»
+y «Métricas»: lo demás después, cuando esos estén aprobados. Para anuncios de terceros, además, el nivel de la API de
+Marketing por encima del de desarrollo.
+
+### Paso 4: pasar la app a modo público
+
+Cuando la revisión apruebe al menos «Publicar», cambiar la app de «Desarrollo» a «Público». A partir de ahí cualquier
+persona puede conectar con los permisos aprobados.

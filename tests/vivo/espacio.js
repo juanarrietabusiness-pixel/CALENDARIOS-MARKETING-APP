@@ -35,6 +35,7 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import WebSocket from "ws";
 import { hashearContrasena } from "../../worker/lib/sesion.js";
+import { sha256, testigo } from "../../worker/lib/ids.js";
 
 // Con 64 MB de margen: `wrangler d1 migrations apply` vuelve a pintar la tabla ENTERA de migraciones tras cada una, así que
 // su salida crece con el cuadrado de cuántas hay. Con 72 pasó del 1 MB que execFile admite por defecto y la prueba moría
@@ -66,6 +67,17 @@ export const BRUNO = {
   email: "bruno@prueba.local",
   nombre: "Bruno",
   pestana: "pestana-de-bruno",
+};
+/**
+ * Carla funda OTRO espacio: es la otra empresa. Está aquí para tests/vivo/aislamiento.test.js, que comprueba que lo
+ * de un espacio no se ve desde el otro (la Fase 0 de vender el calendario a otras empresas). No comparte nada con
+ * Ana ni con Bruno, así que no cambia lo que ven los demás tests (la presencia, los avisos).
+ */
+export const CARLA = {
+  id: "cccccccc-0000-4000-8000-000000000003",
+  email: "carla@prueba.local",
+  nombre: "Carla",
+  pestana: "pestana-de-carla",
 };
 
 /** Un puerto libre de verdad: dos ejecuciones a la vez no pueden chocar. */
@@ -120,8 +132,8 @@ export async function levantarEspacio() {
 
   // Ana funda el espacio; Bruno entra en el suyo como editor. El espacio
   // es el id de quien lo funda, así que `owner_id` es el de Ana en las dos.
-  await d1(`delete from users where email in ('${ANA.email}','${BRUNO.email}');`);
-  for (const p of [ANA, BRUNO]) {
+  await d1(`delete from users where email in ('${ANA.email}','${BRUNO.email}','${CARLA.email}');`);
+  for (const p of [ANA, BRUNO, CARLA]) {
     const { salt, password_hash } = await hashearContrasena(CLAVE);
     await d1(
       `insert into users (id, email, password_hash, salt, created_at)
@@ -131,7 +143,8 @@ export async function levantarEspacio() {
   await d1(
     `insert or replace into memberships (user_id, owner_id, rol, nombre, color) values
        ('${ANA.id}',   '${ANA.id}', 'admin',  '${ANA.nombre}',   '#1E90FF'),
-       ('${BRUNO.id}', '${ANA.id}', 'editor', '${BRUNO.nombre}', '#EC4899');`,
+       ('${BRUNO.id}', '${ANA.id}', 'editor', '${BRUNO.nombre}', '#EC4899'),
+       ('${CARLA.id}', '${CARLA.id}', 'admin', '${CARLA.nombre}', '#22C55E');`,
   );
 
   // `detached` hace del hijo el LÍDER DE SU GRUPO, y eso es lo que
@@ -199,6 +212,36 @@ export async function levantarEspacio() {
       },
     });
 
+  /**
+   * Un token del MCP para esa persona, como el que deja el permiso de Claude (sólo se guarda su huella). Se siembra
+   * directo en D1 porque lo que se prueba es lo que abre el token, no el baile de OAuth.
+   */
+  async function tokenMCP(persona) {
+    const bruto = testigo(32);
+    const cliente = `mcp-prueba-${persona.id.slice(0, 8)}`;
+    await d1(`insert or ignore into mcp_clientes (id, nombre) values ('${cliente}', 'Claude de prueba');`);
+    await d1(
+      `insert into mcp_tokens (id, owner_id, user_id, cliente_id, acceso_hash, renovacion_hash, expira) values
+         ('${testigo(8)}', (select owner_id from memberships where user_id = '${persona.id}'), '${persona.id}', '${cliente}',
+          '${await sha256(bruto)}', '${await sha256(testigo(32))}', '2099-01-01T00:00:00.000Z');`,
+    );
+    return bruto;
+  }
+
+  /** Una herramienta del MCP con ese token. → el texto de la respuesta y si fue error. */
+  async function mcp(token, nombre, argumentos = {}) {
+    const r = await fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: nombre, arguments: argumentos } }),
+    });
+    const cuerpo = await r.text();
+    let datos = null;
+    try { datos = JSON.parse(cuerpo); } catch { /* no era JSON */ }
+    const texto = (datos?.result?.content ?? []).map((c) => c.text ?? "").join("\n") || cuerpo;
+    return { status: r.status, texto, error: Boolean(datos?.error || datos?.result?.isError) };
+  }
+
   const sockets = [];
 
   /**
@@ -249,5 +292,5 @@ export async function levantarEspacio() {
     await rm(estado, { recursive: true, force: true });
   }
 
-  return { base, entrar, api, conectar, cerrar, d1, registro: () => salida };
+  return { base, entrar, api, conectar, cerrar, d1, tokenMCP, mcp, registro: () => salida };
 }

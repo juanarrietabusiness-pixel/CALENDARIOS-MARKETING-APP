@@ -330,7 +330,11 @@ export async function rutasDatos(req, env, ctx) {
       fila.created_at ??= ahora();
       fila.updated_at = ahora();
       await acceso.guardar("clients", fila);
-      const guardado = salidaCliente(await acceso.leerUno("clients", { id: fila.id }));
+      const leido = await acceso.leerUno("clients", { id: fila.id });
+      // El id es de otro espacio: el upsert no tocó nada (lo acota la capa), así que no hay nada que contestar ni que
+      // avisar (tests/vivo/aislamiento.test.js).
+      if (!leido) return noEncontrado("Cliente");
+      const guardado = salidaCliente(leido);
       difundir(env, acceso.ownerId, { tipo: "cliente", cliente: guardado, por: firma(ctx.usuario, req) });
       return json(guardado);
     }

@@ -449,6 +449,10 @@ no aquí.
   `00_Estandares_Agencia/`), el choque del ADN de D'CASA, el estilo de video que nadie impone, sin «publicar ya» por MCP.
   Propuesta en cuatro fases (ajustes, el método dentro, que el servidor lo imponga, Claude dentro del calendario).
   Nada implementado.
+- `docs/propuesta-calendario-para-empresas.md` — el calendario para otras empresas (emprendedores primero, agencias
+  después) con su cuenta y su Claude: las decisiones de la agencia (2026-12-18), las seis fases y la lista paso a paso
+  para verificar el negocio y la app en Meta. Fase 0 hecha en el código (términos, privacidad, /borrar-datos y la prueba
+  de dos espacios, `tests/vivo/aislamiento.test.js`); lo de Meta y las Fases 1–5, pendientes.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,
