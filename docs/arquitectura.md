@@ -1505,4 +1505,9 @@ migraciones/d1/0088_formulario_cliente.sql  formulario_cliente: el formulario de
                           cliente; uno por cliente, el testigo único)
 tests/migracion/formulario.test.js  Los campos como dato (y la forma HTML), limpiar y el avance, el enlace una vez, guardar por
                           campo, enviar y revisado, los papeles y ver_formulario
+
+public/borrar-datos.html  «Borrar tus datos»: cómo pedirlo, qué se borra y en cuánto tiempo (la URL que pide Meta); estática,
+                          sin sesión, como privacidad.html y terminos.html (las dos, al día para empresas con cuenta)
+tests/vivo/aislamiento.test.js  Dos empresas no se ven: Ana y Carla en espacios distintos, por la API, el socket y el MCP
+                          (espacio.js siembra a Carla y da tokenMCP / mcp)
 ```

@@ -512,3 +512,16 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   SQLITE_BUSY») si en ese instante escribe el Worker o la alarma de un Durable Object. Pasó en CI con el test del kit de
   edición, justo después de los del lote y el carrusel, que dejan alarmas avanzando. `d1()` espera y repite (hasta 6
   veces) sólo ante ese error; cualquier otro falla en el acto.
+- **Un `client_id` de OTRO espacio entra sin queja en una fila propia** (encontrado en la Fase 0 de vender el
+  calendario a otras empresas, docs/propuesta-calendario-para-empresas.md). La capa de acceso pone el `owner_id` de quien
+  escribe y acota lo que lee, pero `comprobarCliente` sólo mira el `client_id` de un COLABORADOR limitado: a un
+  administrador no le comprueba que el cliente sea de su espacio, y la clave foránea de D1 pasa porque el cliente existe
+  (en el espacio de al lado). Leer no se puede —lo prueba tests/vivo/aislamiento.test.js—, pero una fila con el
+  `client_id` ajeno sí se puede crear allí donde la ruta no lea antes el cliente con la capa. Con una tabla de `unique
+  (client_id)` (formulario_cliente) eso bloquearía al dueño de verdad. Hoy las rutas que escriben por cliente lo leen
+  antes con `acceso.leerUno("clients", …)` (formulario, marca, calendarios), y mientras sólo entren espacios de la
+  agencia no hay nadie al lado; ANTES del registro libre, la capa debe comprobarlo ella (mirando el coste en consultas
+  del cron, que tiene tope de 50).
+- **Guardar un cliente con el id de otro espacio contestaba 200 y avisaba en vacío** (`PUT /api/clientes/<id>`): el
+  upsert no tocaba nada —lo acota la capa—, pero la ruta leía `null`, lo devolvía y mandaba `difundir` con
+  `cliente: null` al espacio de quien lo intentó. Ahora contesta 404 sin avisar. Lo cazó tests/vivo/aislamiento.test.js.
