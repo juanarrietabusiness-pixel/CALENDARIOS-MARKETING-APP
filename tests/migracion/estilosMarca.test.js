@@ -8,7 +8,7 @@ import { HERRAMIENTAS_CON_VISTA } from "../../worker/rutas/mcp.js";
 import { CANDADO, pideCandado, apruebaMarca } from "../../worker/lib/marca/candado.js";
 import { EXENTAS_PUERTA, pidePuerta, textoDePuerta } from "../../worker/lib/marca/manual.js";
 import {
-  limpiarEstiloMarca, limpiarTemporadas, temporadasActivas, catalogoCompleto, resolverEstilo, bloqueDeEstilos, caminoDeLaPieza,
+  limpiarEstiloMarca, limpiarTemporadas, temporadasActivas, catalogoCompleto, resolverEstilo, bloqueDeEstilos, caminoDeLaPieza, textoDelEstilo,
 } from "../../src/lib/estilosMarca.js";
 import { limpiarKit } from "../../src/lib/kitMarca.js";
 
@@ -78,6 +78,29 @@ describe("el catálogo de estilos (puro)", () => {
   it("un estilo con código o edición dice que hace falta terminal; sin él, no se sustituye", () => {
     expect(caminoDeLaPieza("anuncio", "codigo")).toMatch(/terminal/);
     expect(caminoDeLaPieza("grabado", "edicion")).toMatch(/editar-video-grabado/);
+  });
+
+  it("todo lo crea Claude con código: los motores del calendario, sólo a pedido (decisión del 19 dic 2026)", () => {
+    for (const metodo of [undefined, "director", "calendario"]) {
+      expect(caminoDeLaPieza("video-animado", metodo)).toMatch(/crear-con-claude/);
+      expect(caminoDeLaPieza("video-animado", metodo)).toMatch(/crear_video\) sólo si la persona la pide/);
+      for (const pieza of ["carrusel", "post", "historia", "anuncio"]) {
+        expect(caminoDeLaPieza(pieza, metodo)).toMatch(/crear-con-claude/);
+        expect(caminoDeLaPieza(pieza, metodo)).toMatch(/disenar_piezas \(el motor del calendario\) sólo si la persona lo pide/);
+      }
+      expect(caminoDeLaPieza("video-letra", metodo)).toMatch(/crear-con-claude/);
+    }
+    expect(caminoDeLaPieza("video-animado", "codigo")).toMatch(/motor del estilo/);
+    expect(caminoDeLaPieza("carrusel", "mano")).toMatch(/a mano/);
+    expect(caminoDeLaPieza("reel-ia")).toMatch(/crear_reel/);
+  });
+
+  it("un estilo guardado con el director dice cómo se VE, no con qué motor", () => {
+    const e = limpiarEstiloMarca({ id: "x1", nombre: "Crema", piezas: ["carrusel"], metodo: "director", tecnico: { plantillaId: "plantilla-p1" } });
+    const t = textoDelEstilo(e);
+    expect(t).toMatch(/Método guardado: Diseño de imagen del calendario/);
+    expect(t).toMatch(/SÓLO si la persona lo pide/);
+    expect(t).toMatch(/plantilla_id en disenar_piezas, sólo si la persona pide/);
   });
 });
 
