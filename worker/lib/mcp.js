@@ -31,6 +31,7 @@ import { formaDe } from "../../src/lib/formasGancho.js";
 import { nuevaIdea, enlaceLimpio } from "../../src/lib/bancoIdeas.js";
 import { aprobadasSinProgramar, fechaHora } from "../../src/lib/cola.js";
 import { fechaEnZona, sumarDias } from "../../src/lib/agenda.js";
+import { zonaDe } from "./configIA.js";
 import { obtenerOCrearMes, moverDeMes, ErrorMes } from "./meses.js";
 import { DEFINICIONES_ESTUDIO, crearHerramientasEstudio, ErrorHerramientaEstudio } from "./estudio/herramientas.js";
 import { DEFINICIONES_DISENO_MCP, crearHerramientasDiseno, ErrorDiseno } from "./estudio/herramientasDiseno.js";
@@ -337,16 +338,17 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
       const filas = todas.filter((f) => f.estado !== "cancelada").map(filaConResumen);
       // Lo que FALLÓ y después se canceló (se reprogramó, se quitó del calendario, se publicó por otro camino): con eso
       // fuera, «tuve que hacerlo dos veces» no tenía explicación. Su motivo seguía guardado; ahora se ve.
-      const desde = sumarDias(fechaEnZona(), -7);
+      const zona = await zonaDe(acceso);
+      const desde = sumarDias(fechaEnZona(new Date(), zona), -7);
       const resueltas = todas.filter((f) => f.estado === "cancelada" && f.intentos > 0 && f.error && (f.updated_at ?? "") >= desde)
         .map(filaConResumen).slice(-10);
       clientes ??= await acceso.leer("clients", {}, "created_at asc");
       const nombre = (id) => clientes.find((x) => x.id === id)?.name ?? "¿?";
-      const hasta = sumarDias(fechaEnZona(), n);
-      const linea = (f) => `· ${fechaHora(f.programadaPara)} · ${nombre(f.clientId)} · ${f.red}${f.variante === "historia" ? " (historia)" : ""} · «${f.titulo || "sin título"}» (publicación ${f.postId})`;
+      const hasta = sumarDias(fechaEnZona(new Date(), zona), n);
+      const linea = (f) => `· ${fechaHora(f.programadaPara, zona)} · ${nombre(f.clientId)} · ${f.red}${f.variante === "historia" ? " (historia)" : ""} · «${f.titulo || "sin título"}» (publicación ${f.postId})`;
       const fallidas = filas.filter((f) => f.estado === "error");
       const proximas = filas.filter((f) => ["programada", "procesando"].includes(f.estado) && f.programadaPara.slice(0, 10) <= hasta);
-      const salieron = filas.filter((f) => f.estado === "publicada" && (f.publicadaAt ?? "") >= `${sumarDias(fechaEnZona(), -7)}`).slice(-10);
+      const salieron = filas.filter((f) => f.estado === "publicada" && (f.publicadaAt ?? "") >= `${sumarDias(fechaEnZona(new Date(), zona), -7)}`).slice(-10);
       return [
         fallidas.length ? `NO SE PUBLICARON (${fallidas.length}):\n${fallidas.map((f) => `${linea(f)}\n  Motivo: ${f.error}`).join("\n")}` : "Nada ha fallado.",
         `PRÓXIMOS ${n} DÍAS (${proximas.length}):\n${proximas.map(linea).join("\n") || "(nada)"}`,
@@ -464,9 +466,10 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
         // piezas del Estudio (PNG) no podían salir en Instagram y había que ir al panel.
         const r = await prepararYProgramar(env, acceso, { calendarId: cal.id, postId: id, redes: Array.isArray(redes) ? redes : null, usuarioId: usuario.id });
         difundir(env, acceso.ownerId, { tipo: "publicacion", calId: cal.id, postId: id, por });
+        const zona = await zonaDe(acceso);
         return [
           `Programada ${describir(post, dia.date)}:`,
-          ...r.filas.map(filaPublica).map((f) => `· ${f.red}${f.variante === "historia" ? " (historia)" : ""}: ${fechaHora(f.programadaPara)}`),
+          ...r.filas.map(filaPublica).map((f) => `· ${f.red}${f.variante === "historia" ? " (historia)" : ""}: ${fechaHora(f.programadaPara, zona)}`),
           r.preparada ? "Sus imágenes se prepararon para las redes (JPEG y las copias que hacían falta)." : "",
         ].filter(Boolean).join("\n");
       } catch (e) {
@@ -523,7 +526,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
     async crear_tarea({ cliente, titulo, fecha_limite: limite, para_hoy: hoy }) {
       if (!String(titulo ?? "").trim()) throw new ErrorHerramienta("Falta el título de la tarea.");
       if (limite) fechaValida(limite);
-      const base = { id: uuid(), title: String(titulo).trim().slice(0, 300), status: "pending", created_at: ahora(), ...(hoy ? { today_date: fechaEnZona() } : {}) };
+      const base = { id: uuid(), title: String(titulo).trim().slice(0, 300), status: "pending", created_at: ahora(), ...(hoy ? { today_date: fechaEnZona(new Date(), await zonaDe(acceso)) } : {}) };
       if (cliente) {
         const c = await resolverCliente(cliente);
         const fila = { ...base, client_id: c.id, recurrence: "none", due_date: limite || null };

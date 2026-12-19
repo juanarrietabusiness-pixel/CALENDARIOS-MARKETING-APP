@@ -35,7 +35,9 @@ import { PAGINA_VISTA } from "../lib/mcpVista/pagina.generada.js";
 import { pideCandado, proponer } from "../lib/marca/candado.js";
 import { pidePuerta, conCodigoManual, comprobarCodigo, textoDePuerta } from "../lib/marca/manual.js";
 import { herramientaApagada, funcionDeHerramienta, textoApagada } from "../../src/lib/funcionesPlataforma.js";
-import { empresaDelEspacio } from "../lib/plataforma.js";
+import { empresaDelEspacio, alDiaDelMetodo } from "../lib/plataforma.js";
+import { zonaDe } from "../lib/configIA.js";
+import { ZONA_POR_DEFECTO, nombreDeZona } from "../../src/lib/zona.js";
 
 const VERSIONES = ["2025-06-18", "2025-03-26", "2024-11-05"];
 // El MÉTODO de la agencia (el curso de campañas: estudio de mercado, ángulos, formas de gancho, lenguaje del cliente, regla del
@@ -58,9 +60,13 @@ const INSTRUCCIONES = `Herramientas de la agencia Juancito Ads: sus clientes, su
  * Las instrucciones para el Claude de una EMPRESA de la plataforma (0089): el mismo método, palabra por palabra, pero
  * sin decirle que trabaja para la agencia Juancito Ads. Quien aprueba la marca es quien fundó su espacio. Pura.
  */
-export function instruccionesPara(empresa) {
-  if (!empresa) return INSTRUCCIONES;
-  return INSTRUCCIONES
+export function instruccionesPara(empresa, zona = ZONA_POR_DEFECTO) {
+  // La zona horaria del espacio (0093): Panamá —la agencia y lo de siempre— deja el texto tal cual.
+  const base = zona && zona !== ZONA_POR_DEFECTO
+    ? INSTRUCCIONES.replace("Las horas son de Panamá.", `Las horas son de ${nombreDeZona(zona)} (zona ${zona}): las del calendario, la programación y las tareas.`)
+    : INSTRUCCIONES;
+  if (!empresa) return base;
+  return base
     .replace("Herramientas de la agencia Juancito Ads: sus clientes,", `Herramientas del calendario de contenido de ${empresa} (la plataforma de Juancito Ads): sus clientes (sus marcas),`)
     .replace("EL MÉTODO DE LA AGENCIA VIVE EN EL CALENDARIO", "EL MÉTODO DE JUANCITO ADS VIVE EN EL CALENDARIO")
     .replace("para que los apruebe quien lleva la agencia", "para que los apruebe quien administra este espacio")
@@ -201,12 +207,14 @@ async function servidorMCP(req, env) {
     switch (m.method) {
       case "initialize": {
         const pedida = m.params?.protocolVersion;
+        // Una empresa que sólo trabaja con su Claude también recibe al día el método de la agencia (0093).
+        await alDiaDelMetodo(env.DB, usuario.ownerId);
         respuestas.push(rpc(m.id, {
           protocolVersion: VERSIONES.includes(pedida) ? pedida : VERSIONES[0],
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           serverInfo: { name: "juancito-ads", title: "Juancito Ads", version: "1.0.0" },
           // Una empresa de la plataforma: el mismo método, con su nombre (la agencia, las de siempre).
-          instructions: instruccionesPara(await empresaDelEspacio(env.DB, usuario.ownerId)),
+          instructions: instruccionesPara(await empresaDelEspacio(env.DB, usuario.ownerId), await zonaDe(acceso)),
         }));
         break;
       }

@@ -7,9 +7,13 @@
 // un botón que va a contestar 403.
 // ============================================================
 
+import { fijarZona } from "./zona.js";
+
 let actual = null;
 
-export const fijarYo = (u) => { actual = u ?? null; };
+// Con quién entró viene también la ZONA HORARIA de su espacio (0093): la toman `fechaEnZona()`, `momentoPublicacion()`
+// y las horas de la pantalla. Sin `zona` (la agencia, todo lo de antes), Panamá.
+export const fijarYo = (u) => { actual = u ?? null; fijarZona(u?.zona); };
 export const yoActual = () => actual;
 export const esAdmin = () => actual?.rol === "admin";
 export const soloLectura = () => Boolean(actual?.soloLectura);

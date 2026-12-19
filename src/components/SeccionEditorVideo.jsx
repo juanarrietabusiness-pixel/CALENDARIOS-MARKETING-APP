@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { leerActasEdicion, leerPropuestasEdicion } from "../lib/edicionApi";
 import PropuestasEdicion from "./PropuestasEdicion";
 import { KIT_EDICION } from "../lib/kitEdicionVersion";
+import { zonaDelEspacio } from "../lib/zona";
 
 // El manual del editor, en su propio chunk (su base pesa): se carga al abrirlo.
 const SeccionManualEditor = lazy(() => import("./SeccionManualEditor"));
@@ -14,7 +15,7 @@ const SeccionManualEditor = lazy(() => import("./SeccionManualEditor"));
 // corrigió la persona en cada una. Va en su propio chunk (lazy en Ajustes).
 // ============================================================
 
-const cuando = (iso) => (iso ? new Date(iso).toLocaleString("es-PA", { timeZone: "America/Panama", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+const cuando = (iso) => (iso ? new Date(iso).toLocaleString("es-PA", { timeZone: zonaDelEspacio(), day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 const TIPOS = { "persona-a-camara": "Persona a cámara", "persona-y-pantalla": "Persona y pantalla", "sin-persona": "Sin persona", "solo-idea": "Sólo una idea" };
 const segundos = (n) => (typeof n === "number" ? `${n.toLocaleString("es", { maximumFractionDigits: 1 })} s` : "");
 

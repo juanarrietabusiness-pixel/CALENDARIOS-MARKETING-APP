@@ -336,7 +336,8 @@ Lo que rompe en silencio, en todas las áreas. El porqué de cada una está en `
    fuera de los módulos declarados hace fallar un test. Una tabla nueva con dueño se declara en la capa.
 2. **Migraciones:** todo `create` con `if not exists`; cambiar un CHECK es reconstruir la tabla; soltar una tabla con hijas
    dispara sus cascadas. Siempre parámetros ligados (D1 corta la fila a 2 MB y la sentencia a 100 kB).
-3. **Fechas:** `fmtDate()`, nunca `toISOString()` para un día; el «hoy» es el de Panamá (`fechaEnZona`).
+3. **Fechas:** `fmtDate()`, nunca `toISOString()` para un día; el «hoy» es el de la zona del espacio (`fechaEnZona`; Panamá
+   por defecto, `src/lib/zona.js`). En el Worker la zona se pasa a mano (`zonaDe(acceso)`): ahí no hay zona «actual».
 4. **Tiempo real:** toda escritura avisa con `difundir()` sin esperarlo; un evento nuevo necesita su `case` en App.jsx; el
    eco de la propia pestaña se descarta (si hace falta releer, sube el `pulso`). El socket es un atajo: D1 es la verdad.
 5. **No pisar a nadie:** el panel de una publicación guarda al DESMONTAR; lo que escribe el servidor en un calendario va con
@@ -460,8 +461,10 @@ no aquí.
   Juan. Fase 3: las redes de cada empresa por el portafolio de la agencia (0091, `asignarPortafolio` y la conexión
   delegada con `conexionEfectiva`; nada lista /me en su espacio), sin probar contra Meta real. Fase 3b: las funciones y
   los motores de cada empresa (0092, `src/lib/funcionesPlataforma.js`: lo apagado no aparece, su Claude no lo ve y el
-  servidor se niega), el método guardado de la agencia copiado al alta (`copiarMetodo`), las instrucciones de su Claude
-  con su nombre y el token de GitHub sólo para la agencia. Lo de Meta y las Fases 4–5, pendientes.
+  servidor se niega), el método guardado de la agencia copiado al alta, las instrucciones de su Claude con su nombre y el
+  token de GitHub sólo para la agencia. Fase 3c (0093): el método se HEREDA (`sincronizarMetodo`: lo que Juan añade o
+  mejora le llega, lo que la empresa cambió no se pisa) y la zona horaria por espacio (Panamá por defecto, `src/lib/zona.js`).
+  Lo de Meta y las Fases 4–5, pendientes.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

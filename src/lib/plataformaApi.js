@@ -12,8 +12,8 @@ export const cargarEspacios = () => pedir("/plataforma/espacios");
 export const cargarEspacio = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}`);
 export const cargarRegistro = () => pedir("/plataforma/registro");
 export const cargarAltas = () => pedir("/plataforma/altas");
-export const crearAlta = ({ empresa, email = "", credito }) =>
-  pedir("/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa, email, credito }) });
+export const crearAlta = ({ empresa, email = "", credito, zona = null }) =>
+  pedir("/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa, email, credito, zona }) });
 /** Los créditos de IA al mes de una empresa (Fase 2). → { plan } */
 export const fijarCredito = (id, credito) =>
   pedir(`/plataforma/espacios/${encodeURIComponent(id)}/creditos`, { method: "PUT", body: JSON.stringify({ credito }) });
@@ -30,7 +30,7 @@ export const cargarFunciones = (id) => pedir(`/plataforma/espacios/${encodeURICo
 /** Deja apagadas justo esas funciones y esos modelos del Estudio (lo demás, encendido). → { apagadas } */
 export const fijarFunciones = (id, { funciones, modelos }) =>
   pedir(`/plataforma/espacios/${encodeURIComponent(id)}/funciones`, { method: "PUT", body: JSON.stringify({ funciones, modelos }) });
-/** Le copia a esa empresa lo que le falte del método guardado de la agencia. → { empresa, estructuras, recetas, … } */
+/** Pone al día el método heredado de esa empresa (lo nuevo y lo mejorado, sin pisar lo suyo). → { empresa, nuevas, mejoras, suyas, estructuras, … } */
 export const copiarMetodo = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/metodo`, { method: "POST" });
 export const cancelarAlta = (id) => pedir(`/plataforma/altas/${encodeURIComponent(id)}`, { method: "DELETE" });
 
@@ -59,7 +59,7 @@ const ACCIONES = {
   recarga: "Recargó a",
   redes: "Cambió las redes de",
   funciones: "Cambió las funciones de",
-  metodo: "Copió el método a",
+  metodo: "Método al día en",
 };
 // Las que llevan la cifra en el detalle («Floristería · 10 $ al mes»): se cuenta el detalle, no sólo el nombre.
 const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes", "funciones", "metodo"]);

@@ -31,6 +31,7 @@ import { colaDe } from "./cola.js";
 import { reducida } from "./reducida.js";
 import { faltaParaEnviar } from "./completitud.js";
 import { llevaCaption, llevaHashtags, tieneHashtags } from "./reglasFormato.js";
+import { zonaDelEspacio } from "./zona.js";
 
 /** Lo que ya está en la cola (o salió): no se vuelve a programar. Lo que falló sí se puede volver a meter. */
 const VIVAS = new Set(["programada", "procesando", "publicada"]);
@@ -213,7 +214,7 @@ export const tituloCorto = (post) => String(post?.title || post?.idea || post?.d
   .replace(/\s+/g, " ").trim().slice(0, 80);
 
 const fechaHoraCorta = (cuando) => (cuando ? new Date(cuando).toLocaleString("es-PA", {
-  timeZone: "America/Panama", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
+  timeZone: zonaDelEspacio(), weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
 }) : "");
 
 /**

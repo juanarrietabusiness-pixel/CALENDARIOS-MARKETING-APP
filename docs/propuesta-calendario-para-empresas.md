@@ -23,7 +23,7 @@ consulta trabajando.
 | 0 | Preparar: términos, privacidad y borrado de datos; prueba de dos espacios; verificación del negocio y configuración de la app en Meta | No | Hecha y desplegada (PR #323); lo de Meta lo hace Juan con la lista de abajo |
 | 1 | Cuentas y vista de dueño: alta de un emprendedor con su propio espacio (primero la da Juan; registro libre después), el papel de dueño de la plataforma que ve todos los espacios con rastro, y que la capa compruebe el `client_id` (ver trampas) | No | Hecha: /plataforma, altas por enlace y el registro. El registro libre y el inicio con Google, aplazados; el `client_id`, antes de la Fase 4 |
 | 2 | Créditos y cobro: créditos por plan, topes, recargas, pago | No | Créditos, topes y recargas hechos (los pone Juan a mano); el cobro (Stripe u otro) y los precios de los planes esperan a Juan |
-| 3 | Piloto con los primeros emprendedores: Juan conecta sus redes como socio; medir gasto y preguntas | No | Hecha la conexión por el portafolio (0091): Juan asigna desde /plataforma la página, el Instagram y la cuenta publicitaria de cada empresa. Sin probar contra Meta real; el piloto (medir gasto y preguntas), con el primer emprendedor. 3b: las funciones y los motores de cada empresa (0092), el método de la agencia copiado al alta y su Claude con su nombre |
+| 3 | Piloto con los primeros emprendedores: Juan conecta sus redes como socio; medir gasto y preguntas | No | Hecha la conexión por el portafolio (0091): Juan asigna desde /plataforma la página, el Instagram y la cuenta publicitaria de cada empresa. Sin probar contra Meta real; el piloto (medir gasto y preguntas), con el primer emprendedor. 3b: las funciones y los motores de cada empresa (0092), el método de la agencia copiado al alta y su Claude con su nombre. 3c: el método heredado y la zona horaria por empresa (0093) |
 | 4 | Registro libre: cada cliente conecta Facebook, Instagram y anuncios solo | Sí: app aprobada | Pendiente |
 | 5 | Escalar: cron por espacio en cola, marca propia para agencias, tienda de plantillas | No | Pendiente |
 
@@ -159,10 +159,31 @@ Lo hecho:
   de Juan (`envDeGithub`); lee repositorios públicos.
 
 **Lo que decide Juan (no es código):** si las páginas que ve el cliente FINAL de un emprendedor (aprobar el mes, el
-informe, la auditoría) dicen «Juancito Ads» —hoy sí: «Preparado por Juancito Ads»— o el nombre del emprendedor; y si
-quiere darle más método guardado (estructuras, reglas de campañas) antes de las primeras altas, porque eso es lo que se
-copia. Pendiente sin decisión: crear un cliente desde su Claude (hoy se crea en el panel) y la zona horaria (Panamá para
-todos).
+informe, la auditoría) dicen «Juancito Ads» —hoy sí: «Preparado por Juancito Ads»— o el nombre del emprendedor. Lo demás
+lo decidió el 2026-12-18 (Fase 3c, abajo): el método se hereda, los clientes se crean a mano en la pantalla (su Claude no
+los crea) y la zona horaria es Panamá por defecto con una por empresa.
+
+## Lo que hizo la Fase 3c en el código: el método heredado y la zona de cada empresa
+
+Juan, al leer la 3b: «mi intención es que si yo actualizo cosas y agrego cosas que funcionan los clientes las puedan
+tener a disposición también» y «Panamá para todos pero sería bueno habilitar desde ya ubicación por lugar (ya que alguien
+de afuera podría tomar el servicio)». Crear clientes desde su Claude: no, a mano.
+
+- **El método se HEREDA** (`sincronizarMetodo` en worker/lib/plataforma.js, `plataforma_metodo` en 0093). Cada pieza que
+  la agencia guarda aparte —estructuras de guion, recetas cambiadas, plantillas del plan, el manual del editor (como una
+  versión nueva de la empresa) y el de campañas— queda en la empresa como copia SUYA con la huella de lo que se le copió.
+  Lo nuevo le llega; lo que Juan mejora le llega si la empresa no lo tocó; lo que ella cambió es suyo y no se pisa nunca;
+  lo que Juan borra no se le borra. Corre al dar el alta, sola cuando la empresa usa el calendario o abre su Claude (como
+  mucho cada diez minutos, en segundo plano: `alDiaDelMetodo`) y con «Pasarle mi método ahora» en /plataforma. Lo que
+  vive en el código (manual de pieza, ficha de textos, el motor, las recetas de la casa, los manuales base, preparar,
+  revisar y diseñar el mes) les llega a todas con cada despliegue. Su cerebro, su marca y sus clientes no pasan por aquí.
+- **La zona horaria** (`ajustes_espacio.zona_horaria`, `src/lib/zona.js`): Panamá para todos por defecto, y cada espacio
+  la suya. Juan la escoge al dar el alta; el administrador de la empresa la cambia en Ajustes → Zona horaria. La usan: la
+  hora a la que se programa cada publicación (`momentoPublicacion` en la pantalla y en el servidor —programar, la
+  re-sincronización, lo que se publica a mano, las historias automáticas, mover de mes—), el «hoy» del calendario y de Mi
+  día, las horas que ve la empresa y las instrucciones y la cola de su Claude. La agencia sigue en Panamá y su /api/yo no
+  cambia (la prueba). Quedan en Panamá, a propósito: los informes y los repasos del cron (su «día» es el de la agencia),
+  las páginas públicas del cliente final y los anuncios (que van con la zona de la cuenta publicitaria, como antes).
 
 ## La lista para Meta, paso a paso
 

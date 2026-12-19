@@ -9,6 +9,8 @@
  * que se escribe a mano («+507 6123-4567», «6123 4567», un enlace wa.me). Un número de 8 cifras es de Panamá (la
  * agencia trabaja allí): se le pone el 507. Pura.
  */
+import { zonaDelEspacio } from "./zona.js";
+
 export function numeroWhatsApp(valor = "") {
   const texto = String(valor ?? "").trim();
   if (!texto) return "";
@@ -24,9 +26,10 @@ export function enlaceWhatsApp(numero = "", mensaje = "") {
   return `https://wa.me/${n}?text=${encodeURIComponent(String(mensaje ?? ""))}`;
 }
 
-const ZONA = "America/Panama";
-const diaEnZona = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONA, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-const horaEnZona = (d) => new Intl.DateTimeFormat("es-PA", { timeZone: ZONA, hour: "numeric", minute: "2-digit" }).format(d);
+// La zona del espacio (Panamá por defecto, zona.js): se lee al usarla, no al cargar el módulo.
+const zona = () => zonaDelEspacio();
+const diaEnZona = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: zona(), year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const horaEnZona = (d) => new Intl.DateTimeFormat("es-PA", { timeZone: zona(), hour: "numeric", minute: "2-digit" }).format(d);
 
 /**
  * Cuándo abrió el cliente su enlace, dicho como se dice: «hoy a las 9:12 a. m.», «ayer a las…», «el martes a las…» (en
@@ -43,7 +46,7 @@ export function cuandoLoAbrio(iso, ahora = new Date()) {
   if (dia === hoy) return `hoy ${hora}`;
   if (dia === ayer) return `ayer ${hora}`;
   if (ahora.getTime() - t < 6 * 86_400_000) {
-    return `el ${new Intl.DateTimeFormat("es-PA", { timeZone: ZONA, weekday: "long" }).format(d)} ${hora}`;
+    return `el ${new Intl.DateTimeFormat("es-PA", { timeZone: zona(), weekday: "long" }).format(d)} ${hora}`;
   }
-  return `el ${new Intl.DateTimeFormat("es-PA", { timeZone: ZONA, day: "numeric", month: "long" }).format(d)} ${hora}`;
+  return `el ${new Intl.DateTimeFormat("es-PA", { timeZone: zona(), day: "numeric", month: "long" }).format(d)} ${hora}`;
 }

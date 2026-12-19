@@ -91,9 +91,9 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
 
   if (seccion === "altas" && !id && metodo === "GET") return json(await listarAltas(db));
   if (seccion === "altas" && !id && metodo === "POST") {
-    const { empresa, email, credito } = (await cuerpo(req)) ?? {};
+    const { empresa, email, credito, zona } = (await cuerpo(req)) ?? {};
     try {
-      return json(await crearAlta(db, { empresa, email, credito, creadaPor: usuario.id }), 201);
+      return json(await crearAlta(db, { empresa, email, credito, zona, creadaPor: usuario.id }), 201);
     } catch (e) {
       return error(e.message, 400);
     }

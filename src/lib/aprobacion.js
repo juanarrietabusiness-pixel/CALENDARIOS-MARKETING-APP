@@ -22,6 +22,7 @@
 
 import { mediosDe, momentoPublicacion, aprobacionQueSePide } from "./publicacion.js";
 import { fechaEnZona } from "./agenda.js";
+import { zonaDelEspacio } from "./zona.js";
 
 export const TIPOS_APROBACION = {
   idea: {
@@ -322,7 +323,7 @@ export function instruccionDelCliente(comentario = "", extra = "") {
  * @param filas        la cola (publicaciones_programadas)
  * @param clientes     id → nombre
  */
-export function aprobadasDelEspacio({ calendarios = [], aprobaciones = [], filas = [], clientes = {} }, hoy = fechaEnZona(new Date(), "America/Panama")) {
+export function aprobadasDelEspacio({ calendarios = [], aprobaciones = [], filas = [], clientes = {} }, hoy = fechaEnZona(new Date(), zonaDelEspacio())) {
   const enCola = new Set(filas.filter((f) => f.estado !== "cancelada" && f.estado !== "error").map((f) => `${f.calendar_id}:${f.post_id}`));
   const respuestas = new Map(aprobaciones.map((a) => [`${a.calendar_id}:${a.post_id}`, {
     estado: a.estado, tipo: a.tipo || null, huella: a.huella || null, timestamp: a.updated_at,

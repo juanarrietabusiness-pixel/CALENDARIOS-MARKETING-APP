@@ -6,6 +6,7 @@ import * as api from "../lib/bandeja";
 import { REDES } from "../lib/publicacion";
 import { navegar } from "../lib/rutas";
 import { conversaciones, filtrarHilos, haceCuanto, ventanaMensajes, PARA_QUE_PERMISO, TOPE_RESPUESTA } from "../lib/bandejaVista";
+import { zonaDelEspacio } from "../lib/zona";
 
 // ============================================================
 // /bandeja: comentarios y mensajes de Facebook e Instagram
@@ -56,7 +57,7 @@ function Comentario({ c, principal = false }) {
     <div className="bnd-comentario" data-propio={c.propio ? "si" : undefined}>
       <p className="bnd-autor">
         <strong>{c.propio ? `${c.autor || "La cuenta"} (respuesta)` : c.autor || "Alguien"}</strong>
-        <span className="bnd-cuando" title={new Date(c.creadoAt).toLocaleString("es-PA", { timeZone: "America/Panama" })}>{haceCuanto(c.creadoAt)}</span>
+        <span className="bnd-cuando" title={new Date(c.creadoAt).toLocaleString("es-PA", { timeZone: zonaDelEspacio() })}>{haceCuanto(c.creadoAt)}</span>
         {c.oculto && <span className="badge">Oculto</span>}
         {principal && c.atendido && !c.propio && <span className="badge badge-ok">Atendido</span>}
       </p>

@@ -53,6 +53,8 @@ import { tipoAprobacion } from "../../src/lib/aprobacion.js";
 import { estaVigente } from "../../src/lib/vigenciaHistorias.js";
 import { estiloRetirado } from "../../src/lib/historiasAuto.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
+import { ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
+import { zonaDe } from "./configIA.js";
 import { avisarFallo, avisar, miembrosDe, enlacePublicacion } from "./equipo.js";
 import { prepararYGuardar } from "./redesServidor.js";
 
@@ -157,7 +159,8 @@ export async function programar(env, acceso, { calendarId, postId, redes = null,
     acceso.leerUno("integracion_meta", { id: acceso.ownerId }),
     acceso.leer("publicaciones_programadas", { calendar_id: calendarId, post_id: postId }),
   ]);
-  const plan = planificar({ ...hallada, cal, cuentas, hayMeta: Boolean(meta), previas, redes, ahoraMismo, usuarioId, soloPosibles });
+  const zona = await zonaDe(acceso);
+  const plan = planificar({ ...hallada, cal, cuentas, hayMeta: Boolean(meta), previas, redes, ahoraMismo, usuarioId, soloPosibles, zona });
   await acceso.guardarVarios("publicaciones_programadas", [...plan.cancelar, ...plan.nuevas]);
   return plan.nuevas;
 }
@@ -179,6 +182,7 @@ export async function programarLote(env, acceso, { calendarId, postIds = [], usu
     acceso.leer("publicaciones_programadas", { calendar_id: calendarId }),
   ]);
   const days = leerJSON(cal.days, []);
+  const zona = await zonaDe(acceso);
   const nuevas = [];
   const cancelar = [];
   const fallidas = [];
@@ -187,7 +191,7 @@ export async function programarLote(env, acceso, { calendarId, postIds = [], usu
     if (!hallada) { fallidas.push({ postId, motivo: "La publicación ya no está en el calendario." }); continue; }
     try {
       const previas = cola.filter((f) => f.post_id === postId);
-      const plan = planificar({ ...hallada, cal, cuentas, hayMeta: Boolean(meta), previas, usuarioId, soloPosibles: true });
+      const plan = planificar({ ...hallada, cal, cuentas, hayMeta: Boolean(meta), previas, usuarioId, soloPosibles: true, zona });
       nuevas.push(...plan.nuevas);
       cancelar.push(...plan.cancelar);
     } catch (e) {
@@ -206,7 +210,7 @@ export async function programarLote(env, acceso, { calendarId, postIds = [], usu
  * que necesita se le da leído, para que programar una y programar muchas
  * apliquen exactamente las mismas reglas.
  */
-function planificar({ post, fecha, cal, cuentas: asignadas, hayMeta, previas, redes = null, ahoraMismo = false, usuarioId = null, soloPosibles = false }) {
+function planificar({ post, fecha, cal, cuentas: asignadas, hayMeta, previas, redes = null, ahoraMismo = false, usuarioId = null, soloPosibles = false, zona = ZONA_POR_DEFECTO }) {
   const postId = post.id;
   const calendarId = cal.id;
   // Marcada para publicarla a mano (música, stickers…): si saliera sola,
@@ -265,7 +269,7 @@ function planificar({ post, fecha, cal, cuentas: asignadas, hayMeta, previas, re
 
   const cuandoDe = (variante) => (ahoraMismo
     ? new Date(Date.now() + (variante === "historia" ? retrasoAhora(post) : 0)).toJSON()
-    : momentoDeVariante(fecha, post.publishTime, post, variante));
+    : momentoDeVariante(fecha, post.publishTime, post, variante, zona));
   if (!cuandoDe("post")) throw new ErrorPublicar("La publicación no tiene una fecha válida.");
   if (!ahoraMismo && Date.parse(cuandoDe("post")) < Date.now() - 60_000) {
     throw new ErrorPublicar("Esa fecha y hora ya pasaron. Cámbiala o usa «Publicar ahora».");
@@ -327,6 +331,9 @@ export async function resincronizarCalendario(env, acceso, cal, por) {
   ]);
   if (!filas.length && !fallidas.length) return 0;
   const days = leerJSON(cal.days, []);
+  // La hora de cada publicación es la de la zona del ESPACIO (0093): con otra, la re-sincronización movería a Panamá
+  // lo que se programó en la suya.
+  const zona = await zonaDe(acceso);
   let cambios = 0;
   // Lo que falló y ya se resolvió por otro camino deja de avisar: la publicación se quitó, se publicó a
   // mano o se pasó a «La publico yo». Antes el aviso seguía en Mi día y en Programación después de
@@ -359,7 +366,7 @@ export async function resincronizarCalendario(env, acceso, cal, por) {
       cambios += 1;
       continue;
     }
-    const cuando = momentoDeVariante(hallada.fecha, hallada.post.publishTime, hallada.post, variante);
+    const cuando = momentoDeVariante(hallada.fecha, hallada.post.publishTime, hallada.post, variante, zona);
     if (cuando && cuando !== f.programada_para) {
       await acceso.actualizar("publicaciones_programadas", { id: f.id, updated_at: f.updated_at }, {
         programada_para: cuando, updated_at: ahora(),

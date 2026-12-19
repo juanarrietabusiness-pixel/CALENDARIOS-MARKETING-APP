@@ -8,16 +8,18 @@
 import { fechaEnZona, sumarDias } from "./agenda.js";
 import { revisarPublicacion, momentoPublicacion, REDES, redesDe } from "./publicacion.js";
 import { listaParaProgramar, listaSinAprobar } from "./aprobacion.js";
+import { zonaDelEspacio } from "./zona.js";
 
-const ZONA = "America/Panama";
+// La zona del espacio (Panamá por defecto, zona.js): se lee al usarla, no al cargar el módulo.
+const zona = () => zonaDelEspacio();
 
-/** «vie, 5 oct, 10:00 a. m.», en la hora de Panamá. */
-export const fechaHora = (iso) => new Date(iso).toLocaleString("es-PA", {
-  timeZone: ZONA, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
+/** «vie, 5 oct, 10:00 a. m.», en la hora del espacio (el Worker la pasa: `zonaDe(acceso)`). */
+export const fechaHora = (iso, enZona = zona()) => new Date(iso).toLocaleString("es-PA", {
+  timeZone: enZona, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
 });
 
 /** «10:00 a. m.», en la hora de Panamá. */
-export const horaDe = (iso) => new Date(iso).toLocaleTimeString("es-PA", { timeZone: ZONA, hour: "numeric", minute: "2-digit" });
+export const horaDe = (iso) => new Date(iso).toLocaleTimeString("es-PA", { timeZone: zona(), hour: "numeric", minute: "2-digit" });
 
 export const TEXTO_ESTADO = {
   programada: "Programada",
@@ -68,14 +70,14 @@ export function nombreDia(fecha, hoy) {
 }
 
 /** El día (en Panamá) en que sale o salió una fila. */
-export const diaDeFila = (f) => fechaEnZona(new Date(f.estado === "publicada" && f.publicadaAt ? f.publicadaAt : f.programadaPara), ZONA);
+export const diaDeFila = (f) => fechaEnZona(new Date(f.estado === "publicada" && f.publicadaAt ? f.publicadaAt : f.programadaPara), zona());
 
 /**
  * Las filas que pasan los filtros de la página. `rango` son los días
  * hacia delante que se miran («hoy» = 1); lo que falló se enseña
  * siempre, sea del día que sea: es lo que hay que arreglar.
  */
-export function filtrarCola(filas = [], { cliente = "", red = "", estado = "", rango = 7 } = {}, hoy = fechaEnZona(new Date(), ZONA)) {
+export function filtrarCola(filas = [], { cliente = "", red = "", estado = "", rango = 7 } = {}, hoy = fechaEnZona(new Date(), zona())) {
   const hasta = sumarDias(hoy, rango - 1);
   return filas.filter((f) => {
     if (f.estado === "cancelada") return false;
@@ -92,7 +94,7 @@ export function filtrarCola(filas = [], { cliente = "", red = "", estado = "", r
  * motivo), lo que va a salir, por días, y lo que ya salió, del más
  * reciente al más antiguo.
  */
-export function ordenarProgramacion(filas = [], hoy = fechaEnZona(new Date(), ZONA)) {
+export function ordenarProgramacion(filas = [], hoy = fechaEnZona(new Date(), zona())) {
   const fallidas = filas.filter((f) => f.estado === "error").sort((a, b) => (a.programadaPara < b.programadaPara ? 1 : -1));
   const porDia = (lista, desc) => {
     const grupos = new Map();
@@ -121,7 +123,7 @@ export function ordenarProgramacion(filas = [], hoy = fechaEnZona(new Date(), ZO
  * cuyo día no ha pasado. Un directo no se programa: se hace en vivo. `sinAprobar`: el cliente no aprueba antes de
  * publicar (`apruebaAntes` = false): cuenta lo que tiene su pieza y no tiene cambios pedidos.
  */
-export function aprobadasSinProgramar(days = [], filas = [], hoy = fechaEnZona(new Date(), ZONA), { sinAprobar = false } = {}) {
+export function aprobadasSinProgramar(days = [], filas = [], hoy = fechaEnZona(new Date(), zona()), { sinAprobar = false } = {}) {
   const enCola = new Set(filas.filter((f) => f.estado !== "cancelada" && f.estado !== "error").map((f) => f.postId));
   const salida = [];
   for (const d of days) {
@@ -162,7 +164,7 @@ export function revisarAprobadas(candidatas = [], redesDelCliente = [], ahora = 
  * no se han publicado, de hoy a `dias` más, y las atrasadas. Van en orden
  * de hora, que es el orden en que hay que hacerlas.
  */
-export function asistidasPendientes(clients = [], hoy = fechaEnZona(new Date(), ZONA), dias = 7) {
+export function asistidasPendientes(clients = [], hoy = fechaEnZona(new Date(), zona()), dias = 7) {
   const hasta = sumarDias(hoy, dias - 1);
   const salida = [];
   for (const c of clients) {
@@ -204,7 +206,7 @@ const sinTildes = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(
  * programado, lo más próximo primero. Pura.
  * @returns {{ publicadas: object[], programadas: object[], no: object[], cuentas: { publicadas, programadas, no } }}
  */
-export function pestanasProgramacion(filas = [], { cliente = "", red = "", formato = "", texto = "", dias = 30 } = {}, hoy = fechaEnZona(new Date(), ZONA)) {
+export function pestanasProgramacion(filas = [], { cliente = "", red = "", formato = "", texto = "", dias = 30 } = {}, hoy = fechaEnZona(new Date(), zona())) {
   const desde = sumarDias(hoy, -(dias - 1));
   const q = sinTildes(texto).trim();
   const pasa = (f) => (!cliente || f.clientId === cliente)

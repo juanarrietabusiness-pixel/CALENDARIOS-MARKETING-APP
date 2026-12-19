@@ -20,6 +20,7 @@
 import { uuid, ahora } from "./ids.js";
 import { ponerEnDia } from "../../src/lib/subir.js";
 import { momentoPublicacion } from "../../src/lib/publicacion.js";
+import { zonaDe } from "./configIA.js";
 import { MONTHS } from "../../src/constants.js";
 
 /** Un error de lo pedido (400, 404, 409…), con un texto para enseñar tal cual. */
@@ -101,7 +102,7 @@ export async function moverDeMes(acceso, { calId, postId, fecha, ahoraMs = Date.
     throw new ErrorMes("Ya se está publicando o salió en alguna red: no se mueve.");
   }
   if (cola.some((f) => f.estado === "programada")) {
-    const cuando = momentoPublicacion(fecha, hallada.post.publishTime);
+    const cuando = momentoPublicacion(fecha, hallada.post.publishTime, await zonaDe(acceso));
     if (!cuando || Date.parse(cuando) < ahoraMs + 60_000) {
       throw new ErrorMes("Está programada y ese momento ya pasó: elige un día y una hora futuros.");
     }

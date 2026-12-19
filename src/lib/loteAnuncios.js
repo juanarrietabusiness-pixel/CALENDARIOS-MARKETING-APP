@@ -50,6 +50,7 @@ import { FORMATO_FICHA, limpiarFicha, asegurarTexto, ajustarFicha } from "./dire
 import { llevaCaption, llevaHashtags, separarHashtags } from "./reglasFormato.js";
 import { MAX_LENGUAJE } from "./lenguajeCliente.js";
 import { formaDe, formaPara, formasParaGanchos, formasPosibles, lineaDeForma, lineaDeGanchosUgc, cuentaDeFormas, limpiarFormasRecientes, REGLA_GANCHO } from "./formasGancho.js";
+import { zonaDelEspacio } from "./zona.js";
 
 export const POR_NIVEL = 5;
 export const MAX_POR_NIVEL = 10;
@@ -799,7 +800,7 @@ export const plantillaDeIdea = (idea, formato = "post") => (PLANTILLAS_TEXTO[ide
 
 /** El nombre de la carpeta del lote en la galería. Pura. */
 export function nombreCarpetaLote(producto = "", fecha = new Date()) {
-  const dia = fecha.toLocaleDateString("es-PA", { day: "numeric", month: "short", timeZone: "America/Panama" }).replace(/\./g, "");
+  const dia = fecha.toLocaleDateString("es-PA", { day: "numeric", month: "short", timeZone: zonaDelEspacio() }).replace(/\./g, "");
   return corto(`Lote ${producto || "anuncios"} · ${dia}`, 40);
 }
 

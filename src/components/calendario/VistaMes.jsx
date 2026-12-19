@@ -45,6 +45,7 @@ import {
   siguientePorRevisar,
 } from "../../lib/vistaMes";
 import { cambioRealizado, correccionDeLaAgencia } from "../../lib/aprobacion";
+import { zonaDelEspacio } from "../../lib/zona";
 
 const VISTAS = [["perfil", "Perfil", "grid"], ["feed", "Feed", "image"], ["detalles", "Detalles", "clipboardCheck"]];
 
@@ -396,7 +397,7 @@ function Perfil({ base, items, publicadas, usuario, nombre, avatar, onAvatarRoto
           <li key={p.id} className="vm-celda-pasada">
             {p.enlace ? (
               <a className="vm-celda" href={p.enlace} target="_blank" rel="noopener noreferrer"
-                aria-label={`Ya publicada el ${new Date(p.publicadaAt).toLocaleDateString("es-PA", { timeZone: "America/Panama", day: "numeric", month: "long" })} (se abre en Instagram)`}>
+                aria-label={`Ya publicada el ${new Date(p.publicadaAt).toLocaleDateString("es-PA", { timeZone: zonaDelEspacio(), day: "numeric", month: "long" })} (se abre en Instagram)`}>
                 <img src={p.miniatura} alt="" loading="lazy" />
               </a>
             ) : (

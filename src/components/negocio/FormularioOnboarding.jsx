@@ -3,6 +3,7 @@ import Icon from "../Icon";
 import { formularioDelCliente, marcarFormularioRevisado, mensajeDelFormulario } from "../../lib/formularioApi";
 import { ESTADOS_FORMULARIO, enlaceDeFormulario } from "../../lib/formularioCliente";
 import "./FormularioOnboarding.css";
+import { zonaDelEspacio } from "../../lib/zona";
 
 // ============================================================
 // Marca → Formulario: el FORMULARIO DE ONBOARDING de un cliente, del lado de la agencia
@@ -20,7 +21,7 @@ const TONO = { "sin-empezar": "neutro", borrador: "neutro", "por-revisar": "avis
 function fecha(iso) {
   if (!iso) return "";
   try {
-    return new Intl.DateTimeFormat("es-PA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Panama" }).format(new Date(iso));
+    return new Intl.DateTimeFormat("es-PA", { dateStyle: "medium", timeStyle: "short", timeZone: zonaDelEspacio() }).format(new Date(iso));
   } catch {
     return iso.slice(0, 16).replace("T", " ");
   }

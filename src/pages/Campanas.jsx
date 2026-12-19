@@ -9,6 +9,7 @@ import {
 } from "../lib/anuncios";
 import { numeroCorto } from "../lib/resultados";
 import { navegar } from "../lib/rutas";
+import { zonaDelEspacio } from "../lib/zona";
 
 const DialogoActivar = lazy(() => import("../components/anuncios/DialogoActivar"));
 const Estratega = lazy(() => import("../components/anuncios/Estratega"));
@@ -423,7 +424,7 @@ export default function Campanas({ clients = [], pulso = 0, yo = {}, onClienteNu
 
       <Suspense fallback={null}>
         {estratega && (
-          <Estratega clients={clients} clienteId={clienteId} moneda={moneda} zona={cuenta?.zona || "America/Panama"}
+          <Estratega clients={clients} clienteId={clienteId} moneda={moneda} zona={cuenta?.zona || zonaDelEspacio()}
             onClienteNuevo={onClienteNuevo}
             onPlan={(id) => { setEstratega(false); navegar(`/plan-campanas?cliente=${encodeURIComponent(id)}`); }}
             onCerrar={() => setEstratega(false)} />

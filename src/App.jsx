@@ -38,6 +38,7 @@ import {
   analizarRuta, construirRuta, navegar,
   porRuta, slugsDeCalendarios, slugsDeClientes, slugDeMes, mesDeSlug, rutaDeOtroCliente, PESTANAS_DEL_CLIENTE,
 } from "./lib/rutas";
+import { zonaDelEspacio } from "./lib/zona";
 
 // El asistente sólo se descarga al abrirlo: es la pantalla más pesada y
 // la mayoría de las visitas no la abren.
@@ -295,7 +296,7 @@ function Inicio({ yo, clients, pulso, presentes, onAbrir, onNuevo }) {
   const [respuestas, setRespuestas] = useState(null);
   useEffect(() => { db.aprobacionesDelEspacio().then(setRespuestas).catch(() => {}); }, [pulso]);
   const saludo = (() => {
-    const h = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "America/Panama" }).format(new Date()));
+    const h = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: zonaDelEspacio() }).format(new Date()));
     return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
   })();
 

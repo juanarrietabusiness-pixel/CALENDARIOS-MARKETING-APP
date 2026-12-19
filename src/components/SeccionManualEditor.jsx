@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { leerManualEditor, leerVersionEditor, guardarManualEditor, volverAVersionEditor } from "../lib/manualEditorApi";
 import { PARTES_EDITOR, ESTADOS_TIPO, limpiarPartes, partesDistintas, juntarPartes } from "../lib/manualEditor";
 import { editaLaAgencia } from "../lib/sesionActual";
+import { zonaDelEspacio } from "../lib/zona";
 
 // ============================================================
 // Ajustes → Manuales de la agencia → «Editor de video»
@@ -16,7 +17,7 @@ import { editaLaAgencia } from "../lib/sesionActual";
 
 const NOMBRE = Object.fromEntries(PARTES_EDITOR.map((p) => [p.id, p.nombre]));
 const nombres = (ids) => ids.map((id) => `«${NOMBRE[id] ?? id}»`).join(", ");
-const cuando = (iso) => (iso ? new Date(iso).toLocaleString("es-PA", { timeZone: "America/Panama", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+const cuando = (iso) => (iso ? new Date(iso).toLocaleString("es-PA", { timeZone: zonaDelEspacio(), day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 const etiqueta = (fondo, color) => ({ background: fondo, color, fontSize: "var(--fs-3xs)" });
 
 export default function SeccionManualEditor({ pulso = 0 }) {

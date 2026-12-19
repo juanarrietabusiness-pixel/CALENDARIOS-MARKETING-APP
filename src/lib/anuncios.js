@@ -21,6 +21,7 @@
 // ============================================================
 
 import { sumarDias } from "./agenda.js";
+import { desfaseZona } from "./zona.js";
 
 /** Los permisos de anuncios. Tienen App Review: se piden aparte, nunca en PERMISOS_META. */
 export const PERMISOS_ANUNCIOS = Object.freeze(["ads_read", "ads_management"]);
@@ -436,18 +437,8 @@ export const erroresDelPaso = (errores, paso) => errores.filter((x) => x.paso ==
 // Las fechas en la zona de la cuenta
 // ------------------------------------------------------------
 
-/** «-05:00» para America/Panama en esa fecha (con horario de verano donde lo haya). */
-export function desfaseZona(zona, fecha) {
-  try {
-    const partes = new Intl.DateTimeFormat("en-US", { timeZone: zona || "UTC", timeZoneName: "longOffset" })
-      .formatToParts(new Date(`${fecha}T12:00:00Z`));
-    const t = partes.find((x) => x.type === "timeZoneName")?.value ?? "GMT";
-    const m = /GMT([+-]\d{2}):?(\d{2})?/.exec(t);
-    return m ? `${m[1]}:${m[2] ?? "00"}` : "+00:00";
-  } catch {
-    return "+00:00";
-  }
-}
+// `desfaseZona` vive en zona.js (la usan también la programación y el «hoy» de cada espacio).
+export { desfaseZona };
 
 /** El comienzo (00:00) o el final (23:59:59) de un día en la zona de la cuenta, en ISO 8601. */
 export const momentoEnZona = (fecha, zona, final = false) => `${fecha}T${final ? "23:59:59" : "00:00:00"}${desfaseZona(zona, fecha)}`;

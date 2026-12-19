@@ -15,15 +15,18 @@
 // las siete de la tarde ya da el día siguiente.
 // ============================================================
 
-export const ZONA_AGENDA = "America/Panama";
+import { ZONA_POR_DEFECTO, zonaDelEspacio } from "./zona.js";
+
+/** La zona por defecto (Panamá). La de cada espacio, `zonaDelEspacio()` (zona.js, 0093). */
+export const ZONA_AGENDA = ZONA_POR_DEFECTO;
 
 /** Lo que se lanza en `window` cuando esta pestaña cambia una tarea (useTareas). */
 export const EVENTO_CAMBIO = "tareas:cambio";
 
 const DIA_MS = 86_400_000;
 
-/** «Hoy» en la zona de la agencia, como AAAA-MM-DD. */
-export function fechaEnZona(momento = new Date(), zona = ZONA_AGENDA) {
+/** «Hoy» en la zona del espacio (Panamá por defecto), como AAAA-MM-DD. */
+export function fechaEnZona(momento = new Date(), zona = zonaDelEspacio()) {
   // en-CA escribe justo AAAA-MM-DD.
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: zona, year: "numeric", month: "2-digit", day: "2-digit",
@@ -126,7 +129,7 @@ export function periodoVigente(tarea, hoy) {
  * Sí cuando se cerró ANTES de que empezara el periodo vigente: la de
  * los lunes que se hizo el lunes pasado, la diaria de ayer.
  */
-export function debeReabrirse(tarea, hoy, zona = ZONA_AGENDA) {
+export function debeReabrirse(tarea, hoy, zona = zonaDelEspacio()) {
   if (tarea?.status !== "completed" || !tarea.completed_at) return false;
   const p = periodoVigente(tarea, hoy);
   if (!p) return false;
@@ -173,7 +176,7 @@ export function fechaObjetivo(tarea, hoy) {
  * delante dentro de cada bloque. Las tareas sin cliente (las rápidas)
  * traen `client_id` vacío.
  */
-export function clasificar(tareas, hoy, { foco = null, zona = ZONA_AGENDA } = {}) {
+export function clasificar(tareas, hoy, { foco = null, zona = zonaDelEspacio() } = {}) {
   const bloques = { atrasadas: [], hoy: [], proximas: [], sinFecha: [], hechasHoy: [] };
 
   for (const t of tareas ?? []) {

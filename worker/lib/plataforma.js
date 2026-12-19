@@ -25,6 +25,7 @@ import { mesActual } from "./configIA.js";
 import { crearAcceso } from "./acceso.js";
 import { FUNCIONES_PLAN, limpiarApagadas, hayApagadas } from "../../src/lib/funcionesPlataforma.js";
 import { modeloPorId } from "../../src/lib/estudioCatalogo.js";
+import { zonaValida, nombreDeZona, ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
 
 /** Cuántos días mide el gasto de la lista. */
 export const DIAS_GASTO = 30;
@@ -179,9 +180,12 @@ export async function detalleEspacio(db, espacioId) {
 const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Una alta nueva. → { id, testigo, expira }. El testigo sólo sale aquí: en D1 queda su huella. */
-export async function crearAlta(db, { empresa, email = "", credito = CREDITO_POR_DEFECTO, creadaPor }) {
+export async function crearAlta(db, { empresa, email = "", credito = CREDITO_POR_DEFECTO, zona = null, creadaPor }) {
   const nombre = String(empresa ?? "").trim().slice(0, 80);
   if (!nombre) throw new Error("Falta el nombre de la empresa.");
+  if (zona && !zonaValida(zona)) throw new Error("Esa zona horaria no existe.");
+  // Panamá (la de por defecto) no se guarda: su espacio nace como todos.
+  const suZona = zona && zona !== ZONA_POR_DEFECTO ? String(zona) : null;
   const correo = String(email ?? "").trim().toLowerCase();
   if (correo && !CORREO.test(correo)) throw new Error("Ese correo no es válido.");
   const creditos = importe(credito ?? CREDITO_POR_DEFECTO, "Los créditos de IA");
@@ -193,10 +197,10 @@ export async function crearAlta(db, { empresa, email = "", credito = CREDITO_POR
   const bruto = testigo(24);
   const expira = enHoras(HORAS_INVITACION);
   await db
-    .prepare("insert into plataforma_altas (id, token_hash, empresa, email, credito_usd, creada_por, expires_at, created_at) values (?,?,?,?,?,?,?,?)")
-    .bind(id, await sha256(bruto), nombre, correo, creditos, creadaPor, expira, ahora())
+    .prepare("insert into plataforma_altas (id, token_hash, empresa, email, credito_usd, zona_horaria, creada_por, expires_at, created_at) values (?,?,?,?,?,?,?,?,?)")
+    .bind(id, await sha256(bruto), nombre, correo, creditos, suZona, creadaPor, expira, ahora())
     .run();
-  await registrar(db, creadaPor, "alta-creada", null, `${nombre} · ${creditos} $ al mes`);
+  await registrar(db, creadaPor, "alta-creada", null, `${nombre} · ${creditos} $ al mes${suZona ? ` · ${nombreDeZona(suZona)}` : ""}`);
   return { id, testigo: bruto, expira };
 }
 
@@ -226,7 +230,7 @@ export async function altaPorTestigo(db, bruto) {
   if (!bruto) return null;
   const f = await db
     .prepare(
-      `select a.id, a.empresa, a.email, a.credito_usd, a.creada_por, a.expires_at, a.aceptada_at, m.nombre as invita
+      `select a.id, a.empresa, a.email, a.credito_usd, a.zona_horaria, a.creada_por, a.expires_at, a.aceptada_at, m.nombre as invita
          from plataforma_altas a left join memberships m on m.user_id = a.creada_por
         where a.token_hash = ?`,
     )
@@ -234,7 +238,8 @@ export async function altaPorTestigo(db, bruto) {
     .first();
   if (!f) return null;
   return {
-    id: f.id, empresa: f.empresa, email: f.email, credito: numero(f.credito_usd), creadaPor: f.creada_por, invita: f.invita || "Juancito Ads",
+    id: f.id, empresa: f.empresa, email: f.email, credito: numero(f.credito_usd), zona: zonaValida(f.zona_horaria) ? f.zona_horaria : null,
+    creadaPor: f.creada_por, invita: f.invita || "Juancito Ads",
     caducada: f.expires_at <= ahora(), aceptada: Boolean(f.aceptada_at),
   };
 }
@@ -266,6 +271,12 @@ export async function aceptarAlta(db, bruto, { email, contrasena, nombre, userAg
   // de 0090 (sin créditos) toma los de por defecto.
   await guardarPlan(db, sesion.usuario.ownerId, alta.credito > 0 ? alta.credito : CREDITO_POR_DEFECTO, alta.creadaPor);
   await registrar(db, alta.creadaPor, "alta-aceptada", sesion.usuario.ownerId, alta.empresa);
+  // La zona horaria con la que se dio el alta (0093), en sus Ajustes: su sesión ya la trae al entrar.
+  if (alta.zona) {
+    await crearAcceso(db, sesion.usuario.ownerId).guardar("ajustes_espacio", { id: sesion.usuario.ownerId, zona_horaria: alta.zona, created_at: t, updated_at: t })
+      .catch((e) => console.error("plataforma: no se guardó la zona del alta", e));
+    sesion.usuario = { ...sesion.usuario, zona: alta.zona };
+  }
   // Nace con el MÉTODO de la agencia: lo que Juan guardó aparte del código (estructuras de guion, reglas de campañas…).
   // Si falla, el alta sigue: se repite desde /plataforma («Copiar mi método»).
   const agencia = await db.prepare("select owner_id from memberships where user_id = ?").bind(alta.creadaPor).first().catch(() => null);
@@ -343,79 +354,176 @@ export async function recargar(db, espacioId, usd, userId) {
 }
 
 // ------------------------------------------------------------
-// El MÉTODO de la agencia en cada empresa
+// El MÉTODO de la agencia en cada empresa: lo HEREDAN (0093, plataforma_metodo)
 //
 // Casi todo el método vive en el CÓDIGO (manual_de_pieza, ficha_de_textos, el motor de textos, las recetas de la casa,
-// el manual de diseño y del editor de base, el plan de campañas): eso lo tiene cualquier espacio desde el primer día.
-// Lo que la agencia guarda APARTE, en sus filas, es lo que se copia: sus estructuras de guion, sus recetas cambiadas,
-// sus plantillas del plan semanal, la última versión de su manual del editor y su manual de campañas (las reglas, el
-// de diseño). Se copia como algo SUYO de la empresa: lo que ella cambie después no toca a la agencia, ni al revés.
-// Nunca pisa: sólo añade lo que la empresa no tiene. El cerebro, la marca y los clientes NO se copian: son de cada uno.
+// el manual de diseño y del editor de base, el plan de campañas): eso lo tiene cualquier espacio desde el primer día y
+// le llega con cada despliegue. Lo que la agencia guarda APARTE, en sus filas, se HEREDA: sus estructuras de guion, sus
+// recetas cambiadas, sus plantillas del plan semanal, su manual del editor y su manual de campañas.
+//
+// Heredar = una copia SUYA de la empresa, con la huella de lo que se le copió (`plataforma_metodo`):
+//   · lo que no tiene, se le añade;
+//   · lo que no ha tocado (su huella sigue igual) recibe la mejora de la agencia;
+//   · lo que cambió es SUYO y no se pisa nunca (tampoco si la agencia lo cambia después).
+// Lo que la agencia BORRA no se le borra a la empresa. El cerebro, la marca y los clientes no pasan por aquí: son de
+// cada uno. Corre al dar el alta, sola cada rato que la empresa usa el calendario (worker/index.js, `alDiaDelMetodo`)
+// y con «Pasarle mi método ahora» en /plataforma.
 // ------------------------------------------------------------
 
 const leerObjeto = (t) => { try { const o = typeof t === "string" ? JSON.parse(t) : t; return o && typeof o === "object" ? o : {}; } catch { return {}; } };
+const nombreDeEstructura = (datos) => String(leerObjeto(datos).nombre ?? "").trim().toLowerCase();
+const huellaDe = (texto) => sha256(String(texto ?? ""));
+const manualVacio = (t) => !Object.keys(leerObjeto(t)).length;
 
-/** Copia a una empresa lo que le falte del método guardado de la agencia. → { estructuras, recetas, plantillas, editor, campanas } */
-export async function copiarMetodo(db, { agenciaId, espacioId, userId, registrarlo = false }) {
+/** El espacio de la AGENCIA de una empresa (quien le dio el alta), o null si el espacio no es una empresa de la plataforma. */
+export async function agenciaDeEmpresa(db, espacioId) {
+  const f = await db
+    .prepare(
+      `select coalesce(m.owner_id, a.creada_por) as agencia
+         from plataforma_altas a left join memberships m on m.user_id = a.creada_por
+        where a.espacio_id = ? order by a.created_at desc limit 1`,
+    )
+    .bind(String(espacioId ?? ""))
+    .first()
+    .catch(() => null);
+  return f?.agencia && f.agencia !== String(espacioId) ? String(f.agencia) : null;
+}
+
+/**
+ * Pone al día el método heredado de una empresa. → { nuevas, mejoras, suyas } y, por tipo, lo que se le añadió o se le
+ * mejoró ({ estructuras, recetas, plantillas, editor, campanas }). Registra sólo si cambió algo (o si `registrarlo`).
+ */
+export async function sincronizarMetodo(db, { agenciaId, espacioId, userId = null, registrarlo = false }) {
   if (!agenciaId || !espacioId || agenciaId === espacioId) throw new Error("A tu agencia no se le copia su propio método.");
   const de = crearAcceso(db, agenciaId);
   const a = crearAcceso(db, espacioId);
   const t = ahora();
-  const hecho = { estructuras: 0, recetas: 0, plantillas: 0, editor: 0, campanas: 0 };
+  const hecho = { nuevas: 0, mejoras: 0, suyas: 0, estructuras: 0, recetas: 0, plantillas: 0, editor: 0, campanas: 0 };
+  const huellas = new Map((await a.leer("plataforma_metodo", {})).map((f) => [`${f.tipo}|${f.clave}`, f]));
 
-  // Las estructuras de guion, por su nombre: una que la empresa ya tenga con ese nombre no se repite.
-  const tiene = new Set((await a.leer("formulas_ugc", {})).map((f) => String(leerObjeto(f.datos).nombre ?? "").trim().toLowerCase()));
+  /**
+   * Una pieza: `deAgencia` (el texto de la agencia), `suyo` (el de la empresa, o null si no la tiene), `poner(texto)`
+   * para añadirla o mejorarla. Devuelve si la tocó.
+   */
+  const pieza = async (tipo, clave, cuenta, deAgencia, suyo, poner) => {
+    const id = `${espacioId}|${tipo}|${clave}`;
+    const previa = huellas.get(`${tipo}|${clave}`);
+    const hAgencia = await huellaDe(deAgencia);
+    const anotar = async () => {
+      if (previa?.huella === hAgencia) return;
+      await a.guardar("plataforma_metodo", { id, tipo, clave, huella: hAgencia, created_at: previa?.created_at ?? t, updated_at: t });
+    };
+    if (suyo === null) {
+      await poner(deAgencia, false);
+      await anotar();
+      hecho.nuevas += 1;
+      hecho[cuenta] += 1;
+      return;
+    }
+    const hSuyo = await huellaDe(suyo);
+    if (hSuyo === hAgencia) return anotar();
+    // No la ha tocado desde la última copia: la mejora de la agencia le llega.
+    if (previa && previa.huella === hSuyo) {
+      await poner(deAgencia, true);
+      await anotar();
+      hecho.mejoras += 1;
+      hecho[cuenta] += 1;
+      return;
+    }
+    hecho.suyas += 1; // la cambió (o era suya desde antes): manda la suya
+  };
+
+  // Las estructuras de guion, por su nombre.
+  const suyas = new Map((await a.leer("formulas_ugc", {})).map((f) => [nombreDeEstructura(f.datos), f]));
   for (const f of await de.leer("formulas_ugc", {})) {
-    const nombre = String(leerObjeto(f.datos).nombre ?? "").trim().toLowerCase();
-    if (nombre && tiene.has(nombre)) continue;
-    await a.insertar("formulas_ugc", { id: uuid(), datos: f.datos, creada_por: userId ?? null, created_at: t, updated_at: t });
-    tiene.add(nombre);
-    hecho.estructuras += 1;
+    const nombre = nombreDeEstructura(f.datos);
+    if (!nombre) continue;
+    const suya = suyas.get(nombre) ?? null;
+    await pieza("estructura", nombre, "estructuras", f.datos, suya ? suya.datos : null, async (datos, mejora) => {
+      if (mejora) await a.actualizar("formulas_ugc", { id: suya.id }, { datos, updated_at: t });
+      else await a.insertar("formulas_ugc", { id: uuid(), datos, creada_por: userId, created_at: t, updated_at: t });
+    });
   }
   // Las recetas cambiadas y las plantillas del plan, por su id (una por espacio: índice único).
-  for (const [tabla, clave, cuenta] of [["recetas", "receta_id", "recetas"], ["plantillas_plan", "plantilla_id", "plantillas"]]) {
+  for (const [tabla, clave, tipo, cuenta] of [["recetas", "receta_id", "receta", "recetas"], ["plantillas_plan", "plantilla_id", "plantilla", "plantillas"]]) {
+    const propias = new Map((await a.leer(tabla, {})).map((f) => [f[clave], f]));
     for (const f of await de.leer(tabla, {})) {
-      if (await a.leerUno(tabla, { [clave]: f[clave] })) continue;
-      await a.insertar(tabla, { id: uuid(), [clave]: f[clave], datos: f.datos, creado_por: userId ?? null, created_at: t, updated_at: t });
-      hecho[cuenta] += 1;
-    }
-  }
-  // El manual del editor: la última versión de la agencia, como la primera de la empresa (si no tiene ninguna).
-  if (!(await a.leer("manual_editor_versiones", {}, "version desc", 1)).length) {
-    const [ultima] = await de.leer("manual_editor_versiones", {}, "version desc", 1);
-    if (ultima) {
-      await a.insertar("manual_editor_versiones", {
-        id: uuid(), version: 1, partes: ultima.partes, bases: ultima.bases, motivo: "El manual de la agencia, al empezar.",
-        por: userId ?? null, por_nombre: "Juancito Ads", created_at: t,
+      const suya = propias.get(f[clave]) ?? null;
+      await pieza(tipo, f[clave], cuenta, f.datos, suya ? suya.datos : null, async (datos, mejora) => {
+        if (mejora) await a.actualizar(tabla, { id: suya.id }, { datos, updated_at: t });
+        else await a.insertar(tabla, { id: uuid(), [clave]: f[clave], datos, creado_por: userId, created_at: t, updated_at: t });
       });
-      hecho.editor = 1;
     }
   }
-  // El manual de campañas (con el de diseño dentro), si la empresa no tiene el suyo.
-  const manual = leerObjeto((await de.leerUno("ajustes_espacio", { id: agenciaId }))?.manual_campanas);
-  const suyo = await a.leerUno("ajustes_espacio", { id: espacioId });
-  if (Object.keys(manual).length && !Object.keys(leerObjeto(suyo?.manual_campanas)).length) {
-    if (suyo) await a.actualizar("ajustes_espacio", { id: espacioId }, { manual_campanas: JSON.stringify(manual) });
-    else await a.insertar("ajustes_espacio", { id: espacioId, manual_campanas: JSON.stringify(manual) });
-    hecho.campanas = 1;
+  // El manual del editor: la última versión de la agencia. Mejorarlo es una VERSIÓN NUEVA de la empresa (su historial
+  // queda), firmada por Juancito Ads.
+  const [ultima] = await de.leer("manual_editor_versiones", {}, "version desc", 1);
+  if (ultima) {
+    const [laSuya] = await a.leer("manual_editor_versiones", {}, "version desc", 1);
+    const texto = (v) => JSON.stringify([v.partes ?? "", v.bases ?? ""]);
+    await pieza("editor", "manual", "editor", texto(ultima), laSuya ? texto(laSuya) : null, async (_, mejora) => {
+      await a.insertar("manual_editor_versiones", {
+        id: uuid(), version: (laSuya?.version ?? 0) + 1, partes: ultima.partes, bases: ultima.bases,
+        motivo: mejora ? "Lo que mejoró Juancito Ads en su manual." : "El manual de Juancito Ads, al empezar.",
+        por: userId, por_nombre: "Juancito Ads", created_at: t,
+      });
+    });
   }
-  const total = Object.values(hecho).reduce((x, y) => x + y, 0);
-  if (registrarlo || total) {
+  // El manual de campañas (con el de diseño dentro).
+  const manual = (await de.leerUno("ajustes_espacio", { id: agenciaId }))?.manual_campanas;
+  if (!manualVacio(manual)) {
+    const ajustes = await a.leerUno("ajustes_espacio", { id: espacioId });
+    const propio = manualVacio(ajustes?.manual_campanas) ? null : ajustes.manual_campanas;
+    await pieza("campanas", "manual", "campanas", manual, propio, async (texto) => {
+      if (ajustes) await a.actualizar("ajustes_espacio", { id: espacioId }, { manual_campanas: texto, updated_at: t });
+      else await a.insertar("ajustes_espacio", { id: espacioId, manual_campanas: texto, created_at: t, updated_at: t });
+    });
+  }
+
+  if (registrarlo || hecho.nuevas || hecho.mejoras) {
+    const n = (k, uno, varios) => hecho[k] && `${hecho[k]} ${hecho[k] === 1 ? uno : varios}`;
     const partes = [
-      hecho.estructuras && `${hecho.estructuras} estructura${hecho.estructuras === 1 ? "" : "s"} de guion`,
-      hecho.recetas && `${hecho.recetas} receta${hecho.recetas === 1 ? "" : "s"}`,
-      hecho.plantillas && `${hecho.plantillas} plantilla${hecho.plantillas === 1 ? "" : "s"} del plan`,
-      hecho.editor && "el manual del editor", hecho.campanas && "el manual de campañas",
+      n("estructuras", "estructura de guion", "estructuras de guion"), n("recetas", "receta", "recetas"),
+      n("plantillas", "plantilla del plan", "plantillas del plan"), hecho.editor && "el manual del editor", hecho.campanas && "el manual de campañas",
     ].filter(Boolean);
-    await registrar(db, userId, "metodo", espacioId, partes.length ? partes.join(", ") : "Ya lo tenía todo");
+    const detalle = partes.length
+      ? `${hecho.mejoras && !hecho.nuevas ? "Al día" : hecho.nuevas && !hecho.mejoras ? "Nuevo" : "Nuevo y al día"}: ${partes.join(", ")}`
+      : "Ya lo tenía todo al día";
+    await registrar(db, userId ?? agenciaId, "metodo", espacioId, `${detalle}${hecho.suyas ? ` (${hecho.suyas} cambiada${hecho.suyas === 1 ? "" : "s"} por la empresa: se quedan las suyas)` : ""}`);
   }
   return hecho;
 }
 
-/** «Copiar mi método» de /plataforma: a una empresa (nunca a la agencia). */
+/** Lo de antes (Fase 3b): copiar el método es ponerlo al día. */
+export const copiarMetodo = sincronizarMetodo;
+
+/** «Pasarle mi método ahora» de /plataforma: a una empresa (nunca a la agencia). */
 export async function copiarMetodoA(db, { agenciaId, espacioId, userId }) {
   const nombre = await espacioDeEmpresa(db, espacioId, "A tu agencia no se le copia su propio método.");
-  return { empresa: nombre, ...(await copiarMetodo(db, { agenciaId, espacioId: String(espacioId), userId, registrarlo: true })) };
+  return { empresa: nombre, ...(await sincronizarMetodo(db, { agenciaId, espacioId: String(espacioId), userId, registrarlo: true })) };
+}
+
+// Cuándo se puso al día por última vez cada empresa, en ESTE isolate: así la herencia sola cuesta una vuelta cada
+// MINUTOS_METODO por empresa activa, y la agencia (que no es empresa) una consulta en ese rato.
+const alDia = new Map();
+const MINUTOS_METODO = 10;
+
+/**
+ * La herencia SOLA: lo llama worker/index.js en segundo plano (`waitUntil`) con cada petición de una sesión. Si el
+ * espacio es una empresa de la plataforma y hace rato que no se puso al día, se pone. No lanza.
+ */
+export async function alDiaDelMetodo(db, espacioId) {
+  const id = String(espacioId ?? "");
+  if (!id || (alDia.get(id) ?? 0) > Date.now()) return null;
+  alDia.set(id, Date.now() + MINUTOS_METODO * 60_000);
+  try {
+    const agenciaId = await agenciaDeEmpresa(db, id);
+    if (!agenciaId) return null;
+    return await sincronizarMetodo(db, { agenciaId, espacioId: id });
+  } catch (e) {
+    console.error("plataforma: no se puso al día el método", e?.message ?? e);
+    return null;
+  }
 }
 
 // ------------------------------------------------------------
