@@ -15,6 +15,13 @@ describe("las recetas de la casa", () => {
     expect(new Set(RECETAS_CASA.map((r) => r.id)).size).toBe(RECETAS_CASA.length);
   });
 
+  it("crear-con-claude cabe entera (nada se corta al limpiarla) y la plantilla rápida remite a ella", () => {
+    const r = RECETAS_CASA.find((x) => x.id === "crear-con-claude");
+    expect(limpiarReceta(r)).toEqual({ id: r.id, titulo: r.titulo, descripcion: r.descripcion, salida: r.salida, tipos: r.tipos, preguntas: r.preguntas, controles: r.controles, instrucciones: r.instrucciones });
+    expect(r.instrucciones).toMatch(/NO bajes a la plantilla rápida/);
+    expect(RECETAS_CASA.find((x) => x.id === "video-animado").instrucciones).toMatch(/SÓLO si la persona la pidió.*crear-con-claude/s);
+  });
+
   it("no copian a nadie: ningún método nombra a Higgsfield ni sus herramientas", () => {
     for (const r of RECETAS_CASA) expect(`${r.instrucciones} ${r.descripcion}`).not.toMatch(/higgsfield|execute_preset|get_preset/i);
   });

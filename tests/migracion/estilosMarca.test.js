@@ -79,6 +79,14 @@ describe("el catálogo de estilos (puro)", () => {
     expect(caminoDeLaPieza("anuncio", "codigo")).toMatch(/terminal/);
     expect(caminoDeLaPieza("grabado", "edicion")).toMatch(/editar-video-grabado/);
   });
+
+  it("un video animado sin estilo lo crea Claude con código; la plantilla rápida sólo con un estilo del calendario", () => {
+    expect(caminoDeLaPieza("video-animado")).toMatch(/crear-con-claude/);
+    expect(caminoDeLaPieza("video-animado")).toMatch(/sólo si la persona la pide/);
+    expect(caminoDeLaPieza("video-animado", "director")).toMatch(/crear-con-claude/);
+    expect(caminoDeLaPieza("video-animado", "calendario")).toMatch(/crear_video/);
+    expect(caminoDeLaPieza("video-animado", "codigo")).toMatch(/motor del estilo/);
+  });
 });
 
 describe("la puerta y el candado cubren lo que deben", () => {
