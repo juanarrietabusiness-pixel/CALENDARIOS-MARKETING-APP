@@ -247,14 +247,51 @@ export const RECETAS_CASA = Object.freeze([
     ].join("\n"),
   },
   {
+    id: "crear-con-claude",
+    titulo: "Crear con Claude (el método de la agencia)",
+    descripcion: "El camino POR DEFECTO para TODO el contenido de cualquier cliente (videos, reels, carruseles, posts, historias, anuncios): lo produce Claude con código, escena por escena o lámina por lámina. La marca la pone el calendario.",
+    salida: "animado",
+    tipos: [],
+    preguntas: ["¿Qué pieza es y para qué publicación (si no viene en el pedido)?", "¿Formato y duración (reel 9:16 de 15 a 30 s, por defecto)?"],
+    controles: [
+      "Logos, empaques y productos: los archivos oficiales de la galería, sin redibujar, recortar ni inventar",
+      "Subtítulos y textos con la forma ESCRITA (nunca la fonética de la voz); si no se puede, sin subtítulos",
+      "La voz de la marca; sin trozos de voz antes de las pausas ni al pasar de frase",
+      "Ningún tramo trabado, ralentizado ni con cuadros repetidos",
+      "La música se oye, por debajo de la voz",
+      "Textos grandes, centrados en su fondo y sin tapar caras; la portada se lee en el recorte 3:4 del perfil",
+      "Precios, cantidades y datos exactos del catálogo o del cerebro",
+      "Al nivel del mejor video aprobado del cliente, nunca por debajo",
+    ],
+    instrucciones: [
+      "0. LO QUE HACE FALTA (compruébalo antes de empezar): poder ejecutar código (Python con Pillow y ffmpeg, o Node con Remotion del kit_edicion) y que tu red llegue al calendario para subir el mp4 (subir_a_galeria da un enlace para curl). Si te falta algo, NO bajes a la plantilla rápida: dile a la persona qué falta y cómo se activa (en claude.ai, la ejecución de código y el dominio del calendario permitido en la red; en Claude Code o en un proyecto, un entorno con el dominio del calendario permitido) y espera.",
+      "1. LA MARCA SALE DEL CALENDARIO: manual_de_pieza (cliente y pieza), buscar_cerebro, identidad_video, voz_de_marca y, si hay precios, ver_estudio_mercado. Sigue el estilo que te da sin que te lo pidan. Mira sus videos aprobados (listar_videos, ver_lo_mejor): el mejor es el listón a superar.",
+      "2. EL GUION LO ESCRIBES TÚ: gancho VISUAL en el primer segundo, el problema, la idea, la prueba, la oferta exacta y el cierre con el logo y el llamado (a WhatsApp si el cliente no dice otro). La voz va escrita como se dice; los textos en pantalla, con la forma escrita.",
+      "3. LAS IMÁGENES: escenas de personas y ambientes con crear_en_estudio (el motor fijado del cliente), sin logo ni texto dentro (sin_logo). Productos, empaques y logos NO se generan: se bajan de la galería (ver_estudio) y se ponen encima con código, tal cual. Clips de IA, como mucho uno o dos cortos y sólo si suman (son los más caros).",
+      "4. LA VOZ: generar_locucion SUELTA (con «texto», sin video_id) con la voz de la marca; enseña el costo y créala sólo con el sí. tiempos_locucion da el tiempo de cada palabra: con él se arma el ritmo de las escenas.",
+      "5. EL MONTAJE, con código, escena por escena: movimiento de cámara suave sobre las fotos, transiciones con barrido o efecto (no cortes secos), textos grandes y juntos, el producto real compuesto dentro de la escena, la música del cliente (musicas) por debajo de la voz y efectos de sonido donde pasa algo. Cierre con el logo oficial.",
+      "6. REVISA ANTES DE ENSEÑARLO: saca cuadros de cada escena y míralos (el texto letra por letra, el logo, el producto, la portada en 3:4) y comprueba con ffmpeg que no hay cuadros repetidos ni tramos trabados.",
+      "7. ENSÉÑALO a la persona. Con su sí: subir_a_galeria (el mp4 y su portada, con version_de si rehaces algo), confirmar_subida y, si va en una publicación, ponlo en ella. No programes nada que no te pidan.",
+      "8. UN LOTE O UN MES: primero UNA pieza de muestra; con su sí, las demás con el mismo método.",
+      "LÁMINAS (posts, carruseles, historias, anuncios), con el mismo paso 0 y la marca del paso 1:",
+      "L1. La ficha de cada lámina la escribes TÚ (guia_de_diseno: el manual del director, el kit y el catálogo); si sigue una receta de imagen (ver_recetas), su método decide QUÉ lleva y esta, CÓMO se hace.",
+      "L2. Los originales: exportar_piezas da a tamaño completo las fotos del catálogo, los logos y las plantillas (ver_pieza sólo da copias reducidas). Si falta una foto de ambiente, crear_en_estudio sin logo ni texto, y revisa que no traiga letras.",
+      "L3. El montaje con código (Python con Pillow, por ejemplo): 1080×1350 (4:5) para post y carrusel, 1080×1920 para historia (zona segura: libres el 14 % de arriba y el 20 % de abajo). El producto real tal cual, sin redibujarlo (en tarjeta o sobre fondo limpio si su foto trae fondo); las letras del estilo (Google Fonts) y su paleta exacta; el precio y la oferta lo más grande; la letra pequeña nunca por debajo de lo legible en un teléfono.",
+      "L4. Revisa cada lámina a tamaño real: texto letra por letra, precios contra el catálogo, logo intacto, nada cortado.",
+      "L5. Enséñalas; con el sí: subir_a_galeria una por una (con version_de si rehaces una), confirmar_subida y poner_en_publicacion en su orden (portada primero).",
+      "Los motores del calendario (disenar_piezas, corregir_pieza, el director, crear_video, video_con_cancion) sólo si la persona los pide: REDIBUJAN logos y empaques.",
+    ].join("\n"),
+  },
+  {
     id: "video-animado",
-    titulo: "Video animado explicativo",
-    descripcion: "Un video de 15 a 45 s dibujado con código (texto, iconos, cifras, el producto) con voz y subtítulos, a mp4.",
+    titulo: "Video animado con la plantilla rápida",
+    descripcion: "La plantilla RÁPIDA del calendario (crear_video): fondos lisos, texto y el producto en recuadro. Sólo si la persona la pide; por defecto, crear-con-claude.",
     salida: "animado",
     tipos: ["educativo", "beneficios", "diferenciador"],
     preguntas: ["¿Qué tiene que entender quien lo vea, en una frase?", "¿Duración y formato (9:16 por defecto)?"],
     controles: ["El guion valida", "La revisión sin problemas graves", "La voz, sólo con el «sí» al costo"],
     instrucciones: [
+      "0. Esta es la plantilla rápida: úsala SÓLO si la persona la pidió. Si no, sigue la receta crear-con-claude.",
       "1. formato_video (el formato de escenas) y buscar_cerebro del cliente.",
       "2. crear_video con un guion de 5 a 8 escenas: gancho en 2 s, el problema, la idea, la prueba, el cierre con el llamado. Ligado a su publicación si la hay.",
       "3. ver_escenas y revisar_video: corrige con editar_escena lo que salga (texto que se sale, subtítulos que tapan).",
@@ -427,6 +464,15 @@ export const mensajeParaElAsistente = (receta, indicacion = "") => [`/receta ${r
 /** Una línea por receta, para `ver_recetas`. Pura. */
 export const lineaDeReceta = (r) => `· ${r.id} — ${r.titulo} (${SALIDAS_RECETA[r.salida] ?? r.salida})${r.descripcion ? `: ${r.descripcion}` : ""}`;
 
+/**
+ * Cómo se PRODUCE lo que sale de una receta del motor del calendario. Decisión de la agencia (19 dic 2026): todo lo
+ * crea Claude con código; el método de la receta sigue diciendo QUÉ lleva la pieza, y el motor, sólo a pedido.
+ */
+const PRODUCE_CON_CODIGO = Object.freeze({
+  imagen: "CÓMO SE PRODUCE: con código, por la receta crear-con-claude (LÁMINAS). Donde este método dice disenar_piezas o corregir_pieza, arma TÚ la pieza con código con esa misma ficha; el motor del calendario sólo si la persona lo pide.",
+  carrusel: "CÓMO SE PRODUCE: con código, por la receta crear-con-claude (LÁMINAS). Donde este método dice disenar_piezas o corregir_pieza, arma TÚ las láminas con código con esas mismas fichas; el motor del calendario sólo si la persona lo pide.",
+});
+
 /** La receta entera como la lee Claude: el método, lo que hay que preguntar si falta y lo que se comprueba. Pura. */
 export function textoDeReceta(r) {
   return [
@@ -434,6 +480,7 @@ export function textoDeReceta(r) {
     r.descripcion,
     "",
     "MÉTODO (síguelo en orden, con las herramientas del calendario):",
+    PRODUCE_CON_CODIGO[r.salida] ?? "",
     r.instrucciones,
     r.preguntas?.length ? `\nSI FALTA ALGO, pregúntalo TODO en un solo mensaje (como mucho ${MAX_PREGUNTAS} preguntas): ${r.preguntas.join(" · ")}` : "",
     r.controles?.length ? `\nANTES DE ENTREGAR, comprueba: ${r.controles.join(" · ")}.` : "",
