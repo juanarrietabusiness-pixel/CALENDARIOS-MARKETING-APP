@@ -343,6 +343,7 @@ export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }
         "",
         "7. EL CAMINO",
         caminoDeLaPieza(pieza, estilo?.metodo),
+        estilo?.metodo === "mano" ? "" : "Si no puedes ejecutar código o tu red no llega al calendario, DILO y explica qué hay que activar: no bajes al motor del calendario (disenar_piezas, crear_video) sin el sí de la persona.",
         "Los cambios de la marca (voz, léxico, identidad, estilos, notas del cerebro) quedan PROPUESTOS para que los apruebe quien lleva la agencia: no se aplican solos.",
       ];
       return { texto: secciones.filter((s) => s !== null && s !== undefined).join("\n").replace(/\n{3,}/g, "\n\n"), imagenes: ejemplos.vistas };

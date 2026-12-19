@@ -249,7 +249,7 @@ export const RECETAS_CASA = Object.freeze([
   {
     id: "crear-con-claude",
     titulo: "Crear con Claude (el método de la agencia)",
-    descripcion: "El camino POR DEFECTO para los videos animados y reels de cualquier cliente: los produce Claude en su computadora, con código, escena por escena (como los de diciembre de 2026). La marca la pone el calendario.",
+    descripcion: "El camino POR DEFECTO para TODO el contenido de cualquier cliente (videos, reels, carruseles, posts, historias, anuncios): lo produce Claude con código, escena por escena o lámina por lámina. La marca la pone el calendario.",
     salida: "animado",
     tipos: [],
     preguntas: ["¿Qué pieza es y para qué publicación (si no viene en el pedido)?", "¿Formato y duración (reel 9:16 de 15 a 30 s, por defecto)?"],
@@ -273,8 +273,13 @@ export const RECETAS_CASA = Object.freeze([
       "6. REVISA ANTES DE ENSEÑARLO: saca cuadros de cada escena y míralos (el texto letra por letra, el logo, el producto, la portada en 3:4) y comprueba con ffmpeg que no hay cuadros repetidos ni tramos trabados.",
       "7. ENSÉÑALO a la persona. Con su sí: subir_a_galeria (el mp4 y su portada, con version_de si rehaces algo), confirmar_subida y, si va en una publicación, ponlo en ella. No programes nada que no te pidan.",
       "8. UN LOTE O UN MES: primero UNA pieza de muestra; con su sí, las demás con el mismo método.",
-      "IMÁGENES Y CARRUSELES: corregir_pieza y los motores de imagen REDIBUJAN logos y empaques. Cuando una pieza lleve el logo, el empaque o el producto exactos, ponlos con código encima de la imagen, desde los archivos oficiales de la galería.",
-      "La plantilla rápida del calendario (crear_video, receta video-animado) sólo si la persona la pide.",
+      "LÁMINAS (posts, carruseles, historias, anuncios), con el mismo paso 0 y la marca del paso 1:",
+      "L1. La ficha de cada lámina la escribes TÚ (guia_de_diseno: el manual del director, el kit y el catálogo); si sigue una receta de imagen (ver_recetas), su método decide QUÉ lleva y esta, CÓMO se hace.",
+      "L2. Los originales: exportar_piezas da a tamaño completo las fotos del catálogo, los logos y las plantillas (ver_pieza sólo da copias reducidas). Si falta una foto de ambiente, crear_en_estudio sin logo ni texto, y revisa que no traiga letras.",
+      "L3. El montaje con código (Python con Pillow, por ejemplo): 1080×1350 (4:5) para post y carrusel, 1080×1920 para historia (zona segura: libres el 14 % de arriba y el 20 % de abajo). El producto real tal cual, sin redibujarlo (en tarjeta o sobre fondo limpio si su foto trae fondo); las letras del estilo (Google Fonts) y su paleta exacta; el precio y la oferta lo más grande; la letra pequeña nunca por debajo de lo legible en un teléfono.",
+      "L4. Revisa cada lámina a tamaño real: texto letra por letra, precios contra el catálogo, logo intacto, nada cortado.",
+      "L5. Enséñalas; con el sí: subir_a_galeria una por una (con version_de si rehaces una), confirmar_subida y poner_en_publicacion en su orden (portada primero).",
+      "Los motores del calendario (disenar_piezas, corregir_pieza, el director, crear_video, video_con_cancion) sólo si la persona los pide: REDIBUJAN logos y empaques.",
     ].join("\n"),
   },
   {
@@ -459,6 +464,15 @@ export const mensajeParaElAsistente = (receta, indicacion = "") => [`/receta ${r
 /** Una línea por receta, para `ver_recetas`. Pura. */
 export const lineaDeReceta = (r) => `· ${r.id} — ${r.titulo} (${SALIDAS_RECETA[r.salida] ?? r.salida})${r.descripcion ? `: ${r.descripcion}` : ""}`;
 
+/**
+ * Cómo se PRODUCE lo que sale de una receta del motor del calendario. Decisión de la agencia (19 dic 2026): todo lo
+ * crea Claude con código; el método de la receta sigue diciendo QUÉ lleva la pieza, y el motor, sólo a pedido.
+ */
+const PRODUCE_CON_CODIGO = Object.freeze({
+  imagen: "CÓMO SE PRODUCE: con código, por la receta crear-con-claude (LÁMINAS). Donde este método dice disenar_piezas o corregir_pieza, arma TÚ la pieza con código con esa misma ficha; el motor del calendario sólo si la persona lo pide.",
+  carrusel: "CÓMO SE PRODUCE: con código, por la receta crear-con-claude (LÁMINAS). Donde este método dice disenar_piezas o corregir_pieza, arma TÚ las láminas con código con esas mismas fichas; el motor del calendario sólo si la persona lo pide.",
+});
+
 /** La receta entera como la lee Claude: el método, lo que hay que preguntar si falta y lo que se comprueba. Pura. */
 export function textoDeReceta(r) {
   return [
@@ -466,6 +480,7 @@ export function textoDeReceta(r) {
     r.descripcion,
     "",
     "MÉTODO (síguelo en orden, con las herramientas del calendario):",
+    PRODUCE_CON_CODIGO[r.salida] ?? "",
     r.instrucciones,
     r.preguntas?.length ? `\nSI FALTA ALGO, pregúntalo TODO en un solo mensaje (como mucho ${MAX_PREGUNTAS} preguntas): ${r.preguntas.join(" · ")}` : "",
     r.controles?.length ? `\nANTES DE ENTREGAR, comprueba: ${r.controles.join(" · ")}.` : "",

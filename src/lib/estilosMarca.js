@@ -209,6 +209,9 @@ export function resolverEstilo(kit, { pieza = "", pauta = null, producto = "", t
   return { estilo: mejor.e, otros: [...orden.slice(1).map((x) => x.e), ...aPedido], motivo: mejor.motivos.join(", ") || "el único o el primero de ese tipo" };
 }
 
+/** Lo que dice el manual cuando un estilo guardado nombra un motor del calendario: se sigue su aspecto, no su motor. */
+export const MOTOR_DEL_CALENDARIO_A_PEDIDO = "el motor del calendario va SÓLO si la persona lo pide: por defecto se sigue el ASPECTO de este estilo (paleta, letras, reglas) y la pieza la armas tú con código (receta crear-con-claude)";
+
 /** Un estilo en texto, para el manual y el chat. Pura. */
 export function textoDelEstilo(e, { conReglas = true } = {}) {
   if (!e) return "";
@@ -219,12 +222,12 @@ export function textoDelEstilo(e, { conReglas = true } = {}) {
     e.cuando?.productos?.length ? `Productos: ${e.cuando.productos.join(", ")}` : "",
     e.soloSiSePide ? "Sólo si la persona lo pide por su nombre." : "",
     e.cuando?.pauta === "si" ? "Para lo que va a pauta." : e.cuando?.pauta === "no" ? "Para lo orgánico (no pauta)." : "",
-    `Método: ${m?.nombre ?? e.metodo}`,
+    m?.sinTerminal && e.metodo !== "reel-ia" ? `Método guardado: ${m.nombre}; ${MOTOR_DEL_CALENDARIO_A_PEDIDO}.` : `Método: ${m?.nombre ?? e.metodo}`,
     e.paleta ? `Paleta: ${e.paleta}` : "",
     e.tipografia ? `Letras: ${e.tipografia}` : "",
     conReglas && e.reglas ? `Reglas: ${e.reglas}` : "",
-    e.tecnico?.plantillaId ? `Plantilla del kit: ${e.tecnico.plantillaId} (pásala como plantilla_id en disenar_piezas).` : "",
-    e.tecnico?.estiloVideoId ? `Estilo de video: ${e.tecnico.estiloVideoId} (pásalo como estilo_id en crear_video o video_con_cancion).` : "",
+    e.tecnico?.plantillaId ? `Plantilla del kit: ${e.tecnico.plantillaId} (es la referencia de diseño que igualas con código; como plantilla_id en disenar_piezas, sólo si la persona pide el motor del calendario).` : "",
+    e.tecnico?.estiloVideoId ? `Estilo de video: ${e.tecnico.estiloVideoId} (su aspecto es el que igualas con código; como estilo_id en crear_video o video_con_cancion, sólo si la persona pide el motor del calendario).` : "",
     e.tecnico?.estiloEdicionId ? `Estilo de edición: ${e.tecnico.estiloEdicionId} (léelo con guia_de_edicion).` : "",
     e.archivos?.length ? `Archivos del estilo (en kit_descargable, carpeta estilos/): ${e.archivos.map((a) => a.nombre).join(", ")}.` : "",
     e.fuente ? `(${e.fuente})` : "",
@@ -237,16 +240,22 @@ export function textoDeTemporada(t) {
   return `${t.nombre} (del ${t.desde} al ${t.hasta}${t.piezas.length ? `; para ${t.piezas.map((p) => PIEZAS_ESTILO[p] ?? p).join(", ")}` : ""}): ${t.acentos || "sin acentos escritos"}. Es un toque ENCIMA del estilo: el logo, las letras base y los colores principales NO cambian.`;
 }
 
-/** El camino que sigue un Claude para cada pieza (qué guía o receta). Pura. */
+/**
+ * El camino que sigue un Claude para cada pieza (qué guía o receta). Pura.
+ *
+ * Decisión de la agencia (19 dic 2026): TODO el contenido lo crea Claude con código (videos, carruseles, posts,
+ * historias, anuncios), desde cualquier Claude que se conecte. Los motores del calendario (disenar_piezas, el
+ * director, crear_video) quedan para cuando la persona los pide, aunque el estilo guardado los nombre. Sólo cambian
+ * el camino un estilo con motor propio («codigo»), la edición de grabados, lo que se hace a mano y el reel por planos.
+ */
 export function caminoDeLaPieza(pieza, metodo) {
-  if (metodo === "codigo") return "Hazlo con el motor del estilo (sus archivos están en kit_descargable, carpeta estilos/): en tu computadora, con terminal. Sube el mp4 con subir_a_galeria y ponlo en su publicación.";
+  if (metodo === "codigo") return "Hazlo con el motor del estilo (sus archivos están en kit_descargable, carpeta estilos/): en tu computadora, con terminal. Sube el resultado con subir_a_galeria y ponlo en su publicación.";
   if (metodo === "edicion" || pieza === "grabado") return "Receta editar-video-grabado: guia_de_edicion (con el estilo de edición de arriba) y kit_edicion, en tu computadora.";
   if (metodo === "mano") return "Lo hace la agencia a mano: no lo produzcas tú; prepara textos o pregunta a la persona.";
-  if (pieza === "video-letra") return "video_con_cancion (con el estilo de video de arriba en estilo_id), revisar_video, aprobar_video con el sí de la persona y renderizar_video.";
-  if (pieza === "video-animado" && metodo === "calendario") return "formato_video y crear_video (con el estilo de video de arriba en estilo_id), revisar_video, aprobar_video con el sí de la persona y renderizar_video.";
+  if (pieza === "reel-ia" || metodo === "reel-ia") return "crear_reel (reel por planos), estado_reel y montar_reel.";
+  if (pieza === "video-letra") return "Receta crear-con-claude con la canción: lo produces TÚ con código, con la letra a tiempo de la canción. video_con_cancion (el motor del calendario) sólo si la persona lo pide.";
   if (pieza === "video-animado") return "Receta crear-con-claude: lo produces TÚ con código en tu computadora, escena por escena, con las fotos, los logos y los productos oficiales de la galería, la voz de la marca y su música; lo subes con subir_a_galeria. La plantilla rápida (crear_video) sólo si la persona la pide.";
-  if (pieza === "reel-ia") return "crear_reel (reel por planos), estado_reel y montar_reel.";
-  return "Textos con ficha_de_textos (guárdalos con editar_publicacion) y diseño con guia_de_diseno + disenar_piezas (con la plantilla de arriba, si la hay).";
+  return "Receta crear-con-claude (LÁMINAS): textos con ficha_de_textos (guárdalos con editar_publicacion); la ficha de cada lámina con guia_de_diseno, y la pieza la armas TÚ con código, con las fotos de producto y los logos oficiales de la galería compuestos tal cual, las letras y colores del estilo de arriba; súbela con subir_a_galeria y ponla con poner_en_publicacion. disenar_piezas (el motor del calendario) sólo si la persona lo pide.";
 }
 
 /**

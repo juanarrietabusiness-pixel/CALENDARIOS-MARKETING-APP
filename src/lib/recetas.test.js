@@ -22,6 +22,15 @@ describe("las recetas de la casa", () => {
     expect(RECETAS_CASA.find((x) => x.id === "video-animado").instrucciones).toMatch(/SÓLO si la persona la pidió.*crear-con-claude/s);
   });
 
+  it("las recetas de imagen y carrusel se producen con código: el motor del calendario, sólo a pedido", () => {
+    const r = RECETAS_CASA.find((x) => x.id === "crear-con-claude");
+    expect(r.instrucciones).toMatch(/LÁMINAS/);
+    for (const x of RECETAS_CASA.filter((y) => y.salida === "imagen" || y.salida === "carrusel")) {
+      expect(textoDeReceta(x)).toMatch(/CÓMO SE PRODUCE: con código, por la receta crear-con-claude/);
+    }
+    expect(textoDeReceta(RECETAS_CASA.find((x) => x.id === "guion-ugc"))).not.toMatch(/CÓMO SE PRODUCE/);
+  });
+
   it("no copian a nadie: ningún método nombra a Higgsfield ni sus herramientas", () => {
     for (const r of RECETAS_CASA) expect(`${r.instrucciones} ${r.descripcion}`).not.toMatch(/higgsfield|execute_preset|get_preset/i);
   });
