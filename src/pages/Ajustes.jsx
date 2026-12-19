@@ -2,7 +2,7 @@ import "./Ajustes.css";
 import Icon from "../components/Icon";
 import SeccionIA from "../components/SeccionIA";
 import SeccionPresupuesto from "../components/SeccionPresupuesto";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import SeccionDrive from "../components/SeccionDrive";
 import SeccionMeta from "../components/SeccionMeta";
 import SeccionInstagramPostPeer from "../components/SeccionInstagramPostPeer";
@@ -15,6 +15,7 @@ import SeccionPlantillas from "../components/SeccionPlantillas";
 import SeccionManualCampanas from "../components/SeccionManualCampanas";
 import LimpiezaTerminadas from "../components/LimpiezaTerminadas";
 import SeccionZona from "../components/SeccionZona";
+import SeccionFirma from "../components/SeccionFirma";
 import { TaskTemplatesManager } from "../components/TaskPanel";
 
 // Salud y avisos: su chunk (la salud del sistema y la suscripción a los avisos en el teléfono).
@@ -41,6 +42,8 @@ const INDICE = [
   ["como-trabajamos", "Cómo trabajamos"],
   ["editor-video", "Editor de video"],
   ["zona", "Zona horaria"],
+  // Sólo en una empresa de la plataforma (la agencia firma como Juancito Ads): se quita del índice si no es empresa.
+  ["firma", "Tu marca"],
   ["tareas", "Tareas"],
   ["copia", "Copia de seguridad"],
   ["salud", "Salud y avisos"],
@@ -48,6 +51,7 @@ const INDICE = [
 
 export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExportar, onImportar }) {
   const esAdmin = yo?.rol === "admin";
+  const [esEmpresa, setEsEmpresa] = useState(false);
 
   // Se llega con «#integraciones» desde la vuelta de Google o de Meta y
   // desde el panel de una publicación: la SPA no desplaza sola al ancla.
@@ -76,7 +80,7 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
           </div>
         </div>
         <nav aria-label="Secciones de Ajustes" className="ajustes-indice">
-          {INDICE.map(([id, nombre]) => (
+          {INDICE.filter(([id]) => id !== "firma" || esEmpresa).map(([id, nombre]) => (
             <a key={id} href={`#${id}`} className="filter-chip" onClick={irA(id)}>{nombre}</a>
           ))}
         </nav>
@@ -111,6 +115,7 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
         </section>
 
         <SeccionZona esAdmin={esAdmin} pulso={pulso} />
+        <SeccionFirma esAdmin={esAdmin} pulso={pulso} onEmpresa={setEsEmpresa} />
 
         <section id="tareas" className="ajustes-seccion" aria-labelledby="ajustes-tareas">
           <h2 className="ajustes-titulo" id="ajustes-tareas">

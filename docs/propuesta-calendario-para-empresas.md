@@ -158,10 +158,9 @@ Lo hecho:
 - El token de GitHub del servidor es de la agencia: una empresa ya no puede usarlo para importar un repositorio privado
   de Juan (`envDeGithub`); lee repositorios públicos.
 
-**Lo que decide Juan (no es código):** si las páginas que ve el cliente FINAL de un emprendedor (aprobar el mes, el
-informe, la auditoría) dicen «Juancito Ads» —hoy sí: «Preparado por Juancito Ads»— o el nombre del emprendedor. Lo demás
-lo decidió el 2026-12-18 (Fase 3c, abajo): el método se hereda, los clientes se crean a mano en la pantalla (su Claude no
-los crea) y la zona horaria es Panamá por defecto con una por empresa.
+**Lo que decidió Juan:** el 2026-12-18 (Fase 3c, abajo), que el método se hereda, que los clientes se crean a mano en la
+pantalla (su Claude no los crea) y que la zona horaria es Panamá por defecto con una por empresa; el 2026-12-19, que las
+páginas del cliente final salen con el nombre y el logo de cada empresa («La firma de cada empresa», abajo).
 
 ## Lo que hizo la Fase 3c en el código: el método heredado y la zona de cada empresa
 
@@ -184,6 +183,24 @@ de afuera podría tomar el servicio)». Crear clientes desde su Claude: no, a ma
   día, las horas que ve la empresa y las instrucciones y la cola de su Claude. La agencia sigue en Panamá y su /api/yo no
   cambia (la prueba). Quedan en Panamá, a propósito: los informes y los repasos del cron (su «día» es el de la agencia),
   las páginas públicas del cliente final y los anuncios (que van con la zona de la cuenta publicitaria, como antes).
+
+## La firma de cada empresa (0094)
+
+Juan, el 2026-12-19: «en las páginas de aprobar y en los informes, cada empresa sale con su propio nombre y su logo, en
+lugar de "Preparado por Juancito Ads". Así una agencia se lo manda a sus marcas bajo su marca. Su agencia sigue saliendo
+como Juancito Ads». La firma pequeña de abajo («Hecho con Calendario Juancito Ads») no está decidida: no se puso.
+
+- **Dónde:** la página de aprobar (el pie y el título de la pestaña), el informe mensual, el informe de anuncios y la
+  auditoría compartida (su pie y su título), y las vistas previas «así lo verá el cliente» de la empresa. El texto que la
+  IA escribe en esos informes, en su nombre («el estratega de redes sociales de <empresa>») y no en el de la agencia.
+- **De dónde sale:** Ajustes → Tu marca (`ajustes_espacio.firma_nombre` y `firma_logo`, 0094). Sin nombre propio, el de
+  su alta; sin logo, sólo el nombre. Sólo el administrador de la empresa la cambia. El logo va a R2 (`firma/<uuid>`) y se
+  sirve sin sesión por /api/firma-logo, sólo si alguna empresa lo tiene puesto (`firmaLogoPermitido`).
+- **La agencia, igual:** no tiene «Tu marca» (la API contesta 403) y sus páginas públicas no llevan la clave `firma`:
+  contestan lo mismo de antes y pintan «Juancito Ads» (la prueba, `tests/migracion/plataforma.firma.test.js`).
+- **Lo que todavía dice Juancito Ads:** la vista previa del enlace en WhatsApp (el título y la imagen salen del HTML fijo de
+  las páginas públicas, el mismo para todos; cambiarlo por empresa obliga a que el Worker reescriba ese HTML en cada
+  apertura) y el icono de la pestaña. Pendiente de decidir.
 
 ## La lista para Meta, paso a paso
 

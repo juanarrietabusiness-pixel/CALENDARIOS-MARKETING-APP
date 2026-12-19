@@ -35,7 +35,7 @@ export default function InformeAnuncios() {
           <Icon name="download" size={16} /> Descargar PDF
         </button>
       </div>
-      <InformeAnunciosVista informe={datos} cliente={datos.cliente} />
+      <InformeAnunciosVista informe={datos} cliente={datos.cliente} firma={datos.firma} />
     </main>
   );
 }

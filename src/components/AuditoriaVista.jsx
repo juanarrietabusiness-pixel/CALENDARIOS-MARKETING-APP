@@ -149,7 +149,7 @@ function AplicarEnPerfil({ id, a, perfil, aplicado = {}, optimizado = null, acci
   );
 }
 
-export default function AuditoriaVista({ auditoria, cliente = null, onPortada = null, portadas = {}, onPiezas = null, onCrearTarea = null, acciones = null }) {
+export default function AuditoriaVista({ auditoria, cliente = null, firma = null, onPortada = null, portadas = {}, onPiezas = null, onCrearTarea = null, acciones = null }) {
   const { perfil = {}, cifras = {}, analisis: a = {} } = auditoria ?? {};
   const usuario = perfil?.usuario || auditoria?.usuario || "";
   const fecha = auditoria?.auditadoEl || auditoria?.actualizada;
@@ -308,7 +308,7 @@ export default function AuditoriaVista({ auditoria, cliente = null, onPortada = 
       )}
 
       <footer className="aud-pie">
-        Auditoría preparada por Juancito Ads{cliente?.name ? ` para ${cliente.name}` : ""}. Las cifras son las que da Instagram el día de la auditoría.
+        Auditoría preparada por {firma?.nombre || "Juancito Ads"}{cliente?.name ? ` para ${cliente.name}` : ""}. Las cifras son las que da Instagram el día de la auditoría.
       </footer>
     </article>
   );

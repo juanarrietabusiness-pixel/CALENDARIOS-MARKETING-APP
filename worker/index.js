@@ -27,12 +27,13 @@ import { json, error, noAutenticado, noEncontrado, cuerpo, CABECERAS_API, rangoS
 import { crearAcceso } from "./lib/acceso.js";
 import { usuarioDeLaPeticion, iniciarSesion, cerrarSesion, cookieSesion, cookieBorrada } from "./lib/sesion.js";
 import { registrarRespuesta, registrarComentario } from "./lib/cerebro/aprender.js";
-import { calendarioPorTestigo, enviarAprobacion, actualizarContenido, mediaPermitida, comentarCliente, enviarRevision, informePorTestigo, informeAnunciosPorTestigo, auditoriaPorTestigo } from "./lib/publico.js";
+import { calendarioPorTestigo, enviarAprobacion, actualizarContenido, mediaPermitida, comentarCliente, enviarRevision, informePorTestigo, informeAnunciosPorTestigo, auditoriaPorTestigo, firmaLogoPermitido } from "./lib/publico.js";
 import { difundir } from "./lib/vivo.js";
 import { rutasDatos } from "./rutas/datos.js";
 import { rutasAvisos } from "./rutas/avisos.js";
 import { rutasPush } from "./rutas/push.js";
 import { rutasSalud } from "./rutas/salud.js";
+import { rutasFirma } from "./rutas/firma.js";
 import { correrCron, volcarSalud, limitesVencidosPendiente } from "./lib/salud.js";
 import { barrerRendersVencidos } from "./lib/estudio/render.js";
 import { avisarRespuestaCliente, avisarRevisionCliente } from "./lib/equipo.js";
@@ -312,6 +313,13 @@ const trabajador = {
       // El formulario de onboarding: lo llena el cliente desde su teléfono, sin cuenta.
       if (partes[0] === "publico-formulario") return await rutaFormularioPublico(req, env, { partes, metodo });
 
+      // El logo con el que firma una EMPRESA sus páginas públicas (0094): sin sesión, como la página que lo pinta, y sólo
+      // si es el logo puesto de alguna (worker/lib/publico.js, `firmaLogoPermitido`). Nada más de R2 sale por aquí.
+      if (partes[0] === "firma-logo" && partes.length === 2 && (metodo === "GET" || metodo === "HEAD")) {
+        const clave = await firmaLogoPermitido(env.DB, partes[1]);
+        return clave ? sirveMedia(env, clave, true, req) : noEncontrado("Archivo");
+      }
+
       // La auditoría de perfil que se le manda a un cliente o a un
       // prospecto: igual que el informe, sin sesión y sólo si se compartió.
       if (partes[0] === "publico-auditoria" && partes.length === 2 && metodo === "GET") {
@@ -455,6 +463,8 @@ const trabajador = {
       if (partes[0] === "avisos") return await rutasAvisos(req, env, { acceso, usuario, partes, metodo });
       // Ajustes → Salud: el cron, los proveedores y las integraciones (sólo el administrador).
       if (partes[0] === "salud") return await rutasSalud(req, env, { acceso, usuario, partes, metodo });
+      // Ajustes → Tu marca: cómo firma una empresa sus páginas públicas (la agencia, como siempre: Juancito Ads).
+      if (partes[0] === "firma") return await rutasFirma(req, env, { acceso, usuario, partes, metodo });
 
       // ---------- Generación de imágenes ----------
       if (partes[0] === "generar-imagen" && metodo === "POST") {
