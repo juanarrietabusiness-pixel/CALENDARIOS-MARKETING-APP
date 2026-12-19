@@ -12,6 +12,8 @@ src/
   index.css               Sistema de diseño: tokens y clases base
   hooks/useDialogA11y.js  Foco atrapado, Escape y bloqueo de scroll en diálogos
   hooks/useConfigIA.js    El modelo y el razonamiento del espacio, releídos con `pulso`
+  hooks/useFirma.js       La firma del espacio (0094) para las vistas previas de lo que verá el cliente: la empresa, con su
+                          nombre y su logo; la agencia, null (Juancito Ads)
   hooks/useAnchoAmplio.js ¿Pantalla ancha? (asistente acoplado, panel a dos columnas)
   hooks/useAltoVisible.js Lo que se ve de la pantalla con el teclado abierto (el asistente flotante mide eso)
   hooks/useEquipo.js      Los miembros del espacio (para «Lo lleva», menciones, carga)
@@ -30,6 +32,7 @@ src/
     equipo.js             Miembros, invitaciones y perfil propio
     plataformaApi.js      La plataforma desde el navegador: empresas, detalle, altas, registro; el enlace y el mensaje del alta;
                           las funciones de cada empresa y «Pasarle mi método ahora»
+    firmaApi.js           Ajustes → Tu marca (0094): cómo firma una empresa las páginas de su cliente final (nombre y logo)
     zona.js               La ZONA HORARIA del espacio (0093, pura, de los dos lados): Panamá por defecto, la lista de la
                           pantalla, `desfaseZona`; en el navegador la fija la sesión (`zonaDelEspacio`), en el Worker se pasa
                           a mano (`zonaDe(acceso)`, configIA.js)
@@ -612,6 +615,8 @@ src/
     RecrearLoMejor.jsx    «Recrear para [cliente]»: UN recreador (también el del estudio de mercado): camino, producto, el costo
                           y el día antes de crear (lazy)
     SeccionZona.jsx       Ajustes → Zona horaria del espacio (0093; sólo el administrador; al guardar, recarga)
+    SeccionFirma.jsx      Ajustes → Tu marca (0094): el nombre y el logo con que una EMPRESA firma aprobar, informes y auditoría;
+                          la agencia no la ve (firma como Juancito Ads); sólo el administrador
     SeccionScrapeCreators.jsx  Ajustes → Integraciones: la llave de Scrape Creators, el tope de créditos por semana, lo gastado, lo
                           que espera su lectura (cuentas de TikTok, palabras, anuncios) y el interruptor de las tendencias de TikTok
     TendenciasTikTok.jsx  Las palabras o #hashtags de las tendencias de TikTok de un cliente (en Inspiración → Cuentas)
@@ -837,7 +842,8 @@ worker/
                           la empresa para su Claude (`empresaDelEspacio`), `envDeGithub` (el token de GitHub, sólo la agencia)
                           y el registro de lo que se mira
     vivo.js               Difundir un cambio al espacio; la firma de quién lo hizo
-    publico.js            El enlace de aprobación, sin sesión
+    publico.js            El enlace de aprobación, sin sesión; la firma de la empresa en las páginas públicas (`firmaPublica`,
+                          0094: nada para la agencia) y qué logo de firma se sirve sin sesión (`firmaLogoPermitido`)
     meses.js              Calendario siempre activo: obtener o crear el mes; mover una
                           publicación a otro mes (todo o nada, con las siete tablas)
     respuesta.js          Cabeceras y errores de la API
@@ -1258,6 +1264,7 @@ En `worker/lib/`:
 ```
 En `worker/rutas/`:
 ```
+    firma.js              /api/firma: Ajustes → Tu marca (0094): el nombre y el logo de una empresa (la agencia: 403)
     salud.js              /api/salud (sólo el administrador): el estado del cron, los proveedores y las integraciones; /saldos
     push.js               /api/avisos/push: la llave pública, suscribir este dispositivo, quitar y el aviso de prueba
 ```
@@ -1557,6 +1564,9 @@ migraciones/d1/0093_zona_y_metodo_heredado.sql  ajustes_espacio.zona_horaria y p
 tests/migracion/plataforma.herencia.test.js  El método heredado (lo nuevo y lo mejorado llegan, lo suyo no se pisa, sola al
                           usar el calendario, la agencia intacta) y la zona horaria (alta, Ajustes, /api/yo de la agencia
                           igual, programar en su zona, su Claude)
+migraciones/d1/0094_firma_empresa.sql  ajustes_espacio.firma_nombre y firma_logo: cómo firma una empresa sus páginas públicas
+tests/migracion/plataforma.firma.test.js  La firma de cada empresa (su nombre y su logo en aprobar, informes y auditoría, y en el
+                          texto de la IA de sus informes), la agencia sin firma y la ruta del logo que no abre nada más de R2
 tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la foto de Ana (yo, espacio, clientes, IA, redes y
                           cuentas publicitarias) igual antes y después de que una empresa abra su cuenta y reciba sus redes por
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)

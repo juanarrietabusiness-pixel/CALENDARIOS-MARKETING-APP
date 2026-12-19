@@ -39,6 +39,7 @@ import { conexionMeta, clienteYCuenta, estadisticasCuenta, listarCampanas, mensa
 import { limitesDelMes, mesAnterior } from "./informes.js";
 import { llamarIA } from "./cerebro/ia.js";
 import { sinIADeTexto } from "./configIA.js";
+import { firmaPublica } from "./publico.js";
 
 const FIRMA = { userId: "sistema", nombre: "Informe de anuncios", color: "#1E90FF" };
 const CDN = /(^|\.)(cdninstagram\.com|fbcdn\.net)$/;
@@ -202,7 +203,7 @@ export async function generarInformeAnuncios(env, acceso, { clientId, mes, usuar
     if (cifras.kpis.inversion.valor > 0) {
       try {
         const r = await llamarIA(env, acceso, cliente, {
-          prompt: pedidoInformeAnuncios(cifras, { marca: cliente.name, mostrarCosto: costo, rubro: cliente.industry ?? "" }),
+          prompt: pedidoInformeAnuncios(cifras, { marca: cliente.name, mostrarCosto: costo, rubro: cliente.industry ?? "", firma: (await firmaPublica(env.DB, acceso.ownerId))?.nombre ?? "" }),
           salida: 2500, funcion: "informe de anuncios",
         });
         analisis = leerAnalisisAnuncios(r.texto, cifras);

@@ -2,6 +2,7 @@ import "./Auditorias.css";
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "../components/Icon";
 import AuditoriaVista from "../components/AuditoriaVista";
+import { useFirma } from "../hooks/useFirma";
 import * as db from "../lib/db";
 import { usuarioInstagram, referentesDe, MAX_REFERENTES } from "../lib/auditoria";
 import { fmtDate } from "../utils";
@@ -163,6 +164,7 @@ function NuevaAuditoria({ clients, onCreada }) {
 }
 
 export default function Auditorias({ clients = [], pulso = 0 }) {
+  const firma = useFirma();
   const [lista, setLista] = useState(null);
   const [abierta, setAbierta] = useState(null);
   const [aviso, setAviso] = useState("");
@@ -260,6 +262,7 @@ export default function Auditorias({ clients = [], pulso = 0 }) {
             <AuditoriaVista
               auditoria={{ ...abierta.datos, id: abierta.id, analisis: abierta.analisis, usuario: abierta.usuario, actualizada: abierta.actualizada, aplicado: abierta.aplicado, optimizado: abierta.optimizado }}
               cliente={clienteDe(abierta) ? { name: clienteDe(abierta).name, primaryColor: clienteDe(abierta).primaryColor } : null}
+              firma={firma}
               onPortada={abierta.clientId ? portada : null}
               portadas={portadas}
               onPiezas={abierta.clientId ? setPiezas : null}
