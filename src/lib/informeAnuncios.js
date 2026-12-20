@@ -146,12 +146,13 @@ export function sinCosto(cifras) {
 }
 
 /** Lo que se le pide a la IA: lo logrado, una frase por campaña y lo del mes que viene, sin inventar cifras. Pura. */
-export function pedidoInformeAnuncios(cifras, { marca, mostrarCosto = true, rubro = "" }) {
+export function pedidoInformeAnuncios(cifras, { marca, mostrarCosto = true, rubro = "", firma = "" }) {
   const datos = mostrarCosto ? cifras : sinCosto(cifras);
   // La IA no necesita las imágenes para escribir.
   const sinImagenes = { ...datos, mejores: (datos.mejores ?? []).map(({ miniatura: _, ...x }) => x) };
   return [
-    `Eres el especialista en anuncios de la agencia Juancito Ads (Panamá). Escribe lo que va en el informe de publicidad de ${marca}${rubro ? ` (${rubro})` : ""} de ${cifras.nombreMes}, que leerá el propio cliente.`,
+    // `firma`: el nombre de una empresa de la plataforma (0094), que escribe en el suyo; sin ella, la agencia como siempre.
+    `Eres el especialista en anuncios ${firma ? `de ${firma}` : "de la agencia Juancito Ads (Panamá)"}. Escribe lo que va en el informe de publicidad de ${marca}${rubro ? ` (${rubro})` : ""} de ${cifras.nombreMes}, que leerá el propio cliente.`,
     "Estas son TODAS las cifras (JSON). «cambio» es el % frente al mes anterior; null es que no hay con qué comparar. No inventes ningún número que no esté aquí.",
     mostrarCosto ? "" : "NO menciones el costo por resultado ni lo calcules: el cliente no lo ve en este informe.",
     JSON.stringify(sinImagenes),

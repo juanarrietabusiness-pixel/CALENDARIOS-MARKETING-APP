@@ -108,6 +108,8 @@ export default function Aprobar() {
   const [datos, setDatos] = useState(null);
   const [approvals, setApprovals] = useState({});
   const [comentarios, setComentarios] = useState([]);
+  // Quién firma la página (0094): una empresa de la plataforma con su nombre y su logo. null = la agencia, como siempre.
+  const [firma, setFirma] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
   const [aviso, setAviso] = useState("");
@@ -133,6 +135,9 @@ export default function Aprobar() {
         setDatos(d.calendar);
         setApprovals(d.approvals || {});
         setComentarios(d.comentarios || []);
+        setFirma(d.firma?.nombre ? d.firma : null);
+        // La pestaña, con su nombre y no con el de la agencia (la de la agencia sigue con el título de siempre).
+        if (d.firma?.nombre) document.title = `Calendario de ${d.calendar.client?.name ?? "contenido"} · ${d.firma.nombre}`;
       }
     } catch (e) {
       setError(`No se pudo cargar el calendario: ${e.message}`);
@@ -423,9 +428,19 @@ export default function Aprobar() {
 
       {/* Antes iba en la barra fija de abajo, y con ella le quitaba tres líneas a la publicación: aquí, al final, basta. */}
       <p className="aprobar-meta aprobar-ayuda-envio">Cada respuesta ya se guarda al tocarla. «Enviar mi revisión» sólo le avisa a tu agencia de que terminaste.</p>
+      {/* La firma: la empresa de la plataforma con su nombre y su logo (0094); la agencia, como siempre. */}
       <footer className="aprobar-pie">
-        <img src={logoMark} alt="" width={32} height={32} />
-        Juancito Ads · Calendario de contenido
+        {firma ? (
+          <>
+            {firma.logo && <img src={firma.logo} alt="" width={32} height={32} style={{ objectFit: "contain" }} />}
+            {firma.nombre} · Calendario de contenido
+          </>
+        ) : (
+          <>
+            <img src={logoMark} alt="" width={32} height={32} />
+            Juancito Ads · Calendario de contenido
+          </>
+        )}
       </footer>
 
       <div className="aprobar-fija">

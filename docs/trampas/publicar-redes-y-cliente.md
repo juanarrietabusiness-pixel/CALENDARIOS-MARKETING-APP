@@ -983,3 +983,17 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
     cuenta va a una sola empresa; quitarla borra sus métricas allí (cascada de `cuentas_sociales`), no en la agencia.
   · Los tokens de página copiados son los del día en que se guardó: si Juan reconecta y Meta los cambia, «Guardar redes»
     otra vez los renueva. NO probado contra Meta real (los tests usan un `fetch` que falla si se le llama).
+- **La FIRMA de cada empresa en las páginas del cliente final** (19-dic-2026, decisión de Juan; 0094, `firmaPublica` en
+  worker/lib/publico.js, Ajustes → Tu marca):
+  · **La agencia no lleva la clave `firma`**, ni vacía: sus cuatro respuestas públicas (aprobar, informe, informe de
+    anuncios, auditoría) son las de antes y la página pinta «Juancito Ads». Se pregunta «¿es una empresa?» (tiene alta y
+    no está en `plataforma_duenos`), nunca «¿es la agencia?»: un espacio de antes de las altas firma como la agencia.
+  · **Una página pública nueva** del cliente final que nombre a la agencia tiene que leer `firma` igual (`conFirma`), y su
+    vista previa dentro de la app, `useFirma()`. Si no, la agencia que use el calendario le enseña «Juancito Ads» a sus marcas.
+  · **El texto de la IA también firma**: `pedido` (informes.js) y `pedidoInformeAnuncios` escriben «de <empresa>» en vez de
+    «de la agencia Juancito Ads (Panamá)»; sin firma, el pedido es letra por letra el de antes.
+  · **El logo se sirve sin sesión** (`/api/firma-logo/<uuid>.<ext>`) sólo si alguna fila lo tiene en `firma_logo`: la ruta
+    no abre ninguna otra clave de R2 aunque exista. Cambiarlo o quitarlo borra el de antes de R2.
+  · **La vista previa de WhatsApp sigue diciendo Juancito Ads**: el título y el `og:image` salen de `publico.html`, que es el
+    mismo para todos y se sirve sin pasar por el Worker. Cambiarlo por empresa obliga a sacar /aprobar y compañía de los
+    assets directos (`run_worker_first`) y reescribir el HTML en cada apertura. No hecho: pendiente de que Juan lo decida.

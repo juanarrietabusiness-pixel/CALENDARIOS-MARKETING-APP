@@ -44,7 +44,7 @@ function Grande({ titulo, valor, cambio, inverso, icono }) {
   );
 }
 
-export default function InformeAnunciosVista({ informe, cliente }) {
+export default function InformeAnunciosVista({ informe, cliente, firma = null }) {
   const { cifras, analisis } = informe ?? {};
   if (!cifras?.kpis) return <p className="hint">Este informe no tiene datos.</p>;
   const marca = normalizarColor(cliente?.primaryColor) || "#1E90FF";
@@ -180,9 +180,19 @@ export default function InformeAnunciosVista({ informe, cliente }) {
         </section>
       )}
 
+      {/* La firma: la empresa de la plataforma con su nombre y su logo (0094); la agencia, como siempre. */}
       <footer className="informe-pie">
-        <img src={logoMark} alt="" width={28} height={28} />
-        <span>Preparado por Juancito Ads</span>
+        {firma?.nombre ? (
+          <>
+            {firma.logo && <img src={firma.logo} alt="" width={28} height={28} style={{ objectFit: "contain" }} />}
+            <span>Preparado por {firma.nombre}</span>
+          </>
+        ) : (
+          <>
+            <img src={logoMark} alt="" width={28} height={28} />
+            <span>Preparado por Juancito Ads</span>
+          </>
+        )}
       </footer>
     </article>
   );

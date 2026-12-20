@@ -33,6 +33,55 @@ export const APUNTAR_APERTURA_MS = 60 * 60_000;
 /** ¿Toca apuntar que lo abrió? Pura. */
 export const abrirToca = (ultima, ahoraMs = Date.now()) => !ultima || !(Date.parse(ultima) > ahoraMs - APUNTAR_APERTURA_MS);
 
+// ------------------------------------------------------------
+// La FIRMA de la empresa (0094): quién «prepara» lo que ve el cliente final
+// ------------------------------------------------------------
+// En las páginas de una EMPRESA de la plataforma sale su nombre y su logo; en las de la agencia, nada de esto: la clave
+// `firma` ni aparece y la página pinta «Juancito Ads» como siempre. La agencia es quien está en `plataforma_duenos`, o
+// cualquier espacio sin alta (todo lo de antes): por eso aquí se pregunta «¿es una empresa?», nunca «¿es la agencia?».
+
+/** El archivo del logo de una firma en su ruta pública (`/api/firma-logo/<archivo>`): `<uuid>.<ext>`, nada más. */
+export const ARCHIVO_FIRMA = /^[0-9a-f-]{36}\.(png|jpe?g|webp)$/;
+export const CARPETA_FIRMA = "firma/";
+/** La ruta con la que la página pública pide el logo de la firma (sin sesión). */
+export const rutaLogoFirma = (clave) => {
+  const archivo = typeof clave === "string" && clave.startsWith(CARPETA_FIRMA) ? clave.slice(CARPETA_FIRMA.length) : "";
+  return ARCHIVO_FIRMA.test(archivo) ? `/api/firma-logo/${archivo}` : null;
+};
+
+/**
+ * La firma de un espacio en las páginas de su cliente final → `{ nombre, logo }` (logo: su ruta pública o null), o
+ * null si el espacio es la agencia o no es una empresa de la plataforma. Nunca lanza: sin firma, la página sale como
+ * siempre. El dueño se lee aquí y no sale: lo que se devuelve es el nombre y la ruta del logo.
+ */
+export async function firmaPublica(db, ownerId) {
+  if (!ownerId) return null;
+  const f = await db
+    .prepare(
+      `select (select empresa from plataforma_altas where espacio_id = ?1 order by created_at desc limit 1) as empresa,
+              exists (select 1 from plataforma_duenos where user_id = ?1) as agencia,
+              (select firma_nombre from ajustes_espacio where id = ?1) as nombre,
+              (select firma_logo from ajustes_espacio where id = ?1) as logo`,
+    )
+    .bind(String(ownerId))
+    .first()
+    .catch(() => null);
+  if (!f || f.agencia || !f.empresa) return null;
+  const nombre = String(f.nombre ?? "").trim() || String(f.empresa).trim();
+  return nombre ? { nombre: nombre.slice(0, 80), logo: rutaLogoFirma(f.logo) } : null;
+}
+
+/** ¿Es `firma/<archivo>` el logo puesto de alguna empresa? Sólo eso se sirve sin sesión por /api/firma-logo. */
+export async function firmaLogoPermitido(db, archivo) {
+  if (!ARCHIVO_FIRMA.test(String(archivo ?? ""))) return null;
+  const clave = CARPETA_FIRMA + archivo;
+  const f = await db.prepare("select 1 as si from ajustes_espacio where firma_logo = ? limit 1").bind(clave).first().catch(() => null);
+  return f ? clave : null;
+}
+
+/** `{ firma }` si la hay, `{}` si no: así la respuesta de la agencia es exactamente la de antes. */
+const conFirma = (firma) => (firma ? { firma } : {});
+
 /** Ni siquiera se consulta si el testigo no tiene la forma de un testigo. */
 function testigoValido(token) {
   return typeof token === "string" && token.length >= MIN_TESTIGO;
@@ -119,7 +168,9 @@ export async function calendarioPorTestigo(db, token, { registrar = false } = {}
   let opciones = {};
   try { opciones = JSON.parse(cal.opciones || "{}"); } catch { opciones = {}; }
 
+  const firma = await firmaPublica(db, cal.owner_id);
   return {
+    ...conFirma(firma),
     calendar: {
       calendar: {
         id: cal.id,
@@ -400,7 +451,7 @@ export async function mediaPermitida(db, token, clave) {
 export async function informePorTestigo(db, token) {
   if (!testigoValido(token)) return null;
   const inf = await db
-    .prepare("select client_id, mes, contenido, updated_at from informes where testigo = ? and compartido = 1 and estado = 'listo'")
+    .prepare("select client_id, owner_id, mes, contenido, updated_at from informes where testigo = ? and compartido = 1 and estado = 'listo'")
     .bind(token)
     .first();
   if (!inf) return null;
@@ -412,6 +463,7 @@ export async function informePorTestigo(db, token) {
   let contenido = {};
   try { contenido = JSON.parse(inf.contenido); } catch { /* vacío */ }
   return {
+    ...conFirma(await firmaPublica(db, inf.owner_id)),
     mes: inf.mes,
     actualizado: inf.updated_at,
     cifras: contenido.cifras ?? null,
@@ -433,7 +485,7 @@ export async function informePorTestigo(db, token) {
 export async function informeAnunciosPorTestigo(db, token) {
   if (!testigoValido(token)) return null;
   const inf = await db
-    .prepare("select client_id, mes, contenido, mostrar_costo, updated_at from informes_anuncios where testigo = ? and compartido = 1 and estado = 'listo'")
+    .prepare("select client_id, owner_id, mes, contenido, mostrar_costo, updated_at from informes_anuncios where testigo = ? and compartido = 1 and estado = 'listo'")
     .bind(token)
     .first();
   if (!inf) return null;
@@ -446,6 +498,7 @@ export async function informeAnunciosPorTestigo(db, token) {
   try { contenido = JSON.parse(inf.contenido); } catch { /* vacío */ }
   const mostrarCosto = inf.mostrar_costo === 1;
   return {
+    ...conFirma(await firmaPublica(db, inf.owner_id)),
     mes: inf.mes,
     actualizado: inf.updated_at,
     mostrarCosto,
@@ -466,7 +519,7 @@ export async function informeAnunciosPorTestigo(db, token) {
 export async function auditoriaPorTestigo(db, token) {
   if (!testigoValido(token)) return null;
   const a = await db
-    .prepare("select client_id, usuario, datos, analisis, updated_at, optimizado_at from auditorias where testigo = ? and compartido = 1 and estado = 'listo'")
+    .prepare("select client_id, owner_id, usuario, datos, analisis, updated_at, optimizado_at from auditorias where testigo = ? and compartido = 1 and estado = 'listo'")
     .bind(token)
     .first();
   if (!a) return null;
@@ -478,6 +531,7 @@ export async function auditoriaPorTestigo(db, token) {
   try { datos = JSON.parse(a.datos); } catch { /* vacío */ }
   try { analisis = JSON.parse(a.analisis); } catch { /* vacío */ }
   return {
+    ...conFirma(await firmaPublica(db, a.owner_id)),
     usuario: a.usuario,
     actualizado: a.updated_at,
     perfil: datos.perfil ? { ...datos.perfil, medios: (datos.perfil.medios ?? []).map(({ imagen: _imagen, ...m }) => m) } : null,

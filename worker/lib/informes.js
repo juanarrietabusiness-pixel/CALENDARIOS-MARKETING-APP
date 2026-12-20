@@ -27,6 +27,7 @@ import { limpiarSeleccion, entraRed } from "../../src/lib/informeRedes.js";
 import { diasConRespuestas } from "../../src/lib/aprobacion.js";
 import { prepararIA, registrarConsumo, MARGEN_RAZONAMIENTO, MODELO_SONNET, sinIADeTexto } from "./configIA.js";
 import { difundir } from "./vivo.js";
+import { firmaPublica } from "./publico.js";
 import { fechaEnZona, sumarDias } from "../../src/lib/agenda.js";
 import { conexionMeta, estadisticasCuenta, listarCampanas, mensajeAnuncios } from "./anuncios.js";
 import { rangoInsights, resumenAnunciosDelMes } from "../../src/lib/anuncios.js";
@@ -160,11 +161,14 @@ export async function anunciosDelMes(env, acceso, clientId, mes) {
   }
 }
 
-/** Lo que se le pide a la IA. Las cifras van en JSON y no se pueden inventar otras. */
-function pedido(cifras, cliente) {
+/**
+ * Lo que se le pide a la IA. Las cifras van en JSON y no se pueden inventar otras. `firma`: la de una empresa de la
+ * plataforma (0094), que escribe en su nombre; sin ella (la agencia), el pedido de siempre.
+ */
+export function pedido(cifras, cliente, firma = null) {
   const ficha = [cliente.industry && `Rubro: ${cliente.industry}`, cliente.descripcion && `Descripción: ${String(cliente.descripcion).slice(0, 600)}`]
     .filter(Boolean).join("\n");
-  return `Eres el estratega de redes sociales de la agencia Juancito Ads (Panamá). Escribe el análisis del informe mensual de ${cifras.cliente.nombre} para ${cifras.nombreMes}, que leerá el propio cliente.
+  return `Eres el estratega de redes sociales ${firma?.nombre ? `de ${firma.nombre}` : "de la agencia Juancito Ads (Panamá)"}. Escribe el análisis del informe mensual de ${cifras.cliente.nombre} para ${cifras.nombreMes}, que leerá el propio cliente.
 
 ${ficha}
 
@@ -229,6 +233,7 @@ export async function generarInforme(env, acceso, { clientId, mes, usuarioId = n
     if (anuncios && !anuncios.aviso) cifras.anuncios = anuncios;
     const ia = await prepararIA(env, acceso, { funcion: "informe" });
     if (ia.bloqueo) throw new Error(ia.bloqueo);
+    const firma = await firmaPublica(env.DB, acceso.ownerId);
     let modelo = ia.modelo;
     let m;
     for (;;) {
@@ -238,7 +243,7 @@ export async function generarInforme(env, acceso, { clientId, mes, usuarioId = n
           max_tokens: 4000 + (MARGEN_RAZONAMIENTO[ia.esfuerzo] ?? 16_000),
           thinking: { type: "adaptive" },
           output_config: { effort: ia.esfuerzo },
-          messages: [{ role: "user", content: pedido(cifras, cliente) }],
+          messages: [{ role: "user", content: pedido(cifras, cliente, firma) }],
         });
         m = await leerFlujo(res);
         break;

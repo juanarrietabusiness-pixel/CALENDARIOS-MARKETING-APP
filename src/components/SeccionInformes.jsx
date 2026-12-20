@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { REDES_INFORME, describirSeleccion } from "../lib/informeRedes";
 import Icon from "./Icon";
 import InformeVista from "./InformeVista";
+import { useFirma } from "../hooks/useFirma";
 import * as db from "../lib/db";
 import { useDialogA11y } from "../hooks/useDialogA11y";
 import { fechaEnZona, sumarDias } from "../lib/agenda";
@@ -35,6 +36,7 @@ function mesesCerrados() {
 function DialogoInforme({ informe, client, onClose }) {
   const ids = useId();
   const ref = useDialogA11y(onClose);
+  const firma = useFirma();
   return (
     <div className="overlay">
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={`${ids}-t`} className="dialog dialogo-informe">
@@ -46,7 +48,7 @@ function DialogoInforme({ informe, client, onClose }) {
           <button type="button" className="btn-icon" onClick={onClose} aria-label="Cerrar el informe"><Icon name="close" /></button>
         </div>
         {informe.contenido?.avisos?.map((a) => <p key={a} className="notice no-imprimir" role="status" style={{ margin: "var(--sp-3)" }}>{a}</p>)}
-        <InformeVista informe={informe.contenido} cliente={client} />
+        <InformeVista informe={informe.contenido} cliente={client} firma={firma} />
       </div>
     </div>
   );

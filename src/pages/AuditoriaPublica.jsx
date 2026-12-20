@@ -21,7 +21,7 @@ export default function AuditoriaPublica() {
     auditoriaPublica(testigo)
       .then((d) => {
         setDatos(d);
-        document.title = `Auditoría de @${d.usuario} · Juancito Ads`;
+        document.title = `Auditoría de @${d.usuario} · ${d.firma?.nombre || "Juancito Ads"}`;
       })
       .catch((e) => setFallo(/no encontrad/i.test(e.message) ? "Este enlace no existe o ya no está disponible." : e.message));
   }, [testigo]);
@@ -36,7 +36,7 @@ export default function AuditoriaPublica() {
           <Icon name="download" size={16} /> Descargar PDF
         </button>
       </div>
-      <AuditoriaVista auditoria={datos} cliente={datos.cliente} />
+      <AuditoriaVista auditoria={datos} cliente={datos.cliente} firma={datos.firma} />
     </main>
   );
 }

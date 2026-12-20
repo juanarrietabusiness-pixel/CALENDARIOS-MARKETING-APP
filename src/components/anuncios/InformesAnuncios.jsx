@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "../Icon";
 import InformeAnunciosVista from "./InformeAnunciosVista";
+import { useFirma } from "../../hooks/useFirma";
 import { useDialogA11y } from "../../hooks/useDialogA11y";
 import * as api from "../../lib/anunciosApi";
 import { sinCosto, nombreDelMes } from "../../lib/informeAnuncios";
@@ -61,6 +62,7 @@ function meses() {
 /** `enLinea`: dentro de la pestaña Anuncios del cliente (Informes), sin diálogo ni botón de cerrar. */
 export default function InformesAnuncios({ clientId, cliente, soloLectura = false, onCerrar = () => {}, enLinea = false }) {
   const ids = useId();
+  const firma = useFirma();
   const opciones = meses();
   const [datos, setDatos] = useState(null); // { ajustes, tieneCuenta, informes }
   const [mes, setMes] = useState(opciones[1]);
@@ -282,7 +284,7 @@ export default function InformesAnuncios({ clientId, cliente, soloLectura = fals
                 <p className="notice notice-warn no-imprimir">El texto de la IA se escribió con el costo a la vista y puede nombrarlo: regenera el informe para que no lo haga.</p>
               )}
               <p className="hint no-imprimir">Así lo verá el cliente:</p>
-              <InformeAnunciosVista informe={paraCliente} cliente={cliente} />
+              <InformeAnunciosVista informe={paraCliente} cliente={cliente} firma={firma} />
             </section>
           )}
         </div>
