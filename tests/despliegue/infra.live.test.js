@@ -202,8 +202,8 @@ conCuenta("la cuenta de Cloudflare", () => {
     //                      puente de WhatsApp, cada uno con su copia de pruebas (-staging)
     //   juancitoads-os(-wa) Juancito Ads OS, el CRM, y su puente de WhatsApp (CRM-Baby-Caleb, carpeta os/)
     //   dcasa-staging      la copia de pruebas de D'CASA (dcasapty/D_Casa_new_word)
-    // (Los cuatro de babycaleb/agenda/gastos aparecieron en noviembre de 2026; los nueve últimos, en diciembre. La
-    // revisión diaria falló 76 días por ellos sin que nadie la mirara: desde el 2026-12-22 se lanza a mano.)
+    // (Los cuatro de babycaleb/agenda/gastos aparecieron en noviembre de 2026; los nueve últimos, entre el 19 de noviembre y el 16 de diciembre. La
+    // revisión diaria falló 33 veces seguidas por ellos sin que nadie la mirara: desde el 2026-12-22 se lanza a mano.)
     const conocidos = [
       "calendarios",
       "juancitoads-bot",
