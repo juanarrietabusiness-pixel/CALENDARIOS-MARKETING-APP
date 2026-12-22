@@ -10,7 +10,7 @@
 # a cada pull request. Se lanza A MANO (Actions → Infraestructura → Run
 # workflow) cuando se sospecha que lo publicado no es lo del repositorio.
 #
-# Corrió sola cada mañana hasta el 2026-12-22, y falló 76 días seguidos sin
+# Corrió sola cada mañana hasta el 2026-12-22, y falló 33 veces seguidas sin
 # que nadie la mirara: la cuenta de Cloudflare la comparten los otros
 # proyectos de la agencia y cada Worker nuevo la ponía en rojo. Todo
 # despliegue pasa por desplegar.yml, que ya aplica las migraciones y sube
