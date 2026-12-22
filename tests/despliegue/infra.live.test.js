@@ -198,7 +198,12 @@ conCuenta("la cuenta de Cloudflare", () => {
     //                      copia de pruebas y su web, en su propio repositorio
     //   agenda-personal    la agenda personal (Agenda Kairos, con su conector de Claude), en su repositorio
     //   gestor-de-gastos   el gestor de gastos personal, en su repositorio
-    // (Los cuatro últimos aparecieron en la cuenta en noviembre de 2026 y la revisión diaria fallaba por ellos.)
+    //   sistemabk-*        System Baby Caleb (juanarrietabusiness-pixel/System-Baby-Cale): el sistema, su chatbot y su
+    //                      puente de WhatsApp, cada uno con su copia de pruebas (-staging)
+    //   juancitoads-os(-wa) Juancito Ads OS, el CRM, y su puente de WhatsApp (CRM-Baby-Caleb, carpeta os/)
+    //   dcasa-staging      la copia de pruebas de D'CASA (dcasapty/D_Casa_new_word)
+    // (Los cuatro de babycaleb/agenda/gastos aparecieron en noviembre de 2026; los nueve últimos, en diciembre. La
+    // revisión diaria falló 76 días por ellos sin que nadie la mirara: desde el 2026-12-22 se lanza a mano.)
     const conocidos = [
       "calendarios",
       "juancitoads-bot",
@@ -210,6 +215,15 @@ conCuenta("la cuenta de Cloudflare", () => {
       "babycaleb-web",
       "agenda-personal",
       "gestor-de-gastos",
+      "sistemabk",
+      "sistemabk-staging",
+      "sistemabk-chatbot",
+      "sistemabk-chatbot-staging",
+      "sistemabk-puente-wa",
+      "sistemabk-puente-wa-staging",
+      "juancitoads-os",
+      "juancitoads-os-wa",
+      "dcasa-staging",
     ];
     const desconocidos = nombres.filter((n) => !conocidos.includes(n));
 

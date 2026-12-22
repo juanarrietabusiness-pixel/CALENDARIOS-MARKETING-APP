@@ -551,8 +551,9 @@ Cuando el dominio ya responda desde el Worker:
 
 ## Comprobar que llegó
 
-**Actions** → **Infraestructura** → **Run workflow**. Corre sola cada
-mañana y mira lo que no se ve en pantalla:
+**Actions** → **Infraestructura** → **Run workflow**. Se lanza a mano
+(dejó de correr sola el 2026-12-22: fallaba cada día por los Workers de
+otros proyectos y nadie la atendía) y mira lo que no se ve en pantalla:
 
 - que las cabeceras de seguridad **lleguen de verdad** —estar en el
   fichero no es llegar al navegador—;
@@ -561,7 +562,9 @@ mañana y mira lo que no se ve en pantalla:
 - que `/api/yo` responda **401 y no 404**. Un 404 ahí significa que el
   Worker no atiende `/api/*` y toda la API está muerta aunque el sitio se
   vea perfectamente;
-- que no haya Workers desplegados que nadie declara. Eso ya pasó dos
+- que no haya Workers desplegados que nadie declara (la cuenta la
+  comparten los otros proyectos de la agencia: uno nuevo se añade a la
+  lista de `tests/despliegue/infra.live.test.js` diciendo de dónde sale). Eso ya pasó dos
   veces con Supabase: `ai-chat` corrió semanas con código que no estaba
   en ningún commit, e `image-gen` corrió meses entera sin existir en el
   repositorio.

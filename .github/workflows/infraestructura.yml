@@ -7,7 +7,14 @@
 # borde— sólo se ve mirando el sitio.
 #
 # No va en CI porque necesita llaves y porque no tiene sentido pedírselas
-# a cada pull request. Corre cada mañana y cuando alguien lo lanza.
+# a cada pull request. Se lanza A MANO (Actions → Infraestructura → Run
+# workflow) cuando se sospecha que lo publicado no es lo del repositorio.
+#
+# Corrió sola cada mañana hasta el 2026-12-22, y falló 76 días seguidos sin
+# que nadie la mirara: la cuenta de Cloudflare la comparten los otros
+# proyectos de la agencia y cada Worker nuevo la ponía en rojo. Todo
+# despliegue pasa por desplegar.yml, que ya aplica las migraciones y sube
+# el Worker; una revisión diaria que nadie atiende sólo era ruido.
 #
 #   SITIO_URL              la dirección del sitio publicado
 #   CLOUDFLARE_API_TOKEN   opcional, para mirar la cuenta
@@ -15,8 +22,6 @@
 name: Infraestructura
 
 on:
-  schedule:
-    - cron: "0 7 * * *"
   workflow_dispatch:
 
 permissions:

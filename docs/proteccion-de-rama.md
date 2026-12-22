@@ -91,7 +91,7 @@ borrar nada.
 
 Las migraciones de Supabase. CI comprueba que el SQL del repositorio está
 bien escrito; no que esté aplicado. Eso lo mira el workflow de
-infraestructura, que corre cada mañana:
+infraestructura, que se lanza a mano desde Actions:
 
 ```bash
 SUPABASE_ACCESS_TOKEN=... SUPABASE_PROJECT_REF=... npm run test:infra
