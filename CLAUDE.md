@@ -465,6 +465,9 @@ no aquí.
   token de GitHub sólo para la agencia. Fase 3c (0093): el método se HEREDA (`sincronizarMetodo`: lo que Juan añade o
   mejora le llega, lo que la empresa cambió no se pisa) y la zona horaria por espacio (Panamá por defecto, `src/lib/zona.js`).
   Lo de Meta y las Fases 4–5, pendientes.
+- `docs/propuesta-experiencia-empresas.md` — auditoría (2026-12-24) de la aplicación vista por una empresa nueva: siete arreglos
+  antes de la primera cuenta (la invitación que se queda en «Entrando…», las cuentas de PostPeer compartidas…), el «modo
+  negocio» y cinco entregas. Propuesta; nada implementado, esperando las decisiones de Juan.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,
