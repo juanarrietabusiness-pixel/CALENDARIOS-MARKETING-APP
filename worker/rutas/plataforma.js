@@ -13,6 +13,10 @@
 //   PUT    /api/plataforma/espacios/<id>/redes     { redes, anuncios } → deja en la empresa justo esas (copias)
 //   GET    /api/plataforma/espacios/<id>/funciones { funciones, modelos }: lo que tiene apagado (0092)
 //   PUT    /api/plataforma/espacios/<id>/funciones { funciones, modelos } → deja apagado justo eso
+//   PUT    /api/plataforma/espacios/<id>/modo      { modo } «negocio» (menú corto) o «completo» (0095)
+//   POST   /api/plataforma/espacios/<id>/contrasena → { testigo, expira }: el enlace de contraseña nueva del fundador
+//   POST   /api/plataforma/altas/<id>/renovar      → { testigo, expira }: otro enlace para un alta vencida
+//   GET    /api/plataforma/ayuda · PUT { whatsapp, portafolio }: lo que ven las empresas para pedir ayuda y dar sus redes
 //   POST   /api/plataforma/espacios/<id>/metodo    Le copia lo que le falte del método guardado de la agencia
 //
 // Para cualquier otra persona, 404: ni siquiera se cuenta que esto existe. La lógica (y el SQL) en
@@ -22,7 +26,7 @@
 import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import {
   listarEspacios, detalleEspacio, listarRegistro, registrar, listarAltas, crearAlta, cancelarAlta,
-  fijarCredito, recargar, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA,
+  renovarAlta, fijarModo, crearEnlaceContrasena, leerAyuda, fijarAyuda, fijarCredito, recargar, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA,
 } from "../lib/plataforma.js";
 import { difundir } from "../lib/vivo.js";
 
@@ -81,6 +85,22 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
       return error(e.message, 400);
     }
   }
+  if (seccion === "espacios" && id && sub === "modo" && metodo === "PUT") {
+    try {
+      const modo = await fijarModo(db, id, ((await cuerpo(req)) ?? {}).modo, usuario.id);
+      difundir(env, id, { tipo: "plan", por: { userId: usuario.id, nombre: "Juancito Ads", color: "#1E90FF" } });
+      return json({ modo });
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
+  if (seccion === "espacios" && id && sub === "contrasena" && metodo === "POST") {
+    try {
+      return json(await crearEnlaceContrasena(db, id, usuario.id), 201);
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
   if (seccion === "espacios" && id && !sub && metodo === "GET") {
     const detalle = await detalleEspacio(db, id);
     if (!detalle) return noEncontrado("Espacio");
@@ -97,6 +117,18 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
     } catch (e) {
       return error(e.message, 400);
     }
+  }
+  if (seccion === "ayuda" && !id && metodo === "GET") return json(await leerAyuda(db));
+  if (seccion === "ayuda" && !id && metodo === "PUT") {
+    try {
+      return json(await fijarAyuda(db, (await cuerpo(req)) ?? {}, usuario.id));
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
+  if (seccion === "altas" && id && sub === "renovar" && metodo === "POST") {
+    const alta = await renovarAlta(db, id, usuario.id);
+    return alta ? json(alta, 201) : noEncontrado("Alta");
   }
   if (seccion === "altas" && id && metodo === "DELETE") {
     return (await cancelarAlta(db, id, usuario.id)) ? sinContenido() : noEncontrado("Alta");

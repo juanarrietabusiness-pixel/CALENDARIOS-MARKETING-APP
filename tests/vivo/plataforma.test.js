@@ -88,7 +88,8 @@ describe("la plataforma, aparte de la agencia", () => {
     // Su espacio, vacío; nada de la agencia.
     const cookie = (acepta.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
     const suyo = await (await fetch(`${espacio.base}/api/espacio`, { headers: { Cookie: cookie } })).json();
-    expect(suyo).toEqual({ clients: [], calendars: [] });
+    expect(suyo.clients).toHaveLength(1); // su propia marca (0095)
+    expect(suyo.calendars).toEqual([]);
     const suGasto = await (await fetch(`${espacio.base}/api/ia/gasto`, { headers: { Cookie: cookie } })).json();
     expect(suGasto).toMatchObject({ presupuesto: 12, alLimite: "detener", plataforma: { credito: 12 } });
     expect((await fetch(`${espacio.base}/api/plataforma/espacios`, { headers: { Cookie: cookie } })).status).toBe(404);

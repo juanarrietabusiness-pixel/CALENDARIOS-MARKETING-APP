@@ -1,0 +1,17 @@
+/* El inicio en modo negocio (InicioNegocio.jsx). Con su chunk: no entra en la carga inicial. */
+.inicio-negocio { display: flex; flex-direction: column; gap: var(--sp-5); align-items: stretch; }
+.inicio-negocio > .btn { align-self: flex-start; }
+.inicio-negocio-pasos { padding: var(--sp-5); }
+.inicio-negocio-pasos h2 { margin: 0 0 var(--sp-4); font-size: var(--fs-md); display: flex; gap: var(--sp-2); align-items: baseline; }
+.inicio-negocio-pasos > ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
+.inicio-negocio-pasos > ol > li { display: flex; gap: var(--sp-3); }
+.inicio-negocio-pasos > ol > li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.inicio-negocio-pasos h3 { margin: 0; font-size: var(--fs-sm); line-height: 28px; font-weight: 500; color: var(--text-dim); }
+.inicio-negocio-pasos li[aria-current] h3 { color: var(--text); font-weight: 700; font-size: var(--fs-md); }
+.inicio-negocio-pasos li > div > .btn { align-self: flex-start; }
+.inicio-negocio-marca { flex-shrink: 0; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-pill); border: 1px solid var(--border-strong); font-size: var(--fs-xs); }
+.inicio-negocio-pasos li[data-hecho] .inicio-negocio-marca { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.inicio-negocio-botones { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.inicio-negocio-atajos { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.inicio-negocio-atajos .card { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-4); min-height: var(--tap); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.inicio-negocio-atajos .card:hover { border-color: var(--accent-line); }

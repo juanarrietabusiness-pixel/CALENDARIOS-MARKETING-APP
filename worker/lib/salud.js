@@ -29,7 +29,7 @@
 // Estudio del mes fueron de saldo y nadie se enteraba hasta que algo no salía.
 // ============================================================
 
-import { leerSalud, guardarSalud, administradoresDeTodos, crearAcceso, mesesConLimiteVencido } from "./acceso.js";
+import { leerSalud, guardarSalud, administradoresDeTodos, espaciosDelServidor, crearAcceso, mesesConLimiteVencido } from "./acceso.js";
 import { avisar } from "./equipo.js";
 import { fechaEnZona, sumarDias } from "../../src/lib/agenda.js";
 import { visibleParaCliente } from "../../src/lib/trabajo.js";
@@ -189,17 +189,20 @@ export async function correrCron(env, pasos, { ahora = () => new Date() } = {}) 
 }
 
 /**
- * Un aviso del SERVIDOR para el administrador de cada espacio, una sola vez por `clave` y espacio (`avisos_dados`). Nunca
- * lanza. → a cuántos espacios llegó.
+ * Un aviso del SERVIDOR (una tarea del cron que falla, un saldo que se acabó) para quien lo lleva, una sola vez por
+ * `clave` y espacio (`avisos_dados`): las empresas de la plataforma no lo reciben, no podrían arreglarlo. Con
+ * `soloEspacio` es de ESE espacio (su render que no salió) y le llega a su administrador, sea quien sea. Nunca lanza.
+ * → a cuántos espacios llegó.
  */
 export async function avisarAdministradores(env, { clave, tipo, texto, enlace = "/ajustes#salud" }, { soloEspacio = null } = {}) {
   if (!env?.DB) return 0;
   let enviados = 0;
   try {
-    const admins = await administradoresDeTodos(env.DB);
+    const [admins, delServidor] = await Promise.all([administradoresDeTodos(env.DB), soloEspacio ? null : espaciosDelServidor(env.DB)]);
     const porEspacio = new Map();
     for (const a of admins) {
       if (soloEspacio && a.owner_id !== soloEspacio) continue;
+      if (delServidor && !delServidor.has(a.owner_id)) continue;
       porEspacio.set(a.owner_id, [...(porEspacio.get(a.owner_id) ?? []), a.user_id]);
     }
     for (const [owner, para] of porEspacio) {
@@ -442,7 +445,7 @@ async function deLasMetricas(acceso, redes) {
  * publicar y medir sale de la cola y de la foto de métricas, que ya lo guardan con su error: no se escribe nada aparte).
  * Primero vuelca lo que esta instancia tenga sin escribir.
  */
-export async function estadoDeSalud(env, acceso, ahoraMs = Date.now()) {
+export async function estadoDeSalud(env, acceso, ahoraMs = Date.now(), { empresa = false } = {}) {
   await volcarSalud(env);
   const filas = await leerSalud(env.DB, acceso.ownerId);
   const porId = new Map(filas.map((f) => [f.id, f]));
@@ -487,6 +490,8 @@ export async function estadoDeSalud(env, acceso, ahoraMs = Date.now()) {
     }
     integraciones.push({ id: i.id, nombre: i.nombre, conectado: conectado[i.id], ...v, estado: estadoDeIntegracion({ configurado: conectado[i.id], ...v }) });
   }
+  // Una empresa de la plataforma: sólo SUS conexiones. Las tareas y los proveedores son del servidor de la agencia.
+  if (empresa) return { empresa: true, tareas: [], cronParado: false, cronVisto: null, proveedores: [], integraciones, ahora: new Date(ahoraMs).toISOString() };
   return { tareas, cronParado, cronVisto: cola?.updated_at ?? null, proveedores, integraciones, ahora: new Date(ahoraMs).toISOString() };
 }
 

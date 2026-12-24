@@ -17,6 +17,10 @@ import LimpiezaTerminadas from "../components/LimpiezaTerminadas";
 import SeccionZona from "../components/SeccionZona";
 import SeccionFirma from "../components/SeccionFirma";
 import { TaskTemplatesManager } from "../components/TaskPanel";
+import PropuestasMarca from "../components/PropuestasMarca";
+import RedesEmpresa from "../components/RedesEmpresa";
+import PlanYAyuda from "../components/PlanYAyuda";
+import { modoNegocio } from "../lib/sesionActual";
 
 // Salud y avisos: su chunk (la salud del sistema y la suscripción a los avisos en el teléfono).
 const SeccionSalud = lazy(() => import("../components/SeccionSalud"));
@@ -49,9 +53,24 @@ const INDICE = [
   ["salud", "Salud y avisos"],
 ];
 
+const DE_EMPRESA = [
+  ["claude", "Claude"],
+  ["redes", "Tus redes"],
+  ["plan", "Tu plan y ayuda"],
+  ["firma", "Tu marca"],
+  ["salud", "Avisos"],
+];
+const AVANZADOS = new Set(["ia", "presupuesto", "integraciones", "como-trabajamos", "editor-video", "zona", "tareas", "copia"]);
+
 export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExportar, onImportar }) {
   const esAdmin = yo?.rol === "admin";
-  const [esEmpresa, setEsEmpresa] = useState(false);
+  const [conFirma, setEsEmpresa] = useState(false);
+  // Una empresa de la plataforma (0095): sus redes se conectan de otra forma y tiene plan y ayuda.
+  const empresa = Boolean(yo?.empresa);
+  const esEmpresa = empresa || conFirma;
+  // En modo negocio, cinco apartados; lo demás está, detrás de «Ajustes avanzados». Un enlace a uno de ellos los abre.
+  const [avanzados, setAvanzados] = useState(() => !modoNegocio() || AVANZADOS.has(window.location.hash.slice(1)));
+  const simple = modoNegocio() && !avanzados;
 
   // Se llega con «#integraciones» desde la vuelta de Google o de Meta y
   // desde el panel de una publicación: la SPA no desplaza sola al ancla.
@@ -75,28 +94,44 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
             </button>
             <div style={{ minWidth: 0 }}>
               <h1 className="page-title">Ajustes</h1>
-              <p className="page-meta">La IA y su gasto, las integraciones y lo que vale para todo el equipo.</p>
+              <p className="page-meta">{simple ? "Tu Claude, tus redes, tu plan y tus avisos." : "La IA y su gasto, las integraciones y lo que vale para todo el equipo."}</p>
             </div>
           </div>
         </div>
         <nav aria-label="Secciones de Ajustes" className="ajustes-indice">
-          {INDICE.filter(([id]) => id !== "firma" || esEmpresa).map(([id, nombre]) => (
+          {(simple ? DE_EMPRESA : [...(empresa ? DE_EMPRESA : []), ...INDICE.filter(([id]) => (id !== "firma" || esEmpresa) && !(empresa && DE_EMPRESA.some(([e]) => e === id)))]).map(([id, nombre]) => (
             <a key={id} href={`#${id}`} className="filter-chip" onClick={irA(id)}>{nombre}</a>
           ))}
         </nav>
       </div>
 
       <div className="ajustes-rejilla">
+        <PropuestasMarca pulso={pulso} />
+        {empresa && (
+          <>
+            <SeccionClaude pulso={pulso} />
+            <section id="redes" className="ajustes-seccion" aria-labelledby="ajustes-redes">
+              <h2 className="ajustes-titulo" id="ajustes-redes"><Icon name="link" size={18} /> Tus redes</h2>
+              <p className="ajustes-intro">Conéctalas para que lo que apruebes salga solo, a su hora.</p>
+              <RedesEmpresa clients={clients} pulso={pulso} />
+            </section>
+            <PlanYAyuda pulso={pulso} />
+            <SeccionFirma esAdmin={esAdmin} pulso={pulso} onEmpresa={setEsEmpresa} />
+          </>
+        )}
+        {!simple && <>
         <SeccionIA esAdmin={esAdmin} pulso={pulso} />
         <SeccionPresupuesto esAdmin={esAdmin} pulso={pulso} />
         <SeccionDrive esAdmin={esAdmin} pulso={pulso}>
-          <SeccionMeta esAdmin={esAdmin} clients={clients} pulso={pulso} />
-          <SeccionInstagramPostPeer clients={clients} pulso={pulso} />
-          <SeccionTikTok clients={clients} pulso={pulso} />
-          <SeccionYouTube clients={clients} pulso={pulso} />
-          <SeccionScrapeCreators esAdmin={esAdmin} pulso={pulso} />
+          {!empresa && <>
+            <SeccionMeta esAdmin={esAdmin} clients={clients} pulso={pulso} />
+            <SeccionInstagramPostPeer clients={clients} pulso={pulso} />
+            <SeccionTikTok clients={clients} pulso={pulso} />
+            <SeccionYouTube clients={clients} pulso={pulso} />
+            <SeccionScrapeCreators esAdmin={esAdmin} pulso={pulso} />
+          </>}
         </SeccionDrive>
-        <SeccionClaude pulso={pulso} />
+        {!empresa && <SeccionClaude pulso={pulso} />}
         <SeccionComoTrabajamos />
         <SeccionPlantillas pulso={pulso} />
         <SeccionManualCampanas pulso={pulso} />
@@ -115,7 +150,7 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
         </section>
 
         <SeccionZona esAdmin={esAdmin} pulso={pulso} />
-        <SeccionFirma esAdmin={esAdmin} pulso={pulso} onEmpresa={setEsEmpresa} />
+        {!empresa && <SeccionFirma esAdmin={esAdmin} pulso={pulso} onEmpresa={setEsEmpresa} />}
 
         <section id="tareas" className="ajustes-seccion" aria-labelledby="ajustes-tareas">
           <h2 className="ajustes-titulo" id="ajustes-tareas">
@@ -144,10 +179,16 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
             </button>
           </div>
         </section>
+        </>}
 
         <Suspense fallback={<p className="hint" style={{ margin: 0 }}>Cargando la salud del sistema…</p>}>
-          <SeccionSalud esAdmin={esAdmin} pulso={pulso} />
+          <SeccionSalud esAdmin={esAdmin} pulso={pulso} empresa={empresa} />
         </Suspense>
+        {modoNegocio() && (
+          <button type="button" className="btn btn-ghost" aria-expanded={avanzados} onClick={() => setAvanzados((v) => !v)}>
+            <Icon name={avanzados ? "chevronUp" : "settings"} size={18} /> {avanzados ? "Ocultar los ajustes avanzados" : "Ajustes avanzados"}
+          </button>
+        )}
       </div>
     </div>
   );

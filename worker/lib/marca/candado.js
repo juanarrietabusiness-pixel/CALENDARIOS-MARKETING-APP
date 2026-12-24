@@ -89,12 +89,12 @@ export async function proponer(env, acceso, usuario, { nombre, argumentos = {}, 
   await avisar(env, acceso, {
     para: [acceso.ownerId], tipo: "marca", por,
     texto: `Cambio de marca propuesto${cliente ? ` para ${cliente.name}` : ""}: ${resumen}`.slice(0, 480),
-    enlace: cliente ? `/cliente/${cliente.id}/marca/kit#propuestas` : "/ajustes",
+    enlace: cliente ? `/cliente/${cliente.id}/marca/kit#propuestas` : "/ajustes#propuestas",
   });
   difundir(env, acceso.ownerId, { tipo: "marca:propuestas", clientId: cliente?.id ?? null, por });
   return [
     `PROPUESTO, NO APLICADO: ${resumen}.`,
-    `Los cambios de la marca${cliente ? ` de ${cliente.name}` : ""} sólo los aprueba quien lleva la agencia: le llegó el aviso y lo verá en Marca → Kit y voz → Estilos (Cambios propuestos). Díselo así a la persona: queda pendiente de aprobación, no está guardado todavía. No lo repitas ni busques otro camino para guardarlo.`,
+    `Los cambios de la marca${cliente ? ` de ${cliente.name}` : ""} sólo los aprueba ${usuario?.empresa ? "quien administra este espacio" : "quien lleva la agencia"}: le llegó el aviso y lo verá en Marca → Kit y voz → Estilos (Cambios propuestos). Díselo así a la persona: queda pendiente de aprobación, no está guardado todavía. No lo repitas ni busques otro camino para guardarlo.`,
   ].join("\n");
 }
 
@@ -110,7 +110,7 @@ export async function listarPropuestas(acceso, { clientId = null, limite = 40 } 
  * autor (`ejecutar(nombre, argumentos)` → el resultado MCP). Una propuesta ya decidida no se decide otra vez.
  */
 export async function decidir(env, acceso, usuario, id, accion, ejecutar) {
-  if (!apruebaMarca(usuario)) return { error: "Sólo quien lleva la agencia aprueba los cambios de la marca.", estado: 403 };
+  if (!apruebaMarca(usuario)) return { error: `Sólo ${usuario?.empresa ? "quien creó esta cuenta" : "quien lleva la agencia"} aprueba los cambios de la marca.`, estado: 403 };
   const f = await acceso.leerUno("marca_propuestas", { id });
   if (!f) return { error: "No existe esa propuesta.", estado: 404 };
   if (f.estado !== "pendiente") return { error: `Esa propuesta ya está ${f.estado}.`, estado: 409 };

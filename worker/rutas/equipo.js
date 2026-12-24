@@ -28,7 +28,7 @@ import {
 } from "../lib/sesion.js";
 import { difundir, firma } from "../lib/vivo.js";
 import { reasignarTrabajoDe } from "../lib/equipo.js";
-import { altaPorTestigo, aceptarAlta } from "../lib/plataforma.js";
+import { altaPorTestigo, aceptarAlta, enlaceContrasenaPorTestigo, usarEnlaceContrasena } from "../lib/plataforma.js";
 
 const COLOR_VALIDO = /^#[0-9a-fA-F]{6}$/;
 const EMAIL_VALIDO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -295,17 +295,38 @@ export async function rutaInvitacionPublica(req, env, { partes, metodo }) {
 async function rutaAltaPublica(req, env, { bruto, metodo }) {
   if (metodo === "GET") {
     const alta = await altaPorTestigo(env.DB, bruto);
-    if (!alta) return noEncontrado("Invitación");
+    if (!alta) return rutaContrasenaPublica(req, env, { bruto, metodo });
     return json({
       alta: true, empresa: alta.empresa, email: alta.email, nombre: "", rol: "admin",
       invita: alta.invita, caducada: alta.caducada, aceptada: alta.aceptada,
     });
   }
   if (metodo === "POST") {
+    if (!(await altaPorTestigo(env.DB, bruto))) return rutaContrasenaPublica(req, env, { bruto, metodo });
     const { email, password, nombre } = (await cuerpo(req)) ?? {};
     try {
       const sesion = await aceptarAlta(env.DB, bruto, {
         email, contrasena: password, nombre, userAgent: req.headers.get("User-Agent") ?? "",
+      });
+      return json({ usuario: sesion.usuario }, 201, { "Set-Cookie": cookieSesion(sesion.testigo) });
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
+  return noEncontrado("Ruta");
+}
+
+/** El enlace de CONTRASEÑA NUEVA del fundador de una empresa (0095): GET dice de qué cuenta es; POST la pone y entra. */
+async function rutaContrasenaPublica(req, env, { bruto, metodo }) {
+  const enlace = await enlaceContrasenaPorTestigo(env.DB, bruto);
+  if (!enlace) return noEncontrado("Invitación");
+  if (metodo === "GET") {
+    return json({ contrasena: true, email: enlace.email, nombre: enlace.nombre, caducada: enlace.caducada, aceptada: enlace.aceptada });
+  }
+  if (metodo === "POST") {
+    try {
+      const sesion = await usarEnlaceContrasena(env.DB, bruto, {
+        contrasena: ((await cuerpo(req)) ?? {}).password, userAgent: req.headers.get("User-Agent") ?? "",
       });
       return json({ usuario: sesion.usuario }, 201, { "Set-Cookie": cookieSesion(sesion.testigo) });
     } catch (e) {

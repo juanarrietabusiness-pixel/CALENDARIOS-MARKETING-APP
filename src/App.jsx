@@ -28,7 +28,7 @@ import { useSession, signOut } from "./lib/auth";
 import * as db from "./lib/db";
 import { rowToClient } from "./lib/filas";
 import { vivo } from "./lib/vivo";
-import { fijarYo, esAdmin, apagada } from "./lib/sesionActual";
+import { empresaActual, modoNegocio, fijarYo, esAdmin, apagada } from "./lib/sesionActual";
 import { textoApagada } from "./lib/funcionesPlataforma";
 import { leerFoco, guardarFoco } from "./lib/foco";
 import { fechaEnZona } from "./lib/agenda";
@@ -46,6 +46,9 @@ const ChatPanel = lazy(() => import("./components/ChatPanel"));
 const PanelTareas = lazy(() => import("./components/PanelTareas"));
 // «Tus tareas de hoy» del inicio: la lista de clientes se pinta sin esperarla (las tareas y su selector de fecha pesan).
 const HoyInicio = lazy(() => import("./components/HoyInicio"));
+// Modo negocio (una empresa de la plataforma) y la galería de Claude: cada uno su chunk.
+const InicioNegocio = lazy(() => import("./components/InicioNegocio"));
+const AccionesClaude = lazy(() => import("./pages/AccionesClaude"));
 // «Mi día» es una página aparte: no tiene por qué venir en la primera descarga.
 const Tareas = lazy(() => import("./pages/Tareas"));
 // Igual Equipo y Ajustes, que no se abren en cada visita.
@@ -173,7 +176,11 @@ function Panel({ ruta }) {
 
   // La invitación va ANTES de mirar la sesión: quien abre ese enlace no
   // tiene cuenta todavía, que es precisamente para lo que se le manda.
-  if (ruta.vista === "invitacion") return <Invitacion onAcceso={setSession} />;
+  if (ruta.vista === "invitacion") return (
+    // Al entrar se sale de la dirección del enlace: quedándose en ella, esta línea volvía a pintar la invitación y el
+    // botón se quedaba en «Entrando…» con la cuenta ya creada.
+    <Invitacion onAcceso={(s) => { setSession(s); navegar("/", { reemplazar: true }); }} />
+  );
 
   if (loading) return <Aviso>Cargando…</Aviso>;
   // `setSession` es el arreglo del fallo de acceso: sin pasárselo a
@@ -234,7 +241,7 @@ function ClientList({ clients, selectedClientId, onSelect, onNew, presentes = []
 }
 
 /** Cajón del móvil (secciones y clientes): diálogo modal con foco atrapado. */
-function ClientDrawer({ ruta, pulso, clients, selectedClientId, onSelect, onNew, onClose, presentes, yo }) {
+function ClientDrawer({ ruta, pulso, marca, clients, selectedClientId, onSelect, onNew, onClose, presentes, yo }) {
   const dialogRef = useDialogA11y(onClose);
 
   return (
@@ -270,8 +277,8 @@ function ClientDrawer({ ruta, pulso, clients, selectedClientId, onSelect, onNew,
             <Icon name="close" />
           </button>
         </div>
-        <NavPrincipal ruta={ruta} pulso={pulso} onIr={onClose} />
-        <div className="app-sidebar-clientes">
+        <NavPrincipal ruta={ruta} pulso={pulso} onIr={onClose} marca={marca} />
+        {!marca && <div className="app-sidebar-clientes">
           <ClientList
             clients={clients}
             selectedClientId={selectedClientId}
@@ -280,7 +287,7 @@ function ClientDrawer({ ruta, pulso, clients, selectedClientId, onSelect, onNew,
             presentes={presentes}
             yo={yo}
           />
-        </div>
+        </div>}
       </div>
     </div>
   );
@@ -304,11 +311,11 @@ function Inicio({ yo, clients, pulso, presentes, onAbrir, onNuevo }) {
     return (
       <div className="empty-state" style={{ border: "none", paddingTop: "var(--sp-10)" }}>
         <Icon name="users" size={40} className="empty-state-icon" style={{ margin: "0 auto var(--sp-3)" }} />
-        <p className="empty-state-title">Crea tu primer cliente</p>
+        <p className="empty-state-title">{modoNegocio() ? "Crea tu marca" : "Crea tu primer cliente"}</p>
         <p className="empty-state-text" style={{ marginBottom: "var(--sp-4)" }}>
-          Necesitas un cliente antes de planificar calendarios.
+          {modoNegocio() ? "Con ella empiezas a planear tu contenido." : "Necesitas un cliente antes de planificar calendarios."}
         </p>
-        <button className="btn btn-primary" onClick={onNuevo}>Crear cliente</button>
+        <button className="btn btn-primary" onClick={onNuevo}>{modoNegocio() ? "Crear mi marca" : "Crear cliente"}</button>
       </div>
     );
   }
@@ -1484,6 +1491,8 @@ function Workspace({ session, ruta, setSession }) {
   if (loadError) return <Aviso tono="alert">{loadError}</Aviso>;
 
   const pestana = client ? (ruta.pestana ?? "calendario") : null;
+  // Modo negocio con UNA marca (0095): menú corto y sin lista de clientes. Con dos, vuelve la lista. La agencia, nunca.
+  const marcaUnica = modoNegocio() && clients.length === 1 ? slugsCliente.get(clients[0].id) ?? clients[0].id : null;
   const slugCliente = client ? slugsCliente.get(client.id) ?? client.id : null;
   // Las tareas de un cliente ya no son una pestaña: llevan a «Mi día» en su vista por empresa, con la de este cliente
   // (y desde ahí, a su lista entera, la de siempre, en `/cliente/<slug>/tareas`).
@@ -1533,15 +1542,15 @@ function Workspace({ session, ruta, setSession }) {
           >
             <Icon name="menu" />
           </button>
-          <button type="button" className="app-marca" onClick={() => navegar("/")} aria-label="Juancito Ads: ir al inicio">
+          <button type="button" className="app-marca" onClick={() => navegar("/")} aria-label={`${empresaActual() || "Juancito Ads"}: ir al inicio`}>
             <img src={logoMark} alt="" width={32} height={32} />
-            <span>Juancito Ads</span>
+            <span>{empresaActual() || "Juancito Ads"}</span>
           </button>
         </div>
 
         <button type="button" className="buscador-disparador" onClick={() => setShowBuscador(true)} aria-label="Buscar (Ctrl+K)">
           <Icon name="search" size={16} />
-          <span className="buscador-disparador-texto">Buscar clientes, meses, publicaciones…</span>
+          <span className="buscador-disparador-texto">{marcaUnica ? "Buscar meses, publicaciones…" : "Buscar clientes, meses, publicaciones…"}</span>
           <kbd aria-hidden="true">Ctrl K</kbd>
         </button>
 
@@ -1592,8 +1601,8 @@ function Workspace({ session, ruta, setSession }) {
 
       <div className="app-body">
         <aside className="app-sidebar" aria-label="Navegación y clientes">
-          <NavPrincipal ruta={ruta} pulso={pulso} />
-          <div className="app-sidebar-clientes">
+          <NavPrincipal ruta={ruta} pulso={pulso} marca={marcaUnica} />
+          {!marcaUnica && <div className="app-sidebar-clientes">
             <ClientList
               clients={clients}
               selectedClientId={selectedClientId}
@@ -1602,7 +1611,7 @@ function Workspace({ session, ruta, setSession }) {
               presentes={presentes}
               yo={yo}
             />
-          </div>
+          </div>}
         </aside>
 
         <main id="contenido" className="app-main">
@@ -1649,6 +1658,10 @@ function Workspace({ session, ruta, setSession }) {
             ) : ruta.vista === "plataforma" && yo?.plataforma ? (
               <Suspense fallback={<Cargando />}>
                 <Plataforma yo={yo} />
+              </Suspense>
+            ) : ruta.vista === "claude" ? (
+              <Suspense fallback={<Cargando />}>
+                <AccionesClaude clients={clients} clienteInicial={selectedClientId || null} pulso={pulso} />
               </Suspense>
             ) : ruta.vista === "bandeja" ? (
               <Suspense fallback={<Cargando />}>
@@ -1736,7 +1749,7 @@ function Workspace({ session, ruta, setSession }) {
                       </button>
                       <button
                         className="btn-icon"
-                        aria-label={`Editar cliente ${client.name}`}
+                        aria-label={marcaUnica ? "Editar mi marca" : `Editar cliente ${client.name}`}
                         onClick={() => {
                           setEditingClient(client);
                           setShowClientModal(true);
@@ -1744,7 +1757,7 @@ function Workspace({ session, ruta, setSession }) {
                       >
                         <Icon name="pencil" />
                       </button>
-                      {!yo.soloLectura && (
+                      {!yo.soloLectura && !marcaUnica && (
                         <button className="btn btn-secondary" onClick={enviarFormulario} disabled={enviandoFormulario} title="Copia el mensaje con el enlace de su formulario de onboarding, listo para WhatsApp">
                           <Icon name="send" size={18} /> {enviandoFormulario ? "Copiando…" : "Enviar formulario"}
                         </button>
@@ -1884,6 +1897,11 @@ function Workspace({ session, ruta, setSession }) {
                 ) : null)}
                 </div>
               </>
+            ) : marcaUnica ? (
+              <Suspense fallback={<Cargando />}>
+                <InicioNegocio yo={yo} clients={clients} pulso={pulso}
+                  onIr={(p, seccion) => navegar(construirRuta({ cliente: marcaUnica, pestana: p, seccion }))} />
+              </Suspense>
             ) : (
               <Inicio
                 yo={yo}
@@ -1909,6 +1927,7 @@ function Workspace({ session, ruta, setSession }) {
         onChat={() => setShowChat((v) => !v)}
         onSubir={() => setShowSubir(true)}
         onLoMejor={() => navegar("/lo-mejor")}
+        negocio={marcaUnica ? { onInicio: () => navegar("/"), onCalendario: () => navegar(construirRuta({ cliente: marcaUnica })), onClaude: () => navegar("/claude") } : null}
         onMas={() => setShowDrawer(true)}
       />
 
@@ -1916,6 +1935,7 @@ function Workspace({ session, ruta, setSession }) {
         <ClientDrawer
           ruta={ruta}
           pulso={pulso}
+          marca={marcaUnica}
           clients={clients}
           selectedClientId={selectedClientId}
           onSelect={selectClient}

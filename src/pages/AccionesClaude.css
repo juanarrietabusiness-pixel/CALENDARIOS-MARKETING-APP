@@ -1,0 +1,16 @@
+/* La galería «Crear con Claude» (AccionesClaude.jsx). Con su chunk: no entra en la carga inicial. */
+.acciones-claude { display: flex; flex-direction: column; gap: var(--sp-4); }
+.acciones-claude-conecta { padding: var(--sp-4); border-color: var(--accent-line); }
+.acciones-claude-cliente { max-width: 420px; }
+.acciones-claude-grupo h2 { font-size: var(--fs-md); margin: 0; }
+.acciones-claude-lista { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); align-items: start; }
+.acciones-claude-item { padding: 0; overflow: hidden; }
+.acciones-claude-item[data-abierta] { border-color: var(--accent-line); }
+.acciones-claude-boton { display: flex; gap: var(--sp-3); align-items: flex-start; width: 100%; padding: var(--sp-4); background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: var(--tap); }
+.acciones-claude-boton:hover { background: var(--surface-2); }
+.acciones-claude-icono { flex-shrink: 0; width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); }
+.acciones-claude-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.acciones-claude-salida { align-self: flex-start; padding: 0 var(--sp-2); border-radius: var(--radius-pill); background: var(--surface-3); font-size: var(--fs-3xs); }
+.acciones-claude-detalle { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-4); }
+.acciones-claude-detalle .btn { align-self: flex-start; }
+.acciones-claude-mensaje { display: block; margin: var(--sp-2) 0; padding: var(--sp-2); border-radius: var(--radius-sm); background: var(--surface-3); font-size: var(--fs-xs); user-select: all; overflow-wrap: anywhere; }

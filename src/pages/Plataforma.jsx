@@ -5,7 +5,7 @@ import { fmtDate } from "../utils";
 import {
   cargarEspacios, cargarEspacio, cargarRegistro, cargarAltas, crearAlta, cancelarAlta, fijarCredito, recargar,
   cargarPortafolio, asignarPortafolio, cargarFunciones, fijarFunciones, copiarMetodo, enlaceDeAlta, mensajeDeAlta, nombreDeEspacio,
-  textoDelRegistro,
+  textoDelRegistro, fijarModo, enlaceContrasena, renovarAlta, cargarAyuda, guardarAyuda, mensajeDeContrasena,
 } from "../lib/plataformaApi";
 import { ZONAS, ZONA_POR_DEFECTO } from "../lib/zona";
 import { FUNCIONES_PLAN, CARO_DESDE } from "../lib/funcionesPlataforma";
@@ -408,7 +408,7 @@ function DarAlta({ onCreada }) {
     <section aria-labelledby={`${ids}-t`} className="card plataforma-seccion">
       <h2 className="label" id={`${ids}-t`}>Dar de alta una empresa</h2>
       <p className="hint">
-        El emprendedor recibe un enlace, pone su correo y una contraseña, y entra en SU espacio, vacío y aparte del tuyo.
+        El emprendedor recibe un enlace, pone su correo y una contraseña, y entra en SU espacio, aparte del tuyo, con su marca ya creada.
         Sus redes se las das tú desde tu portafolio de Meta («Redes» en su fila, abajo).
       </p>
       <form onSubmit={enviar} className="plataforma-form">
@@ -461,6 +461,97 @@ function DarAlta({ onCreada }) {
   );
 }
 
+/** Un enlace que sólo se ve ahora: copiarlo o mandarlo. */
+function EnlaceNuevo({ enlace, mensaje, titulo }) {
+  const [copiado, setCopiado] = useState(false);
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(enlace); setCopiado(true); } catch { setCopiado(false); }
+  };
+  return (
+    <div className="notice notice-ok plataforma-enlace" style={{ display: "block" }}>
+      <p>{titulo} Sólo se ve ahora: cópialo o mándalo.</p>
+      <p className="plataforma-url">{enlace}</p>
+      <div className="plataforma-acciones">
+        <button type="button" className="btn btn-secondary btn-sm" onClick={copiar}><Icon name="copy" size={16} /> {copiado ? "Copiado" : "Copiar"}</button>
+        <a className="btn btn-secondary btn-sm" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(mensaje)}`}>Mandar por WhatsApp</a>
+      </div>
+    </div>
+  );
+}
+
+/** La cuenta de una empresa (0095): cómo ve la aplicación y, si olvidó su contraseña, el enlace para poner otra. */
+function Cuenta({ espacio, onCambio }) {
+  const ids = useId();
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState("");
+  const [enlace, setEnlace] = useState("");
+  const hacer = async (accion) => {
+    setOcupado(true);
+    setError("");
+    try { await accion(); onCambio(); } catch (e) { setError(e.message || "No se pudo."); }
+    setOcupado(false);
+  };
+  return (
+    <div className="plataforma-redes" role="group" aria-labelledby={`${ids}-t`}>
+      <h3 className="label" id={`${ids}-t`}>Su cuenta</h3>
+      {espacio.modo && (
+        <div className="field" style={{ maxWidth: 420 }}>
+          <label className="label" htmlFor={`${ids}-m`}>Cómo ve la aplicación</label>
+          <select id={`${ids}-m`} className="input" value={espacio.modo} disabled={ocupado} onChange={(e) => hacer(() => fijarModo(espacio.id, e.target.value))}>
+            <option value="negocio">Modo negocio: su marca y lo esencial</option>
+            <option value="completo">Completa: como tu agencia, con varios clientes</option>
+          </select>
+        </div>
+      )}
+      <p className="hint">¿Olvidó su contraseña? Crea un enlace de un día para que ponga otra. Al usarlo se cierra lo que tuviera abierto. Asegúrate de mandárselo a la persona correcta.</p>
+      <button type="button" className="btn btn-secondary btn-sm" disabled={ocupado}
+        onClick={() => hacer(async () => { setEnlace(enlaceDeAlta((await enlaceContrasena(espacio.id)).testigo)); })}>
+        <Icon name="lock" size={16} /> Crear enlace de contraseña nueva
+      </button>
+      {error && <p role="alert" className="notice notice-error">{error}</p>}
+      <div role="status" aria-live="polite">
+        {enlace && <EnlaceNuevo enlace={enlace} titulo={`Contraseña nueva para ${nombreDeEspacio(espacio)}.`} mensaje={mensajeDeContrasena(enlace)} />}
+      </div>
+    </div>
+  );
+}
+
+/** Lo que ven las empresas para pedirte ayuda y compartirte sus redes. */
+function DatosDeAyuda() {
+  const ids = useId();
+  const [f, setF] = useState(null);
+  const [aviso, setAviso] = useState(null);
+  useEffect(() => { cargarAyuda().then(setF, () => setF({ whatsapp: "", portafolio: "" })); }, []);
+  const guardar = async (e) => {
+    e.preventDefault();
+    setAviso(null);
+    try { setF(await guardarAyuda(f)); setAviso({ ok: true, texto: "Guardado." }); } catch (err) { setAviso({ texto: err.message || "No se pudo guardar." }); }
+  };
+  if (!f) return null;
+  return (
+    <section aria-labelledby={`${ids}-t`} className="card plataforma-seccion">
+      <h2 className="label" id={`${ids}-t`}>Para que te encuentren</h2>
+      <form onSubmit={guardar} className="plataforma-form">
+        <div className="field">
+          <label className="label" htmlFor={`${ids}-w`}>WhatsApp de ayuda</label>
+          <input id={`${ids}-w`} className="input" type="tel" value={f.whatsapp} placeholder="507 6000 0000" aria-describedby={`${ids}-wp`}
+            onChange={(e) => setF({ ...f, whatsapp: e.target.value })} />
+          <p id={`${ids}-wp`} className="hint">Lo ven las empresas y también quien no puede entrar. Vacío: no sale el botón.</p>
+        </div>
+        <div className="field">
+          <label className="label" htmlFor={`${ids}-p`}>Identificador de tu portafolio de Meta</label>
+          <input id={`${ids}-p`} className="input" inputMode="numeric" value={f.portafolio} aria-describedby={`${ids}-pp`}
+            onChange={(e) => setF({ ...f, portafolio: e.target.value })} />
+          <p id={`${ids}-pp`} className="hint">Con él te comparten su página y su Instagram. Está en Meta Business Suite → Configuración → Información del negocio.</p>
+        </div>
+        <button type="submit" className="btn btn-secondary">Guardar</button>
+      </form>
+      <div role="status" aria-live="polite">{aviso?.ok && <p className="notice notice-ok">{aviso.texto}</p>}</div>
+      {aviso && !aviso.ok && <p role="alert" className="notice notice-error">{aviso.texto}</p>}
+    </section>
+  );
+}
+
 export default function Plataforma({ yo }) {
   const ids = useId();
   const [espacios, setEspacios] = useState(null);
@@ -469,6 +560,8 @@ export default function Plataforma({ yo }) {
   const [abierto, setAbierto] = useState(null);
   const [conRedes, setConRedes] = useState(null);
   const [conFunciones, setConFunciones] = useState(null);
+  const [conCuenta, setConCuenta] = useState(null);
+  const [renovada, setRenovada] = useState(null);
   const [quitar, setQuitar] = useState(null);
   const [error, setError] = useState("");
 
@@ -494,6 +587,9 @@ export default function Plataforma({ yo }) {
   const quitarAlta = async (id) => {
     try { await cancelarAlta(id); setQuitar(null); releer(); } catch (err) { setError(err.message || "No se pudo quitar."); }
   };
+  const renovar = async (a) => {
+    try { const r = await renovarAlta(a.id); setRenovada({ id: a.id, empresa: a.empresa, enlace: enlaceDeAlta(r.testigo) }); releer(); } catch (err) { setError(err.message || "No se pudo renovar."); }
+  };
   const total = (espacios ?? []).reduce((n, e) => n + e.gasto, 0);
 
   return (
@@ -518,6 +614,7 @@ export default function Plataforma({ yo }) {
       {error && <p role="alert" className="notice notice-error" style={{ display: "block" }}>{error}</p>}
 
       <DarAlta onCreada={releer} />
+      <DatosDeAyuda />
 
       <section aria-labelledby={`${ids}-e`} className="plataforma-seccion">
         <h2 className="label" id={`${ids}-e`}>
@@ -552,6 +649,13 @@ export default function Plataforma({ yo }) {
                           ? <span className="hint"> · {e.apagadas.funciones.length + e.apagadas.modelos.length} apagadas</span> : null}
                       </button>
                     )}
+                    {!e.agencia && (
+                      <button type="button" className="btn btn-secondary btn-sm" aria-expanded={conCuenta === e.id}
+                        aria-controls={`${ids}-c-${e.id}`} aria-label={`Cuenta de ${nombreDeEspacio(e)}`}
+                        onClick={() => setConCuenta(conCuenta === e.id ? null : e.id)}>
+                        <Icon name="user" size={16} /> Cuenta
+                      </button>
+                    )}
                     <button type="button" className="btn btn-secondary btn-sm" aria-expanded={abierto === e.id}
                       aria-controls={`${ids}-d-${e.id}`} onClick={() => setAbierto(abierto === e.id ? null : e.id)}>
                       <Icon name="eye" size={16} /> {abierto === e.id ? "Cerrar" : "Ver"}
@@ -561,6 +665,7 @@ export default function Plataforma({ yo }) {
                 {!e.agencia && <Creditos key={`${e.id}-${e.plan?.credito ?? "x"}`} espacio={e} onCambio={releer} />}
                 {conRedes === e.id && <div id={`${ids}-n-${e.id}`}><Redes espacio={e} onCambio={releer} /></div>}
                 {conFunciones === e.id && <div id={`${ids}-f-${e.id}`}><Funciones espacio={e} onCambio={releer} /></div>}
+                {conCuenta === e.id && <div id={`${ids}-c-${e.id}`}><Cuenta espacio={e} onCambio={releer} /></div>}
                 {abierto === e.id && <div id={`${ids}-d-${e.id}`}><Detalle id={e.id} /></div>}
               </li>
             ))}
@@ -581,8 +686,16 @@ export default function Plataforma({ yo }) {
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuitar(null)}>No</button>
                   </span>
                 ) : (
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuitar(a.id)}>Quitar</button>
+                  <span className="plataforma-acciones">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => renovar(a)}><Icon name="refresh" size={16} /> Enlace nuevo</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuitar(a.id)}>Quitar</button>
+                  </span>
                 ))}
+                {renovada?.id === a.id && (
+                  <div role="status" style={{ flexBasis: "100%" }}>
+                    <EnlaceNuevo enlace={renovada.enlace} titulo={`Enlace nuevo para ${renovada.empresa}: el de antes ya no vale.`} mensaje={mensajeDeAlta(renovada.empresa, renovada.enlace)} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>

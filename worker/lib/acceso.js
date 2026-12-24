@@ -142,6 +142,8 @@ export const TABLAS_CON_DUENO = Object.freeze([
   "anuncios_borradores",
   // El candado de la marca: los cambios de marca que pidió un Claude, a la espera de quien aprueba (0087).
   "marca_propuestas",
+  // De qué espacio (y cliente) es cada perfil de PostPeer: la llave es una para todos (0095).
+  "postpeer_perfiles",
   // Anuncios de Meta: cuentas publicitarias, campañas creadas desde la app
   // y quién activó o pausó qué (worker/lib/anuncios.js).
   "cuentas_anuncios",
@@ -226,6 +228,7 @@ export const TABLAS_CON_CLIENTE = Object.freeze([
   "edicion_actas", "edicion_propuestas",
   "anuncios_borradores",
   "marca_propuestas",
+  "postpeer_perfiles",
 ]);
 
 /** Las que cuelgan de un calendario sin llevar el cliente: se acotan por el calendario. */
@@ -1067,6 +1070,19 @@ export async function administradoresDeTodos(db, limite = 200) {
     .bind(limite)
     .all();
   return results ?? [];
+}
+
+/**
+ * Los espacios que llevan el SERVIDOR (quien está en plataforma_duenos): los únicos que recargan un saldo o arreglan el
+ * cron. Una empresa de la plataforma no puede hacer nada con «se acabó el saldo de Kie». Sin dueño sembrado (una base
+ * de antes, los tests), null: todos, como siempre.
+ */
+export async function espaciosDelServidor(db) {
+  const { results } = await db
+    .prepare("select m.owner_id from plataforma_duenos p join memberships m on m.user_id = p.user_id")
+    .all()
+    .catch(() => ({ results: [] }));
+  return results?.length ? new Set(results.map((f) => f.owner_id)) : null;
 }
 
 /**

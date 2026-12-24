@@ -129,6 +129,7 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/cliente/<slug>/anuncios` · `/anuncios/crear` · `/anuncios/numeros` · `/anuncios/informes` | Anuncios del cliente: el árbol de campañas del Ads Manager con el 3Q de cada fila y el interruptor de pausa, crear (borradores, en pausa o lanzar, y los mejores anuncios para recrear), el plan de campañas de ese cliente y sus informes de anuncios |
 | `/cliente/<slug>/tareas` | Todas las tareas del cliente (con las que se repiten). Ya no es pestaña: su cabecera lleva a Mi día por empresa |
 | `/cliente/<slug>/estudio` · `/diseno` · `/ideas` · `/inspiracion` · `/cerebro` · `/ficha` · `/contenido` | Las pestañas de antes: abren la nueva en su sub-sección (Crear → Galería / Director, Referencias → Ideas / Lo mejor, Marca → Cerebro / Ficha / Drive) sin reescribir la dirección, así `?lote=`, `?receta=` y `?pieza=` siguen |
+| `/claude` | Crear con Claude: la galería de lo que se pide con un toque (`?accion=<id>` la abre) y conectar Claude |
 | `/tareas` | Mi día (`?empresa=<id>`: la vista por empresa con la de ese cliente) |
 | `/ajustes` | IA, presupuesto, integraciones, tareas, copia de seguridad |
 | `/resultados` | Todos los clientes, últimos 30 días |
@@ -465,6 +466,11 @@ no aquí.
   token de GitHub sólo para la agencia. Fase 3c (0093): el método se HEREDA (`sincronizarMetodo`: lo que Juan añade o
   mejora le llega, lo que la empresa cambió no se pisa) y la zona horaria por espacio (Panamá por defecto, `src/lib/zona.js`).
   Lo de Meta y las Fases 4–5, pendientes.
+- `docs/propuesta-experiencia-empresas.md` — auditoría (2026-12-24) de la aplicación vista por una empresa nueva, APROBADA entera.
+  Hechas las entregas 1–4 (0095): la entrada arreglada, el enlace de contraseña nueva, su marca con el alta, el MODO NEGOCIO
+  (`usuario.empresa.modo`, `modoNegocio()`; la agencia no lleva la clave), sus redes sin ver las de otra (`postpeer_perfiles`,
+  RedesEmpresa.jsx), la galería `/claude` de acciones con un clic (`src/lib/accionesClaude.js`: son recetas con `salida: "plan"`)
+  y su Claude con lo esencial (`worker/lib/mcpEmpresa.js`). Pendiente: los métodos definitivos con Juan y la entrega 5.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

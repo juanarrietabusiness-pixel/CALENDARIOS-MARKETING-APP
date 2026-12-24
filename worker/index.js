@@ -97,7 +97,7 @@ import { encargosDelCron } from "./lib/estudio/bomba.js";
 import { encargosPorTerminar } from "./lib/estudio/encargos.js";
 import { rutasBandeja, rutaWebhookMeta } from "./rutas/bandeja.js";
 import { funcionDeRuta, funcionApagada, textoApagada } from "../src/lib/funcionesPlataforma.js";
-import { envDeGithub, alDiaDelMetodo } from "./lib/plataforma.js";
+import { leerAyuda, pedirALaPlataforma, envDeGithub, alDiaDelMetodo } from "./lib/plataforma.js";
 
 // El Durable Object del espacio. Se reexporta desde aquí porque
 // `wrangler.jsonc` apunta su `class_name` al módulo de entrada: si se
@@ -327,6 +327,9 @@ const trabajador = {
         return datos ? json(datos) : noEncontrado("Auditoría");
       }
 
+      // El WhatsApp de «Ayuda» de la plataforma: lo necesita quien NO puede entrar (0095).
+      if (partes[0] === "ayuda" && partes.length === 1 && metodo === "GET") return json({ whatsapp: (await leerAyuda(env.DB)).whatsapp });
+
       // El enlace de invitación, también sin sesión: quien lo abre
       // todavía no tiene cuenta. Ver worker/rutas/equipo.js.
       if (partes[0] === "invitacion") {
@@ -465,6 +468,16 @@ const trabajador = {
       if (partes[0] === "salud") return await rutasSalud(req, env, { acceso, usuario, partes, metodo });
       // Ajustes → Tu marca: cómo firma una empresa sus páginas públicas (la agencia, como siempre: Juancito Ads).
       if (partes[0] === "firma") return await rutasFirma(req, env, { acceso, usuario, partes, metodo });
+
+      // «Avisar a Juancito Ads»: lo que una empresa le pide a quien lleva la plataforma (0095). Para la agencia no existe.
+      if (partes[0] === "ayuda" && partes.length === 1 && metodo === "POST") {
+        if (!usuario.empresa) return noEncontrado("Ruta");
+        try {
+          return json(await pedirALaPlataforma(env, { usuario, motivo: ((await cuerpo(req)) ?? {}).motivo }));
+        } catch (e) {
+          return error(e.message, 400);
+        }
+      }
 
       // ---------- Generación de imágenes ----------
       if (partes[0] === "generar-imagen" && metodo === "POST") {

@@ -69,7 +69,8 @@ describe("el método de la agencia en una empresa nueva", () => {
     expect(suyo.formulas_ugc[0].id).not.toBe("f1");
     expect(suyo.recetas.map((r) => r.receta_id)).toEqual(["carrusel-educativo"]);
     expect(JSON.parse(suyo.ajustes_espacio[0].manual_campanas).reglas).toMatch(/7 días/);
-    expect(suyo.clients).toEqual([]);
+    expect(suyo.clients).toHaveLength(1);
+    expect(suyo.clients[0].name).not.toBe("Baby Caleb");
     expect(suyo.cerebro_notas).toEqual([]);
     // La agencia, idéntica.
     expect(foto(JUAN)).toEqual(antes);

@@ -3,6 +3,7 @@ import Icon from "../components/Icon";
 import logoMark from "../assets/logo-mark.png";
 import { aceptarInvitacion, leerInvitacion } from "../lib/equipo";
 import { analizarRuta } from "../lib/rutas";
+import { BotonAyuda } from "../components/Ayuda";
 
 /**
  * La pantalla que ve quien ha sido invitado.
@@ -116,6 +117,7 @@ export default function Invitacion({ onAcceso }) {
         <p className="hint" style={{ marginTop: "var(--sp-4)", textAlign: "center" }}>
           Pide otro a quien te invitó.
         </p>
+        <div style={{ textAlign: "center", marginTop: "var(--sp-3)" }}><BotonAyuda texto="Hola, mi enlace para entrar al calendario no funciona. ¿Me mandas otro?" /></div>
       </>,
     );
   }
@@ -126,8 +128,15 @@ export default function Invitacion({ onAcceso }) {
         <p role="alert" className="notice notice-warn" style={{ display: "block" }}>
           {info.aceptada
             ? "Este enlace ya se usó. Si la cuenta es tuya, entra con tu correo y tu contraseña."
-            : "Este enlace ha caducado."}
+            : "Este enlace venció. Pídenos otro y te lo mandamos: no pierdes nada."}
         </p>
+        {info.caducada && !info.aceptada && (
+          <div style={{ marginTop: "var(--sp-4)", textAlign: "center" }}>
+            <BotonAyuda className="btn btn-primary" etiqueta="Pedir otro enlace"
+              texto={`Hola, venció mi enlace para entrar al calendario${info.empresa ? ` de ${info.empresa}` : ""}. ¿Me mandas otro?`}
+              sinNumero="Escríbele a quien te lo mandó y te hace otro en un momento." />
+          </div>
+        )}
         <a className="btn btn-secondary" href="/" style={{ width: "100%", marginTop: "var(--sp-4)" }}>
           Ir al acceso
         </a>
@@ -138,7 +147,9 @@ export default function Invitacion({ onAcceso }) {
   return marco(
     <>
       <p style={{ fontSize: "var(--fs-xs)", color: "var(--text-dim)", marginBottom: "var(--sp-5)", textAlign: "center" }}>
-        {info.alta ? (
+        {info.contrasena ? (
+          <>Pon una contraseña nueva para tu cuenta, <strong>{info.email}</strong>.</>
+        ) : info.alta ? (
           <>
             <strong>{info.invita}</strong> te da una cuenta para «{info.empresa}»: tu propio espacio,
             sólo tuyo, para planificar y aprobar tu contenido. Elige tu contraseña y entras.
@@ -153,19 +164,19 @@ export default function Invitacion({ onAcceso }) {
       </p>
 
       <form onSubmit={submit} noValidate>
-        <div className="field">
+        {!info.contrasena && <div className="field">
           <label className="label" htmlFor={`${ids}-nombre`}>Tu nombre</label>
           <input
             id={`${ids}-nombre`} className="input" type="text" maxLength={60} required
             value={nombre} onChange={(e) => { setNombre(e.target.value); setError(""); }}
           />
-        </div>
+        </div>}
 
         <div className="field">
           <label className="label" htmlFor={`${ids}-email`}>Tu correo</label>
           <input
             id={`${ids}-email`} className="input" type="email" required
-            autoComplete="username" autoCapitalize="none" spellCheck="false"
+            autoComplete="username" autoCapitalize="none" spellCheck="false" readOnly={Boolean(info.contrasena)}
             value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }}
           />
         </div>
@@ -199,7 +210,7 @@ export default function Invitacion({ onAcceso }) {
         )}
 
         <button type="submit" className="btn btn-primary" style={{ width: "100%", marginTop: "var(--sp-2)" }} disabled={enviando}>
-          {enviando ? "Entrando…" : <><Icon name="check" size={18} /> Entrar al espacio</>}
+          {enviando ? "Entrando…" : <><Icon name="check" size={18} /> {info.contrasena ? "Guardar y entrar" : info.alta ? "Crear mi cuenta" : "Entrar al espacio"}</>}
         </button>
       </form>
     </>,
