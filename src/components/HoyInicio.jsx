@@ -71,7 +71,7 @@ export default function HoyInicio({ clients = [], yo = null, pulso = 0 }) {
       {!yo?.soloLectura && (
         <form className="hoy-inicio-nueva" onSubmit={enviar}>
           <label htmlFor={textoId} className="sr-only">Nueva tarea</label>
-          <input id={textoId} className="input" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nueva tarea (o «Empresa: tarea»)" autoComplete="off" />
+          <input id={textoId} className="input" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={clients.length === 1 ? "Nueva tarea" : "Nueva tarea (o «Empresa: tarea»)"} autoComplete="off" />
           <button type="submit" className="btn btn-primary" disabled={!texto.trim() || enviando}><Icon name="plus" size={16} /> Añadir</button>
           <ElegirDia value={dia} onChange={setDia} etiqueta="¿Cuándo la haces?" />
         </form>

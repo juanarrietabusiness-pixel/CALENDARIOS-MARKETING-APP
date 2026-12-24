@@ -997,3 +997,7 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   · **La vista previa de WhatsApp sigue diciendo Juancito Ads**: el título y el `og:image` salen de `publico.html`, que es el
     mismo para todos y se sirve sin pasar por el Worker. Cambiarlo por empresa obliga a sacar /aprobar y compañía de los
     assets directos (`run_worker_first`) y reescribir el HTML en cada apertura. No hecho: pendiente de que Juan lo decida.
+- **PostPeer es UNA cuenta para todos los espacios.** Su llave ve los perfiles y cuentas de todos: con un `profileId` o un
+  `accountId` que mandara el navegador, una empresa podía vincular el TikTok de otra. En una empresa el perfil lo pone el
+  SERVIDOR (`postpeer_perfiles`, con dueño) y pegar un id no se acepta; una cuenta que ya está en otro espacio, tampoco
+  (`cuentaEnOtroEspacio`). Sin probar contra PostPeer de verdad.

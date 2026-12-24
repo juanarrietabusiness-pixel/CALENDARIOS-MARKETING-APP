@@ -315,3 +315,8 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   se mueve; en el teléfono, debajo del archivo (`.pp-vista-pieza`, que también es `.pp-vista` para que `encajar` la mida).
   Sin archivo, a lo ancho dice que ahí se verá; en el teléfono no sale. Siguen siendo tres pestañas (Idea · Pieza ·
   Publicar): juntar Pieza y Publicar devolvería la columna larga de la «Subir» de antes.
+- **Entrar por un enlace tiene que SALIR de su dirección.** `App` pinta la invitación por la dirección, antes que la sesión:
+  con la cuenta ya creada, quedarse en `/invitacion/…` dejaba el botón en «Entrando…» para siempre. `onAcceso` navega a `/`.
+- **El modo negocio (0095) se decide en la SESIÓN** (`usuario.empresa`, que la agencia no lleva: ni la clave). En pantalla,
+  `modoNegocio()` y `marcaUnica` (App.jsx): con dos marcas vuelve la lista de clientes. Nada se quita, sólo se guarda detrás
+  de «Ver todo» y «Ajustes avanzados»; un enlace a `#presupuesto` los abre solos.

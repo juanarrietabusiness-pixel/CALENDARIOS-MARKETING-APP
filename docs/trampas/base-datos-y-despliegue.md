@@ -556,3 +556,6 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   coincide con la de la agencia queda anotada; si no coincide, es suya. Lo que la agencia borra NO se borra en la
   empresa. Mejorar el manual del editor es una VERSIÓN NUEVA de la empresa (su historial queda). La herencia sola corre
   en `waitUntil` cada diez minutos por empresa y por isolate: en una prueba sin `waitUntil` no corre (se llama a mano).
+- **Un aviso del SERVIDOR no es de todos los espacios** (0095): `avisarAdministradores` mandaba «se acabó el saldo de Gemini» a
+  los administradores de cada empresa. Va sólo a `espaciosDelServidor()` salvo que nombre un espacio, y `/api/salud` le
+  contesta a una empresa nada más que lo suyo.

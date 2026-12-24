@@ -251,20 +251,21 @@ function SaludDelSistema({ pulso }) {
   );
 }
 
-export default function SeccionSalud({ esAdmin = false, pulso = 0 }) {
+export default function SeccionSalud({ esAdmin = false, pulso = 0, empresa = false }) {
   // Se llega con «#salud» desde la campana: la sección llega en diferido y Ajustes no la encontraba al montar.
   useEffect(() => {
     if (window.location.hash === "#salud") requestAnimationFrame(() => document.getElementById("salud")?.scrollIntoView({ block: "start" }));
   }, []);
   return (
     <section id="salud" className="ajustes-seccion" aria-labelledby="ajustes-salud">
-      <h2 className="ajustes-titulo" id="ajustes-salud"><Icon name="bell" size={18} /> Salud y avisos</h2>
+      <h2 className="ajustes-titulo" id="ajustes-salud"><Icon name="bell" size={18} /> {empresa ? "Avisos" : "Salud y avisos"}</h2>
       <p className="ajustes-intro">
-        Que nada falle en silencio: los avisos importantes en tu teléfono y, para el administrador, qué funciona y qué no, con su motivo.
+        {empresa ? "Entérate en tu teléfono de lo que importa: si algo no salió o si hay que decidir algo."
+          : "Que nada falle en silencio: los avisos importantes en tu teléfono y, para el administrador, qué funciona y qué no, con su motivo."}
       </p>
       <div className="salud">
         <AvisosEnEsteDispositivo />
-        {esAdmin
+        {empresa ? null : esAdmin
           ? <SaludDelSistema pulso={pulso} />
           : <p className="hint" style={{ margin: 0 }}>La salud del sistema (el cron, los proveedores y sus saldos) la ve el administrador.</p>}
       </div>

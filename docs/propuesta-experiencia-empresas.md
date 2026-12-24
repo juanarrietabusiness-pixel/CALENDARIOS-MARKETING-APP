@@ -57,14 +57,48 @@ Una bandera `esEmpresa` + `modo` (negocio | completo) en la sesión; la agencia,
    siguiente paso con enlace.
 5. **Vender a muchos** (grande): correos, recuperar la contraseña sola, plan, cobro, exportar y darse de baja.
 
-## 5. Decisiones de Juan (pendientes)
+## 5. Decisiones de Juan (2026-12-24: aprobado todo)
 
-1. ¿Crear la primera marca con el alta? Recomendado: sí (el resto, a mano, como decidió el 2026-12-18).
-2. Si el Claude de una empresa no puede ejecutar código, ¿usar el motor del calendario con su precio y su sí? Recomendado: sí,
-   sólo en empresas.
-3. ¿Todas empiezan en modo negocio, con el completo desde /plataforma? Recomendado: sí.
-4. Qué WhatsApp va en «Ayuda».
+1. La primera marca nace con el alta, con el nombre de la empresa. **Hecho.**
+2. Si el Claude de una empresa no puede ejecutar código, le ofrece activarlo o el motor del calendario, con su precio y su
+   «sí». Sólo en empresas. **Hecho** (`tratoDeEmpresa`).
+3. Todas empiezan en modo negocio; el completo, desde /plataforma → Cuenta. **Hecho.**
+4. El WhatsApp de «Ayuda» y el identificador del portafolio de Meta: se ponen en /plataforma → «Para que te encuentren».
+   **Falta que Juan diga el número.**
+5. Que todo se pueda mandar a Claude con un clic, como las plantillas de Higgsfield (§7). **Hecho el terreno**; los métodos
+   definitivos los define Juan.
 
 ## 6. Sin probar
 
-Un Claude ajeno en claude.ai (y qué plan necesita), Meta con alguien de fuera del portafolio, publicar de verdad y la IA.
+Un Claude ajeno en claude.ai (que el enlace abra el conector escrito y qué plan necesita), que `claude.ai/new?q=` traiga el
+mensaje escrito (Claude no lo documenta: por eso además se copia), Meta con alguien de fuera del portafolio, conectar TikTok
+o YouTube de una empresa por PostPeer, publicar de verdad y la IA.
+
+## 7. Todo a Claude con un clic
+
+**Conectar.** «Conectar mi Claude» abre Claude con el conector ya escrito (el enlace oficial de conectores): la persona pulsa
+Añadir, Conectar y Permitir. Al volver, la pantalla dice sola que quedó conectado.
+
+**La galería** (`/claude`, «Crear con Claude»). Cada tarjeta abre Claude con el pedido hecho. Por dentro es una RECETA con
+`salida: "plan"`: el método viaja por un código de un día y no se ve en el mensaje, así que se mejora sin que nadie cambie
+nada. Las empresas heredan lo que la agencia edite en Ajustes → Cómo trabajamos → Recetas.
+
+| Grupo | Acciones |
+|---|---|
+| Empieza aquí | Que Claude conozca mi marca |
+| Planear | Mi plan del mes · El contenido de esta semana · Ideas de contenido |
+| Campañas | Cuánto puedo pagar por una venta · Crea mis primeras campañas · El contenido para mi campaña |
+| Crear una pieza | Las recetas de piezas de siempre |
+| Ver cómo vas | Cómo voy · Revisar mis anuncios |
+
+**Lo que se añadió a la idea de Juan** (la auditoría): que se conecte antes de ofrecer nada; que lo apagado a una empresa no
+salga; que ningún método pida una herramienta que esa empresa no ve (hay un test); que publicar, programar y gastar pidan
+siempre su «sí»; y que cada trabajo termine con el siguiente paso y su enlace.
+
+**Falta:** los métodos definitivos con Juan, los planes de contenido y de campañas ligados a cada plan de pago, y portadas
+con ejemplos reales en las tarjetas.
+
+## 8. Dónde va
+
+Entregas 1, 2, 3 y 4: hechas. Del modo negocio quedan por reducir las pestañas de Marca y del mes en el teléfono. La 5
+(correos, recuperar la contraseña sola, cobro, exportar y darse de baja) espera el proveedor de correo y de cobro.

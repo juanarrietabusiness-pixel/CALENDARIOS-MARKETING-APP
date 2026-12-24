@@ -107,7 +107,9 @@ describe("el método se HEREDA: lo que Juan añade o mejora le llega a la empres
     // La agencia no cambió con nada de esto (salvo lo que Juan mismo hizo), y su cerebro y sus clientes no viajaron.
     const ahoraAgencia = foto(JUAN);
     expect({ ...ahoraAgencia, formulas_ugc: [] }).toEqual({ ...antesAgencia, formulas_ugc: [] });
-    expect(foto(flor.id).clients).toEqual([]);
+    // Sólo su propia marca, la que nace con el alta (0095); de la agencia, nada.
+    expect(foto(flor.id).clients.map((c) => c.name)).not.toContain("Baby Caleb");
+    expect(foto(flor.id).clients).toHaveLength(1);
     expect(foto(flor.id).cerebro_notas).toEqual([]);
     expect(db.sqlite.prepare("select detalle from plataforma_registro where accion = 'metodo' and espacio_id = ? order by rowid desc").all(flor.id)[0].detalle)
       .toMatch(/Nuevo y al día: 2 estructuras de guion, 1 receta, el manual del editor, el manual de campañas \(1 cambiada por la empresa/);

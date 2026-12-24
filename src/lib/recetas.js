@@ -15,6 +15,8 @@
 // Puro: lo importan la pantalla y el Worker.
 // ============================================================
 
+import { ACCIONES_CLAUDE } from "./accionesClaude.js";
+
 export const SALIDAS_RECETA = Object.freeze({
   imagen: "Imagen",
   carrusel: "Carrusel",
@@ -22,6 +24,8 @@ export const SALIDAS_RECETA = Object.freeze({
   animado: "Video animado",
   guion: "Guion para grabar",
   editado: "Video grabado editado",
+  // Las acciones de «Crear con Claude» (accionesClaude.js): no sale una pieza, sale trabajo hecho en el calendario.
+  plan: "Plan o encargo",
 });
 
 export const MAX_RECETAS = 40;
@@ -374,6 +378,8 @@ export const RECETAS_CASA = Object.freeze([
       "4. Si es de una publicación, guárdalo en su guion con editar_publicacion (guion), sin tocar lo demás.",
     ].join("\n"),
   },
+  // Los encargos de la galería «Crear con Claude» (/claude): el plan del mes, las primeras campañas…
+  ...ACCIONES_CLAUDE,
 ]);
 
 const IDS_CASA = new Set(RECETAS_CASA.map((r) => r.id));
@@ -403,7 +409,11 @@ export function limpiarReceta(r) {
  */
 export function recetasDisponibles(guardadas = []) {
   const propias = new Map(guardadas.map(limpiarReceta).filter(Boolean).map((r) => [r.id, r]));
-  const casa = RECETAS_CASA.map((r) => ({ ...(propias.get(r.id) ?? r), casa: true, cambiada: propias.has(r.id) }));
+  // El grupo, el icono y la función de una de la casa son del código: cambiar su texto no la saca de su sitio.
+  const casa = RECETAS_CASA.map((r) => ({
+    ...(propias.get(r.id) ?? r), casa: true, cambiada: propias.has(r.id),
+    ...(r.grupo ? { grupo: r.grupo, icono: r.icono } : {}), ...(r.funcion ? { funcion: r.funcion } : {}),
+  }));
   const nuevas = [...propias.values()].filter((r) => !IDS_CASA.has(r.id)).map((r) => ({ ...r, casa: false }));
   return [...casa, ...nuevas].filter((r) => !r.oculta);
 }

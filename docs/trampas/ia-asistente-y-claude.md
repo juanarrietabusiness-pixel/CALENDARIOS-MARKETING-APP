@@ -404,3 +404,8 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   `crearHerramientasMCP(...).llamar`, que no pasa por rutas/mcp.js (allí viven el candado y la puerta). En el chat de la
   aplicación el candado sólo frena a quien no aprueba, y sólo en las herramientas del servidor: las del navegador
   escriben por sus rutas de siempre. Sin probar todavía con un Claude de otra cuenta (la prueba final de la propuesta).
+- **`HERRAMIENTAS_MCP` no es lo que ve una empresa** (0095, `worker/lib/mcpEmpresa.js`): en modo negocio se esconde lo de
+  `AVANZADAS` y se le dan otras instrucciones. Una herramienta nueva sale SIEMPRE; para esconderla hay que ponerla ahí. Una
+  acción de la galería que nombre una escondida hace fallar `plataforma.suclaude.test.js`.
+- **El enlace de conectar es el documentado** (`/customize/connectors?modal=add-custom-connector&connectorName&connectorUrl`);
+  `claude.ai/new?q=` no lo está: por eso el mensaje también se copia. Una cuenta gratuita admite un solo conector propio.

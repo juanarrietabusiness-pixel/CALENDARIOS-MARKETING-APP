@@ -32,6 +32,15 @@ export const fijarFunciones = (id, { funciones, modelos }) =>
   pedir(`/plataforma/espacios/${encodeURIComponent(id)}/funciones`, { method: "PUT", body: JSON.stringify({ funciones, modelos }) });
 /** Pone al día el método heredado de esa empresa (lo nuevo y lo mejorado, sin pisar lo suyo). → { empresa, nuevas, mejoras, suyas, estructuras, … } */
 export const copiarMetodo = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/metodo`, { method: "POST" });
+/** Cómo ve la aplicación una empresa: «negocio» o «completo» (0095). → { modo } */
+export const fijarModo = (id, modo) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/modo`, { method: "PUT", body: JSON.stringify({ modo }) });
+/** El enlace de un día para que quien fundó esa empresa ponga una contraseña nueva. → { testigo, expira } */
+export const enlaceContrasena = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/contrasena`, { method: "POST" });
+/** Otro enlace para un alta sin usar; el de antes deja de valer. → { testigo, expira, empresa } */
+export const renovarAlta = (id) => pedir(`/plataforma/altas/${encodeURIComponent(id)}/renovar`, { method: "POST" });
+/** Lo que ven las empresas para pedir ayuda y compartir sus redes: { whatsapp, portafolio }. */
+export const cargarAyuda = () => pedir("/plataforma/ayuda");
+export const guardarAyuda = (datos) => pedir("/plataforma/ayuda", { method: "PUT", body: JSON.stringify(datos) });
 export const cancelarAlta = (id) => pedir(`/plataforma/altas/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 /** El enlace del alta: el mismo /invitacion/<testigo> del equipo (el servidor sabe que es un alta). */
@@ -42,6 +51,10 @@ export const mensajeDeAlta = (empresa, enlace) =>
   `¡Hola! Te comparto tu acceso al calendario de contenido de Juancito Ads para ${empresa}. ` +
   `Entra a este enlace, pon tu correo y una contraseña, y ya tienes tu propio espacio: ${enlace}\n` +
   "El enlace vale una semana y sirve una sola vez.";
+
+/** El mensaje con el enlace de contraseña nueva. */
+export const mensajeDeContrasena = (enlace) =>
+  `¡Hola! Con este enlace pones una contraseña nueva en tu calendario de Juancito Ads: ${enlace}\nVale un día y sirve una sola vez.`;
 
 /** Cómo se llama un espacio en la lista. */
 export function nombreDeEspacio(e) {
@@ -60,9 +73,13 @@ const ACCIONES = {
   redes: "Cambió las redes de",
   funciones: "Cambió las funciones de",
   metodo: "Método al día en",
+  modo: "Cambió cómo ve la aplicación",
+  contrasena: "Creó un enlace de contraseña nueva para",
+  "alta-renovada": "Renovó el enlace de",
+  ayuda: "Cambió los datos de ayuda:",
 };
 // Las que llevan la cifra en el detalle («Floristería · 10 $ al mes»): se cuenta el detalle, no sólo el nombre.
-const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes", "funciones", "metodo"]);
+const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes", "funciones", "metodo", "modo", "contrasena", "alta-renovada", "ayuda"]);
 /** Una línea del rastro, en palabras. */
 export const textoDelRegistro = (r) =>
   `${ACCIONES[r.accion] ?? r.accion} ${(CON_CIFRA.has(r.accion) ? r.detalle : r.empresa) || r.detalle || r.empresa || ""}`.trim();

@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { signIn } from "../lib/auth";
 import Icon from "../components/Icon";
 import logoMark from "../assets/logo-mark.png";
+import { BotonAyuda } from "../components/Ayuda";
 
 /**
  * Acceso.
@@ -132,9 +133,12 @@ export default function Login({ onAcceso }) {
         </form>
 
         <p className="hint" style={{ marginTop: "var(--sp-5)", textAlign: "center" }}>
-          ¿No tienes cuenta? Pídele a quien administra el espacio que te
-          mande un enlace de invitación desde <strong>Equipo</strong>.
+          ¿Olvidaste tu contraseña? Quien administra tu espacio te pone otra desde <strong>Equipo</strong>; si lo
+          administras tú, pídenos un enlace para cambiarla. ¿No tienes cuenta? Se entra con un enlace de invitación.
         </p>
+        <div style={{ textAlign: "center", marginTop: "var(--sp-3)" }}>
+          <BotonAyuda etiqueta="No puedo entrar" texto="Hola, no puedo entrar a mi calendario. ¿Me ayudas con mi contraseña?" />
+        </div>
       </main>
     </div>
   );

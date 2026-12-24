@@ -34,9 +34,10 @@ import { URI_VISTA, MIME_VISTA, conMetaDeVista, conEnlace, metaDeVista } from ".
 import { PAGINA_VISTA } from "../lib/mcpVista/pagina.generada.js";
 import { pideCandado, proponer } from "../lib/marca/candado.js";
 import { pidePuerta, conCodigoManual, comprobarCodigo, textoDePuerta } from "../lib/marca/manual.js";
-import { herramientaApagada, funcionDeHerramienta, textoApagada } from "../../src/lib/funcionesPlataforma.js";
+import { herramientaApagada, funcionApagada, funcionDeHerramienta, textoApagada } from "../../src/lib/funcionesPlataforma.js";
 import { empresaDelEspacio, alDiaDelMetodo } from "../lib/plataforma.js";
 import { zonaDe } from "../lib/configIA.js";
+import { herramientasParaEmpresa, instruccionesNegocio, resultadoParaEmpresa, tratoDeEmpresa } from "../lib/mcpEmpresa.js";
 import { ZONA_POR_DEFECTO, nombreDeZona } from "../../src/lib/zona.js";
 
 const VERSIONES = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -61,17 +62,19 @@ const INSTRUCCIONES = `Herramientas de la agencia Juancito Ads: sus clientes, su
  * Las instrucciones para el Claude de una EMPRESA de la plataforma (0089): el mismo método, palabra por palabra, pero
  * sin decirle que trabaja para la agencia Juancito Ads. Quien aprueba la marca es quien fundó su espacio. Pura.
  */
-export function instruccionesPara(empresa, zona = ZONA_POR_DEFECTO) {
+export function instruccionesPara(empresa, zona = ZONA_POR_DEFECTO, { modo = "completo", origen = "", marcas = [], apagada } = {}) {
   // La zona horaria del espacio (0093): Panamá —la agencia y lo de siempre— deja el texto tal cual.
   const base = zona && zona !== ZONA_POR_DEFECTO
     ? INSTRUCCIONES.replace("Las horas son de Panamá.", `Las horas son de ${nombreDeZona(zona)} (zona ${zona}): las del calendario, la programación y las tareas.`)
     : INSTRUCCIONES;
   if (!empresa) return base;
+  if (modo === "negocio") return instruccionesNegocio({ empresa, zona, origen, marcas, apagada });
   return base
     .replace("Herramientas de la agencia Juancito Ads: sus clientes,", `Herramientas del calendario de contenido de ${empresa} (la plataforma de Juancito Ads): sus clientes (sus marcas),`)
     .replace("EL MÉTODO DE LA AGENCIA VIVE EN EL CALENDARIO", "EL MÉTODO DE JUANCITO ADS VIVE EN EL CALENDARIO")
     .replace("para que los apruebe quien lleva la agencia", "para que los apruebe quien administra este espacio")
-    .replace("la agencia trabaja contigo por su membresía de Claude", "la empresa trabaja contigo por su membresía de Claude");
+    .replace("la agencia trabaja contigo por su membresía de Claude", "la empresa trabaja contigo por su membresía de Claude")
+    + (origen ? ` ${tratoDeEmpresa({ origen, marcas })}` : "");
 }
 
 // Claude (y cualquier cliente MCP) llama desde otro origen, con Bearer:
@@ -215,7 +218,10 @@ async function servidorMCP(req, env) {
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           serverInfo: { name: "juancito-ads", title: "Juancito Ads", version: "1.0.0" },
           // Una empresa de la plataforma: el mismo método, con su nombre (la agencia, las de siempre).
-          instructions: instruccionesPara(await empresaDelEspacio(env.DB, usuario.ownerId), await zonaDe(acceso)),
+          instructions: instruccionesPara(await empresaDelEspacio(env.DB, usuario.ownerId), await zonaDe(acceso), usuario.empresa ? {
+            modo: usuario.empresa.modo, origen: origenDe(req), marcas: await acceso.leerColumnas("clients", ["id", "name"], {}, "created_at asc", 20),
+            apagada: (f) => funcionApagada(usuario.apagadas, f),
+          } : {}),
         }));
         break;
       }
@@ -224,7 +230,7 @@ async function servidorMCP(req, env) {
         break;
       case "tools/list":
         // Lo que la plataforma le apagó a esta empresa (0092) ni aparece: su Claude no lo ofrece.
-        respuestas.push(rpc(m.id, { tools: usuario.apagadas ? HERRAMIENTAS_CON_VISTA.filter((h) => !herramientaApagada(usuario.apagadas, h.name)) : HERRAMIENTAS_CON_VISTA }));
+        respuestas.push(rpc(m.id, { tools: herramientasParaEmpresa(usuario, usuario.apagadas ? HERRAMIENTAS_CON_VISTA.filter((h) => !herramientaApagada(usuario.apagadas, h.name)) : HERRAMIENTAS_CON_VISTA) }));
         break;
       case "resources/list":
         respuestas.push(rpc(m.id, { resources: [{ ...RECURSO_VISTA, _meta: metaDeVista(origenDe(req)) }] }));
@@ -277,7 +283,7 @@ async function servidorMCP(req, env) {
         if (entrada && typeof entrada === "object" && "codigo_manual" in entrada) entrada = Object.fromEntries(Object.entries(entrada).filter(([k]) => k !== "codigo_manual"));
         // La vista sabe abrir el Estudio del cliente en ESTA aplicación (la dirección del conector), y los audios y
         // videos llevan su dirección firmada completa (en la vista y en el texto que lee Claude).
-        respuestas.push(rpc(m.id, conEnlace(await herramientas.llamar(nombre, entrada), origenDe(req))));
+        respuestas.push(rpc(m.id, conEnlace(resultadoParaEmpresa(usuario, await herramientas.llamar(nombre, entrada)), origenDe(req))));
         break;
       }
       default:

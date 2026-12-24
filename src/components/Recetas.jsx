@@ -68,7 +68,7 @@ function Editor({ inicial, existentes, onGuardar, onCancelar, ocupado }) {
  * @param indicacion  lo escrito en «¿Qué quieres?»
  * @param onCrearAqui (receta) → abre el director de la aplicación con ella; sin esto, no hay «Crear aquí»
  */
-export default function Recetas({ clienteId = null, publicacion = null, indicacion = "", onCrearAqui = null, onCerrar }) {
+export default function Recetas({ clienteId = null, publicacion = null, indicacion = "", onCrearAqui = null, onCerrar, conPlanes = false }) {
   const ids = useId();
   const [ocupado, setOcupado] = useState(false);
   const ref = useDialogA11y(() => { if (!ocupado) onCerrar(); });
@@ -149,7 +149,7 @@ export default function Recetas({ clienteId = null, publicacion = null, indicaci
             {!lista && !error && <p className="hint" role="status">Cargando…</p>}
             {lista && (
               <ul className="recetas-lista">
-                {lista.map((r) => (
+                {lista.filter((r) => conPlanes || r.salida !== "plan").map((r) => (
                   <li key={r.id} className="recetas-item">
                     <div className="recetas-texto">
                       <strong>{r.titulo}</strong> <span className="recetas-salida">{SALIDAS_RECETA[r.salida] ?? r.salida}</span>

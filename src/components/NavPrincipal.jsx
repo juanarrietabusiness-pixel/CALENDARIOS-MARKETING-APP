@@ -3,7 +3,8 @@ import ContadorAtrasadas from "./ContadorAtrasadas";
 import ContadorFallidas from "./ContadorFallidas";
 import ContadorBandeja from "./ContadorBandeja";
 import { navegar } from "../lib/rutas";
-import { apagada } from "../lib/sesionActual";
+import { useState } from "react";
+import { apagada, modoNegocio } from "../lib/sesionActual";
 
 // ============================================================
 // Las secciones de la aplicación
@@ -22,6 +23,8 @@ const SECCIONES = [
   { vista: "panel", ruta: "/", nombre: "Inicio", icono: "home" },
   { vista: "tareas", ruta: "/tareas", nombre: "Mi día", icono: "clipboardCheck", contador: true },
   { vista: "lo-mejor", ruta: "/lo-mejor", nombre: "Lo mejor", icono: "trending" },
+  // La galería de lo que se le pide a Claude con un toque.
+  { vista: "claude", ruta: "/claude", nombre: "Crear con Claude", icono: "sparkles" },
   { vista: "programacion", ruta: "/produccion", nombre: "Producción", icono: "clock", fallidas: true },
   { vista: "bandeja", ruta: "/bandeja", nombre: "Bandeja", icono: "inbox", bandeja: true },
   { vista: "resultados", ruta: "/resultados", nombre: "Resultados", icono: "chart" },
@@ -33,8 +36,21 @@ const DEL_ESPACIO = [
   { vista: "ajustes", ruta: "/ajustes", nombre: "Ajustes", icono: "settings" },
 ];
 
-export default function NavPrincipal({ ruta, pulso = 0, onIr }) {
-  const actual = (s) => (s.vista === "panel" ? ruta.vista === "panel" && !ruta.cliente : ruta.vista === s.vista || Boolean(s.tambien?.includes(ruta.vista)));
+/**
+ * El menú en MODO NEGOCIO (0095): lo de todos los días de UNA marca. Lo demás sigue estando, en «Ver todo».
+ * `marca`: el slug de su marca.
+ */
+const deNegocio = (marca) => [
+  SECCIONES[0],
+  { vista: "marca-calendario", ruta: `/cliente/${marca}`, nombre: "Calendario", icono: "calendar", pestana: "calendario" },
+  { vista: "claude", ruta: "/claude", nombre: "Crear con Claude", icono: "sparkles" },
+  { vista: "marca-marca", ruta: `/cliente/${marca}/marca`, nombre: "Mi marca", icono: "palette", pestana: "marca" },
+  { vista: "marca-resultados", ruta: `/cliente/${marca}/resultados`, nombre: "Resultados", icono: "chart", pestana: "resultados" },
+];
+
+export default function NavPrincipal({ ruta, pulso = 0, onIr, marca = null }) {
+  const [todo, setTodo] = useState(false);
+  const actual = (s) => (s.pestana ? Boolean(ruta.cliente) && ruta.pestana === s.pestana : s.vista === "panel" ? ruta.vista === "panel" && !ruta.cliente : ruta.vista === s.vista || Boolean(s.tambien?.includes(ruta.vista)));
   const item = (s) => (
     <li key={s.vista}>
       <button
@@ -51,6 +67,24 @@ export default function NavPrincipal({ ruta, pulso = 0, onIr }) {
       </button>
     </li>
   );
+  if (modoNegocio() && marca) {
+    const corto = deNegocio(marca);
+    const resto = SECCIONES.filter((s) => !corto.some((c) => c.nombre === s.nombre) && (!s.funcion || !apagada(s.funcion)));
+    return (
+      <nav aria-label="Secciones" className="nav-principal">
+        <ul>{corto.map(item)}</ul>
+        <ul aria-label="El espacio">
+          {item(DEL_ESPACIO[1])}
+          <li>
+            <button type="button" className="nav-principal-item" aria-expanded={todo} aria-controls="nav-todo" onClick={() => setTodo((v) => !v)}>
+              <Icon name={todo ? "chevronUp" : "chevronDown"} size={18} /><span>{todo ? "Ver menos" : "Ver todo"}</span>
+            </button>
+          </li>
+        </ul>
+        <ul id="nav-todo" aria-label="Todo lo demás" hidden={!todo}>{todo && [...resto, DEL_ESPACIO[0]].map(item)}</ul>
+      </nav>
+    );
+  }
   return (
     <nav aria-label="Secciones" className="nav-principal">
       {/* Lo que la plataforma le apagó a esta empresa (0092) ni aparece. */}

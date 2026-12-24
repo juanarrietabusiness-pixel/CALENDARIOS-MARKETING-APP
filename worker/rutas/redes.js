@@ -38,7 +38,7 @@ import { youtubeConfigurado, urlVueltaYouTube, extraCuentaYouTube } from "../lib
 import { rutaLotes } from "../lib/programarServidor.js";
 import { borrarDeInstagram } from "../lib/borrarDeRed.js";
 import { despertar } from "../lib/despertar.js";
-import { DELEGADA } from "../lib/plataforma.js";
+import { DELEGADA, cuentaEnOtroEspacio, leerAyuda } from "../lib/plataforma.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
 
@@ -195,6 +195,8 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
     const fila = metaConfigurado(env) ? await acceso.leerUno("integracion_meta", { id: acceso.ownerId }) : null;
     const cuentas = await acceso.leer("cuentas_sociales", {}, "red asc, nombre asc");
     return json({
+      // Una empresa de la plataforma: la pantalla no le enseña los pasos de Cloudflare, Google Cloud ni la app de Meta.
+      ...(usuario.empresa ? { empresa: true, portafolio: (await leerAyuda(env.DB)).portafolio } : {}),
       meta: {
         configurado: metaConfigurado(env),
         conectado: Boolean(fila),
@@ -307,6 +309,16 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
     const cliente = await acceso.leerUno("clients", { id: clientId });
     if (!cliente) return noEncontrado("Cliente");
     try {
+      // Una empresa: SU perfil sale de D1, no del navegador (0095). La llave de PostPeer es una para todos, y aceptar
+      // el perfil que venga en la petición dejaría conectar cuentas en el de otra empresa.
+      if (usuario.empresa) {
+        let suyo = (await acceso.leer("postpeer_perfiles", { client_id: cliente.id }, "created_at asc", 1))[0]?.id;
+        if (!suyo) {
+          suyo = await crearPerfil(env, `${usuario.empresa.nombre} · ${cliente.name}`.slice(0, 80));
+          await acceso.guardar("postpeer_perfiles", { id: suyo, client_id: cliente.id, created_at: ahora() });
+        }
+        return json({ url: await urlConexion(env, suyo, red), profileId: suyo, red });
+      }
       const perfil = typeof profileId === "string" && profileId.trim() ? profileId.trim() : await crearPerfil(env, cliente.name);
       return json({ url: await urlConexion(env, perfil, red), profileId: perfil, red });
     } catch (e) {
@@ -319,14 +331,29 @@ export async function rutasRedes(req, env, { acceso, usuario, partes, metodo }) 
   // pegado a mano, que se comprueba preguntándole a PostPeer por ella.
   if (grupo === "postpeer" && accion === "vincular" && metodo === "POST") {
     if (!postpeerConfigurado(env)) return error("Falta POSTPEER_API_KEY en el Worker", 503);
-    const { clientId, profileId = null, accountId = null, red: pedida } = (await cuerpo(req)) ?? {};
+    const { clientId, profileId: perfilPedido = null, accountId = null, red: pedida } = (await cuerpo(req)) ?? {};
     const red = redPostPeer(pedida);
     const nombreRed = REDES_POSTPEER[red];
     const cliente = await acceso.leerUno("clients", { id: clientId });
     if (!cliente) return noEncontrado("Cliente");
+    // Una empresa sólo vincula lo que cuelga de SU perfil: ni otro perfil, ni un id pegado que no esté en él, ni la
+    // lista de cuentas de los demás en un mensaje de error.
+    let profileId = perfilPedido;
+    if (usuario.empresa) {
+      profileId = (await acceso.leer("postpeer_perfiles", { client_id: cliente.id }, "created_at asc", 1))[0]?.id ?? null;
+      if (!profileId) return error(`Primero pulsa «Conectar» y da el permiso con la cuenta de ${nombreRed} de tu marca.`, 409);
+    }
     let elegida;
     try {
-      if (accountId) {
+      if (usuario.empresa) {
+        const suyas = await cuentasDeRed(env, profileId, red);
+        if (!suyas.length) return error(`Todavía no llegó tu ${nombreRed}. Termina el permiso en la pestaña que se abrió y vuelve a pulsar.`, 409);
+        elegida = accountId ? suyas.find((c) => c.id === String(accountId).trim()) : suyas.length === 1 ? suyas[0] : null;
+        if (!elegida) return error(`Escoge cuál de tus cuentas de ${nombreRed}: ${suyas.map((c) => `${c.usuario || c.nombre || "sin nombre"}: ${c.id}`).join("; ")}.`, 409);
+        if (await cuentaEnOtroEspacio(env.DB, { ownerId: acceso.ownerId, red, externoId: elegida.id })) {
+          return error("Esa cuenta ya está conectada en otro calendario. Escríbenos si es tuya.", 409);
+        }
+      } else if (accountId) {
         const id = String(accountId).trim();
         if (!/^[\w.:-]{1,200}$/.test(id)) return error("Ese id no parece de una cuenta de PostPeer.");
         if (red !== "tiktok") {

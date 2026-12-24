@@ -35,6 +35,7 @@ import { zonaDe } from "./configIA.js";
 import { obtenerOCrearMes, moverDeMes, ErrorMes } from "./meses.js";
 import { DEFINICIONES_ESTUDIO, crearHerramientasEstudio, ErrorHerramientaEstudio } from "./estudio/herramientas.js";
 import { DEFINICIONES_DISENO_MCP, crearHerramientasDiseno, ErrorDiseno } from "./estudio/herramientasDiseno.js";
+import { recetaVisible } from "./mcpEmpresa.js";
 import { DEFINICIONES_RECETAS, crearHerramientasRecetas, ErrorReceta } from "./estudio/herramientasRecetas.js";
 import { ESCRIBEN_VIDEO } from "./estudio/herramientasVideo.js";
 import { DEFINICIONES_VISTA, crearHerramientasVista, ErrorVista } from "./estudio/vistaEstudio.js";
@@ -607,7 +608,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
   const estudio = crearHerramientasEstudio({ env, acceso, resolverCliente, usuario, por, origen: "claude" });
   Object.assign(acciones, estudio);
   Object.assign(acciones, crearHerramientasDiseno({ env, acceso, resolverCliente, usuario, por, buscarPublicacion: buscar, guardarDias }));
-  Object.assign(acciones, crearHerramientasRecetas({ env, acceso, buscarPublicacion: buscar }));
+  Object.assign(acciones, crearHerramientasRecetas({ env, acceso, buscarPublicacion: buscar, visible: (id) => recetaVisible(usuario, id) }));
   Object.assign(acciones, crearHerramientasReel({ env, acceso, resolverCliente, usuario, buscarPublicacion: buscar }));
   Object.assign(acciones, crearHerramientasVista({ env, acceso, por }));
   Object.assign(acciones, crearHerramientasLoMejor({ env, acceso, resolverCliente, usuario }));

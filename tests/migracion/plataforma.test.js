@@ -119,9 +119,11 @@ describe("un alta", () => {
     expect(usuario.ownerId).toBe(usuario.id);
     expect(usuario.ownerId).not.toBe(JUAN);
 
-    // Su espacio está vacío y no ve nada de la agencia.
+    // Su espacio nace con SU marca (0095) y no ve nada de la agencia.
     const cookie = acepta.headers.get("Set-Cookie").match(new RegExp(`${COOKIE}=([^;]+)`))[1];
-    expect(await (await pedir("/api/espacio", { token: cookie })).json()).toEqual({ clients: [], calendars: [] });
+    const suyo = await (await pedir("/api/espacio", { token: cookie })).json();
+    expect(suyo.clients.map((c) => c.name)).toEqual(["Panadería La Espiga"]);
+    expect(suyo.calendars).toEqual([]);
     expect((await pedir("/api/clientes/c1", { token: cookie, metodo: "PUT", cuerpo: { name: "Mío" } })).status).toBe(404);
     expect((await pedir("/api/plataforma/espacios", { token: cookie })).status).toBe(404);
 
@@ -136,7 +138,7 @@ describe("un alta", () => {
     const [alta] = await (await pedir("/api/plataforma/altas")).json();
     expect(alta).toMatchObject({ estado: "aceptada", espacioId: usuario.ownerId });
     const { espacios } = await (await pedir("/api/plataforma/espacios")).json();
-    expect(espacios.find((e) => e.id === usuario.ownerId)).toMatchObject({ empresa: "Panadería La Espiga", clientes: 0, agencia: false });
+    expect(espacios.find((e) => e.id === usuario.ownerId)).toMatchObject({ empresa: "Panadería La Espiga", clientes: 1, agencia: false });
   });
 
   it("si crear la cuenta falla (contraseña corta, correo repetido) el enlace sigue libre", async () => {

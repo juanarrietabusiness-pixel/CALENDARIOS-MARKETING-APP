@@ -16,6 +16,10 @@ let actual = null;
 export const fijarYo = (u) => { actual = u ?? null; fijarZona(u?.zona); };
 export const yoActual = () => actual;
 export const esAdmin = () => actual?.rol === "admin";
+/** El nombre de la EMPRESA de la plataforma (0095), o "" en la agencia. */
+export const empresaActual = () => actual?.empresa?.nombre ?? "";
+/** ¿Se ve en modo negocio (una marca, menú corto)? La agencia y una empresa en «completo», nunca. */
+export const modoNegocio = () => actual?.empresa?.modo === "negocio";
 export const soloLectura = () => Boolean(actual?.soloLectura);
 /** Puede cambiar lo que vale para toda la agencia (las plantillas de plan): quien administra o un editor que no es colaborador. */
 export const editaLaAgencia = () => !soloLectura() && (actual?.rol === "admin" || (actual?.rol === "editor" && !Array.isArray(actual?.clientes)));

@@ -232,6 +232,10 @@ src/
     plantillasApi.js      Cliente de /api/plantillas-plan
     recetas.js            Las RECETAS: el cómo de una pieza como dato (las de la casa, juntar con las de la agencia), el pedido
                           de «Crear con Claude» (handoff), el mensaje «/receta …» y lo que lee Claude (puro; también el Worker)
+    accionesClaude.js     Las ACCIONES de la galería /claude (recetas con salida «plan»), sus grupos y las que no salen en modo negocio
+    conectarClaude.js     El enlace oficial que abre Claude con el conector escrito
+    conexionClaude.js     `useConexionClaude`: si esta persona ya conectó su Claude; se relee al volver a la pestaña
+    ayudaApi.js           /api/ayuda: el WhatsApp de ayuda y avisar a quien lleva la plataforma (0095)
     recetasApi.js         Cliente de /api/recetas y «Crear con Claude» (guarda el pedido, copia el mensaje, abre claude.ai)
     kitMarca.js           El kit de marca del Estudio: paleta, el bloque de marca (va en toda pieza), un preset
                           por tipo de contenido + los propios, el acabado, componer el pedido, el logo de
@@ -570,6 +574,12 @@ src/
     SemanaTareas.jsx      «Mi día» por semanas: lunes a sábado, cada día con sus empresas fijas y sus tareas, «Por agendar»
     RepasoAtrasadas.jsx   El repaso de la mañana: qué se hace con cada atrasada
     ElegirDia.jsx         «¿Cuándo la haces?»: sin día, hoy, mañana u otro día (el `today_date` de una tarea)
+    InicioNegocio.jsx     El inicio del MODO NEGOCIO (0095): una marca, cinco pasos y atajos a Claude (lazy)
+    ConectaClaude.jsx     «Conectar mi Claude» con sus tres pasos
+    Ayuda.jsx             `BotonAyuda` (WhatsApp) y `BotonAvisar` (aviso a la plataforma)
+    RedesEmpresa.jsx      Ajustes → Tus redes de una empresa: Meta por el portafolio; TikTok y YouTube, su permiso
+    PlanYAyuda.jsx        Ajustes → Tu plan y ayuda de una empresa: créditos, recarga y contacto
+    PropuestasMarca.jsx   Ajustes → Por aprobar: los cambios de marca propuestos sin cliente (en una empresa, todos)
     HoyInicio.jsx         «Tus tareas de hoy» en el inicio (sustituye al panel de tareas rápidas)
     calendario/aprobacionCliente.jsx  «¿Qué aprueba el cliente?» y en qué quedó («El cliente vio la pieza: contarla como
                           aprobada» si aprobó la idea y ya tiene su pieza)
@@ -820,6 +830,7 @@ src/
     VozCliente.jsx        Lo que abren los clientes del cliente con el enlace de la encuesta (sin sesión)
     FormularioCliente.jsx /formulario?t=…: la ficha de la marca que llena el cliente nuevo desde el celular (sin sesión), que
                           se guarda sola por campo (y espera en el navegador sin conexión) y se envía «por revisar» (con su .css)
+    AccionesClaude.jsx    /claude: la galería de lo que se le pide a Claude con un toque (lazy)
     Ajustes.jsx           IA, presupuesto y consumo, integraciones, tareas, copia
     LoMejor.jsx           /lo-mejor: «Lo mejor del momento» de todos los clientes (Esta semana · Este mes · Nuevo, filtros) (lazy)
     Campanas.jsx          /campanas («Anuncios»): cuenta publicitaria, cifras, campañas, crear (lazy)
@@ -892,6 +903,7 @@ worker/
     anuncios.js           Meta Ads: cuentas publicitarias, campañas e /insights, subir el medio
                           (/adimages, /advideos por file_url), crear en pausa, activar y pausar
     mcp.js                Las herramientas de Claude por MCP (consulta + escritura)
+    mcpEmpresa.js         El Claude de una empresa (0095): lo que no ve en modo negocio, sus instrucciones y sus textos
     mcpVista/             La VISTA PREVIA en el chat de Claude (MCP Apps): modelo.js (qué herramientas la llevan, el
                           `structuredContent`, cómo la página lee un resultado; puro), navegador.js (la página del iframe),
                           estilos.css y pagina.generada.js (GENERADA: `node scripts/mcp/generar-vista.mjs`)
@@ -1565,6 +1577,7 @@ tests/migracion/plataforma.herencia.test.js  El método heredado (lo nuevo y lo 
                           usar el calendario, la agencia intacta) y la zona horaria (alta, Ajustes, /api/yo de la agencia
                           igual, programar en su zona, su Claude)
 migraciones/d1/0094_firma_empresa.sql  ajustes_espacio.firma_nombre y firma_logo: cómo firma una empresa sus páginas públicas
+migraciones/d1/0095_empresas_puerta.sql  El modo de cada empresa, los enlaces de contraseña, la ayuda y el portafolio, y los perfiles de PostPeer con dueño
 tests/migracion/plataforma.firma.test.js  La firma de cada empresa (su nombre y su logo en aprobar, informes y auditoría, y en el
                           texto de la IA de sus informes), la agencia sin firma y la ruta del logo que no abre nada más de R2
 tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la foto de Ana (yo, espacio, clientes, IA, redes y

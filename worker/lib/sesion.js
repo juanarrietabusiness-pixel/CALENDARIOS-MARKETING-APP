@@ -131,7 +131,8 @@ export async function usuarioDeLaPeticion(db, req) {
               exists (select 1 from plataforma_duenos p where p.user_id = u.id) as plataforma,
               (select f.apagadas from plataforma_funciones f where f.id = m.owner_id) as fun_apagadas,
               (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos,
-              (select z.zona_horaria from ajustes_espacio z where z.id = m.owner_id) as zona_horaria
+              (select z.zona_horaria from ajustes_espacio z where z.id = m.owner_id) as zona_horaria,
+              ${EMPRESA_DE('m.owner_id')} as empresa
          from sessions s
          join users u on u.id = s.user_id
          left join memberships m on m.user_id = u.id
@@ -159,6 +160,7 @@ export async function usuarioDeLaPeticion(db, req) {
  * dos campos distintos es justo lo que faltaba cuando eran uno solo.
  */
 function comoPerfil(id, email, m) {
+  const empresa = leerEmpresa(m.empresa);
   const apagadas = limpiarApagadas(m.fun_apagadas, m.fun_modelos);
   return {
     id,
@@ -180,9 +182,26 @@ function comoPerfil(id, email, m) {
     // Lo que la plataforma le apagó a este espacio (0092): funciones y modelos del Estudio. Sin nada apagado (la
     // agencia, y todo lo de antes) la clave ni aparece: /api/yo contesta lo mismo de siempre.
     ...(hayApagadas(apagadas) ? { apagadas } : {}),
+    // Una EMPRESA de la plataforma: su nombre y cómo ve la aplicación («negocio», una marca y el menú corto, o
+    // «completo»). La agencia no la lleva: /api/yo le contesta lo mismo de siempre.
+    ...(empresa ? { empresa } : {}),
     // La zona horaria del espacio (0093), sólo si no es la de por defecto: la agencia en Panamá contesta lo de siempre.
     ...(zonaValida(m.zona_horaria) && m.zona_horaria !== ZONA_POR_DEFECTO ? { zona: m.zona_horaria } : {}),
   };
+}
+
+/** La empresa de la plataforma de un espacio (0089, 0095), en la misma consulta de la sesión: null en la agencia. */
+const EMPRESA_DE = (dueno) => `(select json_object('nombre', a.empresa, 'modo', a.modo) from plataforma_altas a
+                where a.espacio_id = ${dueno} and not exists (select 1 from plataforma_duenos d where d.user_id = ${dueno})
+                order by a.created_at desc limit 1)`;
+
+/** Lo que devuelve esa consulta → { nombre, modo }, o null. */
+function leerEmpresa(texto) {
+  if (!texto) return null;
+  try {
+    const e = typeof texto === "string" ? JSON.parse(texto) : texto;
+    return e?.nombre ? { nombre: String(e.nombre), modo: e.modo === "completo" ? "completo" : "negocio" } : null;
+  } catch { return null; }
 }
 
 /** null = todos; una lista JSON de ids = un colaborador. Lo que no se entiende, todos NO: ninguno. */
@@ -211,7 +230,8 @@ export async function perfilDeUsuario(db, id, email) {
               exists (select 1 from plataforma_duenos p where p.user_id = memberships.user_id) as plataforma,
               (select f.apagadas from plataforma_funciones f where f.id = memberships.owner_id) as fun_apagadas,
               (select f.modelos from plataforma_funciones f where f.id = memberships.owner_id) as fun_modelos,
-              (select z.zona_horaria from ajustes_espacio z where z.id = memberships.owner_id) as zona_horaria
+              (select z.zona_horaria from ajustes_espacio z where z.id = memberships.owner_id) as zona_horaria,
+              ${EMPRESA_DE('memberships.owner_id')} as empresa
          from memberships where user_id = ?`,
     )
     .bind(id)
@@ -300,6 +320,25 @@ export async function restablecerContrasena(db, ownerId, userId) {
     db.prepare("delete from sessions where user_id = ?").bind(userId),
   ]);
   return { ok: true, temporal };
+}
+
+/**
+ * Pone una contraseña NUEVA a una persona, cierra todo lo que tenía abierto y le abre la sesión: el final del enlace
+ * de contraseña de la plataforma (worker/lib/plataforma.js, `usarEnlaceContrasena`, que es quien comprueba el enlace).
+ */
+export async function ponerContrasena(db, { userId, contrasena, userAgent = "" }) {
+  if (String(contrasena ?? "").length < MIN_CONTRASENA) throw new Error(`La contraseña debe tener ${MIN_CONTRASENA} caracteres como mínimo.`);
+  const u = await db.prepare("select id, email from users where id = ?").bind(userId).first();
+  if (!u) throw new Error("Esa cuenta ya no existe.");
+  const { salt, password_hash } = await hashearContrasena(contrasena);
+  const bruto = testigo(32);
+  await db.batch([
+    db.prepare("update users set password_hash = ?, salt = ? where id = ?").bind(password_hash, salt, u.id),
+    db.prepare("delete from sessions where user_id = ?").bind(u.id),
+    db.prepare("insert into sessions (token_hash, user_id, created_at, expires_at, user_agent) values (?,?,?,?,?)")
+      .bind(await sha256(bruto), u.id, ahora(), enHoras(HORAS_SESION), String(userAgent).slice(0, 300)),
+  ]);
+  return { testigo: bruto, usuario: await perfilDeUsuario(db, u.id, u.email) };
 }
 
 /** Cerrar sesión borra la FILA, no sólo la cookie. */
@@ -439,10 +478,8 @@ export async function aceptarInvitacion(db, bruto, { email, contrasena, nombre, 
 
   return {
     testigo: bruto2,
-    usuario: comoPerfil(id, limpio, {
-      owner_id: inv.ownerId, rol: inv.rol, nombre: visible, color: colorDeNombre(visible),
-      solo_lectura: inv.soloLectura ? 1 : 0, clientes: inv.clientes ?? null,
-    }),
+    // Leído de la base: así trae también lo del espacio (su zona, lo apagado, si es una empresa) sin recargar.
+    usuario: await perfilDeUsuario(db, id, limpio),
   };
 }
 
@@ -623,7 +660,8 @@ export async function usuarioDeTokenMCP(db, bruto) {
               exists (select 1 from plataforma_duenos p where p.user_id = u.id) as plataforma,
               (select f.apagadas from plataforma_funciones f where f.id = m.owner_id) as fun_apagadas,
               (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos,
-              (select z.zona_horaria from ajustes_espacio z where z.id = m.owner_id) as zona_horaria
+              (select z.zona_horaria from ajustes_espacio z where z.id = m.owner_id) as zona_horaria,
+              ${EMPRESA_DE('m.owner_id')} as empresa
          from mcp_tokens t
          join users u on u.id = t.user_id
          join memberships m on m.user_id = u.id and m.owner_id = t.owner_id

@@ -81,7 +81,7 @@ export default function SeccionComoTrabajamos() {
         </div>
       )}
       <Suspense fallback={null}>
-        {abierto === "recetas" && <Recetas onCerrar={() => setAbierto("")} />}
+        {abierto === "recetas" && <Recetas conPlanes onCerrar={() => setAbierto("")} />}
         {abierto === "formulas" && <FormulasUgc onCerrar={() => setAbierto("")} />}
       </Suspense>
     </section>

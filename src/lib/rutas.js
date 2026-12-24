@@ -220,6 +220,8 @@ export function analizarRuta(url = window.location) {
   if (partes[0] === "campanas") return { vista: "campanas" };
   if (partes[0] === "plan-campanas") return { vista: "plan-campanas" };
   if (partes[0] === "lo-mejor") return { vista: "lo-mejor" };
+  // La galería de lo que se hace con Claude con un toque (src/pages/AccionesClaude.jsx).
+  if (partes[0] === "claude") return { vista: "claude" };
 
   if (partes[0] === "cliente" && partes[1]) {
     if (!PESTANAS_CLIENTE.includes(partes[2])) return { vista: "panel", cliente: partes[1], calendario: partes[2] ?? null, pestana: "calendario", seccion: null };
@@ -231,7 +233,7 @@ export function analizarRuta(url = window.location) {
 
 /** La dirección de una vista. El inverso exacto de `analizarRuta`. */
 /** Las vistas que son una dirección fija (la de Producción se llama distinto que su vista, por su nombre de antes). */
-const DIRECTAS = ["equipo", "plataforma", "tareas", "ajustes", "resultados", "bandeja", "anuncios", "campanas", "plan-campanas", "auditorias", "biblioteca", "lo-mejor"];
+const DIRECTAS = ["equipo", "plataforma", "tareas", "ajustes", "resultados", "bandeja", "anuncios", "campanas", "plan-campanas", "auditorias", "biblioteca", "lo-mejor", "claude"];
 
 export function construirRuta({ vista = "panel", cliente = null, calendario = null, pestana = "calendario", seccion = null, testigo = "", publicacion = null } = {}) {
   if (DIRECTAS.includes(vista)) return `/${vista}`;

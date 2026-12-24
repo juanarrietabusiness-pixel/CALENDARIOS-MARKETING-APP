@@ -20,9 +20,10 @@
 // ============================================================
 
 import { sha256, testigo, uuid, ahora, enHoras } from "./ids.js";
-import { crearCuentaConEspacio, HORAS_INVITACION } from "./sesion.js";
+import { crearCuentaConEspacio, ponerContrasena, HORAS_INVITACION } from "./sesion.js";
 import { mesActual } from "./configIA.js";
 import { crearAcceso } from "./acceso.js";
+import { avisar } from "./equipo.js";
 import { FUNCIONES_PLAN, limpiarApagadas, hayApagadas } from "../../src/lib/funcionesPlataforma.js";
 import { modeloPorId } from "../../src/lib/estudioCatalogo.js";
 import { zonaValida, nombreDeZona, ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
@@ -99,6 +100,7 @@ export async function listarEspacios(db) {
               (select case when extra_mes = ? then extra_usd else 0 end from plataforma_planes pl where pl.owner_id = e.owner_id) as extra,
               (select max(k.updated_at) from calendars k where k.owner_id = e.owner_id) as actividad,
               (select empresa from plataforma_altas a where a.espacio_id = e.owner_id order by a.created_at desc limit 1) as empresa,
+              (select modo from plataforma_altas a where a.espacio_id = e.owner_id order by a.created_at desc limit 1) as modo,
               (select f.apagadas from plataforma_funciones f where f.owner_id = e.owner_id) as fun_apagadas,
               (select f.modelos from plataforma_funciones f where f.owner_id = e.owner_id) as fun_modelos,
               exists (select 1 from plataforma_duenos p where p.user_id = e.owner_id) as agencia
@@ -111,6 +113,8 @@ export async function listarEspacios(db) {
   return results.map((f) => ({
     id: f.id,
     empresa: f.empresa || "",
+    // Cómo ve la aplicación (0095): «negocio» (menú corto) o «completo». null si no entró por un alta.
+    modo: f.modo || null,
     fundador: f.fundador || "",
     correo: f.correo || "",
     desde: f.desde,
@@ -225,6 +229,22 @@ export async function cancelarAlta(db, id, userId) {
   return borrada;
 }
 
+/**
+ * Un enlace NUEVO para un alta sin usar (vencida, o perdida): otra semana, y el de antes deja de valer.
+ * → { id, testigo, expira, empresa }, o null si no hay alta o ya se usó.
+ */
+export async function renovarAlta(db, id, userId) {
+  const a = await db.prepare("select id, empresa from plataforma_altas where id = ? and aceptada_at is null").bind(String(id ?? "")).first();
+  if (!a) return null;
+  const bruto = testigo(24);
+  const expira = enHoras(HORAS_INVITACION);
+  const r = await db.prepare("update plataforma_altas set token_hash = ?, expires_at = ? where id = ? and aceptada_at is null")
+    .bind(await sha256(bruto), expira, a.id).run();
+  if ((r?.meta?.changes ?? 0) === 0) return null;
+  await registrar(db, userId, "alta-renovada", null, a.empresa);
+  return { id: a.id, testigo: bruto, expira, empresa: a.empresa };
+}
+
 /** El alta por su testigo, sin sesión (la pantalla del enlace). → null si no es un alta. */
 export async function altaPorTestigo(db, bruto) {
   if (!bruto) return null;
@@ -271,6 +291,12 @@ export async function aceptarAlta(db, bruto, { email, contrasena, nombre, userAg
   // de 0090 (sin créditos) toma los de por defecto.
   await guardarPlan(db, sesion.usuario.ownerId, alta.credito > 0 ? alta.credito : CREDITO_POR_DEFECTO, alta.creadaPor);
   await registrar(db, alta.creadaPor, "alta-aceptada", sesion.usuario.ownerId, alta.empresa);
+  // Nace con SU MARCA ya creada: una pantalla vacía que pide «crea un cliente» no le dice nada a quien viene por lo
+  // suyo. Sin aprobación del cliente final: aquí la marca es de quien la lleva. Si falla, la crea a mano.
+  await crearAcceso(db, sesion.usuario.ownerId)
+    .insertar("clients", { id: uuid(), name: alta.empresa, aprueba_antes: 0, created_at: t, updated_at: t })
+    .catch((e) => console.error("plataforma: no se creó la marca del alta", e));
+  sesion.usuario = { ...sesion.usuario, empresa: { nombre: alta.empresa, modo: "negocio" } };
   // La zona horaria con la que se dio el alta (0093), en sus Ajustes: su sesión ya la trae al entrar.
   if (alta.zona) {
     await crearAcceso(db, sesion.usuario.ownerId).guardar("ajustes_espacio", { id: sesion.usuario.ownerId, zona_horaria: alta.zona, created_at: t, updated_at: t })
@@ -285,6 +311,136 @@ export async function aceptarAlta(db, bruto, { email, contrasena, nombre, userAg
       .catch((e) => console.error("plataforma: no se copió el método al alta", e));
   }
   return { ...sesion, empresa: alta.empresa };
+}
+
+// ------------------------------------------------------------
+// El modo de cada empresa, su contraseña y la ayuda (0095)
+// ------------------------------------------------------------
+
+export const MODOS_EMPRESA = Object.freeze(["negocio", "completo"]);
+
+/** Cómo ve la aplicación una empresa. → el modo puesto. */
+export async function fijarModo(db, espacioId, modo, userId) {
+  const nombre = await espacioDeEmpresa(db, espacioId, "Tu agencia siempre ve la aplicación completa.");
+  if (!MODOS_EMPRESA.includes(modo)) throw new Error("Ese modo no existe.");
+  const r = await db.prepare("update plataforma_altas set modo = ? where espacio_id = ?").bind(modo, String(espacioId)).run();
+  if ((r?.meta?.changes ?? 0) === 0) throw new Error("Ese espacio no entró por un alta: ve la aplicación completa.");
+  await registrar(db, userId, "modo", String(espacioId), `${nombre} · ${modo === "negocio" ? "modo negocio" : "aplicación completa"}`);
+  return modo;
+}
+
+/** Cuánto vive un enlace de contraseña nueva. */
+export const HORAS_CONTRASENA = 24;
+
+/**
+ * El enlace con el que el FUNDADOR de una empresa pone una contraseña nueva: nadie de su espacio se la puede
+ * restablecer, y sin esto quien la olvida se queda fuera para siempre. Sólo empresas (nunca la agencia), un uso, un
+ * día, y el que hubiera antes deja de valer. Queda en el registro. → { testigo, expira }
+ */
+export async function crearEnlaceContrasena(db, espacioId, userId) {
+  const nombre = await espacioDeEmpresa(db, espacioId, "La contraseña de tu agencia se cambia en «Mi cuenta».");
+  const bruto = testigo(24);
+  const expira = enHoras(HORAS_CONTRASENA);
+  await db.batch([
+    db.prepare("delete from plataforma_contrasenas where user_id = ?").bind(String(espacioId)),
+    db.prepare("insert into plataforma_contrasenas (id, token_hash, user_id, creada_por, expires_at, created_at) values (?,?,?,?,?,?)")
+      .bind(uuid(), await sha256(bruto), String(espacioId), userId, expira, ahora()),
+  ]);
+  await registrar(db, userId, "contrasena", String(espacioId), nombre);
+  return { testigo: bruto, expira };
+}
+
+/** El enlace de contraseña por su testigo, sin sesión. → null si no lo es. */
+export async function enlaceContrasenaPorTestigo(db, bruto) {
+  if (!bruto) return null;
+  const f = await db
+    .prepare(
+      `select c.id, c.user_id, c.expires_at, c.usada_at, u.email, m.nombre
+         from plataforma_contrasenas c join users u on u.id = c.user_id left join memberships m on m.user_id = c.user_id
+        where c.token_hash = ?`,
+    )
+    .bind(await sha256(String(bruto)))
+    .first();
+  if (!f) return null;
+  return { id: f.id, userId: f.user_id, email: f.email, nombre: f.nombre || "", caducada: f.expires_at <= ahora(), aceptada: Boolean(f.usada_at) };
+}
+
+/** Pone la contraseña con ese enlace (se GASTA antes de cambiarla) y abre la sesión. → { testigo, usuario } */
+export async function usarEnlaceContrasena(db, bruto, { contrasena, userAgent = "" }) {
+  const e = await enlaceContrasenaPorTestigo(db, bruto);
+  if (!e) throw new Error("Ese enlace no existe.");
+  if (e.aceptada) throw new Error("Ese enlace ya se usó. Pide uno nuevo.");
+  if (e.caducada) throw new Error("Ese enlace ha caducado. Pide uno nuevo.");
+  const t = ahora();
+  const r = await db.prepare("update plataforma_contrasenas set usada_at = ? where id = ? and usada_at is null").bind(t, e.id).run();
+  if ((r?.meta?.changes ?? 0) === 0) throw new Error("Ese enlace ya se usó. Pide uno nuevo.");
+  try {
+    return await ponerContrasena(db, { userId: e.userId, contrasena, userAgent });
+  } catch (fallo) {
+    await db.prepare("update plataforma_contrasenas set usada_at = null where id = ? and usada_at = ?").bind(e.id, t).run();
+    throw fallo;
+  }
+}
+
+/**
+ * Lo de la plataforma entera: el WhatsApp de «Ayuda» (sólo cifras, con el país) y el identificador del portafolio de
+ * Meta con el que las empresas comparten sus cuentas. "" si no se puso.
+ */
+export async function leerAyuda(db) {
+  const f = await db.prepare("select ayuda_whatsapp, portafolio_meta from plataforma_ajustes where id = 'unica'").first().catch(() => null);
+  return { whatsapp: String(f?.ayuda_whatsapp ?? ""), portafolio: String(f?.portafolio_meta ?? "") };
+}
+
+export async function fijarAyuda(db, { whatsapp = "", portafolio = "" } = {}, userId) {
+  const n = String(whatsapp ?? "").replace(/[\s()+.-]/g, "");
+  if (n && !/^\d{8,15}$/.test(n)) throw new Error("Escribe el número completo con el código del país (por ejemplo, 507 y las ocho cifras).");
+  const p = String(portafolio ?? "").trim();
+  if (p && !/^\d{5,25}$/.test(p)) throw new Error("El identificador del portafolio son sólo números: está en Meta Business Suite → Configuración → Información del negocio.");
+  await db
+    .prepare(
+      `insert into plataforma_ajustes (id, ayuda_whatsapp, portafolio_meta, updated_at) values ('unica', ?, ?, ?)
+       on conflict(id) do update set ayuda_whatsapp = excluded.ayuda_whatsapp, portafolio_meta = excluded.portafolio_meta, updated_at = excluded.updated_at`,
+    )
+    .bind(n, p, ahora())
+    .run();
+  await registrar(db, userId, "ayuda", null, n ? "WhatsApp puesto" : "sin WhatsApp");
+  return { whatsapp: n, portafolio: p };
+}
+
+/** Lo que una empresa le puede pedir a quien lleva la plataforma con un toque. */
+export const PEDIDOS = Object.freeze({
+  redes: "ya compartió sus cuentas de Meta con tu portafolio: asígnaselas en Plataforma → Redes.",
+  recarga: "pide una recarga de créditos de IA: Plataforma → Recargar.",
+  ayuda: "pide ayuda: escríbele.",
+});
+
+/**
+ * «Avisar a Juancito Ads»: un aviso en la campana de quien lleva la plataforma. Uno por motivo, empresa y día: pulsar
+ * diez veces no llena nada. → { avisado, yaEstaba }
+ */
+export async function pedirALaPlataforma(env, { usuario, motivo }) {
+  const texto = Object.hasOwn(PEDIDOS, String(motivo)) ? PEDIDOS[motivo] : null;
+  if (!usuario?.empresa || !texto) throw new Error("Ese aviso no existe.");
+  const { results } = await env.DB.prepare("select p.user_id, m.owner_id from plataforma_duenos p join memberships m on m.user_id = p.user_id").all();
+  let avisado = false;
+  for (const d of results ?? []) {
+    const acceso = crearAcceso(env.DB, d.owner_id);
+    const nueva = await acceso.insertarSiNoEsta("avisos_dados", { id: `pedido:${motivo}:${usuario.ownerId}:${ahora().slice(0, 10)}`, created_at: ahora() });
+    if (!nueva) continue;
+    await avisar(env, acceso, {
+      para: [d.user_id], tipo: "plataforma", texto: `${usuario.empresa.nombre} ${texto}`, enlace: "/plataforma",
+      por: { userId: usuario.id, nombre: usuario.empresa.nombre },
+    });
+    avisado = true;
+  }
+  return { avisado, yaEstaba: !avisado };
+}
+
+/** ¿Esta cuenta de PostPeer ya la usa OTRO espacio? La llave es una para todos: una empresa no vincula la de otra. */
+export async function cuentaEnOtroEspacio(db, { ownerId, red, externoId }) {
+  const f = await db.prepare("select 1 as si from cuentas_sociales where red = ? and externo_id = ? and owner_id <> ? limit 1")
+    .bind(String(red), String(externoId), String(ownerId)).first();
+  return Boolean(f);
 }
 
 // ------------------------------------------------------------
@@ -766,6 +922,9 @@ export async function asignarPortafolio(env, { agenciaId, espacioId, redes = [],
     empresa.leer("cuentas_anuncios"),
     asignadasEnOtras(db, agenciaId, id),
   ]);
+  // Una empresa con UNA marca: la página, el Instagram y la cuenta publicitaria van solos a ella. Con varias, escoge.
+  const marcas = await empresa.leerColumnas("clients", ["id"], {}, "created_at asc", 2);
+  const unica = marcas.length === 1 ? marcas[0].id : null;
   if (!metaAgencia || metaAgencia.delegada_de) throw new Error("Primero conecta Meta en tu agencia (Ajustes → Integraciones).");
   if (metaEmpresa && !metaEmpresa.delegada_de) throw new Error("Esta empresa conectó su propio Meta: sus redes las maneja ella.");
 
@@ -792,13 +951,16 @@ export async function asignarPortafolio(env, { agenciaId, espacioId, redes = [],
     });
   }
 
+  // Una cuenta por red y marca: si se dan dos Instagram, o la marca ya tiene el suyo, no se escoge por ella.
+  const cuantas = (red) => pedidasRedes.filter((k) => deLaAgencia.get(k)?.red === red).length;
+  const libre = (hay, red) => cuantas(red) === 1 && !hay.some((x) => x.red === red && x.client_id && !(esCopia(x) && !pedidasRedes.includes(claveRed(x))));
   for (const clave of pedidasRedes) {
     const c = deLaAgencia.get(clave);
     const previa = previasRedes.get(clave);
     await empresa.guardar("cuentas_sociales", {
       id: `${id}:${c.red}:${c.externo_id}`, red: c.red, externo_id: c.externo_id, nombre: c.nombre ?? "", usuario: c.usuario ?? "",
       avatar: c.avatar ?? "", pagina_id: c.pagina_id ?? null, token_cifrado: c.token_cifrado, refresh_cifrado: null, expira: c.expira ?? null,
-      client_id: previa?.client_id ?? null,
+      client_id: previa ? previa.client_id ?? null : libre(copias, c.red) ? unica : null,
       datos: JSON.stringify({ ...leerDatos(previa?.datos), portafolio: agenciaId }),
       created_at: previa?.created_at ?? t, updated_at: t,
     });
@@ -809,7 +971,7 @@ export async function asignarPortafolio(env, { agenciaId, espacioId, redes = [],
     return {
       id: `${id}:${externo}`, externo_id: externo, nombre: c.nombre ?? "", moneda: c.moneda ?? "USD", zona_horaria: c.zona_horaria ?? "",
       estado: Number(c.estado ?? 1), negocio: c.negocio ?? "", minimo_diario: c.minimo_diario ?? null,
-      client_id: previa?.client_id ?? null, created_at: previa?.created_at ?? t, updated_at: t,
+      client_id: previa ? previa.client_id ?? null : pedidosAnuncios.length === 1 ? unica : null, created_at: previa?.created_at ?? t, updated_at: t,
     };
   });
   if (filasAnuncios.length) await empresa.guardarVarios("cuentas_anuncios", filasAnuncios);
