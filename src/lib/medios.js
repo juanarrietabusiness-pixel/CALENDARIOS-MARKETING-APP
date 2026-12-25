@@ -10,7 +10,7 @@ import { compressImage } from "../utils";
 import { encajarEn, cubrirEn } from "./encajarLienzo.js";
 import {
   mediosDe, fotosTikTok, historiasDe, piezasDe, publicacionDeVariante, objetivoDe, necesitaAjuste, claveAdaptado, medidasAjuste, proporcionParaIA,
-  esDeMeta, renombrarAdaptados, portadaPorConvertir, LADO_PUBLICAR,
+  esDeMeta, renombrarAdaptados, portadaPorConvertir, portadaPorRevisar, LADO_PUBLICAR,
 } from "./publicacion";
 
 /** Una imagen del banco, reducida y en base64 para mandarla al modelo. */
@@ -37,7 +37,7 @@ export async function base64DeImagen(image, lado = 800) {
 // Con plazo: Safari en el iPhone no carga un video que no está en pantalla (ni sin tocarlo, ni con el
 // ahorro de batería), así que «loadeddata» o «seeked» podían no llegar NUNCA. «Subir» esperaba a la IA
 // —que esperaba a los fotogramas— y «Publicar ahora» se quedaba gris para siempre sin decir por qué.
-function esperar(el, evento, plazo = 12_000) {
+export function esperar(el, evento, plazo = 12_000) {
   return new Promise((ok, mal) => {
     const limpiar = () => { clearTimeout(reloj); el.removeEventListener(evento, bien); el.removeEventListener("error", fallo); };
     const bien = () => { limpiar(); ok(); };
@@ -82,36 +82,6 @@ export async function fotogramasDeVideo(url, n = 6, ancho = 640) {
   video.removeAttribute("src");
   video.load();
   return salida;
-}
-
-/**
- * Descarga la imagen EXACTAMENTE a `ancho`×`alto`, recortando lo que
- * sobre desde el centro (como «cover»): la IA devuelve la proporción,
- * no los píxeles, y 1200×630 ni siquiera tiene proporción propia.
- */
-export async function descargarEnTamano(url, ancho, alto, nombre) {
-  const res = await fetch(url, { credentials: "same-origin" });
-  if (!res.ok) throw new Error("No se pudo leer la imagen.");
-  const bitmap = await createImageBitmap(await res.blob());
-  const lienzo = document.createElement("canvas");
-  lienzo.width = ancho;
-  lienzo.height = alto;
-  const escala = Math.max(ancho / bitmap.width, alto / bitmap.height);
-  const w = bitmap.width * escala;
-  const h = bitmap.height * escala;
-  const ctx = lienzo.getContext("2d");
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bitmap, (ancho - w) / 2, (alto - h) / 2, w, h);
-  bitmap.close?.();
-
-  const blob = await new Promise((ok) => lienzo.toBlob(ok, "image/png"));
-  const enlace = document.createElement("a");
-  enlace.href = URL.createObjectURL(blob);
-  enlace.download = nombre;
-  document.body.appendChild(enlace);
-  enlace.click();
-  enlace.remove();
-  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
 }
 
 // El lado mayor con el que se publica (`LADO_PUBLICAR`) vive en publicacion.js: lo usa también el servidor.
@@ -335,7 +305,15 @@ export async function medirVideos(medios) {
  *      no se toca; sólo cambia lo que sale en esa red.
  * Devuelve la publicación nueva y si cambió algo (para guardarla).
  */
-export async function prepararParaRedes(post, redes, { subir, colorMarca } = {}) {
+export async function prepararParaRedes(post, redes, opciones = {}) {
+  const r = await prepararArchivos(post, redes, opciones);
+  // La portada del video: que en el feed no quede un cuadro negro o borroso (lib/portadaNavegador.js, en diferido).
+  if (!portadaPorRevisar(r.post, redes)) return r;
+  const revisado = await (await import("./portadaNavegador.js")).revisarPortada(r.post, redes, opciones);
+  return revisado === r.post ? r : { post: revisado, cambio: true };
+}
+
+async function prepararArchivos(post, redes, { subir, colorMarca } = {}) {
   let cambio = false;
   let nuevo = { ...post };
   // YouTube decide si es un Short por la forma y la duración del video, y

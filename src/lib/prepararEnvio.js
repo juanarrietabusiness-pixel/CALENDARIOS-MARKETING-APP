@@ -9,6 +9,7 @@
 
 import { prepararParaRedes } from "./medios.js";
 import { redesDe } from "./publicacion.js";
+import { conSuPortada } from "./portadaNitida.js";
 import { tipoAprobacion } from "./aprobacion.js";
 import { subirImagenPublicacion } from "./db.js";
 import { fmtDate } from "../utils.js";
@@ -40,7 +41,7 @@ export async function prepararParaAprobar({ lista, clienteDb, colorMarca, avisar
   for (const [i, r] of lista.entries()) {
     avisar(`Preparando las piezas para que salgan solas al aprobarlas (${i + 1} de ${lista.length})…`);
     try {
-      const { post, cambio } = await preparar(r.post, r.redes, { subir: (f) => subirImagenPublicacion(clienteDb, f), colorMarca });
+      const { post, cambio } = await preparar(r.post, r.redes, { subir: (f) => subirImagenPublicacion(clienteDb, f), colorMarca, forzar: true });
       if (cambio) cambiadas.set(post.id, post);
     } catch (e) {
       fallidas.push({ postId: r.post.id, titulo: r.post.title || r.post.idea || "Publicación", motivo: e?.message || "error desconocido" });
@@ -65,7 +66,7 @@ export function conPreparadas(cal, antes, cambiadas) {
       if (!nueva || original.get(p.id) !== huella(p)) return p;
       n++;
       // La portada del reel también: al programar se pasa a JPEG (Instagram no lee otra en `cover_url`).
-      return { ...p, medios: nueva.medios, image: nueva.image, historias: nueva.historias, adaptados: nueva.adaptados, ...(nueva.portada !== p.portada ? { portada: nueva.portada } : {}) };
+      return { ...p, medios: nueva.medios, image: nueva.image, historias: nueva.historias, adaptados: nueva.adaptados, ...conSuPortada(nueva, p) };
     }),
   }));
   return { cal: { ...cal, days }, n };

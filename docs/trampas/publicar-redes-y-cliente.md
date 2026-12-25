@@ -1001,3 +1001,22 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   `accountId` que mandara el navegador, una empresa podía vincular el TikTok de otra. En una empresa el perfil lo pone el
   SERVIDOR (`postpeer_perfiles`, con dueño) y pegar un id no se acepta; una cuenta que ya está en otro espacio, tampoco
   (`cuentaEnOtroEspacio`). Sin probar contra PostPeer de verdad.
+- **Ninguna portada negra o borrosa en el feed** (decisión de la agencia, 25-dic-2026: videos que abren con un fundido
+  salían en el feed con su primer cuadro, negro, y había que corregirlos a mano). Cosas que no se ven:
+  · **Qué enseña cada red sin portada**: Instagram, el PRIMER cuadro (`cover_url` → `thumb_offset` → cuadro 0); TikTok, el
+  primero SIEMPRE (PostPeer no recibe portada); Facebook, el que escoja Facebook (nunca le mandábamos la nuestra); YouTube,
+  el que escoja YouTube.
+  · **La regla es UNA** (`conPortadaRevisada` en src/lib/portadaNitida.js): mide a 360 px de ancho, como se ve en el perfil.
+  Los umbrales se calibraron con 40 piezas reales de la agencia (nítidas: 0,14–0,39 de desenfoque; desenfocadas de verdad:
+  0,60–0,85; el tope, 0,62). Quien la corre: el navegador al programar (portadaNavegador.js), el Container cuando programa el
+  servidor (`revisarPortada` en redesServidor.js, `/portada`) y, si nadie pudo, `asegurarPortada` justo antes de publicar.
+  · **Sin portada, se pone el mejor fotograma** (el elegido en `portadaMs` si se ve bien). **La que puso una persona y no se
+  ve bien** es un ERROR al programar desde el panel o con `programar_publicacion` (arreglo «Usar un fotograma nítido»); sin
+  nadie delante (el lote, al aprobar, a la hora de publicar) se cambia y queda la de antes en `portadaRevision.antes`. En el
+  lote no puede ser un error: `soloPosibles` dejaría fuera Instagram y Facebook sin decirlo.
+  · **`portadaRevision` vale para ESE video y ESA portada**: si cambia uno, se revisa otra vez, y la escogida sola se quita al
+  cambiar el video (`sinPortadaDeOtro`, en `conMedios` y `conVideoEnPost`). Una portada automática no va a YouTube.
+  · **Revisar NUNCA frena una publicación**: si el navegador o el Container no pueden leer el video, sale y se dice.
+  · **Facebook**: la portada va después de publicar (`POST /{video-id}/thumbnails`); si Meta la rechaza, sólo queda el aviso.
+  **Sin probar contra Meta de verdad**: su documentación nombra `pages_manage_engagement`, que la app no pide.
+  · Un carrusel que empieza por un video y las historias no se revisan (la API no les admite portada).

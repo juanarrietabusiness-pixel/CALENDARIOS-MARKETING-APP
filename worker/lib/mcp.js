@@ -471,6 +471,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
         return [
           `Programada ${describir(post, dia.date)}:`,
           ...r.filas.map(filaPublica).map((f) => `· ${f.red}${f.variante === "historia" ? " (historia)" : ""}: ${fechaHora(f.programadaPara, zona)}`),
+          ...(r.avisos ?? []),
           r.preparada ? "Sus imágenes se prepararon para las redes (JPEG y las copias que hacían falta)." : "",
         ].filter(Boolean).join("\n");
       } catch (e) {
@@ -514,6 +515,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
           ? `Programadas ${l.hechas} de ${l.total} publicaciones; las otras ${l.pendientes} se están preparando y programando en el servidor (siguen solas aunque cierres el chat; mira ver_cola en unos minutos). Si alguna no entra, le llega el motivo a ${usuario.nombre || "quien lo pidió"} en la campana.`
           : `Programadas ${l?.hechas ?? 0} de ${l?.total ?? candidatas.length} publicaciones (${l?.programadas ?? 0} piezas en la cola), con sus imágenes preparadas para cada red.`,
         ...fallidas.map((f) => `· No se pudo «${titulo(f.postId)}»: ${f.motivo}`),
+        ...(l?.avisos ?? []).map((a) => `· «${titulo(a.postId)}»: ${a.aviso}`),
       ].join("\n");
     },
 

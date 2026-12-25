@@ -28,6 +28,8 @@
 //                                              («Mejorar mi video», unir.mjs). Los clips, ya subidos.
 //   POST /muestra-color { clip, color, t?, ancho? } → JPEG: un cuadro con ese color (para escogerlo)
 //   POST /fotograma { clip, t } → JPEG: el cuadro entero de ese segundo (t < 0: desde el final)
+//   POST /portada { clip, segundo?, imagen? (base64) } → JSON { duracion, propia, cuadros }: cómo se verían en el feed la
+//                                              portada y los cuadros de un video (portada.mjs). No lleva guion.
 //   PUT  /clip/<id> (el cuerpo: los bytes del VIDEO)  → JSON { ancho, alto, duracion, audio }: guarda un clip de la galería
 //                                              para las capas `video` (clips.mjs). Va por flujo: el Worker no lo carga.
 //   HEAD /clip/<id>  → 200 si ya está (no hace falta subirlo otra vez), 404 si no
@@ -62,6 +64,7 @@ import { propiosDelPedido, libreriaDelPedido, efectosMarcaDelPedido, recorteDelP
 import { limpiarCalidad } from "../src/lib/renderVideo.js";
 import { lineasDePortada, PORTADA_YOUTUBE } from "../src/lib/youtubeVideo.js";
 import { unir, muestraDeColor, fotograma } from "./unir.mjs";
+import { medirPortadas } from "./portada.mjs";
 import { golpesDeCancion } from "./golpes.mjs";
 import { conGolpes, limpiarGolpes } from "../src/lib/golpes.js";
 
@@ -262,6 +265,7 @@ async function atender(ruta, p) {
   // «Mejorar mi video»: un cuadro con un color (para escogerlo) y un fotograma entero (para alargar o un gancho nuevo).
   if (ruta === "/muestra-color") return { cuerpo: await muestraDeColor(p), tipo: "image/jpeg", cabeceras: {} };
   if (ruta === "/fotograma") return { cuerpo: await fotograma(p), tipo: "image/jpeg", cabeceras: {} };
+  if (ruta === "/portada") return { cuerpo: Buffer.from(JSON.stringify(await medirPortadas(p))), tipo: "application/json", cabeceras: {} };
   // «Mejorar mi video»: la imagen nueva con el audio del original (unir.mjs). Los clips ya están subidos.
   if (ruta === "/unir") {
     const turno = renderEnCurso.then(() => unir(p));

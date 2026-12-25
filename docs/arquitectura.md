@@ -504,6 +504,9 @@ src/
     programarAprobadas.js Preparar imágenes, guardar y programar en lote lo aprobado de un calendario (cada una por su lado)
     prepararRedes.js      Lo que necesita una publicación para salir en cada red, como plan: normalizar (JPEG, medidas) y las
                           copias 4:5 / 9:16 / TikTok 1080p (puro; también el Worker, para prepararla sin pantalla)
+    descargarImagen.js    Descargar una imagen a una medida exacta (el asistente; aparte de medios.js por su peso)
+    portadaNitida.js      ¿La portada del video se ve negra, lisa o borrosa en el feed? Y el mejor fotograma (puro: navegador y
+                          Container); portadaNavegador.js la mira al programar desde la pantalla
     encajarLienzo.js      Encajar o reducir una imagen en un lienzo que se le da (puro: navegador y Container)
     prepararEnvio.js      Al enviar el mes con «Programar al aprobar»: preparar las piezas (JPEG, 4:5) para que el servidor
                           las programe solo (en diferido: la carga inicial está en su tope)
@@ -1090,7 +1093,8 @@ worker/
     formulario.js         /api/formulario/<cliente> (ver, enlace, revisado) y /api/publico-formulario/<testigo> (ver, guardar, enviar)
 container/                El Container del video animado (Node + @napi-rs/canvas + ffmpeg, Dockerfile): /cuadro, /hoja, /revisar y
                           /render (render.mjs) con el MISMO motor de src/lib; los clips de video (clips.mjs, PUT /clip/<id>);
-                          /golpes (golpes.mjs: el ritmo de una canción, con ffmpeg y src/lib/golpes.js); /unir (unir.mjs: la
+                          /portada (portada.mjs: cómo se verían en el feed la portada y los cuadros de un
+                          video); /golpes (golpes.mjs: el ritmo de una canción, con ffmpeg y src/lib/golpes.js); /unir (unir.mjs: la
                           imagen de «Mejorar mi video» con el AUDIO que toca por tramo, el color y el texto del gancho;
                           /muestra-color y /fotograma); efectos.mjs (los efectos del catálogo, que la imagen trae en
                           public/efectos/v1, y los de la biblioteca; el audio por pistas del render y de la escucha);

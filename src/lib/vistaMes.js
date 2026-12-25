@@ -235,7 +235,7 @@ export function confirmacionDeProgramar(listas = [], mes = "", max = 8) {
 }
 
 /** Avisos del panel que el navegador arregla solo al programar: en los detalles serían ruido. */
-const SOLO_AL_PROGRAMAR = /se convierten? al programar|sólo lee la portada en JPEG/i;
+const SOLO_AL_PROGRAMAR = /se convierten? al programar|sólo lee la portada en JPEG|se le puso un fotograma nítido/i;
 
 /**
  * Los detalles de una publicación, SIN IA: lo que impide programarla (`motivos`, de `estadoParaProgramar`) y lo que

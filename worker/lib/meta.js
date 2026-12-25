@@ -148,6 +148,28 @@ export async function graph(env, token, ruta, { metodo = "GET", params = {}, hos
   return datos;
 }
 
+/**
+ * La portada de un video ya publicado en la página: POST /{video-id}/thumbnails con la imagen (`source`, hasta 10 MB) y
+ * `is_preferred` (developers.facebook.com/docs/graph-api/reference/video/thumbnails). SIN probar contra Meta de verdad.
+ */
+export async function ponerPortadaFacebook(env, token, videoId, clave) {
+  const objeto = await env.MEDIA.get(clave);
+  if (!objeto) throw new Error("la imagen de portada ya no está en el almacenamiento.");
+  if (objeto.size > 10 * 1024 * 1024) throw new Error("la portada pesa más de 10 MB.");
+  const f = new FormData();
+  f.set("access_token", token);
+  f.set("is_preferred", "true");
+  f.set("source", new Blob([await objeto.arrayBuffer()], { type: objeto.httpMetadata?.contentType || "image/jpeg" }), "portada.jpg");
+  let res;
+  try {
+    res = await fetch(`${urlGraph(env)}/${encodeURIComponent(videoId)}/thumbnails`, { method: "POST", body: f });
+  } catch (e) {
+    throw new ErrorMeta({ message: `No se pudo contactar con Meta (${e.message})`, is_transient: true }, 0);
+  }
+  const datos = await res.json().catch(() => ({}));
+  if (!res.ok || datos?.error) throw new ErrorMeta(datos?.error ?? {}, res.status);
+}
+
 // ------------------------------------------------------------
 // OAuth
 // ------------------------------------------------------------

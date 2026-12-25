@@ -115,7 +115,7 @@ export function repeticionesPendientes(calendarios = [], mes, { hoy = "", omitid
 // tipo, el producto, el formato, la hora y las redes se quedan: son lo que hace que sea «la misma publicación».
 const TEXTOS_NUEVOS = ["descripcion", "script", "textoPieza", "escena", "hashtagsFinales", "primerComentario", "altTexto", "guion", "textoFacebook"];
 // Los archivos son de la original: la copia es una IDEA hasta que se diseñe la suya.
-const ARCHIVOS = ["image", "medios", "adaptados", "historias", "portada", "portadaMs", "portadaEncuadre"];
+const ARCHIVOS = ["image", "medios", "adaptados", "historias", "portada", "portadaMs", "portadaEncuadre", "portadaRevision"];
 
 /**
  * La repetición de `origen` para `fecha`: una idea pendiente con la misma información y sin archivos. Con

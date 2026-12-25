@@ -34,7 +34,7 @@ import { esCancion } from "../../src/lib/videoCancion.js";
 import { difundir } from "./vivo.js";
 import { despertar } from "./despertar.js";
 import { uuid, ahora } from "./ids.js";
-import { ErrorMeta, graph, mensajeMeta, descifrarMeta, urlMedioPublico, urlGraphVideo } from "./meta.js";
+import { ErrorMeta, graph, mensajeMeta, descifrarMeta, urlMedioPublico, urlGraphVideo, ponerPortadaFacebook } from "./meta.js";
 import {
   ErrorPostPeer, mensajePostPeer, postpeerConfigurado, infoCreador, problemaConCreador, cuerpoPublicacion, cuerpoFotos,
   crearPublicacion, consultarPublicacion, leerPublicacion, datosDe, PRIVACIDAD_PUBLICA, cuerpoYouTube, VISIBILIDADES_YOUTUBE,
@@ -47,6 +47,7 @@ import {
 import {
   REDES, revisarPublicacion, mediosDe, textoPara, primerComentario, destinoInstagram,
   esJPEG, piezasDe, publicacionDeVariante, momentoDeVariante, mediosParaRed, colaboradoresDe, conHistoria, redesDe,
+  portadaPorRevisar, esPortadaAuto, avisosDePortada, esDeMeta,
   tituloYouTube, descripcionYouTube, etiquetasYouTube, esShortYouTube, fotosTikTok, tituloTikTok, miniaturaYouTube,
 } from "../../src/lib/publicacion.js";
 import { tipoAprobacion } from "../../src/lib/aprobacion.js";
@@ -402,7 +403,7 @@ export async function programarAlAprobar(env, ownerId, calendarId, postId) {
     const cuentas = await acceso.leer("cuentas_sociales", { client_id: cal.client_id });
     const conectadas = [...new Set(cuentas.filter((c) => c.red !== "tiktok" || esDePostPeer(c)).map((c) => c.red))];
     const redes = redesDe(hallada.post, conectadas).filter((r) => conectadas.includes(r));
-    prep = await prepararYGuardar(env, acceso, { calendarId, postId, redes, clienteId: cal.client_id, colorMarca: cliente?.primary_color || "#ffffff" });
+    prep = await prepararYGuardar(env, acceso, { calendarId, postId, redes, clienteId: cal.client_id, colorMarca: cliente?.primary_color || "#ffffff", forzar: true });
   } catch (e) { console.error("preparar al aprobar:", e); }
   try {
     const filas = await programar(env, acceso, { calendarId, postId, soloPosibles: true });
@@ -451,6 +452,34 @@ async function urlDe(env, origen, src) {
   throw new ErrorPublicar("Esta imagen es de las antiguas, guardadas dentro del calendario. Vuelve a añadirla a la publicación.");
 }
 
+/** Lo más que se espera al Container para revisar la portada antes de publicar: pasado, sale como está. */
+const PLAZO_PORTADA_MS = 90_000;
+
+/**
+ * La ÚLTIMA barrera de la portada: lo programado antes de que existiera la revisión, un video cambiado después, o lo que
+ * no se pudo mirar al programar. Aquí no hay nadie delante, así que se escoge un fotograma nítido y se sigue. Nunca frena
+ * la publicación. TikTok no recibe portada: no hay nada que hacer a esta hora.
+ */
+async function asegurarPortada(env, acceso, fila, carga) {
+  if (!env.VIDEO || !esDeMeta(fila.red) || !portadaPorRevisar(carga.post, [fila.red])) return;
+  let reloj;
+  try {
+    await Promise.race([
+      prepararYGuardar(env, acceso, { calendarId: fila.calendar_id, postId: fila.post_id, redes: [fila.red], clienteId: fila.client_id, forzar: true, soloPortada: true }),
+      new Promise((ok) => { reloj = setTimeout(ok, PLAZO_PORTADA_MS); }),
+    ]);
+    const cal = await acceso.leerUno("calendars", { id: fila.calendar_id });
+    const hallada = cal && buscarPublicacion(leerJSON(cal.days, []), fila.post_id);
+    if (hallada) carga.post = hallada.post;
+    const avisos = avisosDePortada(carga.post, [fila.red]);
+    if (avisos.length) carga.aviso = avisos.join(" ");
+  } catch (e) {
+    console.error("portada antes de publicar:", e);
+  } finally {
+    clearTimeout(reloj);
+  }
+}
+
 export async function procesarPublicacion(env, { id, owner_id: ownerId }) {
   const acceso = crearAcceso(env.DB, ownerId);
   let fila = await acceso.leerUno("publicaciones_programadas", { id });
@@ -496,6 +525,7 @@ export async function procesarPublicacion(env, { id, owner_id: ownerId }) {
         avisar();
         return fila;
       }
+      if ((fila.variante ?? "post") === "post") await asegurarPortada(env, acceso, fila, carga);
       const { errores } = revisarPublicacion(publicacionDeVariante(carga.post, fila.variante), [fila.red]);
       if (errores.length) throw new ErrorPublicar(errores.join(" "));
     }
@@ -895,6 +925,16 @@ async function pasoFacebook(env, { cuenta, token, origen, carga, guardar, fila: 
     }, e?.estado ?? 0);
   }
   await guardar({ externo_id: idPublicado, enlace: enlace ?? `https://www.facebook.com/${idPublicado}`, publicada_at: ahora() });
+  // La portada del video, ya publicado: si Facebook no la acepta, la que escoja Facebook.
+  const portada = video ? String(post.portada ?? "") : "";
+  if (portada.startsWith("/api/media/clientes/") && !/\.(mp4|mov|m4v|webm)/i.test(portada)) {
+    try {
+      await ponerPortadaFacebook(env, token, idPublicado, portada.replace(/^\/api\/media\//, ""));
+    } catch (e) {
+      carga.aviso = [carga.aviso, `Se publicó en Facebook, pero sin la portada: ${e instanceof ErrorMeta ? mensajeMeta(e) : e?.message ?? e}`].filter(Boolean).join(" ");
+      await guardar({});
+    }
+  }
   return { hecho: true };
 }
 
@@ -1365,7 +1405,7 @@ async function pasoYouTube(env, contexto) {
   // 3. Ya salió: la portada, sin volver a subir nada.
   if (fila.externo_id) {
     // La miniatura que preparó preparar_youtube (1280×720) manda sobre la portada de la publicación.
-    const portada = String(post.youtube?.miniatura || post.portada || "");
+    const portada = String(post.youtube?.miniatura || (esPortadaAuto(post) ? "" : post.portada) || "");
     if (!yt.portadaHecha && portada.startsWith("/api/media/clientes/") && !/\.(mp4|mov|m4v|webm)/i.test(portada)) {
       yt.portadaHecha = true;
       try {
