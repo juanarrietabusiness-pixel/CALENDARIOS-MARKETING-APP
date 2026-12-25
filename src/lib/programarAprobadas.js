@@ -90,7 +90,7 @@ async function enElNavegador({ cal, calId, clienteDb, colorMarca, lista, avisar,
     try {
       const { post, cambio } = await preparar(r.post, r.redes, {
         subir: (f) => subirImagenPublicacion(clienteDb, f),
-        colorMarca,
+        colorMarca, forzar: true,
       });
       if (cambio) preparadas.set(post.id, post);
     } catch (e) {

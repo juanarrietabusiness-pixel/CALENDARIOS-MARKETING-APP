@@ -61,7 +61,7 @@ export async function prepararYProgramar(env, acceso, { calendarId, postId, rede
   let prep = { preparada: false, problema: null };
   if (salen.length) {
     try {
-      prep = await prepararYGuardar(env, acceso, { calendarId, postId, redes: salen, clienteId: cal.client_id, colorMarca: cliente?.primary_color || "#ffffff" });
+      prep = await prepararYGuardar(env, acceso, { calendarId, postId, redes: salen, clienteId: cal.client_id, colorMarca: cliente?.primary_color || "#ffffff", forzar: soloPosibles });
     } catch (e) {
       prep = { preparada: false, problema: `no se pudieron preparar las imágenes: ${e?.message ?? e}` };
     }
@@ -76,6 +76,12 @@ export async function prepararYProgramar(env, acceso, { calendarId, postId, rede
     throw e;
   }
 }
+
+/** Lo que conviene saber de una que sí se programó: lo que no se pudo preparar y lo de su portada. */
+const conAviso = (r) => {
+  const texto = [r.problema, ...(r.avisos ?? [])].filter(Boolean).join(" ");
+  return texto ? { aviso: texto.slice(0, 300) } : {};
+};
 
 /** La nota del lote que se cerró porque no hay Container (la pantalla prepara entonces por su camino de siempre). */
 const SIN_CONTAINER = "sin_container";
@@ -144,7 +150,7 @@ export async function avanzarLoteProgramar(env, acceso, id) {
     const postId = pendientes.shift();
     try {
       const r = await prepararYProgramar(env, acceso, { calendarId: fila.calendar_id, postId, usuarioId: fila.creado_por, soloPosibles: true });
-      hechas.push({ postId, piezas: r.filas.length, ...(r.problema ? { aviso: String(r.problema).slice(0, 200) } : {}) });
+      hechas.push({ postId, piezas: r.filas.length, ...conAviso(r) });
       difundir(env, acceso.ownerId, { tipo: "publicacion", calId: fila.calendar_id, postId, por: FIRMA });
     } catch (e) {
       if (!(e instanceof ErrorPublicar)) console.error("programar en el servidor:", postId, e);

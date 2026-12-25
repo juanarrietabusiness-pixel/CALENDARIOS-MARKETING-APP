@@ -25,7 +25,8 @@ import {
 import { uid, compressImage } from "../utils";
 import { leerHora, MAL, aplicarLote } from "../lib/lote";
 import { partirMensaje, marcarImagen, marcarVideo, marcarContexto, FORMATOS_IMAGEN, INSTRUCCION_PIEZAS, INSTRUCCION_ADJUNTOS } from "../lib/mensajeChat";
-import { imagenParaModelo, fotogramasDeVideo, descargarEnTamano } from "../lib/medios";
+import { imagenParaModelo, fotogramasDeVideo } from "../lib/medios";
+import { descargarEnTamano } from "../lib/descargarImagen";
 import * as db from "../lib/db";
 import { useConfigIA } from "../hooks/useConfigIA";
 import { useAltoVisible } from "../hooks/useAltoVisible";

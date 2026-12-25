@@ -150,7 +150,7 @@ export function mediosDe(post) {
 export function conMedios(post, medios) {
   const lista = (medios ?? []).filter((m) => m?.src);
   const primeraImagen = lista.find((m) => m.tipo !== "video")?.src ?? null;
-  return { ...post, medios: lista, image: primeraImagen };
+  return sinPortadaDeOtro({ ...post, medios: lista, image: primeraImagen });
 }
 
 /**
@@ -488,6 +488,8 @@ export function hashtagsSobreTitulo(post) {
 /** La miniatura del video en YouTube: la de su configuración o la portada de la publicación (una imagen subida). Pura. */
 export function miniaturaYouTube(post) {
   const m = String(post?.youtube?.miniatura || post?.portada || "");
+  // La portada que escogió la aplicación para el feed no va a YouTube: allí se escoge aparte, o la pone YouTube.
+  if (!post?.youtube?.miniatura && esPortadaAuto(post)) return "";
   return m.startsWith("/api/media/clientes/") && !/\.(mp4|mov|m4v|webm)(\?|$)/i.test(m) ? m : "";
 }
 
@@ -572,6 +574,56 @@ export function portadaPorConvertir(post, redes = []) {
   return destinoInstagram(post) === "reel" ? p : null;
 }
 
+// ------------------------------------------------------------
+// La portada REVISADA: que en el feed nunca quede un cuadro negro o borroso
+// ------------------------------------------------------------
+//
+// Al programar (y justo antes de publicar) se mide la portada de lo que sale como video (lib/portadaNitida.js) y se apunta
+// en `portadaRevision`: { video, portada (las que se miraron: si cambia una, ya no vale), auto (la escogió la aplicación,
+// porque no había o no servía), problema («negra» | «lisa» | «borrosa» | ""), inicio (lo mismo, del PRIMER cuadro: es el
+// que enseña TikTok), antes (la que se sustituyó) }.
+
+/** El video que sale con una portada en el feed de esas redes, o null (una historia o un carrusel no la llevan). Pura. */
+export function videoDelFeed(post, redes = []) {
+  if (!esReelConVideo(post) || !redes.some((r) => esDeMeta(r) || r === "tiktok")) return null;
+  return mediosDe(post).find((m) => m.tipo === "video");
+}
+
+/** La revisión de la portada si sigue valiendo (mismo video, misma portada), o null. Pura. */
+export function revisionDePortada(post) {
+  const r = post?.portadaRevision;
+  return r?.video && (r.portada ?? "") === (post.portada ?? "") && mediosDe(post).find((m) => m.tipo === "video")?.src === r.video ? r : null;
+}
+
+/** ¿La portada que lleva la escogió la aplicación? Pura. */
+export const esPortadaAuto = (post) => Boolean(post?.portada && post.portadaRevision?.auto && post.portadaRevision.portada === post.portada);
+
+/** Sin la portada que se sacó de OTRO video: al cambiar el video, la escogida sola ya no es suya. Pura. */
+export function sinPortadaDeOtro(post) {
+  if (!esPortadaAuto(post) || revisionDePortada(post)) return post;
+  return { ...post, portada: null, portadaRevision: null };
+}
+
+/** El video cuya portada falta revisar para esas redes, o null si no toca o ya se revisó. Pura. */
+export const portadaPorRevisar = (post, redes = []) => (revisionDePortada(post) ? null : videoDelFeed(post, redes));
+
+const PROBLEMAS_PORTADA = Object.freeze({ negra: "negra", lisa: "vacía", borrosa: "borrosa" });
+
+/** Lo que conviene saber de la portada ya revisada → [frases]. Pura. */
+export function avisosDePortada(post, redes = []) {
+  const r = videoDelFeed(post, redes) && revisionDePortada(post);
+  if (!r) return [];
+  const salida = [];
+  if (r.auto && redes.some(esDeMeta)) {
+    salida.push(r.problema ? `Ningún fotograma del video sirve de portada (el mejor se ve ${PROBLEMAS_PORTADA[r.problema]}): sube una imagen.`
+      : `${r.antes ? "La portada no se veía bien" : "No tenía portada"}: se le puso un fotograma nítido del video.`);
+  }
+  if (r.inicio && redes.includes("tiktok")) {
+    salida.push(`TikTok enseña el primer fotograma, y se ve ${PROBLEMAS_PORTADA[r.inicio]}: cambia la portada en la app de TikTok.`);
+  }
+  return salida;
+}
+
 /**
  * Lo que impide publicar (errores) y lo que conviene saber (avisos),
  * para cada red elegida. Sin errores, se puede programar.
@@ -603,6 +655,13 @@ export function revisarPublicacion(post, redes = post?.redes ?? ["instagram"], {
       con(errores, `Un reel no lleva imágenes y éste tiene ${imagenes.length}: quítalas (la portada va en «Portada» del video) o publícalo como carrusel.`, { codigo: "formato:carrusel", etiqueta: "Publicarlo como carrusel" });
     }
   }
+
+  // La portada que puso una persona se ve negra o borrosa (se midió al programar): no sale así.
+  const portada = videoDelFeed(post, redes.filter(esDeMeta)) ? revisionDePortada(post) : null;
+  if (portada?.problema && !portada.auto) {
+    con(errores, `La portada del video se ve ${PROBLEMAS_PORTADA[portada.problema]}: así quedaría en el feed.`, { codigo: "portada-nitida", etiqueta: "Usar un fotograma nítido" });
+  }
+  avisos.push(...avisosDePortada(post, redes));
 
   if (redes.includes("instagram")) {
     const L = LIMITES.instagram;
@@ -753,6 +812,8 @@ export function aplicarArreglo(post, codigo) {
     case "quitar-colaboradores": return { ...post, colaboradores: [] };
     case "quitar-red": return { ...post, redes: redes.filter((r) => r !== valor) };
     case "sin-historia": return { ...post, historiaTambien: false };
+    // Sin portada, al programar se escoge el mejor fotograma.
+    case "portada-nitida": return { ...post, portada: null, portadaMs: null, portadaEncuadre: 0, portadaRevision: null };
     // La imagen suelta de un reel, de entre sus medios a su portada (la regla de `imagenDelReelAPortada`).
     case "portada-reel": return imagenDelReelAPortada(post);
     default: return post;
