@@ -195,7 +195,7 @@ export async function crearTrabajo(env, acceso, cliente, datos, { usuario = null
     }
   }
   if (costoEstimado > 0) {
-    const bloqueo = await bloqueoPorPresupuesto(acceso);
+    const bloqueo = await bloqueoPorPresupuesto(acceso, { costo: costoEstimado });
     if (bloqueo) throw new ErrorEstudio(bloqueo, 402, { codigo: "presupuesto" });
   }
 
@@ -210,6 +210,12 @@ export async function crearTrabajo(env, acceso, cliente, datos, { usuario = null
     carpeta_id: datos.carpetaId ? String(datos.carpetaId).slice(0, 80) : null,
     created_at: ahora, updated_at: ahora, terminado_at: null,
   });
+  // Otra vez con el pedido ya apuntado: dos a la vez pasaban los dos la comprobación de arriba.
+  const pasado = costoEstimado > 0 ? await bloqueoPorPresupuesto(acceso, { costo: costoEstimado, yaApuntado: true }) : null;
+  if (pasado) {
+    await acceso.borrar("estudio_trabajos", { id: fila.id });
+    throw new ErrorEstudio(pasado, 402, { codigo: "presupuesto" });
+  }
   anunciar(env, acceso, fila, por);
   // Que siga aunque se cierre la pantalla: la bomba del espacio lo avanza en segundos (antes, el cron, uno por minuto).
   await despertar(env, acceso.ownerId);

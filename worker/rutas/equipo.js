@@ -24,7 +24,7 @@ import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuest
 import { uuid, testigo, sha256, ahora, enHoras } from "../lib/ids.js";
 import {
   HORAS_INVITACION, aceptarInvitacion, invitacionPorTestigo, expulsarDelEspacio, cookieSesion, clientesPermitidos,
-  cambiarContrasena, restablecerContrasena,
+  cambiarContrasena, restablecerContrasena, sesionesDe, cerrarSesionDe, contarIntentos, direccionDe, TEXTO_INTENTOS,
 } from "../lib/sesion.js";
 import { difundir, firma } from "../lib/vivo.js";
 import { reasignarTrabajoDe } from "../lib/equipo.js";
@@ -95,9 +95,17 @@ export async function rutasEquipo(req, env, ctx) {
     });
   }
 
+  // ---- GET /api/equipo/yo/sesiones · DELETE /api/equipo/yo/sesiones/:id ---- dónde tengo la cuenta abierta
+  if (sub === "yo" && subId === "sesiones") {
+    if (metodo === "GET" && !partes[3]) return json(await sesionesDe(env.DB, req, usuario.id));
+    if (metodo === "DELETE" && partes[3]) return (await cerrarSesionDe(env.DB, usuario.id, partes[3])) ? sinContenido() : noEncontrado("Sesión");
+    return noEncontrado("Ruta");
+  }
+
   // ---- PUT /api/equipo/yo/contrasena ---- cambiar la mía (también quien es de sólo lectura: es suya)
   if (sub === "yo" && subId === "contrasena" && metodo === "PUT") {
     const { actual, nueva } = (await cuerpo(req)) ?? {};
+    if ((await contarIntentos(env.DB, [[`contrasena:${usuario.id}`, 10]])).pasado) return error(TEXTO_INTENTOS, 429);
     const r = await cambiarContrasena(env.DB, req, usuario.id, actual, nueva);
     if (!r.ok) return error(r.error, 400);
     return json({ ok: true, cerradas: r.cerradas });
@@ -239,6 +247,8 @@ export async function rutasEquipo(req, env, ctx) {
  */
 export async function rutaInvitacionPublica(req, env, { partes, metodo }) {
   const bruto = partes[1] ?? "";
+  // Crear una cuenta cuesta (la huella de la contraseña) y aquí no hay sesión: con tope, por dirección.
+  if (metodo === "POST" && (await contarIntentos(env.DB, [[`invitacion:${direccionDe(req)}`, 20]])).pasado) return error(TEXTO_INTENTOS, 429);
 
   // El mismo enlace sirve para el ALTA de una empresa (worker/lib/plataforma.js): si el testigo no es de una
   // invitación al equipo, se mira si es de un alta. La invitación entra en el espacio de quien invita; el alta funda

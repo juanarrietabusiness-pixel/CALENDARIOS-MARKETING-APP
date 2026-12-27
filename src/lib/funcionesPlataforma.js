@@ -112,3 +112,6 @@ export function funcionDeRuta(partes = [], metodo = "GET") {
   if ((a === "videos" || a === "edicion") && metodo !== "GET") return "video";
   return null;
 }
+
+/** Una empresa SUSPENDIDA (0096): entra y mira lo suyo, pero no crea, no publica y su Claude no trabaja. */
+export const TEXTO_SUSPENDIDA = "Tu cuenta está en pausa: puedes ver todo lo tuyo, pero no crear ni publicar. Escríbenos para activarla.";

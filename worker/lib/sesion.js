@@ -132,6 +132,7 @@ export async function usuarioDeLaPeticion(db, req) {
               (select f.apagadas from plataforma_funciones f where f.id = m.owner_id) as fun_apagadas,
               (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos,
               (select z.zona_horaria from ajustes_espacio z where z.id = m.owner_id) as zona_horaria,
+              (select pl.estado from plataforma_planes pl where pl.owner_id = m.owner_id) as estado_plan,
               ${EMPRESA_DE('m.owner_id')} as empresa
          from sessions s
          join users u on u.id = s.user_id
@@ -185,6 +186,8 @@ function comoPerfil(id, email, m) {
     // Una EMPRESA de la plataforma: su nombre y cómo ve la aplicación («negocio», una marca y el menú corto, o
     // «completo»). La agencia no la lleva: /api/yo le contesta lo mismo de siempre.
     ...(empresa ? { empresa } : {}),
+    // Suspendida por la plataforma (0096): mira lo suyo y no cambia nada.
+    ...(m.estado_plan === "suspendida" ? { suspendida: true } : {}),
     // La zona horaria del espacio (0093), sólo si no es la de por defecto: la agencia en Panamá contesta lo de siempre.
     ...(zonaValida(m.zona_horaria) && m.zona_horaria !== ZONA_POR_DEFECTO ? { zona: m.zona_horaria } : {}),
   };
@@ -231,6 +234,7 @@ export async function perfilDeUsuario(db, id, email) {
               (select f.apagadas from plataforma_funciones f where f.id = memberships.owner_id) as fun_apagadas,
               (select f.modelos from plataforma_funciones f where f.id = memberships.owner_id) as fun_modelos,
               (select z.zona_horaria from ajustes_espacio z where z.id = memberships.owner_id) as zona_horaria,
+              (select pl.estado from plataforma_planes pl where pl.owner_id = memberships.owner_id) as estado_plan,
               ${EMPRESA_DE('memberships.owner_id')} as empresa
          from memberships where user_id = ?`,
     )
@@ -276,6 +280,78 @@ export async function iniciarSesion(db, email, contrasena, userAgent = "") {
   return { testigo: bruto, usuario: await perfilDeUsuario(db, usuario.id, usuario.email) };
 }
 
+/**
+ * Con la contraseña cambian también los Claudes conectados: sus permisos no dependen de ella, y quien la cambia porque
+ * alguien la sabía quiere que TODO lo abierto se acabe. Se vuelven a conectar con un clic.
+ */
+const sinClaude = (db, userId) => [
+  db.prepare("delete from mcp_tokens where user_id = ?").bind(userId),
+  db.prepare("delete from mcp_codigos where user_id = ?").bind(userId),
+];
+
+// ------------------------------------------------------------
+// Los intentos (0096): sin tope, una contraseña se adivinaba a fuerza de pedir
+//
+// Una fila por clave y ventana, y la clave es una HUELLA (ni correos ni direcciones en claro). Se cuenta ANTES de
+// comprobar nada —contando sólo los fallos, mil peticiones a la vez pasaban todas— y un acierto devuelve lo suyo. El
+// tope por correo va alto a propósito: bajo, cualquiera dejaría fuera a otro escribiendo mal su contraseña.
+// ------------------------------------------------------------
+
+/** Cuenta un intento en cada clave [texto, tope]. → { pasado, claves }: `pasado` si alguna pasó de su tope. */
+export async function contarIntentos(db, pares, minutos = 15) {
+  const t = ahora();
+  const hasta = enHoras(minutos / 60);
+  const claves = await Promise.all(pares.map(([texto]) => sha256(texto)));
+  const filas = await db.batch(claves.map((c) => db.prepare(
+    `insert into intentos (clave, n, hasta) values (?, 1, ?)
+     on conflict(clave) do update set n = case when intentos.hasta <= ? then 1 else intentos.n + 1 end,
+       hasta = case when intentos.hasta <= ? then excluded.hasta else intentos.hasta end
+     returning n`,
+  ).bind(c, hasta, t, t)));
+  return { pasado: filas.some((f, i) => (Number(f?.results?.[0]?.n) || 0) > pares[i][1]), claves };
+}
+
+/** Un acierto: la primera clave (la de esa persona desde ese sitio) queda limpia y las demás devuelven el intento. */
+async function perdonarIntentos(db, [propia, ...resto]) {
+  await db.batch([
+    db.prepare("delete from intentos where clave = ?").bind(propia),
+    ...resto.map((c) => db.prepare("update intentos set n = max(n - 1, 0) where clave = ?").bind(c)),
+  ]);
+}
+
+/** Desde dónde llama. Sin la cabecera de Cloudflare (en local), todos juntos. */
+export const direccionDe = (req) => req.headers.get("CF-Connecting-IP") ?? "local";
+
+export const TEXTO_INTENTOS = "Demasiados intentos. Espera 15 minutos y vuelve a probar.";
+
+/** `iniciarSesion` con su tope de intentos. → la sesión, null si no es correcta, o { demasiados: true }. */
+export async function entrar(db, req, email, contrasena) {
+  const correo = String(email ?? "").trim().toLowerCase().slice(0, 200);
+  const ip = direccionDe(req);
+  const { pasado, claves } = await contarIntentos(db, [[`acceso:${correo}:${ip}`, 8], [`acceso-ip:${ip}`, 40], [`acceso-correo:${correo}`, 100]]);
+  if (pasado) return { demasiados: true };
+  const sesion = await iniciarSesion(db, email, contrasena, req.headers.get("User-Agent") ?? "");
+  if (sesion) await perdonarIntentos(db, claves);
+  return sesion;
+}
+
+/** Las sesiones abiertas de una persona, la de esta petición marcada. El identificador es un trozo de la huella. */
+export async function sesionesDe(db, req, userId) {
+  const bruto = leerCookie(req);
+  const esta = bruto ? await sha256(bruto) : "";
+  const { results } = await db
+    .prepare("select token_hash, created_at, user_agent from sessions where user_id = ? and expires_at > ? order by created_at desc limit 50")
+    .bind(userId, ahora()).all();
+  return results.map((f) => ({ id: f.token_hash.slice(0, 24), desde: f.created_at, equipo: f.user_agent || "", esta: f.token_hash === esta }));
+}
+
+/** Cierra una sesión propia por su identificador. → si había una. */
+export async function cerrarSesionDe(db, userId, id) {
+  if (!/^[0-9a-f]{24}$/.test(String(id ?? ""))) return false;
+  const { meta } = await db.prepare("delete from sessions where user_id = ? and substr(token_hash, 1, 24) = ?").bind(userId, id).run();
+  return (meta?.changes ?? 0) > 0;
+}
+
 /** Lo mínimo que se le pide a una contraseña: lo mismo que al alta y a una invitación. */
 export const MIN_CONTRASENA = 12;
 
@@ -296,6 +372,7 @@ export async function cambiarContrasena(db, req, userId, actual, nueva) {
   const [, borrado] = await db.batch([
     db.prepare("update users set password_hash = ?, salt = ? where id = ?").bind(password_hash, salt, userId),
     db.prepare("delete from sessions where user_id = ? and token_hash <> ?").bind(userId, huella),
+    ...sinClaude(db, userId),
   ]);
   return { ok: true, cerradas: borrado?.meta?.changes ?? 0 };
 }
@@ -318,6 +395,7 @@ export async function restablecerContrasena(db, ownerId, userId) {
   await db.batch([
     db.prepare("update users set password_hash = ?, salt = ? where id = ?").bind(password_hash, salt, userId),
     db.prepare("delete from sessions where user_id = ?").bind(userId),
+    ...sinClaude(db, userId),
   ]);
   return { ok: true, temporal };
 }
@@ -335,6 +413,7 @@ export async function ponerContrasena(db, { userId, contrasena, userAgent = "" }
   await db.batch([
     db.prepare("update users set password_hash = ?, salt = ? where id = ?").bind(password_hash, salt, u.id),
     db.prepare("delete from sessions where user_id = ?").bind(u.id),
+    ...sinClaude(db, u.id),
     db.prepare("insert into sessions (token_hash, user_id, created_at, expires_at, user_agent) values (?,?,?,?,?)")
       .bind(await sha256(bruto), u.id, ahora(), enHoras(HORAS_SESION), String(userAgent).slice(0, 300)),
   ]);
@@ -350,7 +429,13 @@ export async function cerrarSesion(db, req) {
 
 /** Higiene: las sesiones caducadas no se borran solas. */
 export async function purgarSesiones(db) {
-  const { meta } = await db.prepare("delete from sessions where expires_at <= ?").bind(ahora()).run();
+  // De paso, los intentos vencidos y las aplicaciones que se registraron en /oauth/register y nadie llegó a conectar.
+  const [{ meta }] = await db.batch([
+    db.prepare("delete from sessions where expires_at <= ?").bind(ahora()),
+    db.prepare("delete from intentos where hasta <= ?").bind(ahora()),
+    db.prepare("delete from mcp_clientes where created_at <= ? and id not in (select cliente_id from mcp_tokens) and id not in (select cliente_id from mcp_codigos)")
+      .bind(enHoras(-24 * 30)),
+  ]);
   return meta?.changes ?? 0;
 }
 
@@ -487,9 +572,9 @@ export async function aceptarInvitacion(db, bruto, { email, contrasena, nombre, 
  * Crea una cuenta con SU PROPIO espacio: el alta de una empresa (worker/lib/plataforma.js, `aceptarAlta`). Igual que
  * aceptar una invitación —mismas reglas de correo y contraseña, la sesión abierta al terminar— pero la persona funda
  * su espacio (`owner_id` = su id, administradora) en vez de entrar en el de otro. Nace vacío: nada de otro espacio se
- * copia ni se ve.
+ * copia ni se ve. `tambien(id)`: sentencias que van en la MISMA tanda (el plan de la empresa).
  */
-export async function crearCuentaConEspacio(db, { email, contrasena, nombre, userAgent = "" }) {
+export async function crearCuentaConEspacio(db, { email, contrasena, nombre, userAgent = "", tambien = () => [] }) {
   const limpio = String(email ?? "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(limpio)) throw new Error("Ese correo no es válido.");
   if (String(contrasena ?? "").length < MIN_CONTRASENA) {
@@ -511,6 +596,7 @@ export async function crearCuentaConEspacio(db, { email, contrasena, nombre, use
       .bind(id, id, visible, colorDeNombre(visible), t),
     db.prepare("insert into sessions (token_hash, user_id, created_at, expires_at, user_agent) values (?,?,?,?,?)")
       .bind(await sha256(bruto), id, t, enHoras(HORAS_SESION), String(userAgent).slice(0, 300)),
+    ...tambien(id),
   ]);
   return {
     testigo: bruto,
@@ -661,6 +747,7 @@ export async function usuarioDeTokenMCP(db, bruto) {
               (select f.apagadas from plataforma_funciones f where f.id = m.owner_id) as fun_apagadas,
               (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos,
               (select z.zona_horaria from ajustes_espacio z where z.id = m.owner_id) as zona_horaria,
+              (select pl.estado from plataforma_planes pl where pl.owner_id = m.owner_id) as estado_plan,
               ${EMPRESA_DE('m.owner_id')} as empresa
          from mcp_tokens t
          join users u on u.id = t.user_id

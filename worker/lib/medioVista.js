@@ -22,7 +22,10 @@ import { firmarCon, leerFirmado, aBase64Url } from "./firmas.js";
 /** Lo que dura una dirección firmada: lo que dura mirar una conversación. Pasado eso, la página pide otra. */
 export const VIDA_MEDIO_VISTA_MS = 12 * 3600_000;
 /** Dónde vive el secreto con que se firman (en R2, fuera de `clientes/`). */
-export const CLAVE_SECRETO_VISTA = "firmas/vista-medios.key";
+// El secreto de verdad es el del Worker (`FIRMA_ENLACES`, lo pone el despliegue si falta). Sin él —en local, o si el
+// despliegue no pudo ponerlo— vale el de R2, en una clave NUEVA: la de antes se pudo leer (auditoría S2) y se borra.
+export const CLAVE_SECRETO_VISTA = "firmas/enlaces-v2.key";
+const CLAVE_ANTERIOR = "firmas/vista-medios.key";
 const USO = "vista-medio";
 /** La ruta de la API (relativa: el conector le pone su origen; en la aplicación vale tal cual). */
 export const RUTA_MEDIO_VISTA = "/api/vista-medio/";
@@ -53,12 +56,14 @@ async function textoDe(obj) {
  * instancia (y por bucket: cada prueba tiene el suyo). Si dos instancias lo crean a la vez, gana el que quede escrito.
  */
 export function secretoDeVista(env) {
+  if (FORMA_SECRETO.test(String(env?.FIRMA_ENLACES ?? ""))) return Promise.resolve(env.FIRMA_ENLACES);
   const media = env?.MEDIA;
   if (!media) return Promise.resolve(null);
   if (!recordado.has(media)) {
     const p = (async () => {
       const actual = await textoDe(await media.get(CLAVE_SECRETO_VISTA)).catch(() => "");
       if (FORMA_SECRETO.test(actual)) return actual;
+      await media.delete?.(CLAVE_ANTERIOR)?.catch?.(() => {});
       const nuevo = aBase64Url(crypto.getRandomValues(new Uint8Array(32)));
       await media.put(CLAVE_SECRETO_VISTA, enc.encode(nuevo), { httpMetadata: { contentType: "text/plain" } });
       const leido = await textoDe(await media.get(CLAVE_SECRETO_VISTA)).catch(() => "");

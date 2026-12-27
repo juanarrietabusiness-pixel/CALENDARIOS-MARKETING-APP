@@ -13,6 +13,8 @@
 //   PUT    /api/plataforma/espacios/<id>/redes     { redes, anuncios } → deja en la empresa justo esas (copias)
 //   GET    /api/plataforma/espacios/<id>/funciones { funciones, modelos }: lo que tiene apagado (0092)
 //   PUT    /api/plataforma/espacios/<id>/funciones { funciones, modelos } → deja apagado justo eso
+//   PUT    /api/plataforma/espacios/<id>/estado    { suspendida, motivo? }: mira lo suyo, pero no crea ni publica (0096)
+//   POST   /api/plataforma/espacios/<id>/borrar    { nombre } → { hecho }: para siempre, por tandas, sólo si está suspendida
 //   PUT    /api/plataforma/espacios/<id>/modo      { modo } «negocio» (menú corto) o «completo» (0095)
 //   POST   /api/plataforma/espacios/<id>/contrasena → { testigo, expira }: el enlace de contraseña nueva del fundador
 //   POST   /api/plataforma/altas/<id>/renovar      → { testigo, expira }: otro enlace para un alta vencida
@@ -26,7 +28,7 @@
 import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import {
   listarEspacios, detalleEspacio, listarRegistro, registrar, listarAltas, crearAlta, cancelarAlta,
-  renovarAlta, fijarModo, crearEnlaceContrasena, leerAyuda, fijarAyuda, fijarCredito, recargar, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA,
+  renovarAlta, fijarModo, crearEnlaceContrasena, leerAyuda, fijarAyuda, fijarEstado, borrarEmpresa, fijarCredito, recargar, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA,
 } from "../lib/plataforma.js";
 import { difundir } from "../lib/vivo.js";
 
@@ -81,6 +83,17 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
       // Las pantallas abiertas de esa empresa vuelven a pedir la sesión (y con ella lo apagado) sin recargar.
       difundir(env, id, { tipo: "plan", por: { userId: usuario.id, nombre: "Juancito Ads", color: "#1E90FF" } });
       return json({ apagadas });
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
+  if (seccion === "espacios" && id && ((sub === "estado" && metodo === "PUT") || (sub === "borrar" && metodo === "POST"))) {
+    const b = (await cuerpo(req)) ?? {};
+    try {
+      if (sub === "borrar") return json(await borrarEmpresa(env, id, b.nombre, usuario.id));
+      const estado = await fijarEstado(db, id, b.suspendida === true, usuario.id, b.motivo);
+      difundir(env, id, { tipo: "plan", por: { userId: usuario.id, nombre: "Juancito Ads", color: "#1E90FF" } });
+      return json(estado);
     } catch (e) {
       return error(e.message, 400);
     }

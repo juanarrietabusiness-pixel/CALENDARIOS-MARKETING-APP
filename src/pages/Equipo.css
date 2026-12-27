@@ -16,3 +16,7 @@
 .carga-tabla td[data-nivel="2"] { background: var(--accent-line); }
 .carga-tabla td[data-nivel="3"] { background: var(--accent); color: #fff; font-weight: 700; }
 .carga-tabla td[data-atraso] { color: var(--danger); font-weight: 700; }
+
+/* Equipo: los equipos donde está abierta la cuenta. */
+.sesiones-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.sesiones-lista li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: var(--tap); }

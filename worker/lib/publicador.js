@@ -33,6 +33,7 @@ import { crearAcceso, colaPendiente } from "./acceso.js";
 import { esCancion } from "../../src/lib/videoCancion.js";
 import { difundir } from "./vivo.js";
 import { despertar } from "./despertar.js";
+import { claveDelCliente } from "./estudio/archivos.js";
 import { uuid, ahora } from "./ids.js";
 import { ErrorMeta, graph, mensajeMeta, descifrarMeta, urlMedioPublico, urlGraphVideo, ponerPortadaFacebook } from "./meta.js";
 import {
@@ -445,8 +446,10 @@ export async function procesarCola(env, limite = 3) {
 }
 
 /** La dirección que Meta descarga: firmada si es de R2; una antigua incrustada no se puede. */
-async function urlDe(env, origen, src) {
+async function urlDe(env, origen, src, clienteId) {
   if (typeof src !== "string" || !src) throw new ErrorPublicar("Falta el archivo de la publicación.");
+  // Sólo se firma lo del cliente de esa publicación: la ruta la escribe quien edita el mes.
+  if (src.startsWith("/api/media/") && !claveDelCliente(src, clienteId)) throw new ErrorPublicar("Ese archivo no es de este cliente. Vuelve a añadirlo a la publicación.");
   if (src.startsWith("/api/media/")) return urlMedioPublico(env, origen, src);
   if (/^https:\/\//.test(src)) return src;
   throw new ErrorPublicar("Esta imagen es de las antiguas, guardadas dentro del calendario. Vuelve a añadirla a la publicación.");
@@ -709,7 +712,7 @@ async function pasoInstagram(env, contexto) {
   const post = publicacionDeVariante(carga.post ?? {}, fila.variante);
   const destino = destinoInstagram(post);
   const medios = mediosParaRed(carga.post ?? {}, "instagram", fila.variante);
-  const url = (src) => urlDe(env, origen, src);
+  const url = (src) => urlDe(env, origen, src, fila.client_id);
   const texto = textoPara(post, "instagram");
   // Hasta 3 cuentas públicas; el invitado acepta desde su app.
   const colab = colaboradoresDe(post);
@@ -854,13 +857,13 @@ async function pasoFacebook(env, { cuenta, token, origen, carga, guardar, fila: 
     return pasoTanda({ carga, guardar }, medios.slice(0, 10), {
       crear: async (m) => {
         if (m.tipo !== "video") {
-          const f = await graph(env, token, `/${pagina}/photos`, { metodo: "POST", params: { url: await urlDe(env, origen, m.src), published: false } });
+          const f = await graph(env, token, `/${pagina}/photos`, { metodo: "POST", params: { url: await urlDe(env, origen, m.src, fila.client_id), published: false } });
           return `foto:${f.id}`;
         }
         const inicio = await graph(env, token, `/${pagina}/video_stories`, { metodo: "POST", params: { upload_phase: "start" } });
         const r = await fetch(inicio.upload_url, {
           method: "POST",
-          headers: { Authorization: `OAuth ${token}`, file_url: await urlDe(env, origen, m.src) },
+          headers: { Authorization: `OAuth ${token}`, file_url: await urlDe(env, origen, m.src, fila.client_id) },
         });
         if (!r.ok) throw new ErrorMeta({ message: `Facebook no pudo recibir el video de la historia (${r.status}).`, is_transient: r.status >= 500 }, r.status);
         return `video:${inicio.video_id}`;
@@ -875,7 +878,7 @@ async function pasoFacebook(env, { cuenta, token, origen, carga, guardar, fila: 
     });
   }
   const video = medios.find((m) => m.tipo === "video");
-  const url = (src) => urlDe(env, origen, src);
+  const url = (src) => urlDe(env, origen, src, fila.client_id);
 
   // EL CANDADO DE FACEBOOK (4-dic-2026). Publicar en la página es UNA llamada que no vuelve hasta que Facebook tiene el
   // archivo (un video de 77 MB, minutos). Si se cortaba esperando, se reintentaba como un fallo pasajero y Facebook, que

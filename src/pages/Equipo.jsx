@@ -5,6 +5,8 @@ import { Avatar } from "../components/Presencia";
 import CargaEquipo from "../components/CargaEquipo";
 import { Interruptor } from "../components/Interruptor";
 import { navegar } from "../lib/rutas";
+import { fmtDate } from "../utils";
+import { misSesiones, cerrarMiSesion, nombreDeEquipo } from "../lib/sesiones";
 import {
   cargarEquipo, invitar, retirarInvitacion, sacarMiembro,
   guardarMiPerfil, enlaceDeInvitacion, cambiarPapel, cambiarLanzar, papelDe, PAPELES, cambiarMiContrasena, restablecerContrasenaDe,
@@ -70,6 +72,38 @@ function CambiarContrasena() {
       <div role="status" aria-live="polite">
         {estado.texto && <p className={`notice ${estado.ok ? "notice-ok" : "notice-error"}`} style={{ marginTop: "var(--sp-2)" }}>{estado.texto}</p>}
       </div>
+    </section>
+  );
+}
+
+/** Dónde tengo la cuenta abierta, con «Cerrar» en cada equipo (0096). */
+function MisSesiones() {
+  const ids = useId();
+  const [lista, setLista] = useState(null);
+  const [error, setError] = useState("");
+  const releer = () => misSesiones().then(setLista, (e) => setError(e.message || "No se pudieron leer."));
+  useEffect(() => { releer(); }, []);
+  const cerrar = async (id) => {
+    setError("");
+    try { await cerrarMiSesion(id); await releer(); } catch (e) { setError(e.message || "No se pudo cerrar."); }
+  };
+  if (!lista && !error) return null;
+  return (
+    <section aria-labelledby={`${ids}-t`}>
+      <h2 className="label" id={`${ids}-t`}>Dónde está abierta tu cuenta</h2>
+      {lista && (
+        <ul className="sesiones-lista">
+          {lista.map((s) => (
+            <li key={s.id}>
+              <span>{nombreDeEquipo(s.equipo)} <span className="hint">· desde el {fmtDate(new Date(s.desde))}</span></span>
+              {s.esta ? <span className="hint">Este equipo</span> : (
+                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Cerrar la cuenta en ${nombreDeEquipo(s.equipo)}`} onClick={() => cerrar(s.id)}>Cerrar</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p role="alert" className="notice notice-error">{error}</p>}
     </section>
   );
 }
@@ -483,6 +517,7 @@ export default function Equipo({ presentes = [], yo, pulso = 0, onVolver, client
           </p>
 
           <CambiarContrasena />
+          <MisSesiones />
 
           {/* ---- Cómo te ven ---- */}
           <section>
