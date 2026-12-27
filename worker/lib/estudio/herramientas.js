@@ -317,12 +317,12 @@ export const DEFINICIONES_ESTUDIO = Object.freeze([
       "ENTRADAS nuevas de 5 s con Seedance 2.5 que terminan en el cuadro del segundo «saltar», donde sigue el video; en «textos», qué se VE en cada " +
       "una; si el video empieza con alguien hablando a cámara, mejor «ganchos»), «cierre-ia» (cierres nuevos de 5 s que salen del cuadro a «saltar» " +
       "s del final), «alargar» (5, 6, 8 o 10 s más, «hacia» final o inicio, con «idea» opcional), " +
-      "modo «escalar» (Topaz: el mismo video ×2 o ×4 y más limpio; cualquier duración, hasta 50 MB), «look» (cambia sólo la luz y el color " +
+      "«look» (cambia sólo la luz y el color " +
       "con uno de los looks de la agencia: " + LOOKS.map((l) => `${l.id} = ${l.nombre}`).join(", ") + "), «cambiar» (una instrucción libre y, " +
       "si hace falta, hasta 3 fotos de referencia de la galería: el producto exacto) o «angulos» (de 3 a 5 cámaras nuevas de la MISMA toma, " +
       "montadas solas saltando de cámara con el audio original; ids: " + ANGULOS.map((a) => `${a.id} = ${a.nombre}`).join(", ") + "; si alguien " +
-      "habla a cámara, la boca no coincidirá en los ángulos nuevos: avísalo). Look, cambiar y ángulos: hasta 15 s con Gemini Omni 1.2 y de 15 a " +
-      "30 s con Seedance 2.5. SIEMPRE cuesta y SIEMPRE se confirma: la primera llamada NO crea nada y devuelve el costo y lo que se hará; " +
+      "habla a cámara, la boca no coincidirá en los ángulos nuevos: avísalo). Look, cambiar y ángulos: hasta 30 s, con Seedance 2.5." +
+      " SIEMPRE cuesta y SIEMPRE se confirma: la primera llamada NO crea nada y devuelve el costo y lo que se hará; " +
       "díselo a la persona y sólo con su «sí» repite la MISMA llamada con confirmado=true. Se hace en el servidor (unos minutos): mira cómo va " +
       "con estado_encargo; el resultado queda en la galería como versión del video original.",
     input_schema: {
@@ -330,7 +330,7 @@ export const DEFINICIONES_ESTUDIO = Object.freeze([
       properties: {
         ...clienteParam,
         archivo_id: { type: "string", description: "ID del VIDEO en la galería (de ver_estudio o estado_encargo)." },
-        modo: { type: "string", enum: ["color", "ganchos", "escalar", "look", "cambiar", "angulos", "alargar", "gancho-ia", "cierre-ia"] },
+        modo: { type: "string", enum: ["color", "ganchos", "look", "cambiar", "angulos", "alargar", "gancho-ia", "cierre-ia"] },
         color: { type: "string", enum: COLORES.map((c) => c.id), description: "Sólo con modo=color." },
         textos: { type: "array", items: { type: "string" }, description: "Con ganchos: el texto de cada versión. Con gancho-ia y cierre-ia: qué se ve en cada una. De 1 a 3." },
         momento: { type: "object", properties: { desde: { type: "number" }, hasta: { type: "number" } }, description: "Sólo con ganchos: el momento fuerte (s del video, ≤ 4 s)." },
@@ -342,7 +342,6 @@ export const DEFINICIONES_ESTUDIO = Object.freeze([
         instruccion: { type: "string", description: "Sólo con modo=cambiar: qué cambia (≤ 600)." },
         referencias: { type: "array", items: { type: "string" }, description: "Sólo con modo=cambiar: IDs de fotos de la galería (hasta 3)." },
         angulos: { type: "array", items: { type: "string", enum: ANGULOS.map((a) => a.id) }, description: "Sólo con modo=angulos: de 3 a 5." },
-        factor: { type: "string", enum: ["2", "4", "1"], description: "Sólo con modo=escalar: cuánto ampliar (2 por defecto; 1 = sólo limpiar)." },
         confirmado: { type: "boolean", description: "Sólo tras oír «sí» del usuario a la cifra exacta que le dijiste." },
       },
       required: ["archivo_id", "modo"],

@@ -1,3 +1,4 @@
+import { preguntar } from "../lib/preguntar";
 import { useState, useEffect, useCallback, useId } from "react";
 import Icon from "./Icon";
 import * as db from "../lib/db";
@@ -178,7 +179,7 @@ export default function SeccionTikTok({ clients = [], pulso = 0 }) {
                     )}
                     {cuenta && (
                       <button type="button" className="btn btn-ghost btn-sm" disabled={!!trabajando}
-                        onClick={() => { if (window.confirm(`¿Quitar el TikTok de ${c.name} de la aplicación? En PostPeer sigue conectado.`)) void hacer(`d-${cuenta.id}`, () => db.desconectarTikTok(cuenta.id)); }}>
+                        onClick={async () => { if (await preguntar(`¿Quitar el TikTok de ${c.name} de la aplicación? En PostPeer sigue conectado.`, { si: "Quitar", peligro: true })) void hacer(`d-${cuenta.id}`, () => db.desconectarTikTok(cuenta.id)); }}>
                         Quitar
                       </button>
                     )}

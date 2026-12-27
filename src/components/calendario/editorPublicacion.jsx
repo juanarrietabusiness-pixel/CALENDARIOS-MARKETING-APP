@@ -17,6 +17,7 @@
 // `lib/publicacion.js`, las mismas que aplica el servidor al publicar.
 // ============================================================
 
+import { segun, esteCliente } from "../../lib/sesionActual";
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import Icon from "../Icon";
 import BancoSelector from "../BancoSelector";
@@ -266,7 +267,7 @@ export function EditorMedios({ post, clientId, client = null, driveFolder, onCha
                 {/* Una referencia subida al post (un anuncio que funciona, un video de IA): rehecha con la marca, aquí. */}
                 {onRecrear && (
                   <button type="button" className="editor-medios-portada-btn" disabled={Boolean(versionando)} onClick={() => onRecrear(m)}
-                    title="Para una pieza de OTRA cuenta subida aquí: el director toma su idea y la rehace con el producto, el texto y la marca de este cliente, sin copiarla. Sale en su sitio.">
+                    title={`Para una pieza de OTRA cuenta subida aquí: el director toma su idea y la rehace con el producto, el texto y la marca de ${esteCliente()}, sin copiarla. Sale en su sitio.`}>
                     <Icon name="wand" size={13} /> Recrear con mi marca
                   </button>
                 )}
@@ -377,7 +378,7 @@ export function EditorMedios({ post, clientId, client = null, driveFolder, onCha
         )}
       </div>}
       <p className="hint editor-medios-ayuda">
-        {medios.length > 1 ? "Arrastra las miniaturas para cambiar el orden. " : ""}También puedes arrastrarlos aquí o pegarlos con Ctrl+V.
+        {medios.length > 1 ? "Arrastra las miniaturas para cambiar el orden. " : ""}{segun("También puedes arrastrarlos aquí o pegarlos con Ctrl+V.", "")}
       </p>
       <div role="status" aria-live="polite" className={subiendo ? "hint" : "sr-only"}>{subiendo}</div>
       {subiendo && progreso !== null && (

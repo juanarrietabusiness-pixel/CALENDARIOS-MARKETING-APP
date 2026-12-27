@@ -1,3 +1,4 @@
+import { esteCliente } from "../lib/sesionActual";
 import { useEffect, useId, useMemo, useState } from "react";
 import Icon from "./Icon";
 import { Pieza } from "./EstudioVisor";
@@ -103,7 +104,7 @@ export default function GaleriaSelector({ clienteId, maximo = 10, yaTiene = 0, o
               aviso={busqueda.aviso || (soloSinUsar ? "Se ven sólo las que no están en ninguna publicación (cámbialo en «Filtros»)." : "")} />
           </>
         )}
-        {datos && !(datos.archivos ?? []).length && <p className="hint">{una ? "La galería de este cliente no tiene imágenes todavía. Crea la portada en el Estudio o con «Portada que da clic»." : "La galería de este cliente está vacía. Crea algo en el Estudio o con «Crear con IA»."}</p>}
+        {datos && !(datos.archivos ?? []).length && <p className="hint">{una ? `La galería de ${esteCliente()} no tiene imágenes todavía. Crea la portada en el Estudio o con «Portada que da clic».` : `La galería de ${esteCliente()} está vacía. Crea algo en el Estudio o con «Crear con IA».`}</p>}
         {datos && (datos.archivos ?? []).length > 0 && (
           <div className="galeria-selector-cuerpo">
             {!vista.length && (

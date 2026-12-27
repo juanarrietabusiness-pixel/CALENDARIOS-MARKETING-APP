@@ -82,7 +82,7 @@ export default function DesgloseVideo({ clienteId, archivoId, src = "", nombre =
             {d.cuenta?.tomas > 1 && <p className="hint" style={{ margin: "var(--sp-1) 0 0" }}>La toma más corta dura {segundosTexto(d.cuenta.masCorta)} s; la más larga, {segundosTexto(d.cuenta.masLarga)} s.</p>}
           </details>
           {sugerencia && <MotoresSugeridos s={sugerencia} />}
-          <p className="hint" style={{ margin: 0 }}>Para que un reel siga su forma: en el video «Por planos», «Seguir la forma de un video desglosado» → este video.</p>
+          <p className="hint" style={{ margin: 0 }}>Para que un reel siga su forma: en el video «Escenas con IA», «Seguir la forma de un video desglosado» → este video.</p>
           <div className="video-listo-arranque">
             <button type="button" className="btn btn-ghost btn-sm" onClick={copiar}><Icon name={copiado ? "check" : "copy"} size={14} /> {copiado ? "Copiado" : "Copiar el desglose"}</button>
             {!lectura && (

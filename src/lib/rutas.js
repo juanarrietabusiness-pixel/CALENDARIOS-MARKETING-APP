@@ -99,6 +99,14 @@ export const PESTANAS_DEL_CLIENTE = Object.freeze([
   ["anuncios", "Anuncios", "megaphone"],
 ]);
 
+/** Las de un negocio con una marca (modo negocio): cuatro, con palabras suyas. Las demás direcciones siguen abriendo. */
+export const PESTANAS_DE_NEGOCIO = Object.freeze([
+  ["calendario", "Calendario", "calendar"],
+  ["crear", "Crear", "sparkles"],
+  ["marca", "Mi marca", "palette"],
+  ["resultados", "Resultados", "chart"],
+]);
+
 /**
  * Las sub-secciones de cada pestaña que las tiene; la primera es la de entrada. Van detrás: `/cliente/x/marca/kit`.
  * Crear → «A mano» (`/crear/a-mano`) es el compositor abierto arriba y el director plegado: lo que la agencia hace casi
@@ -107,7 +115,7 @@ export const PESTANAS_DEL_CLIENTE = Object.freeze([
 export const SECCIONES_DEL_CLIENTE = Object.freeze({
   crear: ["director", "a-mano", "galeria"],
   referencias: ["ideas", "inspiracion", "competencia"],
-  marca: ["ficha", "formulario", "kit", "sonido", "negocio", "whatsapp", "cerebro", "plan", "fechas", "drive"],
+  marca: ["ficha", "formulario", "kit", "estilos", "sonido", "negocio", "whatsapp", "cerebro", "plan", "fechas", "drive"],
   resultados: ["redes", "anuncios"],
   anuncios: ["campanas", "crear", "numeros", "informes"],
 });

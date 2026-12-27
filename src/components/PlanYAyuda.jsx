@@ -29,7 +29,7 @@ export default function PlanYAyuda({ pulso = 0 }) {
         </>
       )}
       <div style={{ marginTop: "var(--sp-4)", display: "flex", gap: "var(--sp-2)", flexWrap: "wrap", alignItems: "flex-start" }}>
-        <BotonAvisar motivo="ayuda" className="btn btn-secondary btn-sm">Necesito ayuda</BotonAvisar>
+        <BotonAvisar motivo="ayuda" pregunta="¿Con qué te ayudamos?" className="btn btn-secondary btn-sm">Pedir ayuda</BotonAvisar>
         <BotonAyuda texto={`Hola, soy de ${empresaActual() || "una empresa del calendario"}. Necesito ayuda.`} />
       </div>
       <p className="hint" style={{ marginTop: "var(--sp-3)" }}><a href="/privacidad">Privacidad</a> · <a href="/terminos">Términos</a> · <a href="/borrar-datos">Borrar mis datos</a></p>

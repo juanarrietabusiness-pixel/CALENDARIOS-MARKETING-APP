@@ -172,6 +172,12 @@ export const ACCIONES_CLAUDE = Object.freeze([
   },
 ]);
 
+/** Las diez de todos los días para un negocio; las demás, en «Ver todas». */
+export const RECETAS_DE_DIARIO = Object.freeze([
+  "conocer-mi-marca", "mi-primera-semana", "mi-mes-completo", "ideas-de-contenido", "publicar-ya",
+  "reel-grabado-por-mi", "reel-animado", "carrusel-paso-a-paso", "oferta-clara", "como-voy",
+]);
+
 const DE_VIDEO = new Set(["video", "animado", "editado"]);
 
 /** La función que hace falta para una receta (0092), o null: lo apagado no se enseña en la galería. Pura. */
@@ -181,8 +187,8 @@ export const funcionDeReceta = (r) => r?.funcion ?? (DE_VIDEO.has(r?.salida) ? "
  * La galería: los grupos con lo suyo, sin lo apagado y sin grupos vacíos. Una receta sin grupo va a «Crear una pieza»
  * (o a «Planear» si su salida es un plan). `apagada(funcion)` → ¿la tiene apagada? Pura.
  */
-export function galeriaDeClaude(recetas = [], apagada = () => false, { negocio = false } = {}) {
-  const vivas = recetas.filter((r) => !(negocio && RECETAS_AVANZADAS.includes(r.id))).filter((r) => { const f = funcionDeReceta(r); return !f || !apagada(f); });
+export function galeriaDeClaude(recetas = [], apagada = () => false, { negocio = false, soloDiario = false } = {}) {
+  const vivas = recetas.filter((r) => !(negocio && RECETAS_AVANZADAS.includes(r.id)) && (!soloDiario || RECETAS_DE_DIARIO.includes(r.id))).filter((r) => { const f = funcionDeReceta(r); return !f || !apagada(f); });
   const grupoDe = (r) => (GRUPOS_CLAUDE.some((g) => g.id === r.grupo) ? r.grupo : r.salida === "plan" ? "planear" : "crear");
   return GRUPOS_CLAUDE.map((g) => ({ ...g, recetas: vivas.filter((r) => grupoDe(r) === g.id) })).filter((g) => g.recetas.length);
 }

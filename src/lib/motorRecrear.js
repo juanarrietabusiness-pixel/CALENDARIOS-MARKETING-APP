@@ -41,7 +41,7 @@ const PREFERENCIA = Object.freeze({
   ],
 });
 
-const disponible = (m, activos) => Boolean(m) && (m.motor === "prueba" || activos[m.motor]);
+const disponible = (m, activos) => Boolean(m) && !m.enPausa && (m.motor === "prueba" || activos[m.motor]);
 const duraciones = (m) => (m?.ajustes?.duration?.valores ?? []).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
 
 /** La duración que admite el modelo más cercana a la que se quiere (la primera que llega; si ninguna, la más larga). Pura. */

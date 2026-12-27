@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planDeMejora, tramosDeAngulos, modeloQueEdita, duracionPara, proporcionPara, promptDeLook, promptDeAngulo, LOOKS, ANGULOS, textoDeMejora } from "./mejoraVideo.js";
+import { modosOfrecidos, planDeMejora, tramosDeAngulos, modeloQueEdita, duracionPara, proporcionPara, promptDeLook, promptDeAngulo, LOOKS, ANGULOS, textoDeMejora } from "./mejoraVideo.js";
 import { modeloPorId, estimar, validarPedido } from "./estudioCatalogo.js";
 
 const video = (extra = {}) => ({ clave: "clientes/c1/estudio/v.mp4", ancho: 1080, alto: 1920, duracion: 8, bytes: 10 * 1024 * 1024, ...extra });
@@ -14,25 +14,18 @@ describe("«Mejorar mi video»: el plan", () => {
     expect(planDeMejora({ modo: "look", look: "dorada", video: video({ duracion: 0 }), activos: kie }).error).toMatch(/medir/);
   });
 
-  it("escalar: Topaz con el video y su factor, cobrado por lo que dura de verdad; hasta 50 MB", () => {
-    const p = planDeMejora({ modo: "escalar", factor: "4", video: video({ duracion: 42 }), activos: kie });
-    expect(p.ok).toBe(true);
-    expect(p.pasos).toHaveLength(1);
-    expect(p.pasos[0].pedido).toMatchObject({ modelo: "topaz-video-kie", ajustes: { factor: "4" }, medios: { video: ["clientes/c1/estudio/v.mp4"] } });
-    expect(p.costo).toBeCloseTo(0.12 * 42, 3);
-    expect(p.union.versiones).toEqual([{ tramos: [{ fuente: 0, desde: 0, hasta: 42 }], copiar: true }]);
-    // El pedido pasa la validación del catálogo (prompt fijo, un video, sin referencias).
-    expect(validarPedido(p.pasos[0].pedido).ok).toBe(true);
-    expect(planDeMejora({ modo: "escalar", video: video({ bytes: 60 * 1024 * 1024 }), activos: kie }).error).toMatch(/50 MB/);
+  it("escalar: en pausa mientras Topaz no conteste (sus dos intentos reales, 27-11-2026, dieron «timed out»)", () => {
+    expect(modosOfrecidos()).not.toContain("escalar");
+    expect(planDeMejora({ modo: "escalar", factor: "4", video: video({ duracion: 42 }), activos: kie })).toMatchObject({ ok: false, error: expect.stringMatching(/en pausa/) });
   });
 
-  it("look: Omni 1.2 hasta 15 s (a 1080p), Seedance 2.5 hasta 30 s, y más largo no", () => {
+  it("look: Seedance 2.5 hasta 30 s (Omni 1.2, en pausa), y más largo no", () => {
     const corto = planDeMejora({ modo: "look", look: "estudio", video: video({ duracion: 8 }), activos: kie });
-    expect(corto.modelo.id).toBe("gemini-omni-1-2-kie");
-    expect(corto.pasos[0].pedido.ajustes).toEqual({ aspectRatio: "9:16", duration: "8", resolution: "1080p" });
+    expect(corto.modelo.id).toBe("seedance-2-5-kie");
+    expect(corto.pasos[0].pedido.ajustes).toMatchObject({ aspectRatio: "9:16", duration: "8", resolution: "720p", sonido: "no" });
     expect(corto.pasos[0].pedido.prompt).toMatch(/SOLO la luz y el color/);
     expect(corto.pasos[0].pedido.prompt).toContain(LOOKS.find((l) => l.id === "estudio").texto);
-    expect(corto.costo).toBe(estimar(modeloPorId("gemini-omni-1-2-kie"), 1, corto.pasos[0].pedido.ajustes));
+    expect(corto.costo).toBe(estimar(modeloPorId("seedance-2-5-kie"), 1, corto.pasos[0].pedido.ajustes));
     expect(validarPedido(corto.pasos[0].pedido).ok).toBe(true);
 
     const medio = planDeMejora({ modo: "look", look: "noche", video: video({ duracion: 22, ancho: 1920, alto: 1080 }), activos: kie });
@@ -58,7 +51,7 @@ describe("«Mejorar mi video»: el plan", () => {
     expect(planDeMejora({ modo: "angulos", angulos: ["cerca", "lateral"], video: video(), activos: kie }).ok).toBe(false);
     const p = planDeMejora({ modo: "angulos", angulos: ["cerca", "lateral", "picado"], video: video({ duracion: 10 }), activos: kie });
     expect(p.pasos.map((x) => x.id)).toEqual(["angulo-cerca", "angulo-lateral", "angulo-picado"]);
-    expect(p.costo).toBeCloseTo(3 * estimar(modeloPorId("gemini-omni-1-2-kie"), 1, p.pasos[0].pedido.ajustes), 3);
+    expect(p.costo).toBeCloseTo(3 * estimar(modeloPorId("seedance-2-5-kie"), 1, p.pasos[0].pedido.ajustes), 3);
     expect(p.aviso).toMatch(/boca no coincidirá/);
     expect(p.union.versiones[0].copiar).toBe(false);
     expect(p.pasos[1].pedido.prompt).toContain(ANGULOS.find((a) => a.id === "lateral").texto);
@@ -126,7 +119,7 @@ describe("las piezas del plan", () => {
   });
 
   it("modelo, duración y proporción", () => {
-    expect(modeloQueEdita(15).id).toBe("gemini-omni-1-2-kie");
+    expect(modeloQueEdita(15).id).toBe("seedance-2-5-kie");
     expect(modeloQueEdita(15.5).id).toBe("seedance-2-5-kie");
     expect(modeloQueEdita(31)).toBeNull();
     expect(duracionPara(modeloPorId("gemini-omni-1-2-kie"), 7.2)).toBe(8);

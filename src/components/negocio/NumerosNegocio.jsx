@@ -1,3 +1,4 @@
+import { esteCliente } from "../../lib/sesionActual";
 import { enSuPais } from "../../lib/local";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "../Icon";
@@ -588,7 +589,7 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
         {reparto.length > 0 && (
           <>
             <p className="label" style={{ marginTop: "var(--sp-3)" }}>
-              Por etapa del ciclo de ventas {datos?.reparto?.aMano ? "(repartido a mano para este cliente en el plan de campañas)" : "(el estándar del Manual de campañas)"}
+              Por etapa del ciclo de ventas {datos?.reparto?.aMano ? `(repartido a mano para ${esteCliente()} en el plan de campañas)` : "(el estándar del Manual de campañas)"}
             </p>
             <ul className="nn-reparto">
               {reparto.map((r) => <li key={r.id}><span>{r.nombre}</span><span>{f.pct(r.pct)} · {f.dinero(r.monto)}</span></li>)}

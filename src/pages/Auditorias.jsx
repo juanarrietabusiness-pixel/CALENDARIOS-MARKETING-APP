@@ -1,3 +1,4 @@
+import { preguntar } from "../lib/preguntar";
 import "./Auditorias.css";
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "../components/Icon";
@@ -198,7 +199,7 @@ export default function Auditorias({ clients = [], pulso = 0 }) {
     } catch (e) { setAviso(e.message); }
   };
   const borrar = async () => {
-    if (!window.confirm(`¿Borrar la auditoría de @${abierta.usuario}? El enlace dejará de funcionar.`)) return;
+    if (!await preguntar(`¿Borrar la auditoría de @${abierta.usuario}? El enlace dejará de funcionar.`, { si: "Borrar", peligro: true })) return;
     try {
       await db.borrarAuditoria(abierta.id);
       setAbierta(null);

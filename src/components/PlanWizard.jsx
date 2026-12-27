@@ -1,3 +1,4 @@
+import { esteCliente, EsteCliente } from "../lib/sesionActual";
 import { useEffect, useId, useMemo, useState, useRef } from "react";
 import { PLANS, FORMATS, FORMAT_ICONS, MONTHS, DAYS, DAYS_SHORT } from "../constants";
 import { uid, daysInMonth, fmtDate, dayName } from "../utils";
@@ -736,7 +737,7 @@ Formato: una linea por semana, solo el concepto. ${numWeeks} lineas exactas.`;
                   <label className="label" htmlFor={`${ids}-plantilla`}>Plantilla del plan</label>
                   <select id={`${ids}-plantilla`} className="input" value={plantillaElegida} onChange={(e) => elegirPlantilla(e.target.value)}>
                     <option value="">Ninguna (elegir abajo)</option>
-                    {plantillaDelClienteActual?.personalizada && <option value="cliente">La de {client?.name || "este cliente"} (personalizada)</option>}
+                    {plantillaDelClienteActual?.personalizada && <option value="cliente">La de {client?.name || esteCliente()} (personalizada)</option>}
                     {OBJETIVOS_PLAN.map((o) => (
                       <optgroup key={o.id} label={o.nombre}>
                         {plantillas.filter((t) => t.objetivo === o.id).map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
@@ -996,7 +997,7 @@ Formato: una linea por semana, solo el concepto. ${numWeeks} lineas exactas.`;
               <section className="wizard-ritmo" aria-labelledby={`${ids}-ritmo`}>
                 <h3 id={`${ids}-ritmo`} className="label" style={{ margin: "var(--sp-5) 0 var(--sp-1)" }}>Ritmo de contenido</h3>
                 <p className="hint" style={{ margin: "0 0 var(--sp-2)" }}>
-                  {resumenRitmo(ritmo) || "Este cliente no tiene ritmo: las ideas salen libres."} Se cambia en la ficha del cliente (Semanal).
+                  {resumenRitmo(ritmo) || `${EsteCliente()} no tiene ritmo: las ideas salen libres.`} Se cambia en la ficha del cliente (Semanal).
                 </p>
                 {sugerencias.length > 0 ? (
                   <>

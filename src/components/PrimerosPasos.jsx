@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import Icon from "./Icon";
 import { pedir } from "../lib/db";
 import { analizarRuta, construirRuta, navegar } from "../lib/rutas";
-import { soloLectura } from "../lib/sesionActual";
+import { soloLectura, esteCliente } from "../lib/sesionActual";
 import { pasosDelCliente, resumenDePasos } from "../lib/primerosPasos";
 import "./PrimerosPasos.css";
 
@@ -93,7 +93,7 @@ export default function PrimerosPasos({ client, pulso = 0, onIr, onPrepararMes =
           ))}
         </ol>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => { escribir(CLAVE(clienteId), "oculto"); setCerrado(true); }}>
-          No mostrar más para {client?.name ?? "este cliente"}
+          No mostrar más para {client?.name ?? esteCliente()}
         </button>
       </div>
     </section>

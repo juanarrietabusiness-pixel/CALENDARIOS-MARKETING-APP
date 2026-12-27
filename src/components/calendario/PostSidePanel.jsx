@@ -47,11 +47,12 @@ import { useDialogA11y } from "../../hooks/useDialogA11y";
 import { AvisoEditando } from "../Presencia";
 import Icon from "../Icon";
 import SelectorFecha from "../SelectorFecha";
-import { ConversacionCliente } from "./editorPublicacion";
+import { ConversacionCliente, Plegable } from "./editorPublicacion";
 import { TipoContenido } from "./tipoContenido";
 import PestanaPublicar from "./seccionPublicar";
 import { QueAprueba } from "./aprobacionCliente";
 import { LoLleva, EtapaPublicacion, HiloEquipo, TareasDePublicacion, HistorialPublicacion } from "./equipoPublicacion";
+import { apagada, modoNegocio } from "../../lib/sesionActual";
 import { useEquipo } from "../../hooks/useEquipo";
 import { resumenCola } from "../../lib/cola";
 import { CopyButton } from "./primitivas";
@@ -71,6 +72,10 @@ const ChatPanel = lazy(() => import("../ChatPanel"));
 // «Idea» planifica; «Pieza» es el archivo; «Publicar», dónde, el texto y cuándo sale (lib/pestanasPanel.js).
 const PESTANAS = PESTANAS_PANEL;
 let pestanaRecordada = "idea";
+const NOMBRE_CAMPO = { idea: "la idea", guion: "el guion", textoPieza: "el texto de la pieza", descripcion: "la descripción", anuncio: "los textos del anuncio" };
+
+/** Lo que en la agencia va a la vista y en un negocio, plegado. */
+const Mas = ({ negocio, children }) => (negocio ? <Plegable titulo="Más opciones" icono="more">{children}</Plegable> : children);
 
 export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDate, onDuplicar = null, onSendToBank, onDescartar, suggestion, onAcceptSuggestion, onRejectSuggestion, client, cal, editandoOtros = {}, pulso = 0, publicacion = null, pestanaInicial = null, nueva = false }) {
   const [form, setForm] = useState({ ...post });
@@ -123,6 +128,8 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
       return { ...antes, ...p };
     });
   }, [post.id]);
+  // Un negocio (modo negocio) ve lo que hace falta para publicar; lo del equipo y del cliente final, no; lo demás, en «Más».
+  const negocio = modoNegocio();
   const f = FORMATS[form.format] || FORMATS.post;
   const isPost = form.format === "post";
   // Lo que lleva cada formato (lib/reglasFormato.js): una historia no lleva guion ni caption; un reel, texto en la pieza.
@@ -243,7 +250,7 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
         await deUnCampo(form, field);
       }
     } catch (e) {
-      setFieldError(`No se pudo generar «${field === "anuncio" ? "los textos del anuncio" : field}»: ${e.message}`);
+      setFieldError(negocio ? `No se pudo escribir ${NOMBRE_CAMPO[field] ?? "el texto"}. ${e.message}` : `No se pudo escribir ${NOMBRE_CAMPO[field] ?? field}: ${e.message}`);
     }
     setFieldLoading((p) => ({ ...p, [field]: false }));
   };
@@ -259,6 +266,50 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
     >
       {fieldLoading[field] ? "Generando…" : <><Icon name="sparkles" size={14} /> IA</>}
     </button>
+  );
+
+  // Trozos de «Idea» que en la agencia van en su sitio de siempre y en un negocio, en «Más opciones» (o en ninguno).
+  const masDeLaIdea = (<>
+        <div className="field">
+          <label className="label" htmlFor={`${ids}-titulo`}>Título <span style={{ fontWeight: 400, textTransform: "none" }}>· opcional</span></label>
+          <input id={`${ids}-titulo`} className="input" value={form.title || ""} onChange={(e) => sf("title", e.target.value)} placeholder="Nombre corto de la publicación" />
+        </div>
+
+        <TipoContenido form={form} sf={sf} clienteId={client?.dbId || client?.id} />
+
+        {/* Lo que va a pauta nace escrito como anuncio (lib/pauta.js): su etapa y sus textos de anuncio aparte. */}
+        {form.format !== "live" && !apagada("anuncios") && (
+          <PautaPublicacion form={form} sf={sf} clienteId={clientId} onEscribir={clientId ? () => generateField("anuncio") : null} escribiendo={Boolean(fieldLoading.anuncio)} />
+        )}
+        {/* Lo que CORRE en su Ads Manager (la última revisión de campañas): «En pauta · etapa · costo» (entrega 7). */}
+        {form.format !== "live" && !apagada("anuncios") && <EnPautaPublicacion clienteId={clientId} calId={cal?.dbId || cal?.id} postId={post.id} />}
+    </>
+  );
+  const queSeVe = (<>
+        {/* Qué se VE en la imagen (la escena): la escribe el lote y la usan «Crear con IA» y «Producir el mes». */}
+        <div className="field">
+          <label className="label" htmlFor={`${ids}-escena`}>Qué se ve <span style={{ fontWeight: 400, textTransform: "none" }}>· para crear la imagen</span></label>
+          <textarea id={`${ids}-escena`} className="textarea" style={{ minHeight: 60 }} maxLength={400} value={form.escena || ""}
+            onChange={(e) => sf("escena", e.target.value)} placeholder="Tu producto en uso, en un lugar real, con luz natural…" />
+          {/* El pedido de la imagen ya escrito (lib/promptImagen.js): «Crear la imagen aquí» y «Crear con IA» no esperan
+              a «Mejorar idea». Si se cambia qué se ve o el texto, deja de valer y se vuelve a preparar al crear. */}
+          {promptListo(form) && (
+            <p className="hint" style={{ margin: 0 }}><Icon name="check" size={13} /> El director ya la diseñó: «Diseñar con el director» (pestaña Pieza) sale sin esperar.</p>
+          )}
+        </div>
+    </>
+  );
+  const paraElCliente = (<>
+        {/* Lo que abre el cliente mientras no hay contenido: un video o una imagen de ejemplo. */}
+        <div className="field">
+          <label className="label" htmlFor={`${ids}-referencia`}>Referencia para el cliente <span style={{ fontWeight: 400, textTransform: "none" }}>· enlace</span></label>
+          <input id={`${ids}-referencia`} className="input" type="url" inputMode="url" maxLength={500} value={form.referenceLink || ""}
+            onChange={(e) => sf("referenceLink", e.target.value)} placeholder="https://… (un video de TikTok, Instagram o una carpeta de Drive)" aria-describedby={`${ids}-referencia-ayuda`} />
+          <p id={`${ids}-referencia-ayuda`} className="hint" style={{ margin: 0 }}>
+            Mientras no haya contenido, el cliente la ve junto a la idea y el guion para entender qué va.
+          </p>
+        </div>
+    </>
   );
 
   // Las pestañas: debajo de la cabecera o, a lo ancho, dentro de ella.
@@ -281,6 +332,15 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
       ))}
     </div>
   );
+
+  // Decir que no deja el panel abierto: se espera la respuesta antes de cerrar.
+  const eliminar = async () => {
+    save();
+    // Levantado ANTES de borrar: borrar desmonta el panel y, si guardara al irse, la publicación volvería.
+    yaEscrito.current = true;
+    if (onDelete && !await onDelete(day.date, post.id)) { yaEscrito.current = false; return; }
+    onClose();
+  };
 
   return (
     <>
@@ -316,7 +376,7 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
           {enPublicar && ancho && (
             <>
               <button type="button" className="btn btn-danger btn-sm" aria-label="Eliminar publicación" title="Eliminar publicación"
-                onClick={() => { save(); yaEscrito.current = true; if (onDelete) onDelete(day.date, post.id); onClose(); }}>
+                onClick={eliminar}>
                 <Icon name="trash" size={16} />
               </button>
               <button type="button" className="btn btn-secondary btn-sm" aria-label="Enviar al banco de ideas" title="Enviar al banco de ideas"
@@ -377,7 +437,7 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
         <fieldset className="field" style={{ border: "none" }}>
           <legend className="label">Formato</legend>
           <div style={{ display: "flex", gap: "var(--sp-2)", flexWrap: "wrap" }}>
-            {Object.entries(FORMATS).map(([k, fmt]) => (
+            {Object.entries(FORMATS).filter(([k]) => !(negocio && k === "live" && form.format !== "live")).map(([k, fmt]) => (
               <button
                 key={k}
                 type="button"
@@ -404,23 +464,11 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
         </fieldset>
         <EstiloDeLaPieza form={form} client={client} onCambio={cambiarVarios} />
 
-        <div className="field">
-          <label className="label" htmlFor={`${ids}-titulo`}>Título <span style={{ fontWeight: 400, textTransform: "none" }}>· opcional</span></label>
-          <input id={`${ids}-titulo`} className="input" value={form.title || ""} onChange={(e) => sf("title", e.target.value)} placeholder="Nombre corto de la publicación" />
-        </div>
-
-        <TipoContenido form={form} sf={sf} clienteId={client?.dbId || client?.id} />
-
-        {/* Lo que va a pauta nace escrito como anuncio (lib/pauta.js): su etapa y sus textos de anuncio aparte. */}
-        {form.format !== "live" && (
-          <PautaPublicacion form={form} sf={sf} clienteId={clientId} onEscribir={clientId ? () => generateField("anuncio") : null} escribiendo={Boolean(fieldLoading.anuncio)} />
-        )}
-        {/* Lo que CORRE en su Ads Manager (la última revisión de campañas): «En pauta · etapa · costo» (entrega 7). */}
-        {form.format !== "live" && <EnPautaPublicacion clienteId={clientId} calId={cal?.dbId || cal?.id} postId={post.id} />}
+        {!negocio && masDeLaIdea}
 
         <div className="field">
           <div style={fieldHeaderStyle}>
-            <label className="label" style={{ margin: 0 }} htmlFor={`${ids}-idea`}>Idea / Brief</label>
+            <label className="label" style={{ margin: 0 }} htmlFor={`${ids}-idea`}>{negocio ? "¿De qué va?" : "Idea / Brief"}</label>
             {/* Con algo escrito, la IA la completa o la mejora (el motor en su modo «campos»); vacía, la genera. */}
             <AiButton field="idea" label="la idea" accion={String(form.idea ?? "").trim() ? "Completar" : "Generar"} />
           </div>
@@ -452,17 +500,7 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
           </div>
         )}
 
-        {/* Qué se VE en la imagen (la escena): la escribe el lote y la usan «Crear con IA» y «Producir el mes». */}
-        <div className="field">
-          <label className="label" htmlFor={`${ids}-escena`}>Qué se ve <span style={{ fontWeight: 400, textTransform: "none" }}>· para crear la imagen</span></label>
-          <textarea id={`${ids}-escena`} className="textarea" style={{ minHeight: 60 }} maxLength={400} value={form.escena || ""}
-            onChange={(e) => sf("escena", e.target.value)} placeholder="Una mamá abre el sofá cama en una sala luminosa de tarde…" />
-          {/* El pedido de la imagen ya escrito (lib/promptImagen.js): «Crear la imagen aquí» y «Crear con IA» no esperan
-              a «Mejorar idea». Si se cambia qué se ve o el texto, deja de valer y se vuelve a preparar al crear. */}
-          {promptListo(form) && (
-            <p className="hint" style={{ margin: 0 }}><Icon name="check" size={13} /> El director ya la diseñó: «Diseñar con el director» (pestaña Pieza) sale sin esperar.</p>
-          )}
-        </div>
+        {!negocio && queSeVe}
 
         {/* Lo que va ESCRITO encima del diseño (no el caption). En un carrusel va lámina por lámina en el guion. */}
         {verPieza && (
@@ -479,21 +517,13 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
               placeholder={"Titular corto\nFrase de apoyo\nPrecio (si va)"} />
             <p id={`${ids}-pieza-ayuda`} className="hint" style={{ margin: 0 }}>
               {llevaTextoPieza(form.format)
-                ? "Lo que va escrito sobre la imagen. «Diseñar con el director» y «Preparar el mes» lo ponen tal cual."
+                ? (negocio ? "Lo que va escrito sobre la imagen, tal cual." : "Lo que va escrito sobre la imagen. «Diseñar con el director» y «Preparar el mes» lo ponen tal cual.")
                 : "Este formato no lleva texto en la pieza (el video va limpio): se conserva lo que ya estaba escrito."}
             </p>
           </div>
         )}
 
-        {/* Lo que abre el cliente mientras no hay contenido: un video o una imagen de ejemplo. */}
-        <div className="field">
-          <label className="label" htmlFor={`${ids}-referencia`}>Referencia para el cliente <span style={{ fontWeight: 400, textTransform: "none" }}>· enlace</span></label>
-          <input id={`${ids}-referencia`} className="input" type="url" inputMode="url" maxLength={500} value={form.referenceLink || ""}
-            onChange={(e) => sf("referenceLink", e.target.value)} placeholder="https://… (un video de TikTok, Instagram o una carpeta de Drive)" aria-describedby={`${ids}-referencia-ayuda`} />
-          <p id={`${ids}-referencia-ayuda`} className="hint" style={{ margin: 0 }}>
-            Mientras no haya contenido, el cliente la ve junto a la idea y el guion para entender qué va.
-          </p>
-        </div>
+        {!negocio && paraElCliente}
 
         {/* El video o la imagen de otra cuenta que se trajo con la idea: aparte de lo que se publica. */}
         <ReferenciasPost form={form} setForm={setForm} client={client} cal={cal} onAviso={setFieldAviso} />
@@ -501,7 +531,7 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
         {verCaption && (
         <div className="field">
           <div style={fieldHeaderStyle}>
-            <label className="label" style={{ margin: 0 }} htmlFor={`${ids}-desc`}>Descripción</label>
+            <label className="label" style={{ margin: 0 }} htmlFor={`${ids}-desc`}>{negocio ? "Texto de la publicación" : "Descripción"}</label>
             <div style={{ display: "flex", gap: "var(--sp-2)" }}>
               <CopyButton text={form.descripcion || form.script} describes="la descripción" />
               {llevaCaption(form.format) && <AiButton field="descripcion" label="la descripción" />}
@@ -571,23 +601,30 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
         </div>
 
         <div className="idea-lado">
-        <LoLleva post={form} sf={sf} miembros={miembros} />
-        <SeRepite form={form} fecha={day.date} sf={sf} idBase={ids} />
-        <EtapaPublicacion
+        {negocio && (
+          <Mas negocio>
+            {masDeLaIdea}
+            {queSeVe}
+            <SeRepite form={form} fecha={day.date} sf={sf} idBase={ids} />
+          </Mas>
+        )}
+        {!negocio && <LoLleva post={form} sf={sf} miembros={miembros} />}
+        {!negocio && <SeRepite form={form} fecha={day.date} sf={sf} idBase={ids} />}
+        {!negocio && <EtapaPublicacion
           post={form}
           sf={sf}
           estadoCola={resumenCola(publicacion?.filas ?? [], post.id)?.estado ?? null}
           // Los meses mandados antes de apuntar el envío por publicación (`enviadoAt`): con enlace, «con el cliente».
           compartido={Boolean(cal?.shareToken) && !cal?.opciones?.enviadoAt}
           revisionInterna={Boolean(client?.revisionInterna)}
-        />
+        />}
         <fieldset className="field" style={{ border: "none" }}>
-          <legend className="label">Aprobación</legend>
+          <legend className="label">{negocio ? "¿Está lista?" : "Aprobación"}</legend>
           {/* «Publicada» ya no se marca aquí: la publicación tiene su propio
               estado en «Publicar», abajo. Aprobación y publicación son dos
               cosas: una puede estar aprobada Y con error al publicar. */}
           <div className="status-bar">
-            {Object.entries(STATUSES).filter(([k]) => k !== "published").map(([k, st]) => (
+            {Object.entries(STATUSES).filter(([k]) => k !== "published" && !(negocio && k === "rejected" && form.status !== "rejected")).map(([k, st]) => (
               <button
                 key={k}
                 type="button"
@@ -605,11 +642,11 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
                   fontWeight: form.status === k ? 700 : 500,
                 }}
               >
-                {st.label}
+                {negocio ? { pending: "Todavía no", approved: "Sí, está lista" }[k] ?? st.label : st.label}
               </button>
             ))}
           </div>
-          <QueAprueba post={form} setForm={setForm} calId={cal?.dbId || cal?.id} />
+          {!negocio && <QueAprueba post={form} setForm={setForm} calId={cal?.dbId || cal?.id} />}
         </fieldset>
 
 
@@ -631,8 +668,8 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
         {cal?.shareToken && <ConversacionCliente calId={cal.id} postId={post.id} pulso={pulso} />}
 
         {/* La nota interna de antes se enseña arriba del hilo, sin perderla. */}
-        <HiloEquipo calId={cal.dbId || cal.id} postId={post.id} pulso={pulso} miembros={miembros} notaAnterior={form.comment || ""} />
-        <TareasDePublicacion calId={cal.dbId || cal.id} clientId={clientId} post={form} pulso={pulso} miembros={miembros} />
+        {(!negocio || miembros.length > 1) && <HiloEquipo calId={cal.dbId || cal.id} postId={post.id} pulso={pulso} miembros={miembros} notaAnterior={form.comment || ""} />}
+        {!negocio && <TareasDePublicacion calId={cal.dbId || cal.id} clientId={clientId} post={form} pulso={pulso} miembros={miembros} />}
         <HistorialPublicacion calId={cal.dbId || cal.id} postId={post.id} pulso={pulso} />
         </div>
         </div>)}
@@ -672,7 +709,7 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
           <button
             className="btn btn-danger btn-sm"
             aria-label="Eliminar publicación"
-            onClick={() => { save(); yaEscrito.current = true; if (onDelete) onDelete(day.date, post.id); onClose(); }}
+            onClick={eliminar}
           >
             <Icon name="trash" size={18} />
           </button>

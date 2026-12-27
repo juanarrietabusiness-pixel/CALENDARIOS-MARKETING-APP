@@ -8,6 +8,7 @@
 // se preparan solas al abrir la aplicación y aquí con «Preparar ahora».
 // ============================================================
 
+import { esteCliente } from "../lib/sesionActual";
 import { horaDe } from "../lib/local";
 import { useCallback, useEffect, useId, useState } from "react";
 import Icon from "./Icon";
@@ -127,10 +128,10 @@ export default function HistoriasAutomaticas({ clients = [], onCambio }) {
               {clients.map((c) => <option key={idDe(c)} value={idDe(c)}>{c.name}</option>)}
             </select>
             <FilaInterruptor
-              etiqueta="Historias automáticas de este cliente"
+              etiqueta={`Historias automáticas de ${esteCliente()}`}
               encendido={Boolean(datos?.activa)}
               disabled={!datos || trabajando === "ajustes"}
-              motivo={!datos ? "Cargando lo de este cliente…" : "Guardando…"}
+              motivo={!datos ? `Cargando lo de ${esteCliente()}…` : "Guardando…"}
               onCambiar={(si) => cambiar({ activa: si })}
             />
           </div>
@@ -164,7 +165,7 @@ export default function HistoriasAutomaticas({ clients = [], onCambio }) {
               <p className="hint" role="status" style={{ margin: 0 }}>
                 {datos.activa
                   ? `Las próximas salen el ${diaCorto(datos.proxima)} a las ${(datos.horas ?? [datos.hora]).join(", ")}${datos.ultimaFecha && datos.ultimaFecha >= datos.proxima ? " (ya están en la cola)" : ""}. Cada una con una publicación distinta.`
-                  : "Apagadas para este cliente."}
+                  : `Apagadas para ${esteCliente()}.`}
                 {datos.nota ? ` Última: ${datos.nota}` : ""}
               </p>
 

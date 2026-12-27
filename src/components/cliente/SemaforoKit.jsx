@@ -1,3 +1,4 @@
+import { esteCliente } from "../../lib/sesionActual";
 import { useId, useRef, useState } from "react";
 import Icon from "../Icon";
 import { pedir } from "../../lib/db";
@@ -107,7 +108,7 @@ export function AvisoDelKit({ puntos, onIr }) {
     <div className="notice notice-warn semaforo-aviso" role="note">
       <Icon name="alert" size={16} />
       <span>
-        <strong>Al diseño de este cliente le falta:</strong> {criticos.map((p) => p.nombre.toLowerCase()).join(", ")}. {criticos[0].texto}
+        <strong>Al diseño de {esteCliente()} le falta:</strong> {criticos.map((p) => p.nombre.toLowerCase()).join(", ")}. {criticos[0].texto}
       </span>
       <button type="button" className="btn btn-secondary btn-sm" onClick={() => onIr("marca", null)}>Ver en Marca</button>
     </div>

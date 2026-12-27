@@ -81,7 +81,7 @@ export const RECETAS_NEGOCIO = Object.freeze([
     ].join("\n"),
   },
   {
-    id: "reel-animado", grupo: "crear", icono: "film", salida: "animado", tipos: [],
+    id: "reel-animado", grupo: "crear", icono: "play", salida: "animado", tipos: [],
     titulo: "Un reel animado",
     descripcion: "Un video con tus fotos, tus colores y texto en movimiento, sin que nadie se grabe.",
     preguntas: ["¿Qué tiene que entender quien lo vea, en una frase?", "¿Con voz o sólo música?"],

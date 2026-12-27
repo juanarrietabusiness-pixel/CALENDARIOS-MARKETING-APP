@@ -326,3 +326,12 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   con `data:` pasa sola a R2. Una página pública nueva usa `logoPublicable()`, no `startsWith("data:image/")`.
 - **«Para empezar» y «Primeros pasos» no miran lo mismo:** la empresa cuenta además las notas que guardó su Claude y da el
   mes por planeado con 4 publicaciones (`notas`, `mesPlaneado`); la agencia sigue con `estado` como estaba.
+- **Borrar desde el panel: `yaEscrito` se levanta ANTES de borrar** (entrega 6). Con el «¿seguro?» propio (`preguntar`, que
+  se espera) el borrado llega después de la pregunta: borrar desmonta el panel, el desmontaje guardaba y la publicación
+  volvía a su día. Y con «Cancelar» el panel se cerraba igual. `onDelete` devuelve si de verdad se borró. Lo mismo vale para
+  cualquier `await preguntar`: lo que se leyó antes de preguntar puede haber cambiado (`calVivo.current`, no `cal`).
+- **Una publicación recién abierta no está guardada** (`onUpdateCalLocal`): vive en la pantalla hasta que tiene algo, y
+  `updatePost` la pone en su día con `ponerEnDia` si no la encuentra. Un mes sin cajón sí lo crea al abrirla.
+- **Cómo le habla la pantalla a cada uno:** `segun(agencia, negocio)`, y `esteCliente()` en medio de una frase. Una frase
+  nueva que diga «este cliente», «GitHub» o el nombre de una llave la caza la prueba viva del negocio en el teléfono. No
+  sirve en una constante de módulo: se evalúa antes de saber quién entró.

@@ -797,4 +797,85 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       }
     }
   }, 180_000);
+
+  it("un NEGOCIO en el teléfono: el mes arriba, sus cuatro pestañas, el panel corto y nada vacío guardado (entrega 6)", async () => {
+    // La empresa la da de alta Ana (lleva la plataforma) y el dueño abre su cuenta por el enlace.
+    await espacio.entrar(ANA);
+    const { testigo } = await (await espacio.api(ANA, "/api/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa: "Tacos Humo", credito: 5 }) })).json();
+    const alta = await fetch(`${espacio.base}/api/invitacion/${testigo}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "tacos-humo@prueba.local", password: "una-clave-larga-9", nombre: "Memo" }),
+    });
+    expect(alta.status).toBe(201);
+    const contexto = await navegador.newContext({ viewport: { width: 390, height: 844 }, locale: "es-PA", isMobile: true, hasTouch: true });
+    const pagina = await contexto.newPage();
+    pagina.setDefaultTimeout(20_000);
+    const errores = vigilar(pagina);
+    const mios = async () => {
+      // Desde la página: la galleta es segura y fuera de ella no viaja por http.
+      const j = await pagina.evaluate(async () => (await fetch("/api/espacio")).json());
+      return j.calendars.flatMap((c) => c.days ?? []).flatMap((d) => d.posts ?? []).length;
+    };
+    try {
+      const casa = `${espacio.base}/cliente/tacos-humo`;
+      await pagina.goto(`${espacio.base}/`);
+      await pagina.getByLabel("Correo").fill("tacos-humo@prueba.local");
+      await pagina.getByLabel("Contraseña").fill("una-clave-larga-9");
+      await pagina.getByRole("button", { name: /Entrar/ }).click();
+      await pagina.getByRole("navigation").first().waitFor();
+      await pagina.goto(casa);
+      const mas = pagina.getByRole("button", { name: /^Agregar publicación el/ }).first();
+      await mas.waitFor();
+      // El mes se ve sin bajar: antes empezaba a dos pantallas (1.963 px).
+      expect((await mas.boundingBox()).y).toBeLessThan(600);
+      for (const t of ["Calendario", "Crear", "Mi marca", "Resultados"]) await pagina.getByRole("button", { name: t, exact: true }).or(pagina.getByRole("tab", { name: t, exact: true })).or(pagina.getByRole("link", { name: t, exact: true })).first().waitFor();
+      expect(await pagina.getByRole("button", { name: /Enviar al cliente|Preparar el mes/ }).count()).toBe(0);
+
+      const panel = pagina.getByRole("dialog").filter({ has: pagina.getByRole("tablist", { name: "Secciones de la publicación" }) });
+      const nueva = async () => {
+        await mas.click();
+        await pagina.getByRole("button", { name: /Tengo una idea/ }).click();
+        await panel.waitFor();
+      };
+      // La primera crea el mes (hace falta dónde escribir); con el mes creado, una abierta y abandonada no se guarda.
+      await nueva();
+      await panel.getByRole("textbox", { name: "¿De qué va?" }).fill("Los tacos del viernes");
+      expect(await panel.getByText("¿Qué aprueba el cliente?").count()).toBe(0);
+      await panel.getByRole("button", { name: "Guardar cambios" }).click();
+      await pagina.waitForTimeout(2500);
+      const antes = await mios();
+      expect(antes).toBe(1);
+      await nueva();
+      await pagina.goto(casa);
+      await pagina.locator("button.cal-post").first().waitFor();
+      await pagina.waitForTimeout(1200);
+      expect(await mios()).toBe(antes);
+
+      // Eliminar pregunta con el diálogo de la aplicación: «Cancelar» la deja, «Eliminar» la quita.
+      await pagina.locator("button.cal-post").first().click();
+      await panel.waitFor();
+      const pregunta = pagina.getByRole("alertdialog");
+      await panel.getByRole("button", { name: /Eliminar/ }).first().click();
+      await pregunta.getByRole("button", { name: "Cancelar" }).click();
+      await pregunta.waitFor({ state: "detached" });
+      await panel.waitFor();
+      await panel.getByRole("button", { name: /Eliminar/ }).first().click();
+      await pregunta.getByRole("button", { name: "Eliminar" }).click();
+      await pagina.waitForTimeout(2500);
+      expect(await mios()).toBe(0);
+
+      // Sus pantallas: ninguna se sale por los lados ni habla como la agencia.
+      for (const ruta of ["/marca", "/marca/estilos", "/marca/sonido", "/marca/negocio", "/marca/cerebro", "/crear", "/crear/a-mano", "/resultados"]) {
+        await pagina.goto(casa + ruta);
+        await pagina.waitForTimeout(1200);
+        await noEnBlanco(pagina);
+        const { ancho, texto } = await pagina.evaluate(() => ({ ancho: document.documentElement.scrollWidth, texto: document.body.innerText }));
+        expect(ancho, ruta).toBeLessThanOrEqual(390);
+        expect(texto, ruta).not.toMatch(/[Ee]ste cliente|_API_KEY|GitHub|Ajustes → Integraciones|7 maletas|Número mágico/);
+      }
+      expect(errores, errores.join("\n")).toEqual([]);
+    } finally {
+      await contexto.close();
+    }
+  }, 180_000);
 });

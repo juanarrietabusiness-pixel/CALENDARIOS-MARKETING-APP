@@ -1,3 +1,5 @@
+import { esteCliente } from "../../lib/sesionActual";
+import { preguntar, preguntarCosto } from "../../lib/preguntar";
 import { lazy, Suspense, useState } from "react";
 import Icon from "../Icon";
 import { referenciasDe } from "../../lib/referenciasPost";
@@ -32,8 +34,8 @@ export function ReferenciasPost({ form, setForm, client, cal, onAviso }) {
 
   const quitar = (r) => setForm((p) => ({ ...p, referencias: referenciasDe(p).filter((x) => x.src !== r.src) }));
 
-  const comoContenido = (r) => {
-    if (!window.confirm(`Esto se PUBLICARÁ en el perfil de ${client?.name ?? "el cliente"}. Úsalo sólo si es suyo o tienes permiso${r.cuenta ? ` de ${r.cuenta}` : ""}. ¿Lo pongo en lo que se publica?`)) return;
+  const comoContenido = async (r) => {
+    if (!await preguntar(`Esto se PUBLICARÁ en el perfil de ${client?.name ?? "el cliente"}. Úsalo sólo si es suyo o tienes permiso${r.cuenta ? ` de ${r.cuenta}` : ""}. ¿Lo pongo en lo que se publica?`, { si: "Sí, ponerlo" })) return;
     setForm((p) => {
       const medios = [...mediosDe(p), { src: r.src, tipo: r.tipo, nombre: r.cuenta ? `De ${r.cuenta}` : "" }];
       const siguiente = { ...conMedios(p, medios), referencias: referenciasDe(p).filter((x) => x.src !== r.src), mediosCambiadosAt: new Date().toISOString() };
@@ -50,7 +52,7 @@ export function ReferenciasPost({ form, setForm, client, cal, onAviso }) {
       const { recrearConLaMarca } = await import("../../lib/otraVersion");
       const nueva = await recrearConLaMarca({
         client, post: form, medio: r, calendarId: uso, alProgresar: setProgreso,
-        confirmar: (costo) => window.confirm(`Recrearla cuesta unos ${costo.toFixed(2).replace(".", ",")} $. ¿Sigo?`),
+        confirmar: preguntarCosto("Recrearla"),
       });
       if (nueva) {
         const { medioDeArchivo } = await import("../../lib/estudio");
@@ -84,7 +86,7 @@ export function ReferenciasPost({ form, setForm, client, cal, onAviso }) {
               {r.enlace && <a href={r.enlace} target="_blank" rel="noopener noreferrer" className="hint"><Icon name="external" size={12} /> Ver el original</a>}
               <div className="referencias-post-acciones">
                 <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(ocupado)} aria-busy={ocupado === r.src || undefined} onClick={() => recrear(r)}
-                  title="Su forma (composición, ritmo, planos) con el producto, el texto y la marca de este cliente">
+                  title={`Su forma (composición, ritmo, planos) con el producto, el texto y la marca de ${esteCliente()}`}>
                   <Icon name="wand" size={13} /> {ocupado === r.src ? "Recreando…" : "Recrear con mi marca"}
                 </button>
                 {r.tipo === "video" && (

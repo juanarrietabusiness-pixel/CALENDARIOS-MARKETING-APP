@@ -1,3 +1,4 @@
+import { EsteCliente } from "../lib/sesionActual";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
 import { useDialogA11y } from "../hooks/useDialogA11y";
@@ -272,7 +273,7 @@ export default function PiezasPerfil({ clientId, destacados = [], inicial = "des
           </div>
           {error && <p role="alert" className="notice notice-error">{error}</p>}
           {!kit && !error && <p role="status" className="hint">Cargando el kit de marca…</p>}
-          {kit && !paleta.length && <p className="notice">Este cliente no tiene paleta en su kit de marca (Estudio → Kit de marca): se usan colores de prueba.</p>}
+          {kit && !paleta.length && <p className="notice">{EsteCliente()} no tiene paleta en su kit de marca (Estudio → Kit de marca): se usan colores de prueba.</p>}
 
           {kit && (
             <fieldset className="piezas-colores">

@@ -21,7 +21,7 @@ import SelectorFecha from "../SelectorFecha";
 import * as db from "../../lib/db";
 import { ETAPAS, detalleEtapa } from "../../lib/trabajo";
 import { miembroDe } from "../../hooks/useEquipo";
-import { yoActual } from "../../lib/sesionActual";
+import { yoActual, EsteCliente } from "../../lib/sesionActual";
 import { iniciales } from "../../utils";
 
 const hora = (iso) => new Date(iso).toLocaleString("es-PA", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -93,7 +93,7 @@ export function EtapaPublicacion({ post, sf, estadoCola = null, compartido = fal
           ) : (
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => sf("etapa", "revision")}>Devolver a revisión interna</button>
           )}
-          <p className="hint" style={{ flexBasis: "100%" }}><Icon name="users" size={13} /> Este cliente pide revisión interna: no la ve hasta que se apruebe por dentro.</p>
+          <p className="hint" style={{ flexBasis: "100%" }}><Icon name="users" size={13} /> {EsteCliente()} pide revisión interna: no la ve hasta que se apruebe por dentro.</p>
         </div>
       )}
     </div>

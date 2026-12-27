@@ -1,3 +1,4 @@
+import { preguntar } from "../lib/preguntar";
 import { useState, useEffect, useId, useMemo } from "react";
 import Icon from "../components/Icon";
 import { Avatar } from "../components/Presencia";
@@ -528,7 +529,7 @@ function PublicacionesDeHoy({ pulso, nombreDe, clients, yo }) {
   const ir = (e) => { e.preventDefault(); navegar("/produccion"); };
   const linea = (f) => `${nombreDe(f.clientId) || "Cliente"} · ${REDES[f.red]?.nombre ?? f.red}${f.variante === "historia" ? " (historia)" : ""}`;
   const descartar = async (f) => {
-    if (!window.confirm("¿Descartar este fallo? No se volverá a intentar.")) return;
+    if (!await preguntar("¿Descartar este fallo? No se volverá a intentar.", { si: "Descartar", peligro: true })) return;
     setOcupada(f.id);
     setFallo("");
     try {

@@ -15,9 +15,10 @@ const pintar = (props, componente = MejorarVideo) => renderToString(createElemen
 const nada = () => {};
 
 describe("Mejorar mi video", () => {
-  it("los seis modos y el video; arranca en «Color», gratis, con sus colores", () => {
+  it("los modos y el video («Escalar» no, mientras Topaz esté en pausa); arranca en «Color», gratis, con sus colores", () => {
     const html = pintar({ clienteId: "c1", archivo: { id: "v1", src: "/api/media/clientes/c1/estudio/v1.mp4" }, onCerrar: nada });
-    for (const t of ["Color", "Escalar", "Look y luz", "Cambiar algo", "Varios ángulos", "Alargar"]) expect(html).toContain(t);
+    for (const t of ["Color", "Look y luz", "Cambiar algo", "Varios ángulos", "Alargar"]) expect(html).toContain(t);
+    expect(html).not.toContain("Escalar");
     expect(html).toContain('role="dialog"');
     expect(html).toContain("/api/media/clientes/c1/estudio/v1.mp4");
     expect(html).toContain("Poner el color (gratis)");

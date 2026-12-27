@@ -1,3 +1,4 @@
+import { modoNegocio } from "../lib/sesionActual";
 import { useState, useEffect, useCallback, useId } from "react";
 import Icon from "./Icon";
 import * as db from "../lib/db";
@@ -273,15 +274,15 @@ export default function SeccionPresupuesto({ esAdmin, pulso = 0 }) {
 
             <div className="ajustes-tablas">
               <Tabla titulo="Por función" filas={consumo.porFuncion} />
-              <Tabla titulo="Por cliente" filas={consumo.porCliente} />
+              {!modoNegocio() && <><Tabla titulo="Por cliente" filas={consumo.porCliente} />
               <Tabla
                 titulo="Por proveedor"
                 filas={(consumo.porProveedor ?? []).map((p) => ({ ...p, nombre: p.id === "gemini" ? "Gemini (imágenes y video)" : "Anthropic (texto)" }))}
               />
-              <Tabla titulo="Por modelo" filas={consumo.porModelo} />
+              <Tabla titulo="Por modelo" filas={consumo.porModelo} /></>}
             </div>
 
-            {consumo.masCaras?.length > 0 && (
+            {consumo.masCaras?.length > 0 && !modoNegocio() && (
               <details>
                 <summary style={{ cursor: "pointer", minHeight: "var(--tap-sm)", display: "flex", alignItems: "center", fontSize: "var(--fs-2xs)" }}>
                   Las {consumo.masCaras.length} llamadas más caras del mes

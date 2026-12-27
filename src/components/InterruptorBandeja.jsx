@@ -1,3 +1,4 @@
+import { esteCliente } from "../lib/sesionActual";
 import { useEffect, useState } from "react";
 import { estadoBandeja, cambiarBandeja } from "../lib/bandeja";
 import FilaInterruptor from "./Interruptor";
@@ -60,7 +61,7 @@ export default function InterruptorBandeja({ clientId, estado, nombreCliente = "
         : !cuentas.length
           ? "Asigna su página de Facebook o su Instagram en Ajustes → Integraciones para poder encenderla."
           : activa
-            ? `Llegan a la Bandeja los comentarios y mensajes de ${nombresCuentas(cuentas)}. Apagada, no se lee ni se guarda nada de este cliente.`
+            ? `Llegan a la Bandeja los comentarios y mensajes de ${nombresCuentas(cuentas)}. Apagada, no se lee ni se guarda nada de ${esteCliente()}.`
             : `Apagada: no se lee ni se guarda nada de ${nombresCuentas(cuentas)}.`}
       encendido={activa}
       disabled={!info || ocupado || (!cuentas.length && !activa)}

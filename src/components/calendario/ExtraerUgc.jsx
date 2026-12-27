@@ -7,7 +7,7 @@ import { anadirAlBanco } from "../../lib/bancoIdeasApi";
 import { nuevaIdea } from "../../lib/bancoIdeas";
 import { DURACIONES_UGC, partirGuionUgc, publicacionDeUgc } from "../../lib/ugc";
 import { proponerFormula } from "../../lib/formulasUgcApi";
-import { editaLaAgencia } from "../../lib/sesionActual";
+import { editaLaAgencia, esteCliente, EsteCliente } from "../../lib/sesionActual";
 import "./GuionUgc.css";
 
 // Las estructuras de guion de la agencia (antes «fórmulas»): sólo al guardar una.
@@ -133,7 +133,7 @@ export default function ExtraerUgc({ client, videos = [], duracion: duracionInic
         ...nuevaIdea({ id: crypto.randomUUID(), idea: pub.idea, format: "reel", guion: pub.guion, descripcion: pub.descripcion ?? "", referenceLink: enlace }),
         ...pub, ...(archivos.length ? { archivos } : {}),
       }, clienteId);
-      setAviso("Guardado en el banco de ideas de este cliente. Desde allí se lleva a un día del calendario.");
+      setAviso(`Guardado en el banco de ideas de ${esteCliente()}. Desde allí se lleva a un día del calendario.`);
     } catch (e) {
       setError(`No se pudo guardar: ${e.message}`);
     }
@@ -212,7 +212,7 @@ export default function ExtraerUgc({ client, videos = [], duracion: duracionInic
                   ))}
                 </ul>
               )}
-              {!video?.youtube && galeria && !opciones.length && <p className="hint" style={{ margin: 0 }}>Este cliente no tiene videos en la galería: sube uno (el que guardaste del teléfono).</p>}
+              {!video?.youtube && galeria && !opciones.length && <p className="hint" style={{ margin: 0 }}>{EsteCliente()} no tiene videos en la galería: sube uno (el que guardaste del teléfono).</p>}
               {!video?.youtube && (
                 <>
                   <input ref={entrada} type="file" accept="video/*" className="sr-only" aria-label="Video para extraer el guion"

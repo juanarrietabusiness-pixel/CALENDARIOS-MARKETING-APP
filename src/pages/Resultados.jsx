@@ -1,3 +1,5 @@
+import { segun } from "../lib/sesionActual";
+import { rutaRedes, nombreRedes } from "../lib/sesionActual";
 import { horaDe } from "../lib/local";
 import "./Resultados.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -116,9 +118,9 @@ export default function Resultados({ client, pulso = 0, onPersistClient }) {
         <Icon name="chart" size={36} className="empty-state-icon" style={{ margin: "0 auto var(--sp-3)" }} />
         <p className="empty-state-title">Sin cuentas conectadas</p>
         <p className="empty-state-text">
-          Asigna el Instagram o el Facebook de {client.name} en{" "}
-          <a href="/ajustes#integraciones" onClick={irA("/ajustes#integraciones")}>Ajustes → Integraciones</a>{" "}
-          y desde el día siguiente empezarán a verse sus resultados.
+          {segun(`Asigna el Instagram o el Facebook de ${client.name} en`, "Conecta tu Instagram o tu Facebook en")}{" "}
+          <a href={rutaRedes()} onClick={irA(rutaRedes())}>{nombreRedes()}</a>{" "}
+          y desde el día siguiente empezarán a verse {segun("sus", "tus")} resultados.
         </p>
       </div>
     );
@@ -373,7 +375,7 @@ export function ResumenAgencia({ clients = [], pulso = 0 }) {
       {datos && datos.clientes.length === 0 && (
         <p className="notice notice-warn">
           Todavía no hay datos. Conecta Meta y asigna las cuentas en{" "}
-          <a href="/ajustes#integraciones" onClick={irA("/ajustes#integraciones")}>Ajustes → Integraciones</a>; la app las mide cada día.
+          <a href={rutaRedes()} onClick={irA(rutaRedes())}>{nombreRedes()}</a>; la app las mide cada día.
         </p>
       )}
       {datos?.clientes.length > 0 && (

@@ -1,3 +1,4 @@
+import { modoNegocio, segun, esteCliente } from "../../lib/sesionActual";
 import Icon from "../Icon";
 import { MONTHS } from "../../constants";
 import { semanasDelMes } from "../../lib/campanas";
@@ -35,7 +36,7 @@ export function CampanaMes({ cal, conceptos, fechas, hoy, soloLectura = false, s
       <div className="campana-mes-cabecera">
         <span className="campana-mes-icono" aria-hidden="true"><Icon name="megaphone" size={22} /></span>
         <div className="campana-mes-texto">
-          <p className="campana-mes-ante">Campaña de {MONTHS[cal.month].toLowerCase()}</p>
+          <p className="campana-mes-ante">{segun("Campaña", "El tema")} de {MONTHS[cal.month].toLowerCase()}</p>
           <h2 className="campana-mes-nombre">{nombre || "Sin nombre todavía"}</h2>
           {(cal.offers || cal.promoCode) && (
             <p className="campana-mes-ofertas">
@@ -43,7 +44,7 @@ export function CampanaMes({ cal, conceptos, fechas, hoy, soloLectura = false, s
               {cal.promoCode && <span className="campana-mes-codigo">Código <strong>{cal.promoCode}</strong></span>}
             </p>
           )}
-          {(resumen || !soloLectura) && (
+          {!modoNegocio() && (resumen || !soloLectura) && (
             <p className="campana-mes-ofertas">
               <span><Icon name="rocket" size={12} /> {resumen ? `Estrategia: ${resumen}` : "Sin estrategia del mes"}</span>
               {!soloLectura && (
@@ -103,7 +104,7 @@ export function CampanaMes({ cal, conceptos, fechas, hoy, soloLectura = false, s
             data-tipo={f.tipo}
             data-destacada={f.destacada || undefined}
             data-delicada={f.delicada || undefined}
-            title={`${TIPOS_FECHA[f.tipo]}${f.destacada ? " · importante para este cliente" : ""}${f.verificar ? " · propuesta por la IA: verifícala" : ""}${f.porque ? ` · ${f.porque}` : ""}`}
+            title={`${TIPOS_FECHA[f.tipo]}${f.destacada ? ` · importante para ${esteCliente()}` : ""}${f.verificar ? " · propuesta por la IA: verifícala" : ""}${f.porque ? ` · ${f.porque}` : ""}`}
           >
             {f.destacada && <Icon name="star" size={11} />} {corta(f.fecha)} · {f.nombre}{f.verificar ? " (?)" : ""}
           </span>

@@ -300,7 +300,7 @@ export async function aceptarAlta(db, bruto, { email, contrasena, nombre, pais =
     await db.prepare("update plataforma_altas set aceptada_at = null where id = ? and aceptada_at = ?").bind(alta.id, t).run();
     throw e;
   }
-  await registrar(db, alta.creadaPor, "alta-aceptada", sesion.usuario.ownerId, alta.empresa);
+  await registrar(db, sesion.usuario.id, "alta-aceptada", sesion.usuario.ownerId, alta.empresa);
   // Nace con SU MARCA ya creada: una pantalla vacía que pide «crea un cliente» no le dice nada a quien viene por lo
   // suyo. Sin aprobación del cliente final: aquí la marca es de quien la lleva. Si falla, la crea a mano.
   await crearAcceso(db, sesion.usuario.ownerId)
@@ -497,8 +497,11 @@ export const PEDIDOS = Object.freeze({
  * «Avisar a Juancito Ads»: un aviso en la campana de quien lleva la plataforma. Uno por motivo, empresa y día: pulsar
  * diez veces no llena nada. → { avisado, yaEstaba }
  */
-export async function pedirALaPlataforma(env, { usuario, motivo }) {
-  const texto = Object.hasOwn(PEDIDOS, String(motivo)) ? PEDIDOS[motivo] : null;
+export async function pedirALaPlataforma(env, { usuario, pedido }) {
+  const motivo = String(pedido?.motivo ?? "");
+  // Lo que escribió, en el aviso: «pide ayuda» a secas obligaba a preguntarle qué pasa.
+  const dice = String(pedido?.texto ?? "").replace(/\s+/g, " ").trim().slice(0, 400);
+  const texto = Object.hasOwn(PEDIDOS, motivo) ? PEDIDOS[motivo] : null;
   if (!usuario?.empresa || !texto) throw new Error("Ese aviso no existe.");
   const { results } = await env.DB.prepare("select p.user_id, m.owner_id from plataforma_duenos p join memberships m on m.user_id = p.user_id").all();
   let avisado = false;
@@ -507,7 +510,7 @@ export async function pedirALaPlataforma(env, { usuario, motivo }) {
     const nueva = await acceso.insertarSiNoEsta("avisos_dados", { id: `pedido:${motivo}:${usuario.ownerId}:${ahora().slice(0, 10)}`, created_at: ahora() });
     if (!nueva) continue;
     await avisar(env, acceso, {
-      para: [d.user_id], tipo: "plataforma", texto: `${usuario.empresa.nombre} ${texto}`, enlace: "/plataforma",
+      para: [d.user_id], tipo: "plataforma", texto: `${usuario.empresa.nombre} ${texto}${dice ? ` Dice: «${dice}»` : ""}`, enlace: "/plataforma",
       por: { userId: usuario.id, nombre: usuario.empresa.nombre },
     });
     avisado = true;

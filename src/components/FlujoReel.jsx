@@ -1,3 +1,4 @@
+import { tiposDeVideo } from "../lib/tiposDeVideo";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
 import { textoCosto, estimar, costoDePieza, etiquetaDeCosto, CONFIRMAR_DESDE, VOCES_OMNI } from "../lib/estudioCatalogo";
@@ -51,14 +52,7 @@ const VideoAnimado = lazy(() => import("./VideoAnimado"));
 // Estudio, que está en su tope: un import fijo sumaría sus archivos a la lista de precarga del Estudio).
 const SelectorEstructura = lazy(() => import("./SelectorEstructura"));
 const GuardarEstructura = lazy(() => import("./GuardarEstructura"));
-const FORMAS = [
-  ["guion", "Por planos", "La idea, el storyboard, el video y el montaje con voz, texto y logo"],
-  ["producto", "Del producto", "10–15 s que terminan en su foto real y el logo"],
-  ["animado", "Animado con código", "Escenas dibujadas, una locución y subtítulos: 30 s a 2 min"],
-  // La categoría «Video con canción» (lyric video): el video animado sobre una canción ya grabada, con su letra
-  // sincronizada y el estilo guardado del cliente (VideoAnimado con `inicio` «cancion»).
-  ["cancion", "Con canción", "Tu canción ya grabada con su letra sincronizada, en el estilo guardado del cliente"],
-];
+const FORMAS = tiposDeVideo(["guion", "producto", "animado", "cancion"]);
 const FASE_MONTAJE = {
   nuevo: "Montando…", aprobar: "Aprobando el montaje…", voz: "Pidiendo la voz…", esperaVoz: "Generando la voz de la marca…",
   render: "Renderizando el mp4…", renderizando: "Renderizando el mp4…",

@@ -23,8 +23,8 @@ export const PIEZAS_ESTILO = Object.freeze({
   anuncio: "Anuncio",
   "video-animado": "Video animado",
   "video-letra": "Video con letra (canción)",
-  grabado: "Video grabado / a cámara",
-  "reel-ia": "Reel por planos con IA",
+  grabado: "Video grabado por una persona",
+  "reel-ia": "Reel con escenas de IA",
 });
 export const IDS_PIEZA = Object.freeze(Object.keys(PIEZAS_ESTILO));
 

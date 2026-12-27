@@ -1,3 +1,4 @@
+import { escucharPreguntas, preguntar } from "./lib/preguntar";
 import { useState, useEffect, useRef, useCallback, useMemo, useId, lazy, Suspense } from "react";
 import { MONTHS } from "./constants";
 import { useDialogA11y } from "./hooks/useDialogA11y";
@@ -34,7 +35,7 @@ import { resumenCalendario } from "./lib/resumenCliente";
 import { calendarioVirtual, esVirtual, fusionarEnMes, mesDeFecha, mismoMes as esMismoMes } from "./lib/meses";
 import {
   analizarRuta, construirRuta, navegar,
-  porRuta, slugsDeCalendarios, slugsDeClientes, slugDeMes, mesDeSlug, rutaDeOtroCliente, PESTANAS_DEL_CLIENTE,
+  porRuta, slugsDeCalendarios, slugsDeClientes, slugDeMes, mesDeSlug, rutaDeOtroCliente, PESTANAS_DEL_CLIENTE, PESTANAS_DE_NEGOCIO,
 } from "./lib/rutas";
 import { zonaDelEspacio } from "./lib/zona";
 
@@ -93,6 +94,7 @@ const TaskPanel = lazy(() => import("./components/TaskPanel"));
 const Crear = lazy(() => import("./components/cliente/Crear"));
 const Referencias = lazy(() => import("./components/cliente/Referencias"));
 const Marca = lazy(() => import("./components/cliente/Marca"));
+const Pregunta = lazy(() => import("./components/Pregunta"));
 const Buscador = lazy(() => import("./components/Buscador"));
 const SubirRapido = lazy(() => import("./components/SubirRapido"));
 const GuardarReferencia = lazy(() => import("./components/GuardarReferencia"));
@@ -438,6 +440,9 @@ function Workspace({ session, ruta, setSession }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [toast, setToast] = useState("");
+  // El «¿seguro?» de toda la aplicación (lib/preguntar.js).
+  const [pregunta, setPregunta] = useState(null);
+  useEffect(() => escucharPreguntas(setPregunta), []);
   const [saveError, setSaveError] = useState(null);
   // Tiempo real.
   const [presentes, setPresentes] = useState([]);
@@ -1278,7 +1283,7 @@ function Workspace({ session, ruta, setSession }) {
     if (!post) return null;
     const nombreDestino = `${MONTHS[destino.month].toLowerCase()} ${destino.year}`;
     if (!sinPreguntar && origenCal.shareToken && post.status !== "published"
-      && !window.confirm(`Tu cliente la verá en el enlace de ${nombreDestino}, no en el de ${MONTHS[origenCal.month].toLowerCase()}. Su aprobación y su conversación van con ella. ¿Moverla?`)) {
+      && !await preguntar(`Tu cliente la verá en el enlace de ${nombreDestino}, no en el de ${MONTHS[origenCal.month].toLowerCase()}. Su aprobación y su conversación van con ella. ¿Moverla?`, { si: "Moverla" })) {
       return null;
     }
     try {
@@ -1532,7 +1537,7 @@ function Workspace({ session, ruta, setSession }) {
   const irAPestana = (p, seccion = ultimaSeccion.current[p] ?? null) =>
     (p === "tareas" ? irATareasDelCliente() : navegar(construirRuta({ cliente: slugCliente, pestana: p, seccion })));
   // Lo que la plataforma le apagó a esta empresa (0092): la pestaña Anuncios ni aparece.
-  const pestanasDelCliente = apagada("anuncios") ? PESTANAS_DEL_CLIENTE.filter(([id]) => id !== "anuncios") : PESTANAS_DEL_CLIENTE;
+  const pestanasDelCliente = marcaUnica ? PESTANAS_DE_NEGOCIO : apagada("anuncios") ? PESTANAS_DEL_CLIENTE.filter(([id]) => id !== "anuncios") : PESTANAS_DEL_CLIENTE;
   const pestanaVisible = pestanasDelCliente.some(([id]) => id === pestana);
   // En pantalla ancha el asistente se acopla a la derecha y el contenido
   // se aparta: se trabaja con el calendario a la vista, sin fondo oscuro.
@@ -1571,13 +1576,13 @@ function Workspace({ session, ruta, setSession }) {
               <Icon name="upload" size={16} /> <span className="boton-subir-texto">Subir</span>
             </button>
           )}
-          {!yo.soloLectura && (
+          {!yo.soloLectura && !marcaUnica && (
             <button type="button" className="btn btn-secondary btn-sm boton-subir" onClick={() => setGuardarRef({ clienteId: selectedClientId || null })} aria-label="Guardar una referencia en el banco de ideas">
               <Icon name="link" size={16} /> <span className="boton-subir-texto">Referencia</span>
             </button>
           )}
           <MedidorIA pulso={pulso} />
-          <button
+          {!marcaUnica && <button
             type="button"
             className="btn-icon boton-tareas"
             onClick={alternarTareas}
@@ -1587,7 +1592,7 @@ function Workspace({ session, ruta, setSession }) {
           >
             <Icon name="clipboardCheck" size={20} />
             <ContadorAtrasadas pulso={pulso} />
-          </button>
+          </button>}
           <Avisos pulso={pulso} onAbrirPublicacion={abrirPublicacionDeCola} />
           {/* Quién más está dentro, y si mi propia conexión está viva.
               Lo segundo importa tanto como lo primero: cuando el socket
@@ -1735,7 +1740,7 @@ function Workspace({ session, ruta, setSession }) {
               <>
                 {/* Un solo encabezado. Antes había cuatro bloques apilados
                     que repetían el nombre del cliente y el del mes. */}
-                <div className="page-header">
+                <div className="page-header" data-negocio={marcaUnica ? true : undefined}>
                   <div className="page-header-top">
                     <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-3)", minWidth: 0 }}>
                       <span className="client-avatar" style={{ width: 44, height: 44, borderRadius: "var(--radius)" }}>
@@ -1755,19 +1760,19 @@ function Workspace({ session, ruta, setSession }) {
 
                     <div className="page-header-actions">
                       {/* Sus tareas: ya no son una pestaña. Llevan a Mi día, por empresa, con las de este cliente. */}
-                      <button className="btn-icon" aria-label={`Tareas de ${client.name}, en Mi día`} title="Tareas" onClick={irATareasDelCliente}>
+                      {!marcaUnica && <button className="btn-icon" aria-label={`Tareas de ${client.name}, en Mi día`} title="Tareas" onClick={irATareasDelCliente}>
                         <Icon name="clipboardCheck" />
-                      </button>
-                      <button
+                      </button>}
+                      {!marcaUnica && <button
                         className="btn-icon"
-                        aria-label={marcaUnica ? "Editar mi marca" : `Editar cliente ${client.name}`}
+                        aria-label={`Editar cliente ${client.name}`}
                         onClick={() => {
                           setEditingClient(client);
                           setShowClientModal(true);
                         }}
                       >
                         <Icon name="pencil" />
-                      </button>
+                      </button>}
                       {!yo.soloLectura && !marcaUnica && (
                         <button className="btn btn-secondary" onClick={enviarFormulario} disabled={enviandoFormulario} title="Copia el mensaje con el enlace de su formulario de onboarding, listo para WhatsApp">
                           <Icon name="send" size={18} /> {enviandoFormulario ? "Copiando…" : "Enviar formulario"}
@@ -1775,7 +1780,7 @@ function Workspace({ session, ruta, setSession }) {
                       )}
                       {/* «Preparar el mes»: el asistente del mes, el MISMO botón que el de la barra del calendario (por eso
                           en esa pestaña no se repite). Ya no se crea un calendario por mes. */}
-                      {pestana !== "calendario" && (
+                      {pestana !== "calendario" && !marcaUnica && (
                         <button className="btn btn-primary" onClick={abrirAsistenteDelMes}>
                           <Icon name="sparkles" size={18} /> Preparar el mes
                         </button>
@@ -1783,7 +1788,7 @@ function Workspace({ session, ruta, setSession }) {
                     </div>
                   </div>
 
-                  <ResumenCliente client={client} calendar={calendar} pulso={pulso} onIr={irAPestana} onPrepararMes={abrirAsistenteDelMes} />
+                  {!marcaUnica && <ResumenCliente client={client} calendar={calendar} pulso={pulso} onIr={irAPestana} onPrepararMes={abrirAsistenteDelMes} />}
 
                   {/* Las CINCO pestañas del cliente (lib/rutas.js). Cada una es una dirección —se recarga, se comparte,
                       atrás funciona— y además una pestaña de verdad (BarraPestanas: role="tab", flechas, foco). Las
@@ -2015,6 +2020,8 @@ function Workspace({ session, ruta, setSession }) {
         )}
       </Suspense>
       </BarreraErrores>
+
+      {pregunta && <Suspense fallback={null}><Pregunta key={pregunta.titulo} {...pregunta} /></Suspense>}
 
       {/* En «Crear» el director ya está en la página: el botón flotante taparía su botón de enviar. */}
       {!showChat && pestana !== "crear" && (

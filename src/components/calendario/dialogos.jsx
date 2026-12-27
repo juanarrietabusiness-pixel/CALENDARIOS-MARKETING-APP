@@ -9,6 +9,7 @@
 // único estado `capa`, no con una bandera por diálogo.
 // ============================================================
 
+import { segun } from "../../lib/sesionActual";
 import { lazy, Suspense, useId, useState, useRef } from "react";
 import { uid, compressImage } from "../../utils";
 import { rangoSemana } from "../../lib/semanas";
@@ -36,11 +37,15 @@ const TIPOS_NUEVA = [
   ["publicar", "Subir contenido", "upload", "Ya tengo el archivo: sale directo, aprobada."],
   ["contenido", "Agregar idea", "bulb", "Para que el cliente la revise y la apruebe."],
 ];
+const TIPOS_NUEVA_NEGOCIO = [
+  ["contenido", "Tengo una idea", "bulb", "La escribes en una línea y la completas con la IA."],
+  ["publicar", "Ya tengo la foto o el video", "upload", "Lo subes, le pones su texto y lo programas."],
+];
 
 export function ElegirNuevaPublicacion({ onElegir, onCancel = null }) {
   return (
     <div className="nueva-publicacion" role="group" aria-label="Qué quieres agregar">
-      {TIPOS_NUEVA.map(([k, nombre, icono, detalle], i) => (
+      {segun(TIPOS_NUEVA, TIPOS_NUEVA_NEGOCIO).map(([k, nombre, icono, detalle], i) => (
         <button key={k} type="button" className="nueva-publicacion-opcion" onClick={() => onElegir(k)} autoFocus={i === 0}>
           <Icon name={icono} size={20} />
           <span>
@@ -359,7 +364,7 @@ export function AddPostDialog({ date, onElegir, onClose }) {
     <div className="overlay overlay-sheet">
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={`${ids}-t`} className="sheet" style={{ maxWidth: 420 }}>
         <div className="sheet-header">
-          <h2 id={`${ids}-t`} style={{ fontSize: "var(--fs-sm)" }}>Agregar publicación — {date}</h2>
+          <h2 id={`${ids}-t`} style={{ fontSize: "var(--fs-sm)" }}>Agregar publicación — {new Date(`${date}T12:00:00`).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" })}</h2>
           <button className="btn-icon" onClick={onClose} aria-label="Cerrar"><Icon name="close" /></button>
         </div>
         <div className="sheet-body">

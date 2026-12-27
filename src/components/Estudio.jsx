@@ -1,3 +1,4 @@
+import { segun, modoNegocio, esteCliente } from "../lib/sesionActual";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
 import Visor from "./EstudioVisor";
@@ -879,7 +880,7 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
   const fijar = async (tipo, id) => {
     try {
       await guardarKitDeMarca({ ...(kit ?? {}), modelos: { ...(kit?.modelos ?? {}), [tipo]: id || undefined } });
-      avisar(true, id ? `Fijado para ${client.name}: se usa en todo lo que se crea.` : "Ya no hay modelo fijado para este cliente.");
+      avisar(true, id ? `Fijado para ${client.name}: se usa en todo lo que se crea.` : `Ya no hay modelo fijado para ${esteCliente()}.`);
     } catch (e) {
       avisar(false, e.message);
     }
@@ -942,12 +943,12 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
     <section className={`estudio${dialogo ? " estudio-dialogo" : ""}`} aria-labelledby={`${ids}-h`}>
       <header className="est-cabecera">
         <div>
-          <TituloH id={`${ids}-h`} className="est-titulo">{dialogo ? "Crear en el Estudio" : aMano ? "Crear a mano" : "Estudio"}</TituloH>
+          <TituloH id={`${ids}-h`} className="est-titulo">{dialogo ? "Crear en el Estudio" : aMano ? "Crear a mano" : segun("Estudio", "Mis diseños")}</TituloH>
           <p className="est-sub">
             {dialogo
               ? "Crea una imagen o un video para esta publicación, o escoge uno que ya hayas hecho."
               : aMano ? `Escoge el formato, escribe la idea y crea. Lo que salga queda en la galería de ${client.name}, debajo.`
-                : `Lo creado para ${client.name}, con su pedido y lo que costó. Para crear tú, «A mano».`}
+                : `${segun(`Lo creado para ${client.name}, con su pedido y lo que costó. Para crear tú, «A mano».`, "Todo lo que has creado, con lo que costó.")}`}
           </p>
         </div>
         {dialogo && onCerrar && <button type="button" className="btn-icon" aria-label="Cerrar" onClick={onCerrar}><Icon name="close" size={18} /></button>}
@@ -965,9 +966,11 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
 
       {soloPrueba && (
         <p className="est-aviso est-aviso-info">
+          {modoNegocio() ? "Crear imágenes todavía no está encendido en tu cuenta: por ahora sale una tarjeta de muestra. Pídenos encenderlo en Ajustes → Tu plan y ayuda." : <>
           Ahora mismo sólo está activo el motor de <strong>prueba</strong> (gratis): saca una tarjeta con tu texto, no una imagen ni un video reales.
           Para eso de verdad, el administrador tiene que poner la llave de un proveedor en los ajustes del servidor:{" "}
           {llavesQueFaltan.map((l, i) => <span key={l}>{i > 0 ? (i === llavesQueFaltan.length - 1 ? " o " : ", ") : ""}<code>{l}</code></span>)}.
+          </>}
         </p>
       )}
 
@@ -1136,7 +1139,7 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
         </Suspense>
       )}
       {/* El kit de marca (paleta, logo, plantillas, voz) vive en Marca → Kit y voz. */}
-      {onIrAlKit && <button type="button" className="btn btn-ghost btn-sm" onClick={onIrAlKit}><Icon name="palette" size={16} /> El kit de marca, en Marca</button>}
+      {onIrAlKit && <button type="button" className="btn btn-ghost btn-sm" onClick={onIrAlKit}><Icon name="palette" size={16} /> {segun("El kit de marca, en Marca", "Mi logo y mis colores")}</button>}
 
       {driveRol && (
         <BancoSelector

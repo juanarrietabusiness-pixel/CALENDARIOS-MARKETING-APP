@@ -1,3 +1,4 @@
+import { preguntar } from "../../lib/preguntar";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "../Icon";
 import InformeAnunciosVista from "./InformeAnunciosVista";
@@ -126,7 +127,7 @@ export default function InformesAnuncios({ clientId, cliente, soloLectura = fals
 
   const existente = datos?.informes?.find((i) => i.mes === mes);
   const generar = async () => {
-    if (existente && !window.confirm(`Ya hay un informe de ${nombreDelMes(mes)}. ¿Volver a escribirlo? El enlace del cliente se mantiene.`)) return;
+    if (existente && !await preguntar(`Ya hay un informe de ${nombreDelMes(mes)}. ¿Volver a escribirlo? El enlace del cliente se mantiene.`, { si: "Volver a escribirlo" })) return;
     const r = await hacer("generar", () => api.generarInformeAnuncios(clientId, mes, conCosto), "Informe listo. Revísalo antes de compartirlo.");
     window.dispatchEvent(new Event("ia:gasto"));
     await cargar();
@@ -154,7 +155,7 @@ export default function InformesAnuncios({ clientId, cliente, soloLectura = fals
   };
 
   const borrar = async (m) => {
-    if (!window.confirm(`¿Borrar el informe de ${nombreDelMes(m)}? Su enlace dejará de funcionar.`)) return;
+    if (!await preguntar(`¿Borrar el informe de ${nombreDelMes(m)}? Su enlace dejará de funcionar.`, { si: "Borrar", peligro: true })) return;
     await hacer(`b-${m}`, () => api.borrarInformeAnuncios(clientId, m), "Informe borrado.");
     if (abierto?.mes === m) setAbierto(null);
     await cargar();

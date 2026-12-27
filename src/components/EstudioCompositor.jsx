@@ -1,13 +1,15 @@
+import { tiposDeVideo } from "../lib/tiposDeVideo";
 import { lazy, Suspense, useId, useRef, useState } from "react";
 import Icon from "./Icon";
 import {
-  textoCosto, etiquetaDeCosto, costoUnitario, nombreDelModelo, NOMBRE_PROPORCION, MAX_PROMPT, maxPorPedido, duracionDe, modelosParaLista, creadoresDe, CRITERIOS_ORDEN, NOMBRE_CALIDAD, NOMBRE_MOTOR,
+  textoCosto, etiquetaDeCosto, costoUnitario, nombreDelModelo, NOMBRE_PROPORCION, MAX_PROMPT, maxPorPedido, duracionDe, modelosParaLista, creadoresDe, CRITERIOS_ORDEN, NOMBRE_CALIDAD, NOMBRE_MOTOR, CALIDADES,
 } from "../lib/estudioCatalogo";
 import { ETIQUETA_AJUSTE, valorDeAjuste } from "../lib/estudio";
 import { TIPOS_PRESET, ESTILOS_VISUALES, LINEA_LOGO } from "../lib/kitMarca";
 import { TOMAS, MAX_NOTA } from "../lib/referencias";
 import "./EstudioCompositor.css";
-import { apagada } from "../lib/sesionActual";
+import { apagada, modoNegocio, segun, esteCliente } from "../lib/sesionActual";
+import { SelectorCalidad } from "./SelectorModelo";
 
 // Sólo en el clip de video: aparte.
 const GuionCorto = lazy(() => import("./EstudioGuionCorto"));
@@ -41,13 +43,7 @@ const FORMATOS_A_MANO = Object.freeze([
  * Los tipos de video, en UN solo selector (antes: «Guiado / Clip rápido» y, dentro de «Guiado», otras cuatro formas).
  * «clip» es el compositor de un prompt; los demás, el flujo guiado del reel (FlujoReel) en esa forma.
  */
-const TIPOS_VIDEO = Object.freeze([
-  ["guion", "Con guion por planos", "La idea, el storyboard, el video y el montaje con voz, texto y logo"],
-  ["clip", "Clip rápido", "Un prompt, un clip: anima una foto o una escena corta"],
-  ["producto", "Del producto", "10–15 s que terminan en su foto real y el logo"],
-  ["animado", "Animado con código", "Escenas dibujadas, una locución y subtítulos"],
-  ["cancion", "Con tu canción", "Tu canción ya grabada con su letra sincronizada"],
-]);
+const TIPOS_VIDEO = Object.freeze(tiposDeVideo(["guion", "clip", "producto", "animado", "cancion"]));
 
 /**
  * «Qué crear»: Post, Historia, Carrusel y Video y, en video, sus cinco tipos. Lo comparten el compositor y los flujos
@@ -313,7 +309,7 @@ function EstiloVisual({
       {onFijarEstilo && esTipoBase && estilo && (
         <label className="est-logo-casilla">
           <input type="checkbox" checked={fijadoTipo === estilo} onChange={(e) => onFijarEstilo(familia, e.target.checked ? estilo : "")} />
-          {" "}Usar siempre {nombreEstilo} en «{TIPOS_PRESET[familia].nombre}» de este cliente
+          {" "}Usar siempre {nombreEstilo} en «{TIPOS_PRESET[familia].nombre}» de {esteCliente()}
         </label>
       )}
       {estiloResuelto && lineaEstilo && <p className="hint est-estilo-linea">{lineaEstilo}</p>}
@@ -408,10 +404,10 @@ function resumenDeAjustes({ estilo, modelo, form, costo, esVideo }) {
   const cuanto = esVideo ? (form.n > 1 ? `${form.n} videos` : "1 video") : (form.n > 1 ? `${form.n} imágenes` : "1 imagen");
   const plantilla = estilo?.plantillas?.escogida ? estilo.plantillas.lista.find((p) => p.id === estilo.plantillas.escogida)?.nombre : "";
   return [
-    estilo ? (estilo.kitListo ? "Kit" : "Sin kit") : "",
+    estilo && !modoNegocio() ? (estilo.kitListo ? "Kit" : "Sin kit") : "",
     estilo?.nombrePieza ?? "",
     estilo?.estilo ? estilo.nombreEstilo : "",
-    modelo.nombre,
+    modoNegocio() && !esVideo ? CALIDADES.find((c) => c.de.includes(modelo.id))?.nombre ?? "" : modelo.nombre,
     a.aspectRatio ?? "",
     a.resolution ? valorDeAjuste("resolution", a.resolution) : a.imageSize ? valorDeAjuste("imageSize", a.imageSize) : "",
     a.duration ? valorDeAjuste("duration", a.duration) : "",
@@ -431,6 +427,7 @@ export default function Compositor({
   fijado = "", onFijar = null,
   ideas = null, ultimas = [], onAbrir = null,
 }) {
+  const negocio = modoNegocio();
   const entrada = useRef(null);
   const rolSubida = useRef("reference");
   // Del más barato al más caro, como todas las listas del Estudio (se puede cambiar).
@@ -473,7 +470,7 @@ export default function Compositor({
           <textarea
             id={`${ids}-p`} ref={promptRef} className="input est-prompt-campo" rows={4} maxLength={MAX_PROMPT}
             placeholder={esVideo
-              ? "El sofá gira despacio mientras la luz de la tarde cruza la sala; cámara fija, sin texto…"
+              ? "El producto gira despacio mientras la luz de la tarde cruza la mesa; cámara fija, sin texto…"
               : "Una taza de café humeante sobre una mesa de madera, luz de la mañana, foto de producto…"}
             value={form.prompt}
             onChange={(e) => { onNo(); setForm({ ...form, prompt: e.target.value }); }}
@@ -485,7 +482,7 @@ export default function Compositor({
             <label className="label" htmlFor={`${ids}-tx`}>Texto exacto en la pieza <span className="hint">(opcional)</span></label>
             <textarea
               id={`${ids}-tx`} className="input est-texto-campo" rows={2} maxLength={300} value={form.texto ?? ""}
-              placeholder={"Sofá cama Lisboa\nDesde 499 $"}
+              placeholder={"El nombre de tu producto\nSu precio"}
               onChange={(e) => { onNo(); setForm({ ...form, texto: e.target.value }); }}
             />
             <p className="hint">Lo que va escrito encima, letra por letra (una línea por renglón). El control lo revisa al terminar. Vacío: sin texto, salvo que la idea lo pida.</p>
@@ -509,7 +506,7 @@ export default function Compositor({
         {onMejorar && (
           <div className="est-mejorar">
             <button type="button" className="btn btn-accent btn-sm" disabled={mejorando} onClick={() => onMejorar()}>
-              <Icon name="wand" size={16} /> {mejorando ? "El director está diseñando…" : "Ver la ficha del director"}
+              <Icon name="wand" size={16} /> {mejorando ? segun("El director está diseñando…", "Mejorando tu idea…") : segun("Ver la ficha del director", "Mejorar mi idea")}
             </button>
             {onVolverIdea && (
               <button type="button" className="btn btn-ghost btn-sm" disabled={mejorando} onClick={onVolverIdea}>Volver a mi idea</button>
@@ -595,9 +592,9 @@ export default function Compositor({
           <span className="est-ajustes-resumen">{resumenDeAjustes({ estilo, modelo, form, costo, esVideo })}</span>
         </summary>
         <div className="est-ajustes-cuerpo">
-          {estilo && <TipoDePieza ids={ids} preset={estilo.preset} onPreset={estilo.onPreset} kit={estilo.kit} sinIdea={estilo.sinIdea} />}
-          {estilo && <EstiloVisual ids={ids} esVideo={esVideo} {...estilo} />}
-          {estilo?.plantillas && (
+          {estilo && !negocio && <TipoDePieza ids={ids} preset={estilo.preset} onPreset={estilo.onPreset} kit={estilo.kit} sinIdea={estilo.sinIdea} />}
+          {estilo && !negocio && <EstiloVisual ids={ids} esVideo={esVideo} {...estilo} />}
+          {estilo?.plantillas && !negocio && (
             <div className="field">
               <label className="label" htmlFor={`${ids}-plantilla`}>Plantilla</label>
               <select id={`${ids}-plantilla`} className="input" value={estilo.plantillas.escogida} onChange={(e) => estilo.plantillas.onCambiar(e.target.value)}>
@@ -606,20 +603,21 @@ export default function Compositor({
               </select>
             </div>
           )}
+          {negocio && !esVideo && <SelectorCalidad activos={activos} valor={form.modelo} onCambiar={onModelo} vacio={null} />}
           <div className="est-fila">
-            <div className="field">
-              <label className="label" htmlFor={`${ids}-m`}>Modelo</label>
+            {!(negocio && !esVideo) && <div className="field">
+              <label className="label" htmlFor={`${ids}-m`}>{negocio ? "Tipo de clip" : "Modelo"}</label>
               <select id={`${ids}-m`} className="input" value={form.modelo} onChange={(e) => onModelo(e.target.value)}>
                 {/* Sólo los que se pueden pedir: los de un proveedor sin llave no salen. Si el escogido no tiene llave,
                     Estudio.jsx lo cambia al preferido. */}
-                {modelosParaLista(form.tipo, { orden, creador, activos, seleccionado: form.modelo }).filter((m) => activo(m) || m.motor === "prueba").map((m) => (
+                {modelosParaLista(form.tipo, { orden: negocio ? "recomendado" : orden, creador, activos, seleccionado: form.modelo }).filter((m) => activo(m) || (m.motor === "prueba" && !negocio)).filter((m, i) => !negocio || i < 4 || m.id === form.modelo).map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.nombre}{m.motor === "prueba" ? "" : ` · ${NOMBRE_MOTOR[m.motor] ?? m.motor}`} · {etiquetaDeCosto(m)}
+                    {m.nombre}{m.motor === "prueba" || negocio ? "" : ` · ${NOMBRE_MOTOR[m.motor] ?? m.motor}`} · {etiquetaDeCosto(m)}
                   </option>
                 ))}
               </select>
-            </div>
-            {Object.entries(modelo.ajustes).map(([nombre, def]) => (
+            </div>}
+            {Object.entries(modelo.ajustes).filter(([nombre]) => !negocio || ["aspectRatio", "duration"].includes(nombre)).map(([nombre, def]) => (
               <div className="field" key={nombre}>
                 <label className="label" htmlFor={`${ids}-a-${nombre}`}>{nombre === "aspectRatio" ? "Proporción" : ETIQUETA_AJUSTE[nombre] ?? nombre}</label>
                 <select id={`${ids}-a-${nombre}`} className="input" value={form.ajustes[nombre]} onChange={(e) => cambiarAjuste(nombre, e.target.value)}>
@@ -636,7 +634,7 @@ export default function Compositor({
               </select>
             </div>
           </div>
-          <details className="est-lista-opciones">
+          {!negocio && <details className="est-lista-opciones">
             <summary>Ordenar y filtrar la lista de modelos</summary>
             <div className="est-fila est-fila-lista">
               <div className="field">
@@ -653,15 +651,15 @@ export default function Compositor({
                 </select>
               </div>
             </div>
-          </details>
-          {onFijar && (
+          </details>}
+          {onFijar && !negocio && (
             <label className="est-logo-casilla est-fijar">
               <input type="checkbox" checked={fijado === modelo.id} onChange={(e) => onFijar(e.target.checked ? modelo.id : "")} />
-              {" "}Fijar {modelo.nombre} para {esVideo ? "los videos" : "las imágenes"} de este cliente
+              {" "}Fijar {modelo.nombre} para {esVideo ? "los videos" : "las imágenes"} de {esteCliente()}
               {fijado && fijado !== modelo.id && <span className="hint"> (ahora está fijado {nombreDelModelo(fijado) || "otro"})</span>}
             </label>
           )}
-          <FichaDelModelo modelo={modelo} />
+          {!negocio && <FichaDelModelo modelo={modelo} />}
         </div>
       </details>
       <input ref={entrada} type="file" accept="image/png,image/jpeg,image/webp" multiple className="est-archivo" tabIndex={-1} aria-hidden="true" onChange={alElegir} />

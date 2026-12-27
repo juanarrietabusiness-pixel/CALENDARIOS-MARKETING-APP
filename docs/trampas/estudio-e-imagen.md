@@ -1182,3 +1182,6 @@ galería. No está probado contra la galería real: los datos fueron de prueba.
   copian al catálogo con un id fijo (`idEnCatalogo`), así escogerlos dos veces no los repite y uno que la marca cambió se
   queda como lo dejó. Los creadores del servidor suman ahora las reglas del estilo del CATÁLOGO (`bloqueDelEstilo`); los que
   vienen del kit (plantillas, estilos de video) ya entraban por su camino y no se repiten.
+- **Un modelo que falla de verdad se pone `enPausa`** en `estudioCatalogo.js`: no se ofrece ni se escoge solo, pero lo ya hecho
+  con él se sigue leyendo. Antes de pausar uno se miran sus trabajos en D1, no la impresión: de los «Gemini Omni» sólo fallaba
+  la 1.2. Están en pausa `gemini-omni-1-2-kie` y `topaz-video-kie` (nov-2026); editar un video va con Seedance 2.5, más caro.

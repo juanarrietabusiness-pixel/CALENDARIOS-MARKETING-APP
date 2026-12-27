@@ -1,3 +1,4 @@
+import { modoNegocio, segun } from "../lib/sesionActual";
 import { useState, useEffect, useCallback, useId } from "react";
 import Icon from "./Icon";
 import * as db from "../lib/db";
@@ -61,7 +62,7 @@ export default function SeccionDrive({ esAdmin, pulso = 0, children = null }) {
   return (
     <section id="integraciones" className="ajustes-seccion" aria-labelledby={`${ids}-t`}>
       <h2 className="ajustes-titulo" id={`${ids}-t`}>
-        <Icon name="plug" size={18} /> Integraciones
+        <Icon name="plug" size={18} /> {segun("Integraciones", "Google Drive")}
       </h2>
 
       <div className="integracion">
@@ -89,7 +90,8 @@ export default function SeccionDrive({ esAdmin, pulso = 0, children = null }) {
         )}
         {fallo && <p role="alert" className="notice notice-error">{fallo}</p>}
 
-        {estado && !estado.configurado && (
+        {estado && !estado.configurado && modoNegocio() && <p className="hint">Todavía no se puede conectar. Avísanos en «Necesito ayuda» y lo dejamos listo.</p>}
+        {estado && !estado.configurado && !modoNegocio() && (
           <div className="integracion-pasos">
             <p style={{ fontSize: "var(--fs-2xs)", color: "var(--text-dim)" }}>
               Falta crear el acceso en Google Cloud (unos 15 minutos, una sola vez, con la cuenta de Google de la agencia):
@@ -127,8 +129,7 @@ export default function SeccionDrive({ esAdmin, pulso = 0, children = null }) {
                 <Icon name="cloud" size={18} /> Conectar Google Drive
               </a>
               <p style={{ fontSize: "var(--fs-3xs)", color: "var(--text-faint)" }}>
-                Entra con la cuenta de Google de la AGENCIA. Si Google avisa de que «no verificó esta app», es porque es
-                tuya y privada: pulsa «Configuración avanzada» → «Ir a…».
+                {segun("Entra con la cuenta de Google de la AGENCIA. Si Google avisa de que «no verificó esta app», es porque es tuya y privada: pulsa «Configuración avanzada» → «Ir a…».", "Entra con la cuenta de Google donde tienes las fotos de tu negocio.")}
               </p>
             </div>
           ) : (

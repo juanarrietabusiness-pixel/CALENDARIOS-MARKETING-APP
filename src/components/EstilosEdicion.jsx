@@ -1,3 +1,4 @@
+import { esteCliente } from "../lib/sesionActual";
 import { useEffect, useId, useState } from "react";
 import Icon from "./Icon";
 import "./IdentidadVideo.css";
@@ -82,7 +83,7 @@ export default function EstilosEdicion({ client, lectura = false }) {
     try {
       const d = await guardarEstiloEdicion(client.id, paraGuardar(forma));
       setDatos(d); setForma(null);
-      setAviso({ ok: true, texto: "Guardado: Claude lo sigue en las próximas ediciones de este cliente." });
+      setAviso({ ok: true, texto: `Guardado: Claude lo sigue en las próximas ediciones de ${esteCliente()}.` });
     } catch (e) { setAviso({ ok: false, texto: e.message }); }
     setOcupado(false);
   };
@@ -103,7 +104,7 @@ export default function EstilosEdicion({ client, lectura = false }) {
       <div>
         <h3 className="card-title" style={{ margin: 0 }}><Icon name="video" size={18} /> Estilos de edición de sus videos grabados</h3>
         <p className="hint" style={{ margin: "var(--sp-1) 0 0" }}>
-          Cómo se editan los clips que graba este cliente (una persona hablando a cámara): qué piezas van y cuándo, la cámara, las transiciones,
+          Cómo se editan los clips que graba {esteCliente()} (una persona hablando a cámara): qué piezas van y cuándo, la cámara, las transiciones,
           el gancho y el cierre. Claude los sigue al editar; lo que un estilo no dice sale del manual del editor (Ajustes → Editor de video).
         </p>
       </div>

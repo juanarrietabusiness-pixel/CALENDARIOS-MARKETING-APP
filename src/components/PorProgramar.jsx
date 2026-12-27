@@ -13,6 +13,7 @@
 // el cliente la vio así: pasan arriba, por programar.
 // ============================================================
 
+import { segun } from "../lib/sesionActual";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Icon from "./Icon";
 import * as db from "../lib/db";
@@ -127,14 +128,14 @@ export default function PorProgramar({ clients = [], pulso = 0, onAbrir, onCalen
         <>
           <div className="por-programar-cabecera">
             <h2 id="por-programar-t" className="prog-titulo">
-              <Icon name="checkSquare" size={18} /> Aprobadas, por programar <span className="prog-cuenta">({filas.length})</span>
+              <Icon name="checkSquare" size={18} /> {segun("Aprobadas, por programar", "Listas, sin fecha de salida")} <span className="prog-cuenta">({filas.length})</span>
             </h2>
             <button type="button" className="btn btn-primary btn-sm" disabled={!elegidas.length || !!trabajando} onClick={() => programar(elegidas)}>
               <Icon name="clock" size={16} /> {trabajando || (elegidas.length ? `Programar las marcadas (${elegidas.length})` : "Marca las que salen")}
             </button>
           </div>
           <p className="prog-subtitulo">
-            El cliente las aprobó como pieza final. No salen hasta que las programes: revísalas y ajusta lo que haga falta antes.
+            {segun("El cliente las aprobó como pieza final. No salen hasta que las programes: revísalas y ajusta lo que haga falta antes.", "Las marcaste como listas. No salen hasta que les pongas fecha.")}
           </p>
           <ul className="prog-lista">
             {filas.map((f) => (

@@ -1,3 +1,4 @@
+import { modoNegocio } from "../lib/sesionActual";
 import { lazy, Suspense, useEffect, useState } from "react";
 import Icon from "./Icon";
 
@@ -47,12 +48,14 @@ export default function DisenoDirector({ client, asistente }) {
     <section aria-label={`Diseño con el director creativo de ${client.name}`}>
       <div className="diseno-cabecera" style={{ display: "flex", alignItems: "flex-start", gap: "var(--sp-2)", justifyContent: "space-between", flexWrap: "wrap", margin: "0 0 var(--sp-2)" }}>
         <p className="hint" style={{ margin: 0, flex: "1 1 320px" }}>
+          {modoNegocio() ? "Dilo con tus palabras. Te enseñamos el plan con lo que cuesta y sólo se crea cuando dices que sí. Queda en «Mis diseños», aquí debajo." : <>
           Dile qué quieres con tus palabras. Él diseña la tanda, te enseña el plan con su costo, crea al pulsar «Crear», revisa
           cada imagen y corrige las que salgan mal. Lo creado queda en la galería, aquí debajo; lo que va a una publicación, en ella.
+          </>}
         </p>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRecetas(true)}>
+        {!modoNegocio() && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRecetas(true)}>
           <Icon name="list" size={16} /> Recetas
-        </button>
+        </button>}
       </div>
       <Suspense fallback={<p role="status" className="hint">Abriendo el director…</p>}>
         <ChatPanel

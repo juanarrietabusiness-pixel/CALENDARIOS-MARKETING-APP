@@ -1,3 +1,4 @@
+import { segun, modoNegocio } from "../lib/sesionActual";
 import { useEffect, useId, useState } from "react";
 import Icon from "./Icon";
 import { Interruptor } from "./Interruptor";
@@ -107,10 +108,11 @@ export default function EstilosMarca({ client, lectura = false }) {
   return (
     <div className="identidad-video">
       <div>
-        <h3 className="card-title" style={{ margin: 0 }}><Icon name="palette" size={18} /> Estilos de la marca</h3>
+        <h3 className="card-title" style={{ margin: 0 }}><Icon name="palette" size={18} /> {segun("Estilos de la marca", "Mis estilos")}</h3>
         <p className="hint" style={{ margin: "var(--sp-1) 0 0" }}>
+          {modoNegocio() ? "Los que ya escogiste y los que te proponga tu Claude." : <>
           Qué estilo lleva cada tipo de pieza y cuándo. Cualquier Claude conectado lo recibe solo antes de crear (manual de la pieza).
-          {puedeAprobar ? " Sólo tú cambias la marca: lo que proponga Claude o el equipo te llega abajo para aprobar." : " Los cambios los aprueba quien lleva la agencia: lo que guardes aquí queda propuesto."}
+          {puedeAprobar ? " Sólo tú cambias la marca: lo que proponga Claude o el equipo te llega abajo para aprobar." : " Los cambios los aprueba quien lleva la agencia: lo que guardes aquí queda propuesto."}</>}
         </p>
       </div>
 

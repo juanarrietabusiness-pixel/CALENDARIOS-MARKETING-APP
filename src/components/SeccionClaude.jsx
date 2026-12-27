@@ -1,3 +1,4 @@
+import { segun } from "../lib/sesionActual";
 import { useState } from "react";
 import Icon from "./Icon";
 import { empresaActual } from "../lib/sesionActual";
@@ -28,7 +29,7 @@ export default function SeccionClaude({ pulso = 0 }) {
   return (
     <section id="claude" className="ajustes-seccion" aria-labelledby="ajustes-claude">
       <h2 className="ajustes-titulo" id="ajustes-claude">
-        <Icon name="messageCircle" size={18} /> Claude en cualquier chat
+        <Icon name="messageCircle" size={18} /> {segun("Claude en cualquier chat", "Tu Claude")}
       </h2>
       <p className="ajustes-intro">
         Úsala desde Claude —web, escritorio, móvil o Claude Code— sin abrir la aplicación: «¿qué sale mañana{empresaActual() ? "" : " de Baby Caleb"}?»,

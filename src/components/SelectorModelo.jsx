@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { estimar, textoCosto, modeloPorId, modelosParaAccion, relevoDe } from "../lib/estudioCatalogo";
+import { estimar, textoCosto, modeloPorId, modelosParaAccion, relevoDe, calidadesDisponibles } from "../lib/estudioCatalogo";
 import { modelosDeLaGaleria, leerMotores } from "../lib/estudio";
 
 // ============================================================
@@ -63,6 +63,12 @@ export function FiltroDeModelo({ archivos = [], valor = "", onCambiar }) {
  * publicación). Mientras no lo sabe, no enseña nada.
  */
 export function SelectorModeloDelEspacio(props) {
+  const activos = useMotoresActivos();
+  return activos ? <SelectorModelo {...props} activos={activos} /> : null;
+}
+
+/** Qué motores tienen llave: { motor: bool }, o null mientras no se sabe. */
+function useMotoresActivos() {
   const [activos, setActivos] = useState(null);
   useEffect(() => {
     let vivo = true;
@@ -71,5 +77,33 @@ export function SelectorModeloDelEspacio(props) {
       .catch(() => { if (vivo) setActivos({}); });
     return () => { vivo = false; };
   }, []);
-  return activos ? <SelectorModelo {...props} activos={activos} /> : null;
+  return activos;
+}
+
+/** «Rápida · Buena · Máxima» (modo negocio): la calidad de la imagen con lo que cuesta, sin nombres de modelos. */
+export function SelectorCalidad({ activos = {}, valor = "", onCambiar, vacio = "" }) {
+  const id = useId();
+  const lista = calidadesDisponibles(activos);
+  if (lista.length < 2) return null;
+  return (
+    <div className="field" style={{ margin: 0 }}>
+      <span className="label" id={id}>Calidad</span>
+      <div className="selector-calidad" role="group" aria-labelledby={id}>
+        {lista.map((c) => {
+          const puesta = valor === c.modelo.id;
+          return (
+            <button key={c.id} type="button" className="filter-chip" aria-pressed={puesta} title={c.ayuda} onClick={() => onCambiar(puesta && vacio !== null ? vacio : c.modelo.id)}>
+              <strong>{c.nombre}</strong> <span className="hint">{textoCosto(estimar(c.modelo, 1, {}))}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="hint" style={{ margin: 0 }}>{lista.find((c) => c.modelo.id === valor)?.ayuda ?? "Si no escoges, usamos la que mejor le va."}</p>
+    </div>
+  );
+}
+
+export function SelectorCalidadDelEspacio(props) {
+  const activos = useMotoresActivos();
+  return activos ? <SelectorCalidad {...props} activos={activos} /> : null;
 }

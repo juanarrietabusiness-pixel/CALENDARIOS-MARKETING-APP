@@ -252,8 +252,8 @@ export const RECETAS_CASA = Object.freeze([
   },
   {
     id: "crear-con-claude",
-    titulo: "Crear con Claude (el método de la agencia)",
-    descripcion: "El camino POR DEFECTO para TODO el contenido de cualquier cliente (videos, reels, carruseles, posts, historias, anuncios): lo produce Claude con código, escena por escena o lámina por lámina. La marca la pone el calendario.",
+    titulo: "Crear una pieza completa",
+    descripcion: "El camino POR DEFECTO para TODO el contenido (videos, reels, carruseles, posts, historias, anuncios): lo produce Claude con código, escena por escena o lámina por lámina. La marca la pone el calendario.",
     salida: "animado",
     tipos: [],
     preguntas: ["¿Qué pieza es y para qué publicación (si no viene en el pedido)?", "¿Formato y duración (reel 9:16 de 15 a 30 s, por defecto)?"],

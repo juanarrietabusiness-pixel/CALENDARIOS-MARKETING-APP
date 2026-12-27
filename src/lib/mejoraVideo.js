@@ -26,6 +26,8 @@ export const NOMBRE_MODO = Object.freeze({
 });
 /** Los modos de «Mejorar mi video» (los de los ganchos van en su propia pantalla, «Nuevos ganchos»). */
 export const MODOS_DE_MEJORAR = Object.freeze(["color", "escalar", "look", "cambiar", "angulos", "alargar"]);
+/** Los que se ofrecen: sin el que depende de un modelo en pausa (escalar, Topaz). */
+export const modosOfrecidos = () => MODOS_DE_MEJORAR.filter((m) => m !== "escalar" || !modeloPorId("topaz-video-kie")?.enPausa);
 export const MODOS_DE_GANCHOS = Object.freeze(["ganchos", "gancho-ia", "cierre-ia"]);
 
 /** Lo más que dura un video que Omni 1.2 edita; hasta `HASTA_LARGO`, Seedance 2.5. */
@@ -88,9 +90,10 @@ export function duracionPara(modelo, segundos) {
   return lista.find((d) => d >= quiero) ?? lista.at(-1);
 }
 
-/** El modelo que edita un video de `segundos`: Omni 1.2 hasta 15 s, Seedance 2.5 hasta 30 s. → modelo | null. Pura. */
+/** El modelo que edita un video de `segundos`: Omni 1.2 hasta 15 s (si no está en pausa), Seedance 2.5 hasta 30 s. → modelo | null. Pura. */
 export function modeloQueEdita(segundos) {
-  if (segundos <= HASTA_OMNI) return modeloPorId("gemini-omni-1-2-kie");
+  const omni = modeloPorId("gemini-omni-1-2-kie");
+  if (segundos <= HASTA_OMNI && !omni.enPausa) return omni;
   if (segundos <= HASTA_LARGO) return modeloPorId("seedance-2-5-kie");
   return null;
 }
@@ -245,6 +248,7 @@ export function planDeMejora({
   if (!activos.kie) return { ok: false, error: "Esto va por Kie.ai, y este servidor no tiene su llave (KIE_API_KEY)." };
 
   if (modo === "escalar") {
+    if (modeloPorId("topaz-video-kie").enPausa) return { ok: false, error: "Ampliar un video está en pausa: el servicio que lo hace no contesta." };
     if (Number(video.bytes) > TOPE_ESCALAR) return { ok: false, error: "Para escalar, el video tiene que pesar 50 MB o menos." };
     const modelo = modeloPorId("topaz-video-kie");
     const f = ["1", "2", "4"].includes(String(factor)) ? String(factor) : "2";

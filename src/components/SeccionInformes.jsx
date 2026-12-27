@@ -1,3 +1,5 @@
+import { esteCliente } from "../lib/sesionActual";
+import { preguntar } from "../lib/preguntar";
 import { useCallback, useEffect, useId, useState } from "react";
 import { REDES_INFORME, describirSeleccion } from "../lib/informeRedes";
 import Icon from "./Icon";
@@ -123,8 +125,8 @@ export default function SeccionInformes({ client, pulso = 0 }) {
           type="button"
           className="btn btn-primary btn-sm"
           disabled={!!trabajando || (redes && redes.conectadas.length > 0 && !escogidas.length)}
-          onClick={() => {
-            if (existente && !window.confirm(`Ya hay un informe de ${nombreMes(mes)}. ¿Volver a escribirlo? El enlace del cliente se mantiene.`)) return;
+          onClick={async () => {
+            if (existente && !await preguntar(`Ya hay un informe de ${nombreMes(mes)}. ¿Volver a escribirlo? El enlace del cliente se mantiene.`, { si: "Volver a escribirlo" })) return;
             const seleccion = redes ? { redes: escogidas, anuncios: conAnuncios, recordar } : null;
             void hacer("generar", () => db.generarInforme(clientId, mes, seleccion), "Informe listo.");
           }}
@@ -148,7 +150,7 @@ export default function SeccionInformes({ client, pulso = 0 }) {
           </div>
           <label className="informes-recordar" htmlFor={`${ids}-rec`}>
             <input id={`${ids}-rec`} type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />
-            Recordar para {client?.name ?? "este cliente"} (también el informe automático del día 1)
+            Recordar para {client?.name ?? esteCliente()} (también el informe automático del día 1)
           </label>
           {!escogidas.length && <p className="hint" role="alert">Escoge al menos una red.</p>}
           <p className="hint">Entra: {describirSeleccion({ redes: escogidas, anuncios: conAnuncios || !redes.anuncios }, redes.conectadas)}.</p>
@@ -162,7 +164,7 @@ export default function SeccionInformes({ client, pulso = 0 }) {
       {fallo && <p role="alert" className="notice notice-error">{fallo}</p>}
 
       {informes.length > 0 && (
-        <ul className="informes-lista" aria-label="Informes de este cliente">
+        <ul className="informes-lista" aria-label={`Informes de ${esteCliente()}`}>
           {informes.map((inf) => (
             <li key={inf.id}>
               <span className="informes-mes">{nombreMes(inf.mes)}</span>
@@ -194,7 +196,7 @@ export default function SeccionInformes({ client, pulso = 0 }) {
                   </button>
                 ))}
                 <button type="button" className="btn-icon" aria-label={`Borrar el informe de ${nombreMes(inf.mes)}`} disabled={!!trabajando}
-                  onClick={() => { if (window.confirm(`¿Borrar el informe de ${nombreMes(inf.mes)}? Su enlace dejará de funcionar.`)) void hacer(`b-${inf.id}`, () => db.borrarInforme(inf.id)); }}>
+                  onClick={async () => { if (await preguntar(`¿Borrar el informe de ${nombreMes(inf.mes)}? Su enlace dejará de funcionar.`, { si: "Borrar", peligro: true })) void hacer(`b-${inf.id}`, () => db.borrarInforme(inf.id)); }}>
                   <Icon name="trash" size={14} />
                 </button>
               </span>

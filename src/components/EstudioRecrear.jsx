@@ -1,3 +1,4 @@
+import { preguntarCosto } from "../lib/preguntar";
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
 import BancoSelector from "./BancoSelector";
@@ -160,7 +161,7 @@ export default function EstudioRecrear({ client, archivos = [], productosConFoto
       const { recrearAnuncioConLaMarca } = await import("../lib/otraVersion");
       const creada = await recrearAnuncioConLaMarca({
         client, archivo, version, productoId, alProgresar: setProgreso,
-        confirmar: (costo) => window.confirm(`Recrearlo cuesta unos ${costo.toFixed(2).replace(".", ",")} $. ¿Sigo?`),
+        confirmar: preguntarCosto("Recrearlo"),
       });
       if (creada) onCrear({ creada });
     } catch (e) {

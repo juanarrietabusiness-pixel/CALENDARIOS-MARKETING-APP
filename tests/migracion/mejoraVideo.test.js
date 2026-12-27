@@ -104,7 +104,7 @@ describe("pedir una mejora", () => {
     const j = await r.json();
     expect(j).toMatchObject({ codigo: "confirmar" });
     expect(j.costo).toBeGreaterThan(0);
-    expect(j.resumen).toMatch(/Omni 1\.2.*audio original/);
+    expect(j.resumen).toMatch(/Seedance 2\.5.*audio original/);
     expect(encargos()).toBe(0);
     expect(trabajos()).toBe(0);
   });
@@ -118,9 +118,9 @@ describe("pedir una mejora", () => {
   });
 
   it("desde una publicación, por su dirección /api/media/…", async () => {
-    const r = await pedir(JEFE, "/estudio/c1/mejorar-video", { clave: "/api/media/clientes/c1/estudio/v1.mp4", modo: "escalar" });
+    const r = await pedir(JEFE, "/estudio/c1/mejorar-video", { clave: "/api/media/clientes/c1/estudio/v1.mp4", modo: "look", look: "dorada" });
     expect(r.status).toBe(409);
-    expect((await r.json()).resumen).toMatch(/Topaz/);
+    expect((await r.json()).resumen).toMatch(/Seedance/);
   });
 
   it("el navegador no arma una mejora a mano por /encargos", async () => {
@@ -138,7 +138,7 @@ describe("pedir una mejora", () => {
     expect(e.mejora).toMatchObject({ modo: "angulos", archivoId: "v1", union: { fase: "nuevo" } });
     const fila = db.sqlite.prepare("select pasos from estudio_encargos").get();
     const pasos = JSON.parse(fila.pasos);
-    expect(pasos[0].pedido).toMatchObject({ modelo: "gemini-omni-1-2-kie", medios: { video: ["clientes/c1/estudio/v1.mp4"] } });
+    expect(pasos[0].pedido).toMatchObject({ modelo: "seedance-2-5-kie", medios: { video: ["clientes/c1/estudio/v1.mp4"] } });
   });
 });
 
