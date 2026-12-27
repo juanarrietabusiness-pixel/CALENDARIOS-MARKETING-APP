@@ -1,3 +1,4 @@
+import { nombrePais } from "../../lib/local";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "../Icon";
 import { useDialogA11y } from "../../hooks/useDialogA11y";
@@ -149,7 +150,7 @@ export default function Estratega({ clients = [], clienteId = "", moneda = "USD"
   const [catalogo, setCatalogo] = useState(null);
   const [productoId, setProductoId] = useState("");
   const [otro, setOtro] = useState({ nombre: "", precio: "", descripcion: "" });
-  const [externo, setExterno] = useState({ nombre: "", rubro: "", lugar: "Panamá", enlaces: "", info: "" });
+  const [externo, setExterno] = useState({ nombre: "", rubro: "", lugar: nombrePais(), enlaces: "", info: "" });
   const [cifras, setCifras] = useState({ margen: "", margenTipo: "%", tasaCierre: "", diario: "", dias: "30" });
   const [objetivo, setObjetivo] = useState("OUTCOME_SALES");
   const [destino, setDestino] = useState("whatsapp");

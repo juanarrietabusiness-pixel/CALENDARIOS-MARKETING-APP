@@ -33,7 +33,7 @@ import { cambiarCalendario } from "./estudio/ponerEnPost.js";
 import { obtenerOCrearMes, ErrorMes } from "./meses.js";
 import { crearAcceso, tareasScPendientes, espaciosPorClasificar } from "./acceso.js";
 import { llamarIA, ErrorIA } from "./cerebro/ia.js";
-import { sinIADeTexto, prepararIA } from "./configIA.js";
+import { sinIADeTexto, prepararIA, hoyDe } from "./configIA.js";
 import { traerPublicacion, ErrorCompetencia } from "./competencia.js";
 import {
   scConfigurado, buscarAnunciosSC, traerAnuncio, traerTikTok, ErrorSC, creditosDeLaSemana, guardarAjustesDeCreditos, marcarLleno,
@@ -254,7 +254,7 @@ async function clasificacionesDe(acceso, claves) {
  * una. Sin ordenar: la ventana la pone quien llama.
  */
 export async function piezasDelEspacio(env, acceso, { cliente = "", sinFecha = false } = {}) {
-  const hoy = fechaEnZona();
+  const hoy = await hoyDe(acceso);
   // `sinFecha`: para buscar UNA pieza por su clave (recrear, traer), también lo más viejo (una referencia de hace meses).
   const desde = sinFecha ? "" : sumarDias(hoy, -DIAS_MAX);
   const opciones = { cliente: cliente || "", desde, hoy, sc: scConfigurado(env) };
@@ -459,7 +459,8 @@ export function filaDeAnuncio(a, filtro, momento = ahora()) {
  * Relee los anuncios de las búsquedas guardadas de Scrape Creators, hasta el tope de la semana. Lo que sale de la
  * caché no gasta. → { filtros, anuncios, creditos, tope, total, sinCreditos, errores }.
  */
-export async function releerAnuncios(env, acceso, { fuente = "auto", hoy = fechaEnZona() } = {}) {
+export async function releerAnuncios(env, acceso, { fuente = "auto", hoy = "" } = {}) {
+  hoy ||= await hoyDe(acceso);
   if (!scConfigurado(env)) throw new ErrorLoMejor("Falta la llave de Scrape Creators (SCRAPECREATORS_API_KEY en los secretos del Worker).", 503);
   const filtros = (await acceso.leer("biblioteca_filtros", {}, "created_at asc"))
     .map((f) => ({ ...f, consulta: leerJSON(f.consulta, {}) }))
@@ -657,7 +658,7 @@ export async function recrear(env, acceso, usuario, { clave, clienteId, camino: 
   const ia = await prepararIA(env, acceso, { funcion: "director de arte" });
   if (ia.bloqueo) throw new ErrorLoMejor(ia.bloqueo, 402);
 
-  const desde = sumarDias(fechaEnZona(), 1);
+  const desde = sumarDias(await hoyDe(acceso), 1);
   const fecha = proximoDiaLibre(await diasOcupados(acceso, cliente.id, desde), desde);
   const { costo, detalle } = await costoDe(env, acceso, cliente, p, camino);
   if (confirmado !== true) {

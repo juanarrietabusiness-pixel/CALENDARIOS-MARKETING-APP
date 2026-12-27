@@ -5,12 +5,12 @@
 // mensual (que se construye en el Worker): las cuentas tienen que ser
 // las mismas en los tres, o el informe dice un número y la pantalla otro.
 //
-// Todas las horas son de Panamá (UTC−5, sin horario de verano).
+// Todas las horas son las del espacio (Panamá por defecto); en el Worker la zona se pasa.
 // ============================================================
 
+import { zonaDelEspacio } from "./zona.js";
 import { sumarDias } from "./agenda.js";
 
-const DESFASE_MS = 5 * 3600_000;
 export const DIAS_SEMANA = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 export const BLOQUES_HORA = ["0–3", "3–6", "6–9", "9–12", "12–15", "15–18", "18–21", "21–24"];
 
@@ -23,10 +23,15 @@ export function variacion(actual, anterior) {
   return ((actual - anterior) / anterior) * 100;
 }
 
-/** Día y hora de Panamá de un instante ISO. */
-export function enPanama(iso) {
-  const d = new Date(Date.parse(iso) - DESFASE_MS);
-  return { dia: d.getUTCDay(), hora: d.getUTCHours(), fecha: d.toJSON().slice(0, 10) };
+const relojes = new Map();
+/** Día, hora y fecha de un instante ISO en la zona del espacio. */
+export function enSuZona(iso, zona = zonaDelEspacio()) {
+  if (!relojes.has(zona)) {
+    relojes.set(zona, new Intl.DateTimeFormat("en-CA", { timeZone: zona, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }));
+  }
+  const p = Object.fromEntries(relojes.get(zona).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  const fecha = `${p.year}-${p.month}-${p.day}`;
+  return { dia: new Date(`${fecha}T12:00:00Z`).getUTCDay(), hora: Number(p.hour), fecha };
 }
 
 const deRed = (red) => (x) => !red || red === "todas" || x.red === red;
@@ -64,7 +69,7 @@ function seguidoresEn(dias, fecha) {
  * Las cifras del periodo [desde, hasta] y las del periodo anterior de la
  * misma duración, para enseñar la flecha de subida o bajada.
  */
-export function kpis({ serie = [], publicaciones = [] }, { desde, hasta, red = "todas" }) {
+export function kpis({ serie = [], publicaciones = [] }, { desde, hasta, red = "todas", zona = zonaDelEspacio() }) {
   const dias = serieDiaria(serie, red);
   const largo = Math.max(1, Math.round((Date.parse(hasta) - Date.parse(desde)) / 86400_000));
   const desdeAntes = sumarDias(desde, -largo);
@@ -73,7 +78,7 @@ export function kpis({ serie = [], publicaciones = [] }, { desde, hasta, red = "
   const antes = dias.filter(enRango(desdeAntes, sumarDias(desde, -1)));
 
   const pubs = publicaciones.filter(deRed(red)).filter((p) => p.publicadaAt);
-  const pubsEn = (a, b) => pubs.filter((p) => { const f = enPanama(p.publicadaAt).fecha; return f >= a && f <= b; });
+  const pubsEn = (a, b) => pubs.filter((p) => { const f = enSuZona(p.publicadaAt, zona).fecha; return f >= a && f <= b; });
   const pAhora = pubsEn(desde, hasta);
   const pAntes = pubsEn(desdeAntes, sumarDias(desde, -1));
 
@@ -117,11 +122,11 @@ export function porFormato(publicaciones = []) {
  * de la semana y bloque de tres horas. `mejores` son los tres huecos con
  * más interacción de los que tienen al menos una publicación.
  */
-export function mejoresMomentos(publicaciones = []) {
+export function mejoresMomentos(publicaciones = [], zona = zonaDelEspacio()) {
   const celdas = Array.from({ length: 7 }, () => Array.from({ length: 8 }, () => []));
   for (const p of publicaciones) {
     if (!p.publicadaAt) continue;
-    const { dia, hora } = enPanama(p.publicadaAt);
+    const { dia, hora } = enSuZona(p.publicadaAt, zona);
     celdas[dia][Math.floor(hora / 3)].push(p.interacciones ?? 0);
   }
   const matriz = celdas.map((fila) => fila.map((v) => (v.length ? { media: media(v), cantidad: v.length } : null)));

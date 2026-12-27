@@ -38,6 +38,7 @@
 // Nada de esto se ha probado contra Meta: los tests (tests/migracion/revision3q.test.js) usan un `fetch` de mentira.
 // ============================================================
 
+import { localDe } from "./configIA.js";
 import { json, error, cuerpo, noEncontrado } from "./respuesta.js";
 import { difundir, firma } from "./vivo.js";
 import { ahora, uuid } from "./ids.js";
@@ -186,7 +187,7 @@ async function presupuestoDelCliente(acceso, cliente, fila, manual, hoy) {
     ]);
     const ajustes = leerJSON(plan?.datos ?? "", {})?.ajustes ?? {};
     const calendario = cals[0] ? { offers: cals[0].offers ?? "", promoCode: cals[0].promo_code ?? "", campaign: cals[0].campaign ?? "" } : null;
-    const temporada = temporadaDelMes({ mes, calendario, fechasEspeciales: leerJSON(cliente.fechas_especiales ?? "", null), hoy });
+    const temporada = temporadaDelMes({ mes, calendario, fechasEspeciales: leerJSON(cliente.fechas_especiales ?? "", null), hoy, local: await localDe(acceso) });
     return presupuestoDelMes({
       negocio: leerJSON(fila?.negocio ?? "", {}), numeros: { tasaDefecto: manual.tasaCierre, inversion: ajustes.inversion }, manual,
       reparto: leerJSON(fila?.reparto ?? "", null), mes, hoy, calendario, temporada, ajustes,

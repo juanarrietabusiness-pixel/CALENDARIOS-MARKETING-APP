@@ -20,6 +20,7 @@
 import { partirSSE, crearAcumulador } from "./flujoAnthropic.js";
 import { MARGEN_RAZONAMIENTO, esMuse, llaveMeta } from "./configIA.js";
 import { conReglaIdioma } from "../../src/lib/idioma.js";
+import { adaptarPeticion } from "./pais.js";
 import { anotar } from "./salud.js";
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -148,7 +149,7 @@ export function adaptarAlModelo(peticion) {
  * empezar a llegar nada (429, 5xx, red); a mitad del flujo no se
  * reintenta. Un rechazo se lanza como RechazoAnthropic, con su motivo.
  */
-export async function abrirFlujo(env, peticion, { signal } = {}) {
+export async function abrirFlujo(env, peticion, { signal, local = null } = {}) {
   const meta = esMuse(peticion?.model);
   const proveedor = meta ? "meta" : "anthropic";
   const nombre = meta ? "Meta" : "Anthropic";
@@ -169,8 +170,9 @@ export async function abrirFlujo(env, peticion, { signal } = {}) {
         method: "POST",
         signal,
         headers: cabeceras,
-        // Toda llamada de texto lleva la regla del español neutro (src/lib/idioma.js).
-        body: JSON.stringify({ ...adaptarAlModelo(conReglaIdioma(peticion)), stream: true }),
+        // Toda llamada de texto lleva la regla del español (src/lib/idioma.js) y, si es de una empresa, la de su país.
+        // `local`: `localDe(acceso)`; quien llama a la IA lo pasa siempre.
+        body: JSON.stringify({ ...adaptarAlModelo(conReglaIdioma(adaptarPeticion(peticion, local), local?.trato)), stream: true }),
       });
     } catch (e) {
       if (signal?.aborted) throw e;

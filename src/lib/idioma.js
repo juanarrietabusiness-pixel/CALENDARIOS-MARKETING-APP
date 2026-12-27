@@ -18,6 +18,19 @@ export const REGLA_IDIOMA = `${MARCA} español latino neutro, el que se entiende
 - Aunque el material de la marca, los ejemplos o la conversación usen otra variante, lo que tú escribas va en español neutro. Los nombres propios, las marcas y las citas textuales se respetan tal cual.
 - Si te piden expresamente otro idioma, escribe en ese idioma.`;
 
+/** La variante del país de la empresa (0097): vos en Argentina y Uruguay, España con lo suyo; los demás, la neutra. */
+const VARIANTES = Object.freeze({
+  vos: `${MARCA} español del Río de la Plata, con naturalidad.
+- Trata a quien lee de «vos» («vení», «tenés», «podés», «mirá», «escribinos»), o de «usted» si la marca lo usa. Nunca «tú» ni «vosotros»; en plural, «ustedes».
+- «Celular» y «computadora», no «móvil» ni «ordenador». Los nombres propios, las marcas y las citas textuales se respetan tal cual.
+- Si te piden expresamente otro idioma, escribe en ese idioma.`,
+  vosotros: `${MARCA} español de España, con naturalidad.
+- Trata a quien lee de «tú» y, en plural, de «vosotros» («venid», «tenéis», «escribidnos»), o de «usted» si la marca lo usa. Nunca «vos».
+- «Móvil», «ordenador» y «vale» están bien. Los nombres propios, las marcas y las citas textuales se respetan tal cual.
+- Si te piden expresamente otro idioma, escribe en ese idioma.`,
+});
+export const reglaIdioma = (trato) => VARIANTES[trato] ?? REGLA_IDIOMA;
+
 /** ¿Ya la lleva? (una petición que pasa dos veces no la duplica) */
 function laLleva(system) {
   if (typeof system === "string") return system.includes(MARCA);
@@ -29,9 +42,9 @@ function laLleva(system) {
  * Delante y fija: la caché de prompt es por prefijo, y un bloque que no
  * cambia nunca no la invalida. Lo marcado con `cache_control` se conserva.
  */
-export function conReglaIdioma(peticion) {
+export function conReglaIdioma(peticion, trato = "tu") {
   if (!peticion || laLleva(peticion.system)) return peticion;
-  const regla = { type: "text", text: REGLA_IDIOMA };
+  const regla = { type: "text", text: reglaIdioma(trato) };
   const resto = typeof peticion.system === "string"
     ? (peticion.system.trim() ? [{ type: "text", text: peticion.system }] : [])
     : Array.isArray(peticion.system) ? peticion.system : [];

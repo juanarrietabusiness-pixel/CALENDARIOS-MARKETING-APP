@@ -756,7 +756,8 @@ export async function clientesSinInformeAnuncios(db, mes, limite = 1) {
 export async function clientesConHistoriasPendientes(db, hasta, limite = 50) {
   const { results } = await db
     .prepare(
-      `select client_id, owner_id, hora, ultima_fecha from historias_auto
+      `select client_id, owner_id, hora, ultima_fecha,
+              (select z.zona_horaria from ajustes_espacio z where z.id = historias_auto.owner_id) as zona from historias_auto
         where activa = 1 and ${ACTIVO()} and (ultima_fecha is null or ultima_fecha < ?)
         order by coalesce(ultima_fecha, '') asc
         limit ?`,

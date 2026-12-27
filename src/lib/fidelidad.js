@@ -7,13 +7,13 @@
 // que no, es un error grave: la IA que escribe el guion lo corrige en su segunda vuelta, y si no, no se guarda.
 // ============================================================
 
+import { dineroEn, esSimbolo } from "./dinero.js";
+
 /** Las cantidades de dinero de un texto, normalizadas («$45», «B/. 45.00», «45 dólares» → «45»; «20 %» → «20%»). Pura. */
 export function cantidadesDe(texto) {
   const t = String(texto ?? "");
   const salida = new Set();
-  const norma = (n) => String(Number(String(n).replace(/,(?=\d{3}\b)/g, "").replace(",", ".")));
-  for (const m of t.matchAll(/(?:\$|B\/\.?|USD)\s?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)/gi)) salida.add(norma(m[1]));
-  for (const m of t.matchAll(/(\d+(?:[.,]\d{1,2})?)\s?(?:d[oó]lares|balboas|usd)\b/gi)) salida.add(norma(m[1]));
+  for (const d of dineroEn(t)) salida.add(String(d.valor));
   for (const m of t.matchAll(/(\d{1,3})\s?%/g)) salida.add(`${Number(m[1])}%`);
   return [...salida].filter((x) => x !== "NaN");
 }
@@ -28,7 +28,7 @@ export function textosDelGuion(guion) {
     salida.push(e.habla ?? "", e.pantalla ?? "");
     for (const c of e.capas ?? []) {
       for (const k of ["texto", "etiqueta", "textoAntes", "textoDespues", "notificacion"]) if (typeof c[k] === "string") salida.push(c[k]);
-      if (c.tipo === "cifra" && c.prefijo && /\$|B\/|USD/i.test(c.prefijo)) salida.push(`${c.prefijo}${c.valor}`);
+      if (c.tipo === "cifra" && c.prefijo && esSimbolo(c.prefijo)) salida.push(`${c.prefijo}${c.valor}`);
       for (const it of c.items ?? []) if (typeof it === "string") salida.push(it);
       for (const m of c.mensajes ?? []) if (typeof m?.texto === "string") salida.push(m.texto);
     }

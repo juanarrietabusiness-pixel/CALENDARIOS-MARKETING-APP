@@ -15,10 +15,11 @@
 // de Meta, sólo si es imagen, y sin ejecutarse.
 // ============================================================
 
+import { hoyDe } from "../lib/configIA.js";
 import { json, error, noEncontrado } from "../lib/respuesta.js";
 import { difundir, firma } from "../lib/vivo.js";
 import { fotografiarCuenta, fechaDeFoto } from "../lib/metricas.js";
-import { fechaEnZona, sumarDias } from "../../src/lib/agenda.js";
+import { sumarDias } from "../../src/lib/agenda.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
 // Los CDN de Meta, de TikTok y de YouTube (las portadas de los videos).
@@ -70,7 +71,7 @@ export async function rutasMetricas(req, env, { acceso, usuario, partes, metodo 
     const cliente = await acceso.leerUno("clients", { id });
     if (!cliente) return noEncontrado("Cliente");
     const dias = Math.min(365, Math.max(7, Number(url.searchParams.get("dias")) || 30));
-    const hoy = fechaEnZona();
+    const hoy = await hoyDe(acceso);
     // El doble de días: para comparar con el periodo anterior.
     const desdeComparar = sumarDias(hoy, -2 * dias);
     const desde = sumarDias(hoy, -dias);
@@ -131,7 +132,7 @@ export async function rutasMetricas(req, env, { acceso, usuario, partes, metodo 
   // La agencia entera: por cliente, seguidores hoy y hace 30 días, y lo
   // que movieron sus publicaciones del último mes.
   if (grupo === "resumen" && metodo === "GET") {
-    const hoy = fechaEnZona();
+    const hoy = await hoyDe(acceso);
     const hace30 = sumarDias(hoy, -30);
     const [clientes, serie, publicaciones] = await Promise.all([
       acceso.leer("clients", {}, "name asc"),

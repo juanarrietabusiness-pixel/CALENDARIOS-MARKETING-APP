@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  capitulosDelVideo, citasDelGuion, descripcionYouTubeDelVideo, marcaDeTiempo, lineasDePortada, publicarElDesdePanama, CAPITULOS,
+  capitulosDelVideo, citasDelGuion, descripcionYouTubeDelVideo, marcaDeTiempo, lineasDePortada, publicarElLocal, CAPITULOS,
 } from "./youtubeVideo.js";
 import { bytesDe } from "./publicacion.js";
 import { recursoDeVideo } from "../../worker/lib/youtube.js";
@@ -62,8 +62,8 @@ describe("las citas y la descripción", () => {
   it("la portada en una o dos líneas; la hora de Panamá a UTC", () => {
     expect(lineasDePortada("BENDECIDOS")).toEqual(["BENDECIDOS"]);
     expect(lineasDePortada("SOMOS BENDECIDOS PERO NO LO SABEMOS")).toHaveLength(2);
-    expect(publicarElDesdePanama("2026-12-01T19:30")).toBe("2026-12-02T00:30:00.000Z");
-    expect(publicarElDesdePanama("mañana")).toBeNull();
+    expect(publicarElLocal("2026-12-01T19:30")).toBe("2026-12-02T00:30:00.000Z");
+    expect(publicarElLocal("mañana")).toBeNull();
   });
 });
 

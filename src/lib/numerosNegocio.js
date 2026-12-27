@@ -25,6 +25,7 @@
 // Todos los porcentajes van de 0 a 100 (5 = 5 %); el dinero, en la moneda de la cuenta del cliente.
 // ============================================================
 
+import { impuestoDe } from "./local.js";
 import { ETAPAS_CICLO, TIPOS_NEGOCIO, DESTINOS_NEGOCIO, CUENTA_NEGOCIO } from "./cicloVentas.js";
 
 /** De cada 100 conversaciones, cuántas compran mientras no se mida la del cliente (decisión 4: lo dice el curso). */
@@ -385,7 +386,7 @@ export function objetivo(x, opciones = {}) {
   if (pct && e.valido && v.negocio.costos.length && pct >= e.m) {
     avisos.push({
       codigo: "invierteElMargen",
-      texto: `Se invierte el ${redondear(v.invertir, 1)} % de cada venta y después de costos, ITBMS y devoluciones sólo queda el ${redondear(e.m * 100, 1)} %: no queda ganancia. Baja el % a invertir.`,
+      texto: `Se invierte el ${redondear(v.invertir, 1)} % de cada venta y después de costos, ${impuestoDe().nombre} y devoluciones sólo queda el ${redondear(e.m * 100, 1)} %: no queda ganancia. Baja el % a invertir.`,
     });
   }
   return { ventasNecesarias, costoCompra, inversion, roas, costoConversacion, tasaCierre: v.tasaCierre, invertir: v.invertir, faltan, avisos };
@@ -776,7 +777,7 @@ export function numeroMagicoDelCliente(x, { gastoMeta30 = null, destino = "", ob
   // Lo que se le explica a la persona, con SUS números (la fórmula paso a paso).
   const explicacion = [];
   if (v.ticket > 0 && n.costos.length && mg.valido) {
-    explicacion.push(`Cada venta deja de media ${d(v.ticket)}. Después de los costos (${pctLegible(mg.costosVariables)}), el ITBMS (${pctLegible(v.itbms, 0)}) y las devoluciones (${pctLegible(v.devoluciones)}) te quedan ${d(v.ticket * mg.m)} por venta.`);
+    explicacion.push(`Cada venta deja de media ${d(v.ticket)}. Después de los costos (${pctLegible(mg.costosVariables)}), el ${impuestoDe().nombre} (${pctLegible(v.itbms, 0)}) y las devoluciones (${pctLegible(v.devoluciones)}) te quedan ${d(v.ticket * mg.m)} por venta.`);
   }
   if (o.costoCompra > 0) explicacion.push(`Decidiste invertir el ${pctLegible(v.invertir)} de cada venta en conseguirla: ${d(o.costoCompra)} por venta.`);
   if (conTasa && o.costoConversacion > 0) {

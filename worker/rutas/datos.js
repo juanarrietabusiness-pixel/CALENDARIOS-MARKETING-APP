@@ -22,12 +22,13 @@
 // se escribe en la misma línea que la escritura o no se escribe nunca.
 // ============================================================
 
+import { paisValido, zonasDe, PAIS_POR_DEFECTO } from "../../src/lib/paises.js";
 import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import { uuid, testigo, ahora } from "../lib/ids.js";
 import { difundir, firma } from "../lib/vivo.js";
 import { tareasParaPurgar, terminadasBorrables, MODOS_PURGA } from "../lib/tareas.js";
-import { fechaEnZona, debeReabrirse, esFecha } from "../../src/lib/agenda.js";
-import { leerConfigIA, llaveMeta, MODELOS_ELEGIBLES, RAZONAMIENTOS, ACCIONES_LIMITE, FUNCIONES_IA, MODELOS_POR_FUNCION, MOTORES_IMAGEN, MOTORES_VIDEO } from "../lib/configIA.js";
+import { debeReabrirse, esFecha } from "../../src/lib/agenda.js";
+import { zonaDe, leerConfigIA, llaveMeta, MODELOS_ELEGIBLES, RAZONAMIENTOS, ACCIONES_LIMITE, FUNCIONES_IA, MODELOS_POR_FUNCION, MOTORES_IMAGEN, MOTORES_VIDEO, hoyDe } from "../lib/configIA.js";
 import { resincronizarCalendario } from "../lib/publicador.js";
 import { asignarTarea, alGuardarCalendario, avisarNota, avisar, enlacePublicacion } from "../lib/equipo.js";
 import { registrarCorrecciones } from "../lib/cerebro/aprender.js";
@@ -160,7 +161,7 @@ async function recordarResponsable(env, ctx, req, nombre) {
  */
 async function reabrirRecurrentes(env, ctx, req) {
   const { acceso } = ctx;
-  const hoy = fechaEnZona();
+  const hoy = await hoyDe(acceso);
   const cerradas = await acceso.leer("client_tasks", { status: "completed" });
   for (const t of cerradas) {
     if (!debeReabrirse(t, hoy)) continue;
@@ -207,11 +208,13 @@ export async function rutasDatos(req, env, ctx) {
   if (seccion === "ajustes") {
     // La zona horaria (0093) sólo si no es Panamá: sin ella, la agencia contesta lo mismo de siempre.
     const zonaDeAjustes = (fila) => (zonaValida(fila?.zona_horaria) && fila.zona_horaria !== ZONA_POR_DEFECTO ? { zona_horaria: fila.zona_horaria } : {});
+    // El país (0097) sólo lo tiene una empresa de la plataforma.
+    const paisDeAjustes = (fila) => (ctx.usuario?.empresa ? { pais: paisValido(fila?.pais) ? fila.pais : PAIS_POR_DEFECTO } : {});
     if (metodo === "GET") {
       const fila = await acceso.leerUno("ajustes_espacio", { id: acceso.ownerId });
       // `meta`: si hay llave de Meta. Con ella, redacción y guiones escriben con Muse por defecto, y la pantalla tiene
       // que saberlo para no rotular «Sonnet 5» lo que escribe Muse.
-      return json({ purga_tareas: fila?.purga_tareas ?? "nunca", ...zonaDeAjustes(fila), ...(await leerConfigIA(acceso)), meta: Boolean(llaveMeta(env)) });
+      return json({ purga_tareas: fila?.purga_tareas ?? "nunca", ...zonaDeAjustes(fila), ...paisDeAjustes(fila), ...(await leerConfigIA(acceso)), meta: Boolean(llaveMeta(env)) });
     }
     if (metodo === "PUT") {
       const datos = (await cuerpo(req)) ?? {};
@@ -226,6 +229,16 @@ export async function rutasDatos(req, env, ctx) {
         const z = datos.zona_horaria;
         if (z !== null && z !== "" && !zonaValida(z)) return error("Esa zona horaria no existe");
         cambios.zona_horaria = !z || z === ZONA_POR_DEFECTO ? null : z;
+      }
+      // El país de la empresa (0097). Si su hora no es de ese país, pasa a la de su capital.
+      if ("pais" in datos) {
+        if (ctx.usuario?.rol !== "admin") return error("Sólo el administrador cambia el país", 403);
+        if (!ctx.usuario?.empresa) return error("El país es de las empresas de la plataforma", 400);
+        if (!paisValido(datos.pais)) return error("Ese país no está en la lista");
+        cambios.pais = datos.pais;
+        const deEse = zonasDe(datos.pais);
+        const z = "zona_horaria" in cambios ? cambios.zona_horaria ?? ZONA_POR_DEFECTO : await zonaDe(acceso);
+        if (!deEse.includes(z)) cambios.zona_horaria = deEse[0] === ZONA_POR_DEFECTO ? null : deEse[0];
       }
       const CAMPOS_ADMIN = ["ia_modelo", "ia_razonamiento", "ia_razonamiento_chat", "ia_modelos", "presupuesto_usd", "al_limite", "sin_preguntar_usd"];
       if (CAMPOS_ADMIN.some((c) => c in datos)) {
@@ -294,11 +307,11 @@ export async function rutasDatos(req, env, ctx) {
       });
       difundir(env, acceso.ownerId, { tipo: "ajustes", por: firma(ctx.usuario, req) });
       // La zona va en la sesión (/api/yo): las demás pestañas la releen con el mismo aviso que el plan (App.jsx).
-      if ("zona_horaria" in cambios) difundir(env, acceso.ownerId, { tipo: "plan", por: firma(ctx.usuario, req) });
+      if ("zona_horaria" in cambios || "pais" in cambios) difundir(env, acceso.ownerId, { tipo: "plan", por: firma(ctx.usuario, req) });
       const fila = await acceso.leerUno("ajustes_espacio", { id: acceso.ownerId });
       // `meta`: si hay llave de Meta. Con ella, redacción y guiones escriben con Muse por defecto, y la pantalla tiene
       // que saberlo para no rotular «Sonnet 5» lo que escribe Muse.
-      return json({ purga_tareas: fila?.purga_tareas ?? "nunca", ...zonaDeAjustes(fila), ...(await leerConfigIA(acceso)), meta: Boolean(llaveMeta(env)) });
+      return json({ purga_tareas: fila?.purga_tareas ?? "nunca", ...zonaDeAjustes(fila), ...paisDeAjustes(fila), ...(await leerConfigIA(acceso)), meta: Boolean(llaveMeta(env)) });
     }
   }
 

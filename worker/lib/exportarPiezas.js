@@ -15,6 +15,7 @@
 // No gasta IA.
 // ============================================================
 
+import { hoyDe } from "./configIA.js";
 import { crearAcceso } from "./acceso.js";
 import { firmarCon, leerFirmado } from "./firmas.js";
 import { secretoDeVista } from "./medioVista.js";
@@ -137,7 +138,7 @@ export function crearHerramientaExportar({ env, acceso, resolverCliente, usuario
       if (bytes > MAX_BYTES_ZIP) throw new ErrorExportar(`Pesan ${megas(bytes)} y el ZIP admite como mucho ${megas(MAX_BYTES_ZIP)}. Pártelo en varios ZIP.`);
       const secreto = await secretoDeVista(env).catch(() => null);
       if (!secreto) throw new ErrorExportar("No pude preparar el enlace de descarga ahora. Inténtalo otra vez.");
-      const hoy = new Date().toISOString().slice(0, 10);
+      const hoy = await hoyDe(acceso);
       const nombre = nombreSeguro(nombreZip || `${c.name} ${hoy}`, 80) || "piezas";
       const testigo = await firmarCon(secreto, USO, { o: usuario.ownerId ?? usuario.id, c: c.id, g: pedidos.map((g) => [g.carpeta, g.ids]) }, VIDA_ZIP_MS);
       const url = `${RUTA_EXPORTAR}${testigo}/${nombre}.zip`;

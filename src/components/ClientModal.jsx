@@ -1,3 +1,4 @@
+import { nombrePais } from "../lib/local";
 import { lazy, Suspense, useEffect, useId, useMemo, useState, useRef } from "react";
 import { uid, compressImage, createEmptyClient } from "../utils";
 import { fetchGitHubADN, extractClientADN, parseGitHubUrl, imagenDelADN } from "../api";
@@ -402,7 +403,7 @@ export default function ClientModal({ initial, onSave, onDelete, onClose, onGuar
             {[
               ["audiencia", "Audiencia", "Ej: Mujeres de 25 a 45 años"],
               ["competencia", "Competencia", "Ej: Marca X"],
-              ["hashtags", "Hashtags", "#Hashtag1 #Panama"],
+              ["hashtags", "Hashtags", `#Hashtag1 #${nombrePais().normalize("NFD").replace(/[^A-Za-z]/g, "")}`],
             ].map(([k, l, ph]) => (
               <div key={k}>
                 <label className="label" htmlFor={`${ids}-${k}`}>{l}</label>

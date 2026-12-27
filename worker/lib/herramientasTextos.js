@@ -25,6 +25,8 @@
 // devuelven crear_publicacion y editar_publicacion al guardar (worker/lib/mcp.js).
 // ============================================================
 
+import { tratoDe } from "../../src/lib/local.js";
+import { hoyDe, localDe } from "./configIA.js";
 import { pedidoDelLote, produccionDeLote } from "./estudio/lote.js";
 import { estrategiaDelMes } from "./estudio/estrategiaMes.js";
 import { cambiarCalendario, mesDeFila } from "./estudio/ponerEnPost.js";
@@ -51,7 +53,6 @@ import { avisoDeLoQueFalta } from "../../src/lib/materialTipo.js";
 import { nombreDePilar } from "../../src/lib/pilares.js";
 import { fechasDelMes } from "../../src/lib/fechasEspeciales.js";
 import { nombreEtapaCiclo } from "../../src/lib/cicloVentas.js";
-import { fechaEnZona } from "../../src/lib/agenda.js";
 
 /** Un error de lo pedido: vuelve a Claude con `isError`, no como fallo del servidor. */
 export class ErrorTextos extends Error {}
@@ -210,10 +211,11 @@ export async function contextoDeRevision(acceso, cliente, { year, month, conPaut
   const app = clienteDeFila(cliente);
   const mercado = await leerMercado(acceso, cliente.id).catch(() => null);
   const competidores = (limpiarEstudio(mercado?.estudio ?? mercado?.borrador)?.general?.competidores ?? []).map((c) => c.nombre);
-  const delicadas = Object.fromEntries(fechasDelMes(year, month, app.fechasEspeciales).filter((f) => f.delicada).map((f) => [f.fecha, f.nombre]));
+  const local = await localDe(acceso);
+  const delicadas = Object.fromEntries(fechasDelMes(year, month, app.fechasEspeciales, local).filter((f) => f.delicada).map((f) => [f.fecha, f.nombre]));
   const destino = conPauta ? (await leerNegocio(acceso, cliente.id).catch(() => null))?.destino ?? "" : "";
   return {
-    catalogo: mercado?.catalogo ?? [], competidores, delicadas, destino, whatsapp: app.whatsapp ?? "",
+    trato: tratoDe(local), catalogo: mercado?.catalogo ?? [], competidores, delicadas, destino, whatsapp: app.whatsapp ?? "",
     // Con el estudio de mercado (o el catálogo) se revisan también las cifras del gancho, como la pantalla.
     ...(mercado ? { estudio: mercado.estudio ?? mercado.borrador ?? null } : {}),
   };
@@ -221,9 +223,9 @@ export async function contextoDeRevision(acceso, cliente, { year, month, conPaut
 
 /** Las reglas sobre los días de un mes → { lista (revisarMes), pauta (revisarPauta) }. Pura. */
 export function revisionDelMes(days = [], ctx = {}) {
-  const { catalogo = [], competidores = [], delicadas = {}, destino = "" } = ctx;
+  const { catalogo = [], competidores = [], delicadas = {}, destino = "", trato } = ctx;
   return {
-    lista: revisarMes(days, { catalogo, competidores, delicadas, ...(Object.hasOwn(ctx, "estudio") ? { estudio: ctx.estudio } : {}) }),
+    lista: revisarMes(days, { catalogo, competidores, delicadas, trato, ...(Object.hasOwn(ctx, "estudio") ? { estudio: ctx.estudio } : {}) }),
     pauta: revisarPauta(days, { destino }),
   };
 }
@@ -340,7 +342,7 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
     }
     // Los días que YA PASARON no se ofrecen (decisión de la agencia, 19-11-2026): lo que no salió ese día ya no sale, y
     // escribirlo gastaba la tanda. Una publicación concreta (publicacion_id) se sigue pudiendo escribir.
-    const hoy = fechaEnZona();
+    const hoy = await hoyDe(acceso);
     const vigente = (fecha) => String(fecha ?? "") >= hoy;
     const todasVacias = pedidos ? [] : casillasSinIdea(m);
     const vacias = todasVacias.filter((x) => vigente(x.fecha)).map((x) => ({ ...x, ...extra }));
@@ -512,17 +514,18 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
     async preparar_mes({ cliente, mes, llenar_ocupados: llenar = false, temporada = true }) {
       const c = await resolverCliente(cliente);
       const { year, month, texto } = mesDe(mes);
-      const hoy = fechaEnZona();
+      const hoy = await hoyDe(acceso);
       const app = clienteDeFila(c);
       const lista = await plantillasDelEspacio(acceso);
       const llenarOcupados = llenar === true;
       const [mercado, negocio] = await Promise.all([leerMercado(acceso, c.id).catch(() => null), leerNegocio(acceso, c.id).catch(() => null)]);
 
       /** El plan sobre el mes como esté AHORA: lo mismo que el paso «Plan» de la pantalla. */
+      const local = await localDe(acceso);
       const delMes = (m) => {
-        const base = planDelAsistente({ cliente: app, cal: m, lista, aceptadas: [], llenarOcupados, hoy });
+        const base = planDelAsistente({ cliente: app, cal: m, lista, aceptadas: [], llenarOcupados, hoy, local });
         const aceptadas = temporada === false ? [] : base.sugerencias;
-        const plan = aceptadas.length ? planDelAsistente({ cliente: app, cal: m, lista, aceptadas, llenarOcupados, hoy }) : base;
+        const plan = aceptadas.length ? planDelAsistente({ cliente: app, cal: m, lista, aceptadas, llenarOcupados, hoy, local }) : base;
         // Con «llenar los ocupados», lo que el plan ya puso no se pone dos veces (una segunda llamada lo duplicaría).
         const yaDelPlan = new Set((m.days ?? []).filter((d) => (d.posts ?? []).some((p) => p.delPlan)).map((d) => d.date));
         const casillas = llenarOcupados ? plan.casillas.filter((x) => !yaDelPlan.has(x.fecha)) : plan.casillas;

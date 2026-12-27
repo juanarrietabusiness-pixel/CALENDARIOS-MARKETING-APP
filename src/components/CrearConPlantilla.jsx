@@ -5,6 +5,7 @@
 // ponerle música y renderizarlo.
 // ============================================================
 
+import { nombrePais } from "../lib/local";
 import { lazy, Suspense, useId, useState } from "react";
 import Icon from "./Icon";
 import { crearDesdePlantilla } from "../lib/videosApi";
@@ -77,7 +78,7 @@ export default function CrearConPlantilla({ client, publicacion = null, onCreado
       {plantilla === "busqueda" && (
         <>
           <label htmlFor={`${ids}-b`}>Lo que se busca</label>
-          <input id={`${ids}-b`} className="input" maxLength={60} placeholder="colchón que no dé calor en Panamá" {...campo("busqueda")} />
+          <input id={`${ids}-b`} className="input" maxLength={60} placeholder={`colchón que no dé calor en ${nombrePais()}`} {...campo("busqueda")} />
           <label htmlFor={`${ids}-res`}>Los resultados, uno por línea (hasta 4; el último, el de la marca)</label>
           <textarea id={`${ids}-res`} className="input" rows={4} placeholder={"Colchón de resortes\nColchón de espuma\nColchón fresco de la marca"} {...campo("resultados")} />
           <label htmlFor={`${ids}-n`}>El nombre del producto (opcional)</label>

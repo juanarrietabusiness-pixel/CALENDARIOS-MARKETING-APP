@@ -23,6 +23,7 @@
 // que genera el código del Worker.
 // ============================================================
 
+import { hoyDe } from "./lib/configIA.js";
 import { json, error, noAutenticado, noEncontrado, cuerpo, CABECERAS_API, rangoServido } from "./lib/respuesta.js";
 import { crearAcceso } from "./lib/acceso.js";
 import { usuarioDeLaPeticion, entrar, purgarSesiones, TEXTO_INTENTOS, cerrarSesion, cookieSesion, cookieBorrada } from "./lib/sesion.js";
@@ -212,10 +213,11 @@ const trabajador = {
             else await aviso.catch(() => {});
             // Y al cerebro del cliente: la señal, lo que se refuerza y sus palabras. En segundo plano; nunca tumba la respuesta.
             if (r.publicacion && r.clientId) {
-              const aprende = registrarRespuesta(env, crearAcceso(env.DB, r.ownerId), {
+              const suEspacio = crearAcceso(env.DB, r.ownerId);
+              const aprende = registrarRespuesta(env, suEspacio, {
                 clientId: r.clientId, calendarId: r.calendarId, postId: r.postId, publicacion: r.publicacion, estado: r.estado,
                 comentario: b.comentario, sugeridaDescripcion: b.sugeridaDescripcion, sugeridoGuion: b.sugeridoGuion, revisor: b.revisor,
-                fecha: new Date().toISOString().slice(0, 10),
+                fecha: await hoyDe(suEspacio),
               });
               if (ctx?.waitUntil) ctx.waitUntil(aprende); else await aprende;
             }

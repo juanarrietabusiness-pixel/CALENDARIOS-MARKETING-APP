@@ -9,6 +9,7 @@
 // Puro.
 // ============================================================
 
+import { adaptarTexto } from "./pais.js";
 import { ZONA_POR_DEFECTO, nombreDeZona } from "../../src/lib/zona.js";
 import { RECETAS_AVANZADAS } from "../../src/lib/accionesClaude.js";
 import { construirRuta, slugsDeClientes } from "../../src/lib/rutas.js";
@@ -44,18 +45,18 @@ const FRASES = [
   ["tal como lo guardó la agencia:", "tal como se guardó:"],
 ];
 /** Un texto nuestro, dicho a una empresa. */
-export const textoDeEmpresa = (t) => FRASES.reduce((s, [a, b]) => s.split(a).join(b), String(t ?? ""));
+export const textoDeEmpresa = (t, local = null) => adaptarTexto(FRASES.reduce((s, [a, b]) => s.split(a).join(b), String(t ?? "")), local);
 
 /** Un resultado de herramienta, con sus textos pasados por `textoDeEmpresa`. La agencia recibe el mismo objeto. */
 export function resultadoParaEmpresa(usuario, r) {
   if (!usuario?.empresa || !Array.isArray(r?.content)) return r;
-  return { ...r, content: r.content.map((c) => (c?.type === "text" ? { ...c, text: textoDeEmpresa(c.text) } : c)) };
+  return { ...r, content: r.content.map((c) => (c?.type === "text" ? { ...c, text: textoDeEmpresa(c.text, usuario.local) } : c)) };
 }
 
 /** Las herramientas que ve esta persona, con sus descripciones. La agencia recibe la lista tal cual. */
 export function herramientasParaEmpresa(usuario, lista) {
   if (!usuario?.empresa) return lista;
-  return lista.filter((h) => herramientaVisible(usuario, h.name)).map((h) => ({ ...h, description: textoDeEmpresa(h.description) }));
+  return lista.filter((h) => herramientaVisible(usuario, h.name)).map((h) => ({ ...h, description: textoDeEmpresa(h.description, usuario.local) }));
 }
 
 /** Los enlaces de su calendario para el «siguiente paso». `marcas`: sus clientes [{ id, name }]. */

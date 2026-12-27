@@ -6,7 +6,6 @@ import Icon from "./components/Icon";
 // Importado (no ruta absoluta) para que Vite le ponga hash y respete la
 // base del despliegue: el sitio también se publica bajo un subdirectorio.
 import logoMark from "./assets/logo-mark.png";
-import CalendarView from "./components/CalendarView";
 import NavegadorMes from "./components/calendario/navegadorMes";
 import BarreraErrores from "./components/BarreraErrores";
 import { diasVecinos } from "./lib/meses";
@@ -22,7 +21,6 @@ import BarraInferior from "./components/BarraInferior";
 import BarraPestanas from "./components/BarraPestanas";
 import { idDePestana, idDelPanel } from "./lib/pestanas";
 import Login from "./pages/Login";
-import Invitacion from "./pages/Invitacion";
 import Presencia, { PresenciaEnCliente } from "./components/Presencia";
 import { useSession, signOut } from "./lib/auth";
 import * as db from "./lib/db";
@@ -42,6 +40,11 @@ import { zonaDelEspacio } from "./lib/zona";
 
 // El asistente sólo se descarga al abrirlo: es la pantalla más pesada y
 // la mayoría de las visitas no la abren.
+// El mes es la pantalla que más pesa y no hace falta para el acceso ni para el inicio: se pide aparte en cuanto hay
+// sesión (`cargarCalendario`, más abajo), así ya está cuando se abre un cliente.
+const cargarCalendario = () => import("./components/CalendarView");
+const CalendarView = lazy(cargarCalendario);
+const Invitacion = lazy(() => import("./pages/Invitacion"));
 const ChatPanel = lazy(() => import("./components/ChatPanel"));
 const PanelTareas = lazy(() => import("./components/PanelTareas"));
 // «Tus tareas de hoy» del inicio: la lista de clientes se pinta sin esperarla (las tareas y su selector de fecha pesan).
@@ -179,7 +182,9 @@ function Panel({ ruta }) {
   if (ruta.vista === "invitacion") return (
     // Al entrar se sale de la dirección del enlace: quedándose en ella, esta línea volvía a pintar la invitación y el
     // botón se quedaba en «Entrando…» con la cuenta ya creada.
-    <Invitacion onAcceso={(s) => { setSession(s); navegar("/", { reemplazar: true }); }} />
+    <Suspense fallback={<Aviso>Cargando…</Aviso>}>
+      <Invitacion onAcceso={(s) => { setSession(s); navegar("/", { reemplazar: true }); }} />
+    </Suspense>
   );
 
   if (loading) return <Aviso>Cargando…</Aviso>;
@@ -365,6 +370,8 @@ function Inicio({ yo, clients, pulso, presentes, onAbrir, onNuevo }) {
 }
 
 function Workspace({ session, ruta, setSession }) {
+  // El calendario, pedido ya: cuando se abra un cliente estará descargado.
+  useEffect(() => { cargarCalendario().catch(() => {}); }, []);
   // El dueño de las filas es el ESPACIO, no la persona: los clientes son
   // de la agencia y los ve igual quien los creó que quien entró ayer.
   // `?? id` cubre la sesión de antes de que existiera el equipo.
@@ -1867,7 +1874,7 @@ function Workspace({ session, ruta, setSession }) {
                 )}
 
                 {pestana === "calendario" && (calendar ? (
-                  <CalendarView
+                  <Suspense fallback={<Cargando />}><CalendarView
                     // Una vista por mes: al pasar de mes no se arrastra el
                     // panel abierto ni la semana desplegada del anterior.
                     key={`${client.id}-${mesVisto.year}-${mesVisto.month}`}
@@ -1893,7 +1900,7 @@ function Workspace({ session, ruta, setSession }) {
                     onGuardarPlan={guardarPlanCliente}
                     onPlanificar={() => setShowWizard(true)}
                     onPersistClient={persistClient}
-                  />
+                  /></Suspense>
                 ) : null)}
                 </div>
               </>

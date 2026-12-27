@@ -20,6 +20,7 @@
 // de anuncios antes de activar nada.
 // ============================================================
 
+import { localActual } from "./local.js";
 import { sumarDias } from "./agenda.js";
 import { desfaseZona } from "./zona.js";
 
@@ -248,7 +249,7 @@ export const TIPOS_CONJUNTO = Object.freeze({
   abierto: { nombre: "Abierto", ayuda: "Sólo lugar, edad y sexo." },
 });
 
-const publicoVacio = () => ({ paises: ["PA"], ciudades: [], edadMin: EDAD_MIN, edadMax: EDAD_MAX, sexo: "todos", intereses: [], similares: [], personalizados: [], excluidos: [] });
+const publicoVacio = () => ({ paises: [localActual()?.id ?? "PA"], ciudades: [], edadMin: EDAD_MIN, edadMax: EDAD_MAX, sexo: "todos", intereses: [], similares: [], personalizados: [], excluidos: [] });
 export const conjuntoVacio = (tipo = "intereses") => ({ nombre: "", tipo, presupuesto: { tipo: "diario", monto: "" }, publico: publicoVacio() });
 export const tarjetaVacia = () => ({ medio: null, titulo: "", descripcion: "", enlace: "" });
 export const anuncioVacio = () => ({ nombre: "", formato: "unico", medio: null, tarjetas: [], texto: "", titulo: "", descripcion: "", enlace: "", boton: "LEARN_MORE" });
@@ -259,7 +260,7 @@ export function borradorVacio(hoy = "") {
     objetivo: "OUTCOME_TRAFFIC",
     destino: "web",
     categorias: [],
-    paisCategoria: "PA",
+    paisCategoria: localActual()?.id ?? "PA",
     inicio: hoy,
     fin: "",
     pixelId: "",

@@ -1,3 +1,4 @@
+import { enSuPais } from "../../lib/local";
 import "./QueEs.css";
 import { GLOSARIO, NOMBRE_TERMINO } from "../../lib/glosarioAnuncios";
 
@@ -6,7 +7,7 @@ import { GLOSARIO, NOMBRE_TERMINO } from "../../lib/glosarioAnuncios";
  * toque (un `title` no se ve en el teléfono). `termino`: una clave de GLOSARIO (lib/glosarioAnuncios.js).
  */
 export default function QueEs({ termino, texto = "" }) {
-  const explicacion = texto || GLOSARIO[termino];
+  const explicacion = texto || enSuPais(GLOSARIO[termino]);
   if (!explicacion) return null;
   return (
     <details className="que-es">

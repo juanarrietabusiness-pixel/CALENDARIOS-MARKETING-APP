@@ -19,6 +19,8 @@
 // va siempre delante.
 // ============================================================
 
+import { PAISES } from "./paises.js";
+import { localActual } from "./local.js";
 import { limpiarDisenoTipos } from "./director.js";
 import { ELEMENTOS_MERCADO, elementosConAlias } from "./estudioMercado.js";
 import { ETAPAS_CICLO, idEtapaCiclo } from "./cicloVentas.js";
@@ -307,7 +309,8 @@ export function leerPlan(texto) {
   };
 }
 
-const PAIS_POR_NOMBRE = { panama: "PA", "panamá": "PA", "costa rica": "CR", colombia: "CO", "méxico": "MX", mexico: "MX" };
+const sinTildes = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const PAIS_POR_NOMBRE = Object.fromEntries(PAISES.map((p) => [sinTildes(p.nombre), p.id]));
 
 /**
  * El plan como borrador de «Nueva campaña» (la forma de varios conjuntos y anuncios), sin medios: las piezas se
@@ -318,13 +321,13 @@ export function planABorrador(plan, { hoy = "", cliente = "", producto = "", man
   const c = plan.campana;
   const [, mes] = /^\d{4}-(\d{2})/.exec(hoy) ?? [];
   const nombreObjetivo = `${OBJETIVOS[c.objetivo]?.nombre ?? ""}${c.destino === "whatsapp" ? " WhatsApp" : ""}`;
-  const pais = (lugar) => PAIS_POR_NOMBRE[String(lugar ?? "").toLowerCase().trim()] ?? "PA";
+  const pais = (lugar) => PAIS_POR_NOMBRE[sinTildes(lugar)] ?? localActual()?.id ?? "PA";
   return {
     nombre: nombreConPlantilla(m.nomenclatura.campana, { cliente, objetivo: nombreObjetivo, producto, mes: mes ? `${MESES[Number(mes) - 1]} ${hoy.slice(0, 4)}` : "" }),
     objetivo: c.objetivo,
     destino: c.destino,
     categorias: [],
-    paisCategoria: "PA",
+    paisCategoria: localActual()?.id ?? "PA",
     inicio: hoy,
     fin: "",
     pixelId: "",

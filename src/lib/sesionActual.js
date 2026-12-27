@@ -8,12 +8,13 @@
 // ============================================================
 
 import { fijarZona } from "./zona.js";
+import { fijarLocal } from "./local.js";
 
 let actual = null;
 
 // Con quién entró viene también la ZONA HORARIA de su espacio (0093): la toman `fechaEnZona()`, `momentoPublicacion()`
 // y las horas de la pantalla. Sin `zona` (la agencia, todo lo de antes), Panamá.
-export const fijarYo = (u) => { actual = u ?? null; fijarZona(u?.zona); };
+export const fijarYo = (u) => { actual = u ?? null; fijarZona(u?.zona); fijarLocal(u?.local); };
 export const yoActual = () => actual;
 export const esAdmin = () => actual?.rol === "admin";
 /** El nombre de la EMPRESA de la plataforma (0095), o "" en la agencia. */

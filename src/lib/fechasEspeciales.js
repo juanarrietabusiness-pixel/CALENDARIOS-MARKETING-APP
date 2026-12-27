@@ -1,7 +1,7 @@
 // ============================================================
 // Las fechas especiales del calendario (puro)
 //
-// Un catálogo fijo —feriados de Panamá, fechas comerciales y días
+// Un catálogo fijo —feriados de Panamá (o los del país de la empresa, 0097), fechas comerciales y días
 // internacionales— que sale solo en el calendario de todos los clientes,
 // y lo que cada cliente decide encima (`client.fechasEspeciales`):
 //
@@ -20,6 +20,8 @@
 // elige del catálogo y propone días de su rubro con lo que sabe, y lo
 // propuesto se marca «verifícala» hasta que una persona lo confirme.
 // ============================================================
+
+import { localActual } from "./local.js";
 
 const dos = (n) => String(n).padStart(2, "0");
 const iso = (a, m0, d) => `${a}-${dos(m0 + 1)}-${dos(d)}`;
@@ -131,20 +133,66 @@ export const CATALOGO = Object.freeze([
 
 const IDS = new Set(CATALOGO.map((f) => f.id));
 
+// ------------------------------------------------------------
+// Otros países (0097): lo que es de Panamá sale y entran las suyas. El catálogo de cada uno viaja en `local.fechas`
+// (src/lib/local.js; los datos, en worker/lib/pais.js). En el Worker `local` se pasa a mano.
+// ------------------------------------------------------------
+
+const DE_PANAMA = new Set(["martires", "panama-la-vieja", "separacion", "bandera", "colon", "grito", "independencia", "madre", "duelo", "padre"]);
+
+/** Donde el Carnaval se celebra en todo el país. */
+const CARNAVAL = new Set(["AR", "BO", "BR", "CU", "DO", "EC", "UY", "VE"]);
+
+/** El día de una fecha en un año (ver el formato en worker/lib/pais.js). Pura. */
+function diaDe(cuando, anio) {
+  const n = /^n(\d+)\.(\d)\.(-?\d)([+-]\d+)?$/.exec(cuando);
+  if (n) {
+    const [m0, dow, k] = [Number(n[1]) - 1, Number(n[2]), Number(n[3])];
+    const base = k > 0 ? enesimo(anio, m0, dow, k) : masDias(enesimo(m0 === 11 ? anio + 1 : anio, (m0 + 1) % 12, dow, 1), -7);
+    return n[4] ? masDias(base, Number(n[4])) : base;
+  }
+  if (cuando[0] === "p") return masDias(pascua(anio), Number(cuando.slice(1)));
+  if (cuando[0] === "l") {
+    const f = `${anio}-${cuando.slice(1)}`;
+    return masDias(f, (8 - new Date(`${f}T12:00:00Z`).getUTCDay()) % 7);
+  }
+  return `${anio}-${cuando}`;
+}
+
+/** El catálogo de un país: lo común a todos y lo suyo («cuándo|nombre|tipo…»). Pura. */
+export function catalogoConFechas(pais, fechas) {
+  const suyas = fechas.map((linea) => {
+    const [cuando, nombre, tipo, ...marcas] = linea.split("|");
+    return {
+      id: `${pais.toLowerCase()}-${cuando}`, cuando, nombre: marcas.includes("a") ? `${nombre} (fecha por confirmar)` : nombre,
+      tipo: tipo === "f" ? "feriado" : "comercial", ...(marcas.includes("d") ? { delicada: true } : {}),
+    };
+  });
+  const comunes = CATALOGO.filter((f) => !DE_PANAMA.has(f.id) && (CARNAVAL.has(pais) || !/carnaval/.test(f.id)) && !(f.id === "trabajo" && (pais === "US" || pais === "PR")))
+    .map((f) => (f.id === "san-valentin" && pais === "CO" ? { ...f, nombre: "San Valentín" } : f));
+  return Object.freeze([...suyas, ...comunes]);
+}
+
+const catalogoDe = (local) => local?.fechas ?? CATALOGO;
+const idsDe = (local) => (local?.fechas ? new Set(local.fechas.map((f) => f.id)) : IDS);
+
 export const TIPOS_FECHA = Object.freeze({
-  feriado: "Feriado en Panamá",
+  feriado: "Feriado",
   comercial: "Fecha comercial",
   internacional: "Día internacional",
   propia: "Del cliente",
 });
 
-const esDia = (d) => typeof d === "string" && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d);
-const esFecha = (f) => typeof f === "string" && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(f);
+// Que exista: «02-30» tiene forma de día y no lo es. El 29 de febrero vale cada año (sale sólo en los bisiestos).
+const existe = (a, m, d) => new Date(Date.UTC(a, m - 1, d)).getUTCDate() === d;
+const esDia = (d) => typeof d === "string" && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d) && existe(2024, +d.slice(0, 2), +d.slice(3));
+const esFecha = (f) => typeof f === "string" && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(f) && existe(+f.slice(0, 4), +f.slice(5, 7), +f.slice(8));
 
 /** Lo guardado en el cliente, limpio (lo que no se entiende se descarta). Pura. */
-export function preferenciasFechas(guardado) {
+export function preferenciasFechas(guardado, local = localActual()) {
+  const ids = idsDe(local);
   const g = guardado && typeof guardado === "object" ? guardado : {};
-  const lista = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => IDS.has(x)))] : []);
+  const lista = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => ids.has(x)))] : []);
   const propias = (Array.isArray(g.propias) ? g.propias : [])
     .filter((p) => p && typeof p.nombre === "string" && p.nombre.trim() && (esDia(p.dia) || esFecha(p.fecha)))
     .map((p) => ({
@@ -158,21 +206,21 @@ export function preferenciasFechas(guardado) {
 }
 
 /** Las fechas del catálogo en un año, con su día. Pura. */
-export function catalogoDelAnio(anio) {
-  return CATALOGO.map((f) => ({ ...f, fecha: f.regla ? REGLAS[f.regla](anio) : `${anio}-${f.dia}` }));
+export function catalogoDelAnio(anio, local = localActual()) {
+  return catalogoDe(local).map((f) => ({ ...f, fecha: f.cuando ? diaDe(f.cuando, anio) : f.regla ? REGLAS[f.regla](anio) : `${anio}-${f.dia}` }));
 }
 
 /**
  * Las fechas especiales que se ven en un mes (`month` de 0 a 11), en orden.
  * Cada una: { id, fecha, nombre, tipo, destacada, delicada?, porque?, verificar? }.
  */
-export function fechasDelMes(year, month, guardado) {
-  const pref = preferenciasFechas(guardado);
+export function fechasDelMes(year, month, guardado, local = localActual()) {
+  const pref = preferenciasFechas(guardado, local);
   const elegidas = new Set(pref.elegidas);
   const ocultas = new Set(pref.ocultas);
   const prefijo = `${year}-${dos(month + 1)}`;
   const salida = [];
-  for (const f of catalogoDelAnio(year)) {
+  for (const f of catalogoDelAnio(year, local)) {
     if (!f.fecha.startsWith(prefijo) || ocultas.has(f.id)) continue;
     const destacada = elegidas.has(f.id);
     if (f.tipo === "internacional" && !destacada) continue;
@@ -180,7 +228,7 @@ export function fechasDelMes(year, month, guardado) {
   }
   for (const p of pref.propias) {
     const fecha = p.dia ? `${year}-${p.dia}` : p.fecha;
-    if (!fecha.startsWith(prefijo)) continue;
+    if (!fecha.startsWith(prefijo) || !esFecha(fecha)) continue;
     salida.push({ id: p.id, fecha, nombre: p.nombre, tipo: "propia", destacada: true, porque: p.porque, ...(p.verificar ? { verificar: true } : {}) });
   }
   return salida.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : Number(b.destacada) - Number(a.destacada)));
@@ -197,9 +245,9 @@ export function fechasPorDia(lista) {
 }
 
 /** Todas las del catálogo de un mes, también las internacionales y las ocultas (para escoger). Pura. */
-export function catalogoDelMes(year, month) {
+export function catalogoDelMes(year, month, local = localActual()) {
   const prefijo = `${year}-${dos(month + 1)}`;
-  return catalogoDelAnio(year).filter((f) => f.fecha.startsWith(prefijo)).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
+  return catalogoDelAnio(year, local).filter((f) => f.fecha.startsWith(prefijo)).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
 }
 
 /** Las fechas del mes como texto para la IA (planificar, asistente). Pura. */
@@ -239,7 +287,8 @@ export function leerFechasDeIA(texto) {
   if (!m) return null;
   let d;
   try { d = JSON.parse(m[0]); } catch { return null; }
-  const elegidas = (Array.isArray(d.elegidas) ? d.elegidas : []).filter((x) => IDS.has(x));
+  const ids = idsDe(localActual());
+  const elegidas = (Array.isArray(d.elegidas) ? d.elegidas : []).filter((x) => ids.has(x));
   const propias = (Array.isArray(d.propias) ? d.propias : [])
     .filter((p) => p && esDia(p.dia) && typeof p.nombre === "string" && p.nombre.trim())
     .slice(0, 6)

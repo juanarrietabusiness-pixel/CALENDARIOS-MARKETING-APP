@@ -28,6 +28,7 @@
 // y mes con id fijo (`ciclo-<cliente>-<mes>`): el estratega no las enseña entre sus planes (worker/lib/estratega.js).
 // ============================================================
 
+import { hoyDe, localDe } from "./configIA.js";
 import { json, error, cuerpo, noEncontrado } from "./respuesta.js";
 import { difundir, firma } from "./vivo.js";
 import { ahora, uuid } from "./ids.js";
@@ -38,7 +39,6 @@ import { leerMercado } from "./mercado.js";
 import { leerNegocio } from "./negocio.js";
 import { leerManual } from "./estratega.js";
 import { preferenciasDelCliente } from "./enPauta.js";
-import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
   planDelCiclo, conPiezas, candidatasDelCalendario, temporadaDelMes, guiaDeMontaje, limpiarProgreso, avanceDeGuia, planATextoCiclo,
   mesDelPlan, anunciosQueFuncionaron, MESES_DE_PIEZAS, idDelPlanDelMes, claveAngulo, canalSegundo,
@@ -64,8 +64,8 @@ const MAX_MARCAR = 60;
 /** El id de la fila guardada del plan de un cliente y un mes. */
 export const idDelCiclo = idDelPlanDelMes;
 
-/** «2026-11» del texto o, si no vale, el mes de hoy en Panamá. */
-const mesPedido = (texto) => mesDelPlan(texto)?.texto ?? fechaEnZona().slice(0, 7);
+/** «2026-11» del texto o, si no vale, el mes de hoy del espacio. */
+const mesPedido = async (acceso, texto) => mesDelPlan(texto)?.texto ?? (await hoyDe(acceso)).slice(0, 7);
 
 /** El mes y los `n` anteriores («2026-11», 1 → [«2026-11», «2026-10»]). */
 function mesesHasta(mes, n) {
@@ -114,7 +114,7 @@ export function limpiarAjustes(a) {
  * anuncio (de cualquier mes), la cola publicada y las métricas. → { plan, guardado, avance, candidatas, mercado }
  */
 async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = "" } = {}) {
-  const hoy = fechaEnZona();
+  const hoy = await hoyDe(acceso);
   const meses = new Set(mesesHasta(mes, MESES_DE_PIEZAS));
   const [negocio, manual, mercado, guardado, cals, cola, metricas, aprendido, filaAnuncios] = await Promise.all([
     leerNegocio(acceso, cliente.id),
@@ -151,7 +151,8 @@ async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = ""
   const kit = leerJSON(cliente.kit_marca, {});
   const estudio = mercado.estudio ?? mercado.borrador;
   // La temporada va en el ciclo del canal principal: con dos canales, el segundo no la repite (se pagaría dos veces).
-  const temporada = canal ? null : temporadaDelMes({ mes, calendario: delMes, fechasEspeciales: leerJSON(cliente.fechas_especiales, null), hoy });
+  const local = await localDe(acceso);
+  const temporada = canal ? null : temporadaDelMes({ mes, calendario: delMes, fechasEspeciales: leerJSON(cliente.fechas_especiales, null), hoy, local });
   const base = planDelCiclo({
     canal,
     negocio, numeros: { tasaDefecto: manual.tasaCierre, inversion: guardado.ajustes.inversion }, manual, reparto: filaAnuncios?.reparto ?? null, mes, hoy,
@@ -377,7 +378,7 @@ async function textosDePersonaAlPost(env, acceso, cliente, plan, cambios, por) {
 export async function planDeCampanasEnTexto(env, acceso, cliente, mes, { canal = "" } = {}) {
   const { cuenta } = await clienteYCuenta(acceso, cliente.id, { exigirCuenta: false });
   const segundo = canalSegundo(await leerNegocio(acceso, cliente.id), canal);
-  const { plan, avance } = await cicloDelCliente(env, acceso, cliente, mesPedido(mes), { cuenta, canal: segundo });
+  const { plan, avance } = await cicloDelCliente(env, acceso, cliente, await mesPedido(acceso, mes), { cuenta, canal: segundo });
   const otro = plan.dosCanales ? plan.canales.find((c) => c !== plan.canal) : "";
   return textoDelPlan(plan, avance) + (otro ? `\n\nEste cliente vende también por ${otro === "web" ? "la web" : "WhatsApp"}: su ciclo va aparte (pídelo con canal: "${otro}").` : "");
 }
@@ -398,7 +399,7 @@ export async function rutasCiclo(req, env, { acceso, usuario, clientId, metodo }
   // Con los dos canales, `canal` escoge el ciclo; "" es el del canal principal (el de siempre).
   const negocio = await leerNegocio(acceso, cliente.id);
   const canalDe = (pedido) => canalSegundo(negocio, pedido);
-  if (metodo === "GET") return json(await cicloDelCliente(env, acceso, cliente, mesPedido(url.searchParams.get("mes")), { cuenta, canal: canalDe(url.searchParams.get("canal")) }));
+  if (metodo === "GET") return json(await cicloDelCliente(env, acceso, cliente, await mesPedido(acceso, url.searchParams.get("mes")), { cuenta, canal: canalDe(url.searchParams.get("canal")) }));
   // Sin pestaña: también la que lo pidió relee lo que cambió en sus calendarios.
   const sinPestana = { ...firma(usuario, req), tab: null };
   if (metodo === "POST") {

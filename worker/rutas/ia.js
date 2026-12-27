@@ -30,7 +30,7 @@
 
 import { json, error, cuerpo } from "../lib/respuesta.js";
 import { abrirFlujo, leerFlujo, textoDe, esRechazoDeModelo, mensajeDeRechazo, RechazoAnthropic } from "../lib/anthropic.js";
-import { prepararIA, registrarConsumo, MARGEN_RAZONAMIENTO, MODELO_SONNET, etiquetaModelo, esMuse, sinIADeTexto } from "../lib/configIA.js";
+import { prepararIA, registrarConsumo, MARGEN_RAZONAMIENTO, MODELO_SONNET, etiquetaModelo, esMuse, sinIADeTexto, localDe } from "../lib/configIA.js";
 
 const MAX_BODY_BYTES = 5 * 1024 * 1024;   // las publicaciones llevan imágenes
 const MAX_TOKENS_CAP = 64_000;            // texto pedido + margen del razonamiento
@@ -83,7 +83,7 @@ export async function rutaIA(req, env, { acceso } = {}) {
           thinking: { type: "adaptive" },
           output_config: { effort: ia.esfuerzo },
           messages: [{ role: "user", content }],
-        }, { signal: abortar.signal });
+        }, { signal: abortar.signal, local: await localDe(acceso) });
         m = await leerFlujo(res);
         break;
       } catch (e) {

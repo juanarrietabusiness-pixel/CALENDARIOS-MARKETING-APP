@@ -124,7 +124,7 @@ describe("el pedido a la IA", () => {
 
 describe("lo que se revisa antes de copiar", () => {
   it("las cifras de dinero (y un descuento), no un «100 % algodón»", () => {
-    expect(cifrasDeDinero("Cuesta $1.250 o 30 dólares, B/. 45,50; 20% de descuento; 100% algodón").map((c) => c.valor)).toEqual([1250, 45.5, 30, 20]);
+    expect(cifrasDeDinero("Cuesta $1.250 o 30 dólares, B/. 45,50; 20% de descuento; 100% algodón").map((c) => c.valor)).toEqual([1250, 30, 45.5, 20]);
   });
 
   it("avisa de cifras que no están en el catálogo, de una garantía que el estudio no tiene y de lo que falta", () => {

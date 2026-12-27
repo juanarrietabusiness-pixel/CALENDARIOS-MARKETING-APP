@@ -23,6 +23,8 @@
 // el gancho de miedo o sensacionalista. Lo personal en un anuncio lo vigila lib/pauta.js (no se repite aquí).
 // ============================================================
 
+import { dineroEn } from "./dinero.js";
+
 /** Los cinco niveles de consciencia, por su clave (los de lib/consciencia.js: aquí sin importarlo, para quedar pequeño). */
 const TODOS_LOS_NIVELES = Object.freeze(["inconsciente", "problema", "solucion", "producto", "decision"]);
 
@@ -317,8 +319,7 @@ export function cifrasDelGancho(texto) {
     fuera.push({ dicho: dicho.trim(), numero: n, norma: clave ?? n });
   };
   for (const m of t.matchAll(/(\d[\d.,]*)\s?%/g)) poner(m[0], m[1], `${norma(m[1])}%`);
-  for (const m of t.matchAll(/(?:\$|B\/\.?|USD)\s?(\d[\d.,]*)/gi)) poner(m[0], m[1].replace(/[.,]+$/, ""));
-  for (const m of t.matchAll(/(\d[\d.,]*)\s?(?:d[oó]lares|balboas)/gi)) poner(m[0], m[1]);
+  for (const d of dineroEn(t)) poner(d.dicho, String(d.valor));
   for (const m of t.matchAll(new RegExp(`${ANTES}(\\d[\\d.,]*)\\s?(?:x|veces)${DESPUES}`, "giu"))) poner(m[0], m[1], `${norma(m[1])}x`);
   for (const m of t.matchAll(new RegExp(`${ANTES}\\+?\\s?(\\d[\\d.,]*)\\s+(?:m[aá]s\\s+de\\s+)?(?:${AFIRMA})${DESPUES}`, "giu"))) poner(m[0], m[1]);
   for (const m of t.matchAll(/(?<![\d.,:/$])(\d{1,3}(?:[.,]\d{3})+|\d{3,})(?!\d|\s?%)/g)) {

@@ -1,3 +1,5 @@
+import { PAIS_POR_DEFECTO } from "../lib/paises";
+import CampoPais from "../components/CampoPais";
 import { useCallback, useEffect, useId, useState } from "react";
 import Icon from "../components/Icon";
 import { navegar } from "../lib/rutas";
@@ -7,7 +9,7 @@ import {
   cargarPortafolio, asignarPortafolio, cargarFunciones, fijarFunciones, copiarMetodo, enlaceDeAlta, mensajeDeAlta, nombreDeEspacio,
   textoDelRegistro, fijarModo, fijarEstado, borrarEmpresa, enlaceContrasena, renovarAlta, cargarAyuda, guardarAyuda, mensajeDeContrasena,
 } from "../lib/plataformaApi";
-import { ZONAS, ZONA_POR_DEFECTO } from "../lib/zona";
+import { ZONA_POR_DEFECTO } from "../lib/zona";
 import { FUNCIONES_PLAN, CARO_DESDE } from "../lib/funcionesPlataforma";
 import { MODELOS, costoDePieza, etiquetaDeCosto, NOMBRE_MOTOR } from "../lib/estudioCatalogo";
 
@@ -376,7 +378,7 @@ function DarAlta({ onCreada }) {
   const [empresa, setEmpresa] = useState("");
   const [email, setEmail] = useState("");
   const [credito, setCredito] = useState("10");
-  const [zona, setZona] = useState(ZONA_POR_DEFECTO);
+  const [sitio, setSitio] = useState({ pais: PAIS_POR_DEFECTO, zona: ZONA_POR_DEFECTO });
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
   const [hecha, setHecha] = useState(null);
@@ -388,11 +390,11 @@ function DarAlta({ onCreada }) {
     setEnviando(true);
     setError("");
     try {
-      const r = await crearAlta({ empresa, email, credito, zona });
+      const r = await crearAlta({ empresa, email, credito, ...sitio });
       setHecha({ empresa: empresa.trim(), enlace: enlaceDeAlta(r.testigo) });
       setEmpresa("");
       setEmail("");
-      setZona(ZONA_POR_DEFECTO);
+      setSitio({ pais: PAIS_POR_DEFECTO, zona: ZONA_POR_DEFECTO });
       onCreada();
     } catch (err) {
       setError(err.message || "No se pudo crear el alta.");
@@ -428,13 +430,7 @@ function DarAlta({ onCreada }) {
             onChange={(e) => setCredito(e.target.value)} aria-describedby={`${ids}-credito-pista`} />
           <p id={`${ids}-credito-pista`} className="hint">Al gastarlos, su IA se detiene hasta el mes siguiente o una recarga.</p>
         </div>
-        <div className="field">
-          <label className="label" htmlFor={`${ids}-zona`}>Zona horaria</label>
-          <select id={`${ids}-zona`} className="input" value={zona} onChange={(e) => setZona(e.target.value)} aria-describedby={`${ids}-zona-pista`}>
-            {ZONAS.map((z) => <option key={z.id} value={z.id}>{z.nombre}</option>)}
-          </select>
-          <p id={`${ids}-zona-pista`} className="hint">La de su calendario y su programación. Después la puede cambiar en sus Ajustes.</p>
-        </div>
+        <CampoPais {...sitio} onChange={setSitio} pista="De él salen sus fechas especiales, su moneda, su impuesto y su hora. Se lo preguntamos también al entrar." />
         <button className="btn btn-primary" type="submit" disabled={!empresa.trim() || !credito.trim() || enviando}>
           <Icon name="link" size={16} /> {enviando ? "Creando…" : "Crear enlace"}
         </button>

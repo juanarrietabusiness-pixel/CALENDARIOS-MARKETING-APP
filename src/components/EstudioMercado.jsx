@@ -1,3 +1,4 @@
+import { localActual } from "../lib/local";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
 import FilaInterruptor from "./Interruptor";
@@ -1164,12 +1165,12 @@ function PanelCompetencia({ client, datos, lectura, onOcupado, onDatos, onCambio
     ocupar("");
   };
 
-  const biblioteca = (texto) => urlBibliotecaWeb({ texto, paises: ["PA"], estado: "ACTIVE" });
+  const biblioteca = (texto) => urlBibliotecaWeb({ texto, paises: [localActual()?.id ?? "PA"], estado: "ACTIVE" });
 
   return (
     <div className="mercado-panel">
       <p className="hint" style={{ marginTop: 0 }}>
-        La API de Meta no enseña los anuncios comerciales de Panamá: se miran en la web de la Biblioteca. Un anuncio que lleva
+        La API de Meta no enseña los anuncios comerciales de fuera de Europa: se miran en la web de la Biblioteca. Un anuncio que lleva
         meses activo casi siempre le está funcionando a quien lo paga. Guarda la captura —o descarga el video, también los
         orgánicos de TikTok o Reels— y súbelo aquí: de un video la IA saca su estructura para escribir guiones con la misma forma.
       </p>

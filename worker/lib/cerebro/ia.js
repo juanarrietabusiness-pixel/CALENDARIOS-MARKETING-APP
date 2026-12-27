@@ -20,7 +20,7 @@
 // ============================================================
 
 import { abrirFlujo, leerFlujo, textoDe, esRechazoDeModelo, esRechazoDeWeb, mensajeDeRechazo, RechazoAnthropic } from "../anthropic.js";
-import { prepararIA, registrarConsumo, MARGEN_RAZONAMIENTO, MODELO_SONNET, etiquetaModelo, sinIADeTexto } from "../configIA.js";
+import { prepararIA, registrarConsumo, MARGEN_RAZONAMIENTO, MODELO_SONNET, etiquetaModelo, sinIADeTexto, localDe } from "../configIA.js";
 
 const MAX_TOKENS_CAP = 64_000;
 const PRESUPUESTO_MS = 290_000;
@@ -80,7 +80,7 @@ export async function llamarIA(env, acceso, cliente, { prompt, salida = 6000, fu
           output_config: { effort: esfuerzo },
           messages: mensajes,
           ...(tools ? { tools } : {}),
-        }, { signal: abortar.signal });
+        }, { signal: abortar.signal, local: await localDe(acceso) });
         m = await leerFlujo(res);
       } catch (e) {
         // La cuenta no tiene el Opus elegido: se escribe con Sonnet 5 y se dice.

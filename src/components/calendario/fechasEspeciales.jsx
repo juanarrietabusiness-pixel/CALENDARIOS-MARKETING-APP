@@ -1,3 +1,4 @@
+import { nombrePais } from "../../lib/local";
 import { useId, useState } from "react";
 import Icon from "../Icon";
 import SelectorFecha from "../SelectorFecha";
@@ -98,7 +99,7 @@ export function FechasEspecialesDialog({ client, year, month, onGuardar, onClose
         <div className="sheet-body">
           <div className="fechas-ia">
             <p className="hint" style={{ margin: 0, flex: 1 }}>
-              Los feriados de Panamá y las fechas comerciales salen solas. Marca las que le importan a este cliente
+              Los feriados de {nombrePais()} y las fechas comerciales salen solas. Marca las que le importan a este cliente
               (se destacan y la IA las usa al planificar), oculta las que no y añade las suyas.
             </p>
             <button type="button" className="btn btn-secondary btn-sm" onClick={elegirConIA} disabled={pensando}>

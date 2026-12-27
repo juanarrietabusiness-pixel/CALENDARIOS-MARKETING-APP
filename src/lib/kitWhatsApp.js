@@ -28,6 +28,7 @@
 // texto. Lo leen la pantalla (negocio/KitWhatsApp.jsx), el Worker y las herramientas del asistente y de Claude.
 // ============================================================
 
+import { dineroEn } from "./dinero.js";
 import { ETAPAS_CICLO, idEtapaCiclo, nombreEtapaCiclo } from "./cicloVentas.js";
 import { jsonDe, productosActivos, lineaDeProducto, limpiarEstudio, ELEMENTOS_MERCADO } from "./estudioMercado.js";
 
@@ -335,9 +336,7 @@ export function pendientesDelKit(kit) {
 export function cifrasDeDinero(texto) {
   const t = String(texto ?? "");
   const salida = [];
-  const num = (s) => Number(String(s).replace(/[.,](?=\d{3}(\D|$))/g, "").replace(",", "."));
-  for (const m of t.matchAll(/(?:\$|B\/\.?|USD|US\$)\s?(\d[\d.,]*\d|\d)/gi)) salida.push({ cifra: m[0].trim(), valor: num(m[1]) });
-  for (const m of t.matchAll(/(\d[\d.,]*\d|\d)\s?(?:dólares|dolares|balboas)\b/gi)) salida.push({ cifra: m[0].trim(), valor: num(m[1]) });
+  for (const d of dineroEn(t)) salida.push({ cifra: d.dicho, valor: d.valor });
   for (const m of t.matchAll(/(\d{1,3})\s?%\s*(?:de\s+)?(?:descuento|dcto|off|menos|de\s+rebaja|rebaja)/gi)) salida.push({ cifra: m[0].trim(), valor: Number(m[1]), pct: true });
   return salida.filter((c) => Number.isFinite(c.valor));
 }

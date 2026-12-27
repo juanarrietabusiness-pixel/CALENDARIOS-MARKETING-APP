@@ -6,17 +6,21 @@
 
 /**
  * El número de WhatsApp de la ficha del cliente, sólo con dígitos y con su código de país, o "" si no hay. Acepta lo
- * que se escribe a mano («+507 6123-4567», «6123 4567», un enlace wa.me). Un número de 8 cifras es de Panamá (la
- * agencia trabaja allí): se le pone el 507. Pura.
+ * que se escribe a mano («+507 6123-4567», «6123 4567», un enlace wa.me). Un número sin código de país lleva el del
+ * país del espacio (Panamá: 8 cifras → 507). Pura.
  */
 import { zonaDelEspacio } from "./zona.js";
+import { localActual } from "./local.js";
 
-export function numeroWhatsApp(valor = "") {
+export function numeroWhatsApp(valor = "", local = localActual()) {
+  const { prefijo, cifras } = local?.telefono ?? { prefijo: "507", cifras: 8 };
   const texto = String(valor ?? "").trim();
   if (!texto) return "";
   const deEnlace = texto.match(/wa\.me\/(\d+)/i)?.[1] ?? texto.match(/phone=(\d+)/i)?.[1];
   const digitos = (deEnlace ?? texto).replace(/\D/g, "");
-  if (digitos.length === 8) return `507${digitos}`;
+  // «+» o un enlace: ya trae su código. El 0 de marcar dentro del país (0412…) no va.
+  const suelto = !deEnlace && !texto.startsWith("+") ? digitos.replace(/^0(?=\d+$)/, "") : "";
+  if (suelto.length === cifras) return `${prefijo}${suelto}`;
   return digitos.length >= 10 && digitos.length <= 15 ? digitos : "";
 }
 

@@ -54,9 +54,8 @@ import {
 import { tipoAprobacion } from "../../src/lib/aprobacion.js";
 import { estaVigente } from "../../src/lib/vigenciaHistorias.js";
 import { estiloRetirado } from "../../src/lib/historiasAuto.js";
-import { fechaEnZona } from "../../src/lib/agenda.js";
 import { ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
-import { zonaDe } from "./configIA.js";
+import { zonaDe, hoyDe } from "./configIA.js";
 import { avisarFallo, avisar, miembrosDe, enlacePublicacion } from "./equipo.js";
 import { prepararYGuardar } from "./redesServidor.js";
 
@@ -538,7 +537,7 @@ export async function procesarPublicacion(env, { id, owner_id: ownerId }) {
     const repost = carga.post?.repost;
     if (repost?.piezaId && !fila.calendar_id && !fila.contenedor_id && !fila.externo_id && !carga.hijos) {
       const pieza = await acceso.leerUno("historias_auto_piezas", { id: String(repost.piezaId) });
-      const hoy = fechaEnZona();
+      const hoy = await hoyDe(acceso);
       if (!estaVigente(pieza, hoy) || estiloRetirado(pieza)) {
         const motivo = !pieza ? "La historia ya no existe." : estiloRetirado(pieza) ? "Ese diseño de historia ya no se usa: sólo salen las de un color con una frase del post." : pieza.excluida ? "Se apartó con «Que no salga»."
           : pieza.vigencia === "sin_revisar" ? "No sale: aún no se revisó si sigue vigente."

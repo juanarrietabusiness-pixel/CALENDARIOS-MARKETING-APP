@@ -1,3 +1,4 @@
+import { horaDe } from "../lib/local";
 import "./Programacion.css";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "../components/Icon";
@@ -174,7 +175,7 @@ export default function Programacion({ clients = [], pulso = 0, onAbrir, onSubir
             </div>
           )}
         </div>
-        <p className="page-meta">Lo que está por producir y la cola de todos los clientes: lo que sale, lo que salió y lo que falló, a la hora de Panamá.</p>
+        <p className="page-meta">Lo que está por producir y la cola de todos los clientes: lo que sale, lo que salió y lo que falló, a la hora de {horaDe()}.</p>
       </div>
 
       <div className="prog-pestanas" role="tablist" aria-label="Qué mirar" onKeyDown={(e) => {

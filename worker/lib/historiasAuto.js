@@ -13,9 +13,10 @@
 // pone una en la cola: cabe con lo demás del cron.
 // ============================================================
 
+import { zonaOPorDefecto } from "../../src/lib/zona.js";
 import { crearAcceso, clientesConHistoriasPendientes, historiasPorRevisar, NULO } from "./acceso.js";
 import { llamarIA, ErrorIA } from "./cerebro/ia.js";
-import { sinIADeTexto } from "./configIA.js";
+import { sinIADeTexto, hoyDe, localDe, zonaDe } from "./configIA.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { fechasDelMes } from "../../src/lib/fechasEspeciales.js";
 import {
@@ -24,7 +25,6 @@ import {
 import { difundir } from "./vivo.js";
 import { uuid, ahora } from "./ids.js";
 import { momentoPublicacion } from "../../src/lib/publicacion.js";
-import { zonaDe } from "./configIA.js";
 import {
   limpiarAjustes, proximaFecha, porPreparar, elegirPiezas, horasDelDia, publicacionDeRepost, DIAS_ATRAS, claveDeEstilo, estiloDeClave, ESTILOS_HISTORIA, colorDeMarca, estiloRetirado,
   baseDeClave,
@@ -56,9 +56,9 @@ export async function ajustesHistorias(acceso, clientId) {
     ...ajustes,
     ultimaFecha: f?.ultima_fecha ?? null,
     nota: f?.nota ?? "",
-    proxima: ajustes.activa ? proximaFecha(ajustes.hora) : null,
+    proxima: ajustes.activa ? proximaFecha(ajustes.hora, new Date(), await zonaDe(acceso)) : null,
     horas: horasDelDia(ajustes.hora, ajustes.porDia),
-    hoy: fechaEnZona(),
+    hoy: await hoyDe(acceso),
     // Las de un diseño retirado (el que acercaba la imagen) ni se enseñan: no van a salir.
     piezas: piezas.filter((p) => !p.excluida && !estiloRetirado(p)).map(vista),
     quitadas: piezas.filter((p) => p.excluida && !estiloRetirado(p)).map(vista),
@@ -137,11 +137,12 @@ async function contextoDeReglas(acceso, cliente, filas) {
   const ofertas = new Map(cals.map((c) => [c.id, { offers: c.offers ?? "", promoCode: c.promo_code ?? "" }]));
   const guardado = leerJSON(cliente?.fechas_especiales, {});
   const porMes = new Map();
+  const [zona, local] = [await zonaDe(acceso), await localDe(acceso)];
   return (fila) => {
     const cuando = fila.publicada_at || fila.programada_para;
-    const publicada = cuando ? fechaEnZona(new Date(cuando)) : "";
+    const publicada = cuando ? fechaEnZona(new Date(cuando), zona) : "";
     const mes = publicada.slice(0, 7);
-    if (publicada && !porMes.has(mes)) porMes.set(mes, fechasDelMes(+mes.slice(0, 4), +mes.slice(5, 7) - 1, guardado));
+    if (publicada && !porMes.has(mes)) porMes.set(mes, fechasDelMes(+mes.slice(0, 4), +mes.slice(5, 7) - 1, guardado, local));
     const fechasDelDia = publicada ? porMes.get(mes).filter((f) => f.fecha === publicada) : [];
     const oferta = ofertas.get(fila.calendar_id) ?? {};
     const post = leerPost(fila);
@@ -378,7 +379,7 @@ async function vigenciaAlGuardar(acceso, clientId, fila, previa, clavePost) {
   if (hecha) return columnasDe({ vigencia: hecha.vigencia, hasta: hecha.vigente_hasta, motivo: hecha.vigencia_motivo }, hecha.vigencia_por || "reglas");
   const cliente = await acceso.leerUno("clients", { id: clientId }).catch(() => null);
   const { reglas } = (await contextoDeReglas(acceso, cliente, [fila]))(fila);
-  return yaCaducada(reglas, fechaEnZona()) ? columnasDe(reglas, "reglas") : { vigencia: previa?.vigencia ?? "sin_revisar" };
+  return yaCaducada(reglas, await hoyDe(acceso)) ? columnasDe(reglas, "reglas") : { vigencia: previa?.vigencia ?? "sin_revisar" };
 }
 
 /**
@@ -464,10 +465,11 @@ export async function programarHistoriaDelDia(env, acceso, clientId, fecha, mome
  * la de su próximo día. Uno por vuelta. Devuelve 1 si hizo algo.
  */
 export async function historiasAutomaticasPendiente(env, momento = new Date()) {
+  // El «mañana» de la zona más adelantada: con el de Panamá, una empresa de España no saldría hasta el mediodía suyo.
   // Con la hora 00:00 la próxima fecha es siempre mañana: lo que ya tiene puesta la de mañana no se lee.
-  const candidatos = await clientesConHistoriasPendientes(env.DB, proximaFecha("00:00", momento), 50);
+  const candidatos = await clientesConHistoriasPendientes(env.DB, proximaFecha("00:00", momento, "Europe/Madrid"), 50);
   for (const c of candidatos) {
-    const fecha = proximaFecha(c.hora, momento);
+    const fecha = proximaFecha(c.hora, momento, zonaOPorDefecto(c.zona));
     if (c.ultima_fecha && c.ultima_fecha >= fecha) continue;
     const acceso = crearAcceso(env.DB, c.owner_id);
     try {

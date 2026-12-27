@@ -1,3 +1,5 @@
+import { PAIS_POR_DEFECTO, deEsteEquipo, zonasDe } from "../lib/paises";
+import CampoPais from "../components/CampoPais";
 import { useEffect, useId, useState } from "react";
 import Icon from "../components/Icon";
 import logoMark from "../assets/logo-mark.png";
@@ -32,6 +34,8 @@ export default function Invitacion({ onAcceso }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [repetida, setRepetida] = useState("");
+  // Sólo al estrenar una empresa: el país del alta o, si no se puso, el del teléfono de quien abre el enlace.
+  const [sitio, setSitio] = useState(null);
 
   const ids = useId();
   const errorId = `${ids}-error`;
@@ -45,6 +49,11 @@ export default function Invitacion({ onAcceso }) {
         setInfo(datos);
         setNombre(datos.nombre || "");
         setEmail(datos.email || "");
+        if (datos.alta) {
+          const suyo = deEsteEquipo();
+          const pais = datos.pais || suyo.pais || PAIS_POR_DEFECTO;
+          setSitio({ pais, zona: suyo.pais === pais ? suyo.zona : datos.zona || zonasDe(pais)[0] });
+        }
       } catch (e) {
         if (vivo) setError(e.message || "Ese enlace no vale.");
       }
@@ -68,7 +77,7 @@ export default function Invitacion({ onAcceso }) {
     setError("");
     setEnviando(true);
     try {
-      const { usuario } = await aceptarInvitacion(testigo, { email, password, nombre });
+      const { usuario } = await aceptarInvitacion(testigo, { email, password, nombre, ...(sitio ?? {}) });
       // Igual que en el acceso: la sesión la pone quien la pinta.
       onAcceso({ user: usuario });
     } catch (err) {
@@ -202,6 +211,11 @@ export default function Invitacion({ onAcceso }) {
             aria-describedby={error ? errorId : undefined}
           />
         </div>
+
+        {sitio && (
+          <CampoPais {...sitio} onChange={setSitio} etiqueta="¿En qué país está tu negocio?"
+            pista="Para tus fechas especiales, tu moneda y tu hora. Lo puedes cambiar después." />
+        )}
 
         {error && (
           <p id={errorId} role="alert" className="notice notice-error" style={{ display: "block" }}>

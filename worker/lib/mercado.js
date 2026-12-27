@@ -322,7 +322,7 @@ async function documentoEnDrive(env, acceso, cliente, estudio, catalogo) {
     const bytes = new TextEncoder().encode(estudioADocumento(estudio, catalogo, { marca: cliente.name, fecha: hoy }));
     const f = await subirADrive(env, acceso, {
       carpeta, nombre: `Estudio de mercado · ${cliente.name} · ${fecha}`, mime: "text/html", largo: bytes.byteLength, cuerpo: bytes,
-      convertirA: MIME_DOC_GOOGLE, descripcion: "Estudio de mercado hecho y aprobado en el calendario de Juancito Ads.",
+      convertirA: MIME_DOC_GOOGLE, descripcion: "Estudio de mercado hecho y aprobado en el calendario de contenido.",
     });
     return { drive: { id: f.id, nombre: f.name, enlace: `https://docs.google.com/document/d/${encodeURIComponent(f.id)}/edit` }, avisoDrive: null };
   } catch (e) {

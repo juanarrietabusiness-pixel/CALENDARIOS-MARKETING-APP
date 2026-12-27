@@ -33,6 +33,7 @@
 // Nada de esto se ha probado contra Meta, Google ni Scrape Creators reales.
 // ============================================================
 
+import { hoyDe } from "./configIA.js";
 import { cuentaDesde, descubrirCon, ErrorCompetencia, traerPublicacion } from "./competencia.js";
 import { scConfigurado, leerCuentaTikTok, creditosDeLaSemana, traerTikTok, ErrorSC, DIAS_SC } from "./scrapeCreators.js";
 import { tokenYouTube, canalPublicoYouTube, videosPublicosYouTube } from "./youtube.js";
@@ -43,7 +44,6 @@ import { slug } from "./cerebro/notas.js";
 import { clientesConInspiracionVieja, crearAcceso } from "./acceso.js";
 import { publicacionesDeGraph } from "../../src/lib/competencia.js";
 import { claveDeInspiracion } from "../../src/lib/loMejor.js";
-import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
   cuentasDeReferencia, claveCuenta, idDeCuenta, conRendimiento, campoDeRendimiento, debeAvisar, etiquetaRinde, FORMATOS_FEED, REDES_INSPIRACION,
   paraResumen, pedidoDeResumen, leerResumen, tituloDelResumen,
@@ -376,7 +376,7 @@ export async function proponerResumen(env, acceso, cliente) {
   });
   const texto = leerResumen(r.texto);
   if (!texto) throw new ErrorIA("La IA no devolvió la nota. Inténtalo otra vez.", 502);
-  const titulo = tituloDelResumen(fechaEnZona().slice(0, 7));
+  const titulo = tituloDelResumen((await hoyDe(acceso)).slice(0, 7));
   const existente = await acceso.leerUno("cerebro_notas", { client_id: cliente.id, ruta: slug(titulo) });
   return { titulo, texto, existente: existente ? { id: existente.id } : null, publicaciones: elegidas.length, aviso: r.aviso ?? null };
 }

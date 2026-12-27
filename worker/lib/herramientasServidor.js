@@ -34,7 +34,9 @@
 // consultas del MCP— no puede gastar.
 // ============================================================
 
-import { fechaEnZona, sumarDias } from "../../src/lib/agenda.js";
+import { nombreDeZona } from "../../src/lib/zona.js";
+import { hoyDe, zonaDe } from "./configIA.js";
+import { sumarDias } from "../../src/lib/agenda.js";
 import { vaAPauta, describirPauta, limpiarAnuncio } from "../../src/lib/pauta.js";
 import { limpiarEnPauta, lineaEnPauta, clavePublicacion } from "../../src/lib/enPauta.js";
 import { diasConRespuestas } from "../../src/lib/aprobacion.js";
@@ -339,7 +341,8 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
   acciones.ver_resultados = async ({ cliente, dias = 30 }) => {
     const c = await resolverCliente(cliente);
     const n = Math.min(90, Math.max(7, Number(dias) || 30));
-    const hasta = fechaEnZona();
+    const zona = await zonaDe(acceso);
+    const hasta = await hoyDe(acceso);
     const desde = sumarDias(hasta, -n);
     const [serieBruta, pubsBrutas, compBruta] = await Promise.all([
       acceso.leer("metricas_cuenta", { client_id: c.id }, "fecha asc"),
@@ -354,7 +357,7 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
       red: p.red, tipo: p.tipo, texto: p.texto, publicadaAt: p.publicada_at, interacciones: p.interacciones, alcance: p.alcance, vistas: p.vistas,
     }));
     const delPeriodo = publicaciones.filter((p) => (p.publicadaAt ?? "") >= `${desde}T05:00:00`);
-    const k = kpis({ serie, publicaciones }, { desde, hasta });
+    const k = kpis({ serie, publicaciones }, { desde, hasta, zona });
     const cambio = (x) => (x?.cambio == null ? "" : ` (${x.cambio >= 0 ? "+" : ""}${x.cambio.toFixed(1)} % vs. periodo anterior)`);
     const lineas = [
       `Resultados de ${c.name}, últimos ${n} días (${desde} a ${hasta}):`,
@@ -372,9 +375,9 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
       "Por formato (interacción media):",
       ...porFormato(delPeriodo).map((f) => `· ${f.nombre}: ${f.cantidad} publicaciones, ${Math.round(f.interacciones)} de media`),
     ];
-    const momentos = mejoresMomentos(delPeriodo).mejores;
+    const momentos = mejoresMomentos(delPeriodo, zona).mejores;
     if (momentos.length) {
-      lineas.push("", `Mejores momentos (hora de Panamá): ${momentos.map((m) => `${DIAS_SEMANA[m.dia]} ${BLOQUES_HORA[m.bloque]} h (${Math.round(m.media)})`).join(", ")}`);
+      lineas.push("", `Mejores momentos (hora de ${nombreDeZona(zona)}): ${momentos.map((m) => `${DIAS_SEMANA[m.dia]} ${BLOQUES_HORA[m.bloque]} h (${Math.round(m.media)})`).join(", ")}`);
     }
     const competencia = resumenCompetencia(compBruta.map((f) => ({
       usuario: f.usuario, fecha: f.fecha, seguidores: f.seguidores, publicaciones: f.publicaciones,

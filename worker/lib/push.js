@@ -78,7 +78,7 @@ export function tituloDeAviso(tipo) {
   if (TITULOS[t]) return TITULOS[t];
   if (/^revision-/.test(t)) return "El cliente terminó su revisión";
   if (/cerebro|conflicto/.test(t)) return "El cerebro necesita tu decisión";
-  return "Juancito Ads";
+  return "Tu calendario";
 }
 
 /** Sólo direcciones de esta aplicación («/cliente/…»): lo que abre la notificación nunca sale del sitio. Pura. */
