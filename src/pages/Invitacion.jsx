@@ -185,7 +185,7 @@ export default function Invitacion({ onAcceso }) {
           <label className="label" htmlFor={`${ids}-email`}>Tu correo</label>
           <input
             id={`${ids}-email`} className="input" type="email" required
-            autoComplete="username" autoCapitalize="none" spellCheck="false" readOnly={Boolean(info.contrasena)}
+            autoComplete="username" autoCapitalize="none" spellCheck="false" readOnly={Boolean(info.contrasena || info.correoFijo)}
             value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }}
           />
         </div>

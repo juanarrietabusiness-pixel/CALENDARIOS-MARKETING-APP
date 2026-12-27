@@ -1,3 +1,4 @@
+import PieFirma from "../components/PieFirma";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { formularioPublico, guardarFormularioPublico, enviarFormularioPublico } from "../lib/formularioApi";
 import { normalizarCampos, progresoFormulario, aplicarCambios, MAX_TEXTO, MAX_PARRAFO, MAX_USO_COLOR } from "../lib/formularioCliente";
@@ -313,9 +314,10 @@ export default function FormularioCliente() {
             <button type="submit" className="form-boton" disabled={enviando}>
               {enviando ? "Enviando…" : enviado ? "Enviar de nuevo con los cambios" : "Enviar mi ficha"}
             </button>
-            <p className="form-ayuda">Lo que escribas sólo lo ven {datos.cliente?.nombre || "tu marca"} y la agencia que lleva su comunicación.</p>
+            <p className="form-ayuda">Lo que escribas sólo lo ven {datos.cliente?.nombre || "tu marca"} y {datos.firma?.nombre ?? "la agencia que lleva su comunicación"}.</p>
           </div>
         </form>
+        <PieFirma firma={datos.firma} className="form-ayuda" />
       </div>
     </main>
   );

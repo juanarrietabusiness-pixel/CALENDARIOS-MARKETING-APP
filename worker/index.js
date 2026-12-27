@@ -23,11 +23,14 @@
 // que genera el código del Worker.
 // ============================================================
 
+import { rutaPuertaPublica } from "./rutas/registro.js";
+import { paginaPublica, servirPaginaPublica } from "./lib/marcaPublica.js";
+import { suscripcionDe, suscripcionesPendiente } from "./lib/suscripciones.js";
 import { rutaPlanear } from "./rutas/planear.js";
 import { hoyDe } from "./lib/configIA.js";
 import { json, error, noAutenticado, noEncontrado, cuerpo, CABECERAS_API, rangoServido } from "./lib/respuesta.js";
 import { crearAcceso } from "./lib/acceso.js";
-import { usuarioDeLaPeticion, entrar, purgarSesiones, TEXTO_INTENTOS, cerrarSesion, cookieSesion, cookieBorrada } from "./lib/sesion.js";
+import { usuarioDeLaPeticion, entrar, purgarSesiones, TEXTO_INTENTOS, cerrarSesion, cookieSesion, cookieBorrada, cookieVisita } from "./lib/sesion.js";
 import { registrarRespuesta, registrarComentario } from "./lib/cerebro/aprender.js";
 import { logoMarcaPermitido, calendarioPorTestigo, enviarAprobacion, actualizarContenido, mediaPermitida, comentarCliente, enviarRevision, informePorTestigo, informeAnunciosPorTestigo, auditoriaPorTestigo, firmaLogoPermitido } from "./lib/publico.js";
 import { difundir } from "./lib/vivo.js";
@@ -155,6 +158,8 @@ async function sirveMedia(env, clave, cacheable, req = null) {
 }
 
 
+const metodoDeLeer = (req) => req.method === "GET" || req.method === "HEAD";
+
 const trabajador = {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -169,6 +174,9 @@ const trabajador = {
         return error("Error interno", 500, e);
       }
     }
+
+    const publica = metodoDeLeer(req) && paginaPublica(ruta);
+    if (publica) return servirPaginaPublica(req, env, publica);
 
     // Lo que no es API lo sirve Static Assets (SPA).
     if (!ruta.startsWith("/api/")) return env.ASSETS.fetch(req);
@@ -340,6 +348,9 @@ const trabajador = {
       // El WhatsApp de «Ayuda» de la plataforma: lo necesita quien NO puede entrar (0095).
       if (partes[0] === "ayuda" && partes.length === 1 && metodo === "GET") return json({ whatsapp: (await leerAyuda(env.DB)).whatsapp });
 
+      // Crear la cuenta uno mismo y «¿Olvidaste tu contraseña?» (0098): apagados hasta que se configuran en /plataforma.
+      if (partes[0] === "registro" || partes[0] === "olvide") return await rutaPuertaPublica(req, env, ctx, { partes, metodo });
+
       // El enlace de invitación, también sin sesión: quien lo abre
       // todavía no tiene cuenta. Ver worker/rutas/equipo.js.
       if (partes[0] === "invitacion") {
@@ -421,6 +432,12 @@ const trabajador = {
 
       if (partes[0] === "yo" && metodo === "GET") return json({ usuario });
 
+      // Quien lleva la plataforma, mirando la aplicación como una empresa (0098): sale cuando quiere y, mientras, no
+      // cambia NADA (ni sus avisos ni su cuenta: está en casa de otro).
+      if (partes[0] === "visita" && metodo === "DELETE") return json({ ok: true }, 200, { "Set-Cookie": cookieVisita("", 0) });
+      // «conectar» se pide con GET y abre el permiso de Meta, Google o YouTube: guardaría SU cuenta en ese espacio.
+      if (usuario.visita && (!metodoDeLeer(req) || partes.includes("conectar"))) return json({ error: "Estás mirando el espacio de otra empresa: aquí no se cambia nada.", codigo: "visita" }, 403);
+
       // Sólo lectura: mira todo lo suyo, no cambia nada. Se corta aquí,
       // antes de cualquier ruta, para que una ruta nueva no se cuele por
       // olvido. Lo único que escribe es lo suyo propio: su nombre y color,
@@ -484,6 +501,11 @@ const trabajador = {
       if (partes[0] === "salud") return await rutasSalud(req, env, { acceso, usuario, partes, metodo });
       // Ajustes → Tu marca: cómo firma una empresa sus páginas públicas (la agencia, como siempre: Juancito Ads).
       if (partes[0] === "firma") return await rutasFirma(req, env, { acceso, usuario, partes, metodo });
+
+      // «Tu plan» de una empresa (0098): qué incluye, cuánto lleva usado, hasta cuándo tiene pagado y cómo pagar.
+      if (partes[0] === "mi-plan" && partes.length === 1 && metodo === "GET") {
+        return usuario.empresa ? json(await suscripcionDe(env.DB, usuario.ownerId)) : noEncontrado("Ruta");
+      }
 
       // «Avisar a Juancito Ads»: lo que una empresa le pide a quien lleva la plataforma (0095). Para la agencia no existe.
       if (partes[0] === "ayuda" && partes.length === 1 && metodo === "POST") {
@@ -712,6 +734,7 @@ const trabajador = {
         ["lo-mejor", () => loMejorPendiente(env, cuando)],
         ["cerebro", () => cerebroPendiente(env, cuando)], // el cerebro de UN cliente al día con GitHub
         ["3q", () => revision3qPendiente(env, cuando)],
+        ["suscripciones", () => suscripcionesPendiente(env, cuando)],
         // Una vez al día: las sesiones y los intentos vencidos, y las aplicaciones que nadie llegó a conectar.
         ["limpieza", async () => (cuando.getUTCHours() === 8 && cuando.getUTCMinutes() === 23 ? (await purgarSesiones(env.DB)) > 0 : false)],
       ]);

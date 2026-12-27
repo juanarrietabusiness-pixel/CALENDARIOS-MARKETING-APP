@@ -216,3 +216,49 @@ describe("el país de cada empresa (0097)", () => {
     expect((await espacio.api(ANA, "/api/ajustes", { method: "PUT", body: JSON.stringify({ pais: "MX" }) })).status).toBe(400);
   }, 60_000);
 });
+
+describe("vender (0098)", () => {
+  it("la vista previa de un enlace lleva la marca de la empresa; la de la agencia sale tal cual", async () => {
+    const { testigo } = await (await espacio.api(ANA, "/api/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa: "Panadería <Sol>", credito: 5 }) })).json();
+    const r = await fetch(`${espacio.base}/api/invitacion/${testigo}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "sol@prueba.local", password: "una-clave-larga-3", nombre: "Sol" }),
+    });
+    const { usuario } = await r.json();
+    const t = new Date().toISOString();
+    const mes = (id, dueno, token) => `('${id}', '${dueno}', (select id from clients where owner_id = '${dueno}' limit 1), 'Enero', 2031, 1, '[]', '${token}', '${t}', '${t}')`;
+    await espacio.d1(`insert into calendars (id, owner_id, client_id, name, year, month, days, share_token, created_at, updated_at) values ${mes("cal-sol", usuario.ownerId, "testigo-sol")}, ${mes("cal-ana", ANA.id, "testigo-ana")};`);
+    const pagina = async (ruta) => { const x = await fetch(`${espacio.base}${ruta}`); return { x, html: await x.text() }; };
+
+    const sola = await pagina("/aprobar");
+    const agencia = await pagina("/aprobar?t=testigo-ana");
+    expect(agencia.html).toBe(sola.html);
+    expect((await pagina("/aprobar?t=no-existe")).html).toBe(sola.html);
+
+    const suya = await pagina("/aprobar?t=testigo-sol");
+    expect(suya.x.status).toBe(200);
+    expect(suya.html).toContain("<title>Tu calendario de contenido · Panadería &lt;Sol&gt;</title>");
+    expect(suya.html).not.toMatch(/<(title|meta)[^>]*Juancito/i);
+    expect(suya.html).not.toContain("og:image\"");
+    // Sigue siendo la misma página, con sus cabeceras de seguridad.
+    expect(suya.html).toContain('id="root"');
+    expect(suya.x.headers.get("content-security-policy")).toBe(sola.x.headers.get("content-security-policy"));
+    expect(suya.x.headers.get("cache-control")).toContain("no-store");
+  }, 60_000);
+
+  it("poner un plan, apuntar un pago y mirar como la empresa no cambia nada de la agencia", async () => {
+    const antes = await foto();
+    const { planes } = await (await espacio.api(ANA, "/api/plataforma/planes", { method: "POST", body: JSON.stringify({ nombre: "Emprendedor", precio: 25, marcas: 1, credito: 7 }) })).json();
+    const { espacios } = await (await espacio.api(ANA, "/api/plataforma/espacios")).json();
+    const id = espacios.find((e) => e.nombre?.includes("Sol") || e.empresa?.includes("Sol")).id;
+    const hacer = (que, method, cuerpo) => espacio.api(ANA, `/api/plataforma/espacios/${id}/${que}`, { method, body: JSON.stringify(cuerpo) });
+    expect((await hacer("plan", "PUT", { planId: planes[0].id })).status).toBe(200);
+    const pago = await Promise.all([1, 2, 3].map(() => hacer("pagos", "POST", { id: "el-mismo-pago" })));
+    const vistos = await Promise.all(pago.map((p) => p.json()));
+    expect(vistos.filter((v) => v.nuevo)).toHaveLength(1);
+    expect((await (await espacio.api(ANA, `/api/plataforma/espacios/${id}/plan`)).json()).pagos).toHaveLength(1);
+    const visita = await hacer("visitar", "POST", {});
+    expect(visita.headers.get("set-cookie")).toMatch(/__Host-visita=.*HttpOnly/);
+    expect(await foto()).toEqual(antes);
+  }, 60_000);
+});

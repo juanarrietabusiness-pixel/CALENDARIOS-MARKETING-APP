@@ -1,3 +1,4 @@
+import PieFirma from "../components/PieFirma";
 import { useEffect, useId, useState } from "react";
 import Icon from "../components/Icon";
 import { ventasPublicas, guardarVentasPublicas } from "../lib/ventasApi";
@@ -204,6 +205,7 @@ export default function VentasCliente() {
             })}
           </section>
         )}
+        <PieFirma firma={datos.firma} className="ventas-ayuda" />
       </div>
     </main>
   );

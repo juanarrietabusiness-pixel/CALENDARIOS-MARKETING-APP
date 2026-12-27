@@ -72,6 +72,21 @@ export async function firmaPublica(db, ownerId) {
   return nombre ? { nombre: nombre.slice(0, 80), logo: rutaLogoFirma(f.logo) } : null;
 }
 
+const DUENO_DE = {
+  aprobar: "select owner_id from calendars where share_token = ?",
+  informe: "select owner_id from informes where testigo = ? and compartido = 1",
+  "informe-anuncios": "select owner_id from informes_anuncios where testigo = ? and compartido = 1",
+  ventas: "select owner_id from anuncios_clientes where testigo_ventas = ?",
+  voz: "select owner_id from anuncios_clientes where testigo_voz = ?",
+  auditoria: "select owner_id from auditorias where testigo = ? and compartido = 1",
+  formulario: "select owner_id from formulario_cliente where testigo = ?",
+};
+/** De qué espacio es un enlace público, sólo para firmar su vista previa (worker/lib/marcaPublica.js), o null. */
+export async function duenoDeEnlace(db, pagina, token) {
+  if (!Object.hasOwn(DUENO_DE, pagina) || !token || token.length > 200) return null;
+  return db.prepare(DUENO_DE[pagina]).bind(token).first("owner_id");
+}
+
 /** La ruta pública del logo de una marca (worker/lib/marca/logo.js). */
 export const RUTA_LOGO_MARCA = "/api/logo-marca/";
 /** El logo de un cliente, si se puede pintar SIN sesión: incrustado o por su ruta pública. Una de R2 necesitaría sesión. */
@@ -93,6 +108,7 @@ export async function firmaLogoPermitido(db, archivo) {
 
 /** `{ firma }` si la hay, `{}` si no: así la respuesta de la agencia es exactamente la de antes. */
 const conFirma = (firma) => (firma ? { firma } : {});
+export const firmaEnRespuesta = async (db, ownerId) => conFirma(await firmaPublica(db, ownerId));
 
 /** Ni siquiera se consulta si el testigo no tiene la forma de un testigo. */
 function testigoValido(token) {

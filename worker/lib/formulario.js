@@ -17,7 +17,7 @@
 import { crearAcceso } from "./acceso.js";
 import { difundir } from "./vivo.js";
 import { ahora, uuid, testigo as nuevoTestigo } from "./ids.js";
-import { clienteDeFormularioPorTestigo } from "./publico.js";
+import { clienteDeFormularioPorTestigo, firmaEnRespuesta } from "./publico.js";
 import {
   CAMPOS_FORMULARIO, limpiarCambios, aplicarCambios, progresoFormulario, respuestasPorSeccion, textoDelFormulario,
   enlaceDeFormulario, MAX_RESPUESTAS_BYTES,
@@ -112,6 +112,8 @@ export async function formularioPublico(env, testigo) {
   const f = await filaDeFormulario(c.acceso, c.clientId);
   return {
     cliente: { nombre: c.nombre, color: c.color, logo: c.logo },
+    // Quién firma la página: sólo en las empresas de la plataforma (0098); en la agencia la clave no aparece.
+    ...(await firmaEnRespuesta(env.DB, c.ownerId)),
     campos: CAMPOS_FORMULARIO,
     respuestas: leerJSON(f?.respuestas),
     estado: f?.estado ?? "sin-empezar",

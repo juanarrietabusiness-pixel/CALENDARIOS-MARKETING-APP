@@ -28,6 +28,7 @@
 // retira.
 // ============================================================
 
+import { cupoDePublicaciones } from "./suscripciones.js";
 import { sincronizarAvisosAMano } from "./avisosAMano.js";
 import { crearAcceso, colaPendiente } from "./acceso.js";
 import { esCancion } from "../../src/lib/videoCancion.js";
@@ -162,6 +163,9 @@ export async function programar(env, acceso, { calendarId, postId, redes = null,
   ]);
   const zona = await zonaDe(acceso);
   const plan = planificar({ ...hallada, cal, cuentas, hayMeta: Boolean(meta), previas, redes, ahoraMismo, usuarioId, soloPosibles, zona });
+  const cupo = await cupoDePublicaciones(env, acceso);
+  const lleno = await cupo?.(postId, plan.nuevas[0].programada_para);
+  if (lleno) throw new ErrorPublicar(lleno);
   await acceso.guardarVarios("publicaciones_programadas", [...plan.cancelar, ...plan.nuevas]);
   return plan.nuevas;
 }
@@ -187,12 +191,15 @@ export async function programarLote(env, acceso, { calendarId, postIds = [], usu
   const nuevas = [];
   const cancelar = [];
   const fallidas = [];
+  const cupo = await cupoDePublicaciones(env, acceso);
   for (const postId of [...new Set(postIds.map(String))].slice(0, 100)) {
     const hallada = buscarPublicacion(days, postId);
     if (!hallada) { fallidas.push({ postId, motivo: "La publicación ya no está en el calendario." }); continue; }
     try {
       const previas = cola.filter((f) => f.post_id === postId);
       const plan = planificar({ ...hallada, cal, cuentas, hayMeta: Boolean(meta), previas, usuarioId, soloPosibles: true, zona });
+      const lleno = await cupo?.(postId, plan.nuevas[0].programada_para);
+      if (lleno) throw new ErrorPublicar(lleno);
       nuevas.push(...plan.nuevas);
       cancelar.push(...plan.cancelar);
     } catch (e) {

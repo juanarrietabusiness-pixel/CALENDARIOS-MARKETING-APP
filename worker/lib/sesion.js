@@ -113,6 +113,10 @@ export function cookieSesion(valor, segundos = HORAS_SESION * 3600) {
 
 export const cookieBorrada = () => cookieSesion("", 0);
 
+/** «Ver como esta empresa» (0098): qué espacio mira quien lleva la plataforma. Una hora, y sólo vale con su sesión. */
+export const COOKIE_VISITA = "__Host-visita";
+export const cookieVisita = (espacioId, segundos = 3600) => `${COOKIE_VISITA}=${encodeURIComponent(espacioId)}; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=${segundos}`;
+
 // ------------------------------------------------------------
 // Ciclo de vida
 // ------------------------------------------------------------
@@ -152,7 +156,23 @@ export async function usuarioDeLaPeticion(db, req) {
   // pestaña llegarían a la vez, y la segunda no debe ser un 500.
   if (!fila.owner_id) return fundarEspacio(db, fila.id, fila.email);
 
-  return comoPerfil(fila.id, fila.email, fila);
+  const perfil = comoPerfil(fila.id, fila.email, fila);
+  // La cookie sola no da nada: cuenta sólo si ESTA sesión es de quien lleva la plataforma, y se mira en cada petición.
+  const visita = perfil.plataforma ? leerCookie(req, COOKIE_VISITA) : null;
+  return visita ? (await perfilDeVisita(db, perfil, visita)) ?? perfil : perfil;
+}
+
+/**
+ * Cómo ve la aplicación una empresa, para quien lleva la plataforma: su espacio, su modo, su país y lo que tiene apagado,
+ * SIEMPRE de sólo lectura y sin las llaves de administrador. null si esa empresa ya no existe (o es una agencia).
+ */
+async function perfilDeVisita(db, yo, cookie) {
+  let espacioId = "";
+  try { espacioId = decodeURIComponent(cookie); } catch { return null; }
+  if (!espacioId || espacioId === yo.ownerId) return null;
+  const p = await perfilDeUsuario(db, espacioId, yo.email, { fundar: false });
+  if (!p?.empresa || p.ownerId !== espacioId) return null;
+  return { ...p, id: yo.id, nombre: yo.nombre, color: yo.color, rol: "editor", soloLectura: true, clientes: null, puedeLanzar: false, plataforma: false, visita: { empresa: p.empresa.nombre } };
 }
 
 /**
@@ -229,7 +249,7 @@ export function nombrePorCorreo(email) {
 const COLOR_ADMIN = "#1E90FF";
 
 /** Igual que lo que resuelve la cookie, pero partiendo del id: lo usa el acceso. */
-export async function perfilDeUsuario(db, id, email) {
+export async function perfilDeUsuario(db, id, email, { fundar = true } = {}) {
   const m = await db
     .prepare(
       `select owner_id, rol, nombre, color, solo_lectura, clientes, puede_lanzar,
@@ -244,7 +264,7 @@ export async function perfilDeUsuario(db, id, email) {
     )
     .bind(id)
     .first();
-  return m ? comoPerfil(id, email, m) : fundarEspacio(db, id, email);
+  return m ? comoPerfil(id, email, m) : fundar ? fundarEspacio(db, id, email) : null;
 }
 
 async function fundarEspacio(db, id, email) {

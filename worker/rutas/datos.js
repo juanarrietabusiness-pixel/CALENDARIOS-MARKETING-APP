@@ -22,6 +22,7 @@
 // se escribe en la misma línea que la escritura o no se escribe nunca.
 // ============================================================
 
+import { sinCupo } from "../lib/suscripciones.js";
 import { logoParaGuardar, olvidarLogo } from "../lib/marca/logo.js";
 import { paisValido, zonasDe, PAIS_POR_DEFECTO } from "../../src/lib/paises.js";
 import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
@@ -29,7 +30,7 @@ import { uuid, testigo, ahora } from "../lib/ids.js";
 import { difundir, firma } from "../lib/vivo.js";
 import { tareasParaPurgar, terminadasBorrables, MODOS_PURGA } from "../lib/tareas.js";
 import { debeReabrirse, esFecha } from "../../src/lib/agenda.js";
-import { zonaDe, leerConfigIA, llaveMeta, MODELOS_ELEGIBLES, RAZONAMIENTOS, ACCIONES_LIMITE, FUNCIONES_IA, MODELOS_POR_FUNCION, MOTORES_IMAGEN, MOTORES_VIDEO, hoyDe } from "../lib/configIA.js";
+import { zonaDe, leerConfigIA, planDePlataforma, llaveMeta, MODELOS_ELEGIBLES, RAZONAMIENTOS, ACCIONES_LIMITE, FUNCIONES_IA, MODELOS_POR_FUNCION, MOTORES_IMAGEN, MOTORES_VIDEO, hoyDe } from "../lib/configIA.js";
 import { resincronizarCalendario } from "../lib/publicador.js";
 import { asignarTarea, alGuardarCalendario, avisarNota, avisar, enlacePublicacion } from "../lib/equipo.js";
 import { registrarCorrecciones } from "../lib/cerebro/aprender.js";
@@ -339,6 +340,12 @@ export async function rutasDatos(req, env, ctx) {
       fila.created_at ??= ahora();
       fila.updated_at = ahora();
       // El logo, a R2 (worker/lib/marca/logo.js): nada de `data:` dentro de la fila.
+      // Cuántas marcas incluye su plan (0098): sólo cuenta si ésta es nueva. La agencia no tiene límite.
+      const suyas = (await planDePlataforma(acceso))?.limites?.marcas ? await acceso.leerColumnas("clients", ["id"]) : null;
+      if (suyas && !suyas.some((c) => c.id === fila.id)) {
+        const lleno = await sinCupo(acceso, "marcas", suyas.length);
+        if (lleno) return json({ error: lleno, codigo: "plan" }, 403);
+      }
       const anterior = fila.logo === undefined ? null : await acceso.leerUno("clients", { id: fila.id });
       if (fila.logo) fila.logo = anterior?.logo === fila.logo && !fila.logo.startsWith("data:") ? fila.logo : await logoParaGuardar(env, fila.id, fila.logo);
       await acceso.guardar("clients", fila);

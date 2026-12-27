@@ -17,6 +17,7 @@
 // Sólo se manda a los servicios de push conocidos (Google, Mozilla, Apple, Microsoft): la dirección la manda el navegador.
 // ============================================================
 
+import { firmaPublica } from "./publico.js";
 import { aBase64Url, deBase64Url } from "./firmas.js";
 
 const enc = new TextEncoder();
@@ -201,12 +202,13 @@ export async function cifrarParaPush({ p256dh, auth }, mensaje, { efimera = null
 // ------------------------------------------------------------
 
 /** Lo que va dentro de la notificación (lo lee public/sw.js). Pura. */
-export function cargaDeAviso({ tipo, texto, enlace }) {
+export function cargaDeAviso({ tipo, texto, enlace }, icono = null) {
   return {
     titulo: tituloDeAviso(tipo),
     texto: String(texto ?? "").replace(/\s+/g, " ").trim().slice(0, 300),
     enlace: enlaceSeguro(enlace),
     etiqueta: String(tipo ?? "aviso").slice(0, 40),
+    ...(icono ? { icono } : {}),
   };
 }
 
@@ -249,7 +251,7 @@ export async function pushDeAvisos(env, acceso, para, aviso) {
     if (!esAvisoParaElTelefono(aviso?.tipo) || !para?.length || !env?.MEDIA || typeof acceso?.leerVarios !== "function") return 0;
     const subs = await acceso.leerVarios("push_suscripciones", ["id", "user_id", "endpoint", "p256dh", "auth", "origen"], "user_id", para);
     if (!subs.length) return 0;
-    return await enviarATodas(env, acceso, subs, cargaDeAviso(aviso));
+    return await enviarATodas(env, acceso, subs, cargaDeAviso(aviso, (await firmaPublica(env.DB, acceso.ownerId))?.logo));
   } catch (e) {
     console.error("push:", e?.message ?? e);
     return 0;

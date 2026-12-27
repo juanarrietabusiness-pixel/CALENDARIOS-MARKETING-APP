@@ -24,7 +24,7 @@
 
 import { graph, metaConfigurado } from "./meta.js";
 import { conexionMeta, mensajeAnuncios } from "./anuncios.js";
-import { clienteDeVentasPorTestigo } from "./publico.js";
+import { clienteDeVentasPorTestigo, firmaEnRespuesta } from "./publico.js";
 import { crearAcceso, NULO } from "./acceso.js";
 import { difundir } from "./vivo.js";
 import { ahora, uuid, testigo as nuevoTestigo } from "./ids.js";
@@ -299,6 +299,8 @@ export async function ventasPublicas(env, testigo, { hoy = fechaEnZona(new Date(
   ]);
   return {
     cliente: { nombre: c.nombre, color: c.color, logo: c.logo },
+    // Quién firma la página: sólo en las empresas de la plataforma (0098); en la agencia la clave no aparece.
+    ...(await firmaEnRespuesta(env.DB, c.ownerId)),
     hoy,
     toca: semanaQueToca(hoy),
     moneda: meta.moneda,

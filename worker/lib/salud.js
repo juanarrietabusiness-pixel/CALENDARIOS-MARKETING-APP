@@ -49,6 +49,7 @@ export const TAREAS_CRON = Object.freeze([
   { id: "inspiracion", nombre: "Inspiración", que: "Lo que publican las cuentas que sigue cada cliente." },
   { id: "lo-mejor", nombre: "Lo mejor del momento", que: "Anuncios de las búsquedas guardadas, TikTok y clasificar." },
   { id: "3q", nombre: "Revisión de campañas", que: "Lo grave de las campañas de un cliente al día." },
+  { id: "suscripciones", nombre: "Planes y saldos", que: "Avisa de un plan por vencer, del 80 % de los créditos de una empresa y de un saldo bajo." },
   { id: "limpieza", nombre: "Limpieza diaria", que: "Las sesiones y los intentos vencidos." },
 ]);
 /** Nombres de tareas que pueden sumarse a la cascada sin estar en la lista de arriba. */
@@ -66,6 +67,7 @@ export const PROVEEDORES = Object.freeze([
   { id: "elevenlabs", nombre: "ElevenLabs", llave: "ELEVENLABS_API_KEY", saldo: true, recargar: "elevenlabs.io" },
   { id: "fal", nombre: "fal.ai", llave: "FAL_KEY", recargar: "fal.ai → Billing" },
   { id: "higgsfield", nombre: "Higgsfield", llave: "HF_KEY", recargar: "higgsfield.ai" },
+  { id: "correo", nombre: "Correo (cuentas y contraseñas)", llave: "CORREO_API_KEY" },
   { id: "scrape-creators", nombre: "Scrape Creators", llave: "SCRAPECREATORS_API_KEY", recargar: "scrapecreators.com" },
 ]);
 export const datosDeProveedor = (id) => PROVEEDORES.find((p) => p.id === id) ?? { id, nombre: id, llave: "" };

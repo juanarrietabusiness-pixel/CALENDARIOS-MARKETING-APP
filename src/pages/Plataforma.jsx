@@ -2,6 +2,10 @@ import { PAIS_POR_DEFECTO } from "../lib/paises";
 import CampoPais from "../components/CampoPais";
 import { useCallback, useEffect, useId, useState } from "react";
 import Icon from "../components/Icon";
+import { ConsumoYSaldos, PlanDeEmpresa, PlanesYCobro } from "../components/plataforma/Vender";
+import { diaEnPalabras, precioDelPlan } from "../lib/planes";
+import { preguntar } from "../lib/preguntar";
+import { visitar } from "../lib/plataformaApi";
 import { navegar } from "../lib/rutas";
 import { fmtDate } from "../utils";
 import {
@@ -67,6 +71,10 @@ function Detalle({ id }) {
         <ul className="plataforma-lista">
           {d.gastoPorMes.map((g) => <li key={g.mes}>{g.mes}: {usd(g.usd)} · {g.llamadas} llamadas</li>)}
         </ul>
+      )}
+      <h3 className="label">Lo que falló esta semana</h3>
+      {d.ultimosFallos.length === 0 ? <p className="hint">Nada.</p> : (
+        <ul className="plataforma-lista">{d.ultimosFallos.map((f, i) => <li key={i}>{dia(f.fecha)} · {f.que}: {f.error || "sin explicación"}</li>)}</ul>
       )}
       <h3 className="label">Redes conectadas</h3>
       <p className="hint">
@@ -373,11 +381,12 @@ function Funciones({ espacio, onCambio }) {
   );
 }
 
-function DarAlta({ onCreada }) {
+function DarAlta({ onCreada, planes }) {
   const ids = useId();
   const [empresa, setEmpresa] = useState("");
   const [email, setEmail] = useState("");
   const [credito, setCredito] = useState("10");
+  const [plan, setPlan] = useState("");
   const [sitio, setSitio] = useState({ pais: PAIS_POR_DEFECTO, zona: ZONA_POR_DEFECTO });
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
@@ -390,7 +399,7 @@ function DarAlta({ onCreada }) {
     setEnviando(true);
     setError("");
     try {
-      const r = await crearAlta({ empresa, email, credito, ...sitio });
+      const r = await crearAlta({ empresa, email, credito, plan: plan || null, ...sitio });
       setHecha({ empresa: empresa.trim(), enlace: enlaceDeAlta(r.testigo) });
       setEmpresa("");
       setEmail("");
@@ -424,12 +433,21 @@ function DarAlta({ onCreada }) {
           <input id={`${ids}-email`} className="input" type="email" value={email} autoComplete="off"
             onChange={(e) => setEmail(e.target.value)} placeholder="Si lo sabes, va escrito en el enlace" />
         </div>
-        <div className="field">
+        {planes.length > 0 && (
+          <div className="field">
+            <label className="label" htmlFor={`${ids}-plan`}>Plan</label>
+            <select id={`${ids}-plan`} className="input" value={plan} onChange={(e) => setPlan(e.target.value)}>
+              <option value="">Sin plan: sin límites ni fecha</option>
+              {planes.map((p) => <option key={p.id} value={p.id}>{p.nombre} · {precioDelPlan(p)}</option>)}
+            </select>
+          </div>
+        )}
+        {!plan && <div className="field">
           <label className="label" htmlFor={`${ids}-credito`}>Créditos de IA al mes (US$)</label>
           <input id={`${ids}-credito`} className="input" inputMode="decimal" value={credito} required
             onChange={(e) => setCredito(e.target.value)} aria-describedby={`${ids}-credito-pista`} />
           <p id={`${ids}-credito-pista`} className="hint">Al gastarlos, su IA se detiene hasta el mes siguiente o una recarga.</p>
-        </div>
+        </div>}
         <CampoPais {...sitio} onChange={setSitio} pista="De él salen sus fechas especiales, su moneda, su impuesto y su hora. Se lo preguntamos también al entrar." />
         <button className="btn btn-primary" type="submit" disabled={!empresa.trim() || !credito.trim() || enviando}>
           <Icon name="link" size={16} /> {enviando ? "Creando…" : "Crear enlace"}
@@ -607,6 +625,8 @@ export default function Plataforma({ yo }) {
   const [conRedes, setConRedes] = useState(null);
   const [conFunciones, setConFunciones] = useState(null);
   const [conCuenta, setConCuenta] = useState(null);
+  const [planes, setPlanes] = useState([]);
+  const [conPlan, setConPlan] = useState(null);
   const [renovada, setRenovada] = useState(null);
   const [quitar, setQuitar] = useState(null);
   const [error, setError] = useState("");
@@ -630,6 +650,11 @@ export default function Plataforma({ yo }) {
     return <p className="notice notice-warn" style={{ display: "block" }}>Esta pantalla es sólo para quien lleva la plataforma.</p>;
   }
 
+  // Recarga entera: la aplicación arranca con lo de esa empresa y nada de la agencia se queda en memoria.
+  const mirarComo = async (e) => {
+    if (!(await preguntar(`¿Ver la aplicación como ${nombreDeEspacio(e)}? No puedes cambiar nada y queda en el registro. Vale una hora, o hasta que salgas.`, { si: "Ver" }))) return;
+    try { await visitar(e.id); window.location.assign("/"); } catch (err) { setError(err.message || "No se pudo entrar a mirar."); }
+  };
   const quitarAlta = async (id) => {
     try { await cancelarAlta(id); setQuitar(null); releer(); } catch (err) { setError(err.message || "No se pudo quitar."); }
   };
@@ -659,8 +684,10 @@ export default function Plataforma({ yo }) {
 
       {error && <p role="alert" className="notice notice-error" style={{ display: "block" }}>{error}</p>}
 
-      <DarAlta onCreada={releer} />
+      <PlanesYCobro onPlanes={setPlanes} />
+      <DarAlta onCreada={releer} planes={planes} />
       <DatosDeAyuda />
+      <ConsumoYSaldos />
 
       <section aria-labelledby={`${ids}-e`} className="plataforma-seccion">
         <h2 className="label" id={`${ids}-e`}>
@@ -676,9 +703,23 @@ export default function Plataforma({ yo }) {
                     <p className="hint">
                       {e.fundador || e.correo} · desde {dia(e.desde)} · {e.personas} {e.personas === 1 ? "persona" : "personas"} ·{" "}
                       {e.clientes} {e.clientes === 1 ? "cliente" : "clientes"} · {usd(e.gasto)} en 30 días · último mes guardado {dia(e.actividad)}
+                      {e.planNombre ? ` · plan ${e.planNombre}${e.pagaHasta ? `, pagado hasta el ${diaEnPalabras(e.pagaHasta)}` : ""}` : ""}
+                      {e.fallos > 0 && <strong> · {e.fallos} {e.fallos === 1 ? "cosa falló" : "cosas fallaron"} esta semana</strong>}
                     </p>
                   </div>
                   <div className="plataforma-acciones">
+                    {!e.agencia && (
+                      <button type="button" className="btn btn-secondary btn-sm" aria-expanded={conPlan === e.id}
+                        aria-controls={`${ids}-p-${e.id}`} aria-label={`Plan y pagos de ${nombreDeEspacio(e)}`}
+                        onClick={() => setConPlan(conPlan === e.id ? null : e.id)}>
+                        <Icon name="check" size={16} /> Plan y pagos
+                      </button>
+                    )}
+                    {!e.agencia && e.empresa && (
+                      <button type="button" className="btn btn-secondary btn-sm" aria-label={`Ver la aplicación como ${nombreDeEspacio(e)}`} onClick={() => mirarComo(e)}>
+                        <Icon name="eye" size={16} /> Ver como ella
+                      </button>
+                    )}
                     {!e.agencia && (
                       <button type="button" className="btn btn-secondary btn-sm" aria-expanded={conRedes === e.id}
                         aria-controls={`${ids}-n-${e.id}`} aria-label={`Redes de ${nombreDeEspacio(e)}`}
@@ -704,11 +745,12 @@ export default function Plataforma({ yo }) {
                     )}
                     <button type="button" className="btn btn-secondary btn-sm" aria-expanded={abierto === e.id}
                       aria-controls={`${ids}-d-${e.id}`} onClick={() => setAbierto(abierto === e.id ? null : e.id)}>
-                      <Icon name="eye" size={16} /> {abierto === e.id ? "Cerrar" : "Ver"}
+                      <Icon name="list" size={16} /> {abierto === e.id ? "Cerrar" : "Detalles"}
                     </button>
                   </div>
                 </div>
                 {!e.agencia && <Creditos key={`${e.id}-${e.plan?.credito ?? "x"}`} espacio={e} onCambio={releer} />}
+                {conPlan === e.id && <div id={`${ids}-p-${e.id}`}><PlanDeEmpresa espacio={e} planes={planes} onCambio={releer} /></div>}
                 {conRedes === e.id && <div id={`${ids}-n-${e.id}`}><Redes espacio={e} onCambio={releer} /></div>}
                 {conFunciones === e.id && <div id={`${ids}-f-${e.id}`}><Funciones espacio={e} onCambio={releer} /></div>}
                 {conCuenta === e.id && <div id={`${ids}-c-${e.id}`}><Cuenta espacio={e} onCambio={releer} /><PararEmpresa espacio={e} onCambio={releer} /></div>}
