@@ -28,10 +28,13 @@ import { crearAcceso } from "./acceso.js";
 import { avisar } from "./equipo.js";
 import { FUNCIONES_PLAN, limpiarApagadas, hayApagadas } from "../../src/lib/funcionesPlataforma.js";
 import { modeloPorId } from "../../src/lib/estudioCatalogo.js";
+import { fechaEnZona } from "../../src/lib/agenda.js";
 import { zonaValida, nombreDeZona, ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
 
 /** Cuántos días mide el gasto de la lista. */
 export const DIAS_GASTO = 30;
+/** Y cuántos, los fallos. */
+export const DIAS_FALLOS = 7;
 
 /** Los créditos de IA al mes con los que nace una empresa si el alta no dice otros (Fase 2; los decide Juan). */
 export const CREDITO_POR_DEFECTO = 10;
@@ -101,6 +104,10 @@ export async function listarEspacios(db) {
               (select credito_usd from plataforma_planes pl where pl.owner_id = e.owner_id) as credito,
               (select case when extra_mes = ? then extra_usd else 0 end from plataforma_planes pl where pl.owner_id = e.owner_id) as extra,
               (select pl.estado from plataforma_planes pl where pl.owner_id = e.owner_id) as estado,
+              (select pl.paga_hasta from plataforma_planes pl where pl.owner_id = e.owner_id) as paga_hasta,
+              (select c.nombre from plataforma_planes pl join plataforma_catalogo c on c.id = pl.catalogo_id where pl.owner_id = e.owner_id) as catalogo,
+              (select count(*) from publicaciones_programadas x where x.owner_id = e.owner_id and x.estado = 'error' and x.updated_at >= ?)
+                + (select count(*) from estudio_trabajos x where x.owner_id = e.owner_id and x.estado = 'fallido' and x.updated_at >= ?) as fallos,
               (select max(k.updated_at) from calendars k where k.owner_id = e.owner_id) as actividad,
               (select empresa from plataforma_altas a where a.espacio_id = e.owner_id order by a.created_at desc limit 1) as empresa,
               (select modo from plataforma_altas a where a.espacio_id = e.owner_id order by a.created_at desc limit 1) as modo,
@@ -111,7 +118,7 @@ export async function listarEspacios(db) {
         group by e.owner_id
         order by min(e.created_at) asc`,
     )
-    .bind(desde(DIAS_GASTO), mesActual(), mesActual())
+    .bind(desde(DIAS_GASTO), mesActual(), mesActual(), desde(DIAS_FALLOS), desde(DIAS_FALLOS))
     .all();
   return results.map((f) => ({
     id: f.id,
@@ -131,6 +138,8 @@ export async function listarEspacios(db) {
       credito: numero(f.credito), extra: numero(f.extra), limite: Math.round((numero(f.credito) + numero(f.extra)) * 100) / 100,
     },
     actividad: f.actividad || null,
+    // Su plan del catálogo y hasta cuándo tiene pagado (0098), y lo que le falló esta semana.
+    planNombre: f.catalogo || "", pagaHasta: f.paga_hasta || null, fallos: numero(f.fallos),
     suspendida: f.estado === "suspendida",
     // Lo que tiene apagado (0092): { funciones, modelos }, vacías si lo tiene todo.
     apagadas: limpiarApagadas(f.fun_apagadas, f.fun_modelos),
@@ -148,7 +157,7 @@ export async function detalleEspacio(db, espacioId) {
   const id = String(espacioId ?? "");
   const base = (await listarEspacios(db)).find((e) => e.id === id);
   if (!base) return null;
-  const [personas, clientes, gasto, redes, meta] = await Promise.all([
+  const [personas, clientes, gasto, redes, meta, fallos] = await Promise.all([
     db.prepare(
       `select m.nombre, m.rol, m.solo_lectura, u.email, m.created_at
          from memberships m join users u on u.id = m.user_id
@@ -166,6 +175,11 @@ export async function detalleEspacio(db, espacioId) {
     ).bind(id, desde(185)).all(),
     db.prepare("select red, count(*) as n from cuentas_sociales where owner_id = ? group by red").bind(id).all(),
     db.prepare("select count(*) as n from integracion_meta where owner_id = ?").bind(id).first(),
+    db.prepare(
+      `select 'Publicar en ' || red as que, coalesce(error, '') as error, updated_at from publicaciones_programadas where owner_id = ?1 and estado = 'error' and updated_at >= ?2
+       union all select 'Estudio (' || modelo || ')', coalesce(error, ''), updated_at from estudio_trabajos where owner_id = ?1 and estado = 'fallido' and updated_at >= ?2
+       order by updated_at desc limit 12`,
+    ).bind(id, desde(DIAS_FALLOS)).all(),
   ]);
   return {
     ...base,
@@ -178,6 +192,7 @@ export async function detalleEspacio(db, espacioId) {
     gastoPorMes: gasto.results.map((g) => ({ mes: g.mes, usd: numero(g.usd), llamadas: numero(g.llamadas) })),
     redes: Object.fromEntries(redes.results.map((r) => [r.red, numero(r.n)])),
     metaConectado: numero(meta?.n) > 0,
+    ultimosFallos: fallos.results.map((x) => ({ que: x.que, error: String(x.error).slice(0, 200), fecha: x.updated_at })),
   };
 }
 
@@ -188,7 +203,7 @@ export async function detalleEspacio(db, espacioId) {
 const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Una alta nueva. → { id, testigo, expira }. El testigo sólo sale aquí: en D1 queda su huella. */
-export async function crearAlta(db, { empresa, email = "", credito = CREDITO_POR_DEFECTO, pais = null, zona = null, creadaPor }) {
+export async function crearAlta(db, { empresa, email = "", credito = CREDITO_POR_DEFECTO, pais = null, zona = null, plan = null, origen = "plataforma", creadaPor }) {
   const nombre = String(empresa ?? "").trim().slice(0, 80);
   if (!nombre) throw new Error("Falta el nombre de la empresa.");
   if (pais && !paisValido(pais)) throw new Error("Ese país no está en la lista.");
@@ -203,14 +218,15 @@ export async function crearAlta(db, { empresa, email = "", credito = CREDITO_POR
     const ya = await db.prepare("select id from users where email = ?").bind(correo).first();
     if (ya) throw new Error("Ya hay una cuenta con ese correo.");
   }
+  if (plan && !(await db.prepare("select 1 as si from plataforma_catalogo where id = ?").bind(String(plan)).first())) throw new Error("Ese plan ya no existe.");
   const id = uuid();
   const bruto = testigo(24);
   const expira = enHoras(HORAS_INVITACION);
   await db
-    .prepare("insert into plataforma_altas (id, token_hash, empresa, email, credito_usd, zona_horaria, pais, creada_por, expires_at, created_at) values (?,?,?,?,?,?,?,?,?,?)")
-    .bind(id, await sha256(bruto), nombre, correo, creditos, suZona, pais || null, creadaPor, expira, ahora())
+    .prepare("insert into plataforma_altas (id, token_hash, empresa, email, credito_usd, zona_horaria, pais, catalogo_id, origen, creada_por, expires_at, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(id, await sha256(bruto), nombre, correo, creditos, suZona, pais || null, plan || null, origen, creadaPor, expira, ahora())
     .run();
-  await registrar(db, creadaPor, "alta-creada", null, `${nombre} · ${creditos} $ al mes${suZona ? ` · ${nombreDeZona(suZona)}` : ""}`);
+  await registrar(db, creadaPor, origen === "registro" ? "alta-pedida" : "alta-creada", null, `${nombre} · ${creditos} $ al mes${suZona ? ` · ${nombreDeZona(suZona)}` : ""}`);
   return { id, testigo: bruto, expira };
 }
 
@@ -251,12 +267,30 @@ export async function renovarAlta(db, id, userId) {
   return { id: a.id, testigo: bruto, expira, empresa: a.empresa };
 }
 
+/**
+ * El plan con el que nace un alta (0098): sus límites, sus créditos y cómo ve la aplicación, copiados del catálogo. Con
+ * precio, empieza con los días de prueba que haya puestos; gratis, sin fecha. Sin plan, nada.
+ */
+function sentenciasDelPlan(db, espacioId, alta) {
+  if (!alta.plan) return [];
+  const dia = fechaEnZona();
+  return [
+    db.prepare(
+      `update plataforma_planes set catalogo_id = c.id, marcas = c.marcas, personas = c.personas, publicaciones = c.publicaciones,
+              almacen_mb = c.almacen_mb, credito_usd = c.credito_usd,
+              paga_hasta = case when c.precio > 0 then date(?, '+' || coalesce((select dias_prueba from plataforma_ajustes where id = 'unica'), 14) || ' days') end
+         from plataforma_catalogo c where c.id = ? and plataforma_planes.owner_id = ?`,
+    ).bind(dia, alta.plan, espacioId),
+    db.prepare("update plataforma_altas set modo = coalesce((select modo from plataforma_catalogo where id = ?), modo) where id = ?").bind(alta.plan, alta.id),
+  ];
+}
+
 /** El alta por su testigo, sin sesión (la pantalla del enlace). → null si no es un alta. */
 export async function altaPorTestigo(db, bruto) {
   if (!bruto) return null;
   const f = await db
     .prepare(
-      `select a.id, a.empresa, a.email, a.credito_usd, a.zona_horaria, a.pais, a.creada_por, a.expires_at, a.aceptada_at, m.nombre as invita
+      `select a.id, a.empresa, a.email, a.credito_usd, a.zona_horaria, a.pais, a.catalogo_id, a.origen, a.creada_por, a.expires_at, a.aceptada_at, m.nombre as invita
          from plataforma_altas a left join memberships m on m.user_id = a.creada_por
         where a.token_hash = ?`,
     )
@@ -265,6 +299,9 @@ export async function altaPorTestigo(db, bruto) {
   if (!f) return null;
   return {
     id: f.id, empresa: f.empresa, email: f.email, credito: numero(f.credito_usd), zona: zonaValida(f.zona_horaria) ? f.zona_horaria : null, pais: paisValido(f.pais) ? f.pais : null,
+    plan: f.catalogo_id || null,
+    // La pidió la propia empresa (0098): el enlace llegó a ese correo, y es lo que lo verifica. No se cambia al aceptar.
+    correoFijo: f.origen === "registro",
     creadaPor: f.creada_por, invita: f.invita || "Juancito Ads",
     caducada: f.expires_at <= ahora(), aceptada: Boolean(f.aceptada_at),
   };
@@ -290,10 +327,11 @@ export async function aceptarAlta(db, bruto, { email, contrasena, nombre, pais =
     // Toda empresa nace con su plan, en la MISMA tanda que la cuenta: sin él su IA no tendría más tope que el que ella
     // misma se pusiera. Un alta de antes de 0090 (sin créditos) toma los de por defecto.
     sesion = await crearCuentaConEspacio(db, {
-      email: email ?? alta.email, contrasena, nombre, userAgent,
+      email: alta.correoFijo ? alta.email : email ?? alta.email, contrasena, nombre, userAgent,
       tambien: (id) => [
         sentenciaPlan(db, id, alta.credito > 0 ? alta.credito : CREDITO_POR_DEFECTO, alta.creadaPor),
         db.prepare("update plataforma_altas set espacio_id = ? where id = ?").bind(id, alta.id),
+        ...sentenciasDelPlan(db, id, alta),
       ],
     });
   } catch (e) {
@@ -306,7 +344,8 @@ export async function aceptarAlta(db, bruto, { email, contrasena, nombre, pais =
   await crearAcceso(db, sesion.usuario.ownerId)
     .insertar("clients", { id: uuid(), name: alta.empresa, aprueba_antes: 0, created_at: t, updated_at: t })
     .catch((e) => console.error("plataforma: no se creó la marca del alta", e));
-  sesion.usuario = { ...sesion.usuario, empresa: { nombre: alta.empresa, modo: "negocio" } };
+  const modo = alta.plan ? await db.prepare("select modo from plataforma_altas where id = ?").bind(alta.id).first("modo") : null;
+  sesion.usuario = { ...sesion.usuario, empresa: { nombre: alta.empresa, modo: modo === "completo" ? "completo" : "negocio" } };
   // Su país y su hora: lo que dijo la persona al aceptar y, si no, lo que puso quien dio el alta. Su sesión ya los trae.
   const suPais = paisValido(pais) ? pais : alta.pais;
   const suZona = paisValido(pais) ? (zonasDe(pais).includes(zona) ? zona : pais === alta.pais && alta.zona ? alta.zona : zonasDe(pais)[0]) : alta.zona;
@@ -454,7 +493,10 @@ export async function usarEnlaceContrasena(db, bruto, { contrasena, userAgent = 
   const r = await db.prepare("update plataforma_contrasenas set usada_at = ? where id = ? and usada_at is null").bind(t, e.id).run();
   if ((r?.meta?.changes ?? 0) === 0) throw new Error("Ese enlace ya se usó. Pide uno nuevo.");
   try {
-    return await ponerContrasena(db, { userId: e.userId, contrasena, userAgent });
+    const sesion = await ponerContrasena(db, { userId: e.userId, contrasena, userAgent });
+    // Los demás enlaces que hubiera pedido (por correo pueden ser varios) mueren con éste.
+    await db.prepare("delete from plataforma_contrasenas where user_id = ? and id <> ?").bind(e.userId, e.id).run();
+    return sesion;
   } catch (fallo) {
     await db.prepare("update plataforma_contrasenas set usada_at = null where id = ? and usada_at = ?").bind(e.id, t).run();
     throw fallo;
@@ -545,7 +587,7 @@ function sentenciaPlan(db, espacioId, credito, userId) {
  * El espacio al que se le puede poner plan: existe y NO es el de quien lleva la plataforma (la agencia queda como
  * siempre, sin tope de la plataforma). → su nombre para el registro. Lanza si no se puede.
  */
-async function espacioConPlan(db, espacioId) {
+export async function espacioConPlan(db, espacioId) {
   const id = String(espacioId ?? "");
   const f = await db
     .prepare(

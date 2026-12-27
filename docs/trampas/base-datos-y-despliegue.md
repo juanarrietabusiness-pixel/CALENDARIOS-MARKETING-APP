@@ -581,3 +581,14 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **La imagen base del Container se baja aparte** (`scripts/imagen-base.sh`, en CI y en Desplegar): ECR público contesta 429
   «Data limit exceeded» a los servidores compartidos de GitHub y el despliegue se caía sin culpa del código. Reintenta y usa
   `mirror.gcr.io`, con el mismo nombre local, que es el que toman `docker build` y `wrangler deploy`.
+- **El plan de una empresa va COPIADO en `plataforma_planes`** (0098): sus límites se leen sin cruzar tablas (`planDePlataforma().limites`).
+  Cambiar el plan en el catálogo los vuelve a copiar en la misma tanda; el crédito sólo si seguía siendo el del plan. La agencia
+  no tiene fila: sin límites.
+- **Un pago se apunta sólo con `registrarPago`** y su `id` lo pone quien llama: repetirlo no suma otro mes. Un aviso (webhook) de un
+  servicio de cobro futuro llama a esa función y nada más. Reactiva sólo a quien se suspendió con `motivo = 'pago'`.
+- **«Ver como ella»** (0098, cookie `__Host-visita`): vale sólo con la sesión de quien lleva la plataforma y se comprueba en cada petición.
+  Lo que no sea leer da 403 en `worker/index.js`, y también «conectar» (Meta, Drive, YouTube), que se pide con GET y guardaría la cuenta
+  de quien mira en el espacio de la empresa. Una ruta GET nueva que escriba tiene que añadirse ahí.
+- **Las páginas públicas pasan por el Worker** (`run_worker_first`) para que la vista previa lleve la marca de la empresa: quien la hace no
+  ejecuta JavaScript. El HTML retocado va sin `ETag` y con `no-store`; la agencia recibe el archivo sin cambiar un byte.
+- **La respuesta de /registro y /olvide es siempre la misma** exista o no la cuenta. El correo sin probar contra Resend ni Brevo reales.

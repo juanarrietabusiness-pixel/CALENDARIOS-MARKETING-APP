@@ -30,6 +30,7 @@ src/
     auth.js               Sesión, inicio y cierre
     db.js                 Llama a /api/*; conserva todas sus firmas
     equipo.js             Miembros, invitaciones y perfil propio
+    planes.js             Los planes que se venden, sin tocar la base: periodos, fecha tras un pago, estado del cobro (0098)
     plataformaApi.js      La plataforma desde el navegador: empresas, detalle, altas, registro; el enlace y el mensaje del alta;
                           las funciones de cada empresa y «Pasarle mi método ahora»
     firmaApi.js           Ajustes → Tu marca (0094): cómo firma una empresa las páginas de su cliente final (nombre y logo)
@@ -596,6 +597,9 @@ src/
     ConectaClaude.jsx     «Conectar mi Claude» con sus tres pasos
     Ayuda.jsx             `BotonAyuda` (WhatsApp) y `BotonAvisar` (aviso a la plataforma)
     RedesEmpresa.jsx      Ajustes → Tus redes de una empresa: Meta por el portafolio; TikTok y YouTube, su permiso
+    PieFirma.jsx          Quién firma una página pública de una empresa (0098)
+    plataforma/Vender.jsx Planes y cobro, el plan y los pagos de una empresa, y el gasto por proveedor (0098)
+    plataforma/BarraVisita.jsx  «Ves lo de…» y Salir, mientras se mira como una empresa
     PlanYAyuda.jsx        Ajustes → Tu plan y ayuda de una empresa: créditos, recarga y contacto
     PropuestasMarca.jsx   Ajustes → Por aprobar: los cambios de marca propuestos sin cliente (en una empresa, todos)
     HoyInicio.jsx         «Tus tareas de hoy» en el inicio (sustituye al panel de tareas rápidas)
@@ -833,6 +837,7 @@ src/
   pages/
     Login.jsx             Acceso
     Equipo.jsx            Quién entra en el espacio; invitar y sacar; papeles y «Puede lanzar anuncios» (0086)
+    Registro.jsx          /registro (crear la cuenta uno mismo) y /olvide (otra contraseña por correo), sin sesión (0098)
     Invitacion.jsx        Lo que ve quien abre un enlace de invitación
     Plataforma.jsx        /plataforma: todas las empresas, sólo para quien lleva la plataforma (`yo.plataforma`); dar altas,
                           el detalle de sólo lectura (queda en el registro), los créditos, «Redes» (lo que va a cada empresa
@@ -868,6 +873,10 @@ worker/
     acceso.js             La capa que sustituye a las políticas RLS
     sesion.js             PBKDF2, cookie __Host-, espacio de trabajo e invitaciones
     almacen.js            Lo que ocupa cada empresa en R2: su cuota, el recuento y con qué tipo se guarda un archivo (0096)
+    suscripciones.js      VENDER (0098), el quinto módulo con D1: el catálogo de planes, los pagos, los límites, los avisos de cobro
+                          del cron, el registro abierto y la contraseña por correo
+    correo.js             Mandar un correo por Resend o Brevo (sin probar con llave real)
+    marcaPublica.js       La vista previa de /aprobar, /informe… con la marca de la empresa (HTMLRewriter); la agencia, tal cual
     plataforma.js         La PLATAFORMA: el cuarto módulo con D1 (cruza espacios a propósito, sólo para leer): la lista y el
                           detalle de los espacios, las altas (el enlace con el que un emprendedor abre su cuenta y su
                           espacio), los créditos de IA de cada empresa (fijar y recargar), las redes por el portafolio
@@ -1069,6 +1078,7 @@ worker/
   rutas/
     datos.js              CRUD: clientes, calendarios, chat, tareas, banco
     equipo.js             Miembros e invitaciones; la ruta pública del enlace
+    registro.js           Sin sesión: /api/registro y /api/olvide, con tope de intentos (0098)
     plataforma.js         /api/plataforma: espacios, detalle, registro, altas, créditos, redes, funciones y «Copiar mi método»;
                           404 para quien no la lleva
     ia.js                 Generación del calendario (Anthropic)

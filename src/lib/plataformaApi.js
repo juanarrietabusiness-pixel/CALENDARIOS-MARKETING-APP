@@ -12,8 +12,8 @@ export const cargarEspacios = () => pedir("/plataforma/espacios");
 export const cargarEspacio = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}`);
 export const cargarRegistro = () => pedir("/plataforma/registro");
 export const cargarAltas = () => pedir("/plataforma/altas");
-export const crearAlta = ({ empresa, email = "", credito, pais = null, zona = null }) =>
-  pedir("/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa, email, credito, pais, zona }) });
+export const crearAlta = ({ empresa, email = "", credito, pais = null, zona = null, plan = null }) =>
+  pedir("/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa, email, credito, pais, zona, plan }) });
 /** Los créditos de IA al mes de una empresa (Fase 2). → { plan } */
 export const fijarCredito = (id, credito) =>
   pedir(`/plataforma/espacios/${encodeURIComponent(id)}/creditos`, { method: "PUT", body: JSON.stringify({ credito }) });
@@ -53,6 +53,23 @@ export const cargarAyuda = () => pedir("/plataforma/ayuda");
 export const guardarAyuda = (datos) => pedir("/plataforma/ayuda", { method: "PUT", body: JSON.stringify(datos) });
 export const cancelarAlta = (id) => pedir(`/plataforma/altas/${encodeURIComponent(id)}`, { method: "DELETE" });
 
+// ---- Vender (0098) ----
+/** → { ajustes, planes, pagos, llaveCorreo, correoListo }. Todo lo que cambia algo contesta lo mismo. */
+export const cargarVenta = () => pedir("/plataforma/venta");
+export const guardarVenta = (ajustes) => pedir("/plataforma/venta", { method: "PUT", body: JSON.stringify(ajustes) });
+/** Manda una prueba al correo de quien está dentro. → { para } */
+export const probarCorreo = () => pedir("/plataforma/venta/correo", { method: "POST", body: "{}" });
+export const guardarPlan = (plan) => pedir(`/plataforma/planes${plan.id ? `/${encodeURIComponent(plan.id)}` : ""}`, { method: plan.id ? "PUT" : "POST", body: JSON.stringify(plan) });
+export const borrarPlan = (id) => pedir(`/plataforma/planes/${encodeURIComponent(id)}`, { method: "DELETE" });
+export const cargarSuscripcion = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/plan`);
+export const asignarPlan = (id, datos) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/plan`, { method: "PUT", body: JSON.stringify(datos) });
+/** `pago.id` lo pone la pantalla: el mismo pago mandado dos veces cuenta una. → { nuevo, suscripcion } */
+export const registrarPago = (id, pago) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/pagos`, { method: "POST", body: JSON.stringify(pago) });
+export const cargarConsumo = (otraVez = false) => pedir(`/plataforma/consumo${otraVez ? "?otraVez=1" : ""}`);
+/** Ver la aplicación como esa empresa, sin poder cambiar nada, una hora. */
+export const visitar = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/visitar`, { method: "POST", body: "{}" });
+export const salirDeVisita = () => pedir("/visita", { method: "DELETE" });
+
 /** El enlace del alta: el mismo /invitacion/<testigo> del equipo (el servidor sabe que es un alta). */
 export const enlaceDeAlta = (testigo) => `${window.location.origin}/invitacion/${encodeURIComponent(testigo)}`;
 
@@ -90,9 +107,16 @@ const ACCIONES = {
   suspendida: "Suspendió a",
   activada: "Volvió a activar a",
   borrada: "Borró para siempre a",
+  "alta-pedida": "Pidieron una cuenta para",
+  plan: "Guardó el plan",
+  "plan-quitado": "Quitó el plan",
+  venta: "Cambió cómo se cobra:",
+  suscripcion: "Cambió el plan de",
+  pago: "Apuntó un pago de",
+  visita: "Entró a mirar como",
 };
 // Las que llevan la cifra en el detalle («Floristería · 10 $ al mes»): se cuenta el detalle, no sólo el nombre.
-const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes", "funciones", "metodo", "modo", "contrasena", "alta-renovada", "ayuda", "suspendida", "activada", "borrada"]);
+const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes", "funciones", "metodo", "modo", "contrasena", "alta-renovada", "ayuda", "suspendida", "activada", "borrada", "alta-pedida", "plan", "plan-quitado", "venta", "suscripcion", "pago"]);
 /** Una línea del rastro, en palabras. */
 export const textoDelRegistro = (r) =>
   `${ACCIONES[r.accion] ?? r.accion} ${(CON_CIFRA.has(r.accion) ? r.detalle : r.empresa) || r.detalle || r.empresa || ""}`.trim();

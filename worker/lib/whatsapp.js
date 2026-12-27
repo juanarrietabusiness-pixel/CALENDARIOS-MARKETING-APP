@@ -28,7 +28,7 @@
 import { crearAcceso, NULO } from "./acceso.js";
 import { difundir } from "./vivo.js";
 import { ahora, uuid, testigo as nuevoTestigo } from "./ids.js";
-import { clienteDeVozPorTestigo } from "./publico.js";
+import { clienteDeVozPorTestigo, firmaEnRespuesta } from "./publico.js";
 import { leerMercado, guardarBorrador } from "./mercado.js";
 import { leerNegocio } from "./negocio.js";
 import { contexto as contextoCerebro, textoParaEscribir } from "./cerebro/cerebro.js";
@@ -299,6 +299,8 @@ export async function vozPublica(env, testigo) {
   if (!c) return null;
   return {
     cliente: { nombre: c.nombre, color: c.color, logo: c.logo },
+    // Quién firma la página: sólo en las empresas de la plataforma (0098); en la agencia la clave no aparece.
+    ...(await firmaEnRespuesta(env.DB, c.ownerId)),
     preguntas: PREGUNTAS_VOZ.map((p) => ({ id: p.id, pregunta: p.pregunta, ...(p.obligatoria ? { obligatoria: true } : {}) })),
     recomienda: RECOMIENDA,
     productos: await productosParaLaVoz(c.acceso, c.clientId),

@@ -34,9 +34,13 @@ export function d1EnMemoria() {
       let binds = [];
       return {
         bind(...args) { binds = args.map(valor); return this; },
-        async first() { return limpiar(sqlite.prepare(sql).get(...binds)); },
+        async first(col) { const f = limpiar(sqlite.prepare(sql).get(...binds)); return col ? f?.[col] ?? null : f; },
         async all() { return { results: sqlite.prepare(sql).all(...binds).map(limpiar) }; },
-        async run() { const r = sqlite.prepare(sql).run(...binds); return { meta: { changes: Number(r.changes) } }; },
+        async run() {
+          // Con «returning», D1 devuelve también las filas (los topes de intentos cuentan con ellas).
+          if (/\breturning\b/i.test(sql)) { const results = sqlite.prepare(sql).all(...binds).map(limpiar); return { results, meta: { changes: results.length } }; }
+          const r = sqlite.prepare(sql).run(...binds); return { meta: { changes: Number(r.changes) } };
+        },
       };
     },
   };

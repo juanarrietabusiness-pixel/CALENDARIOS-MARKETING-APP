@@ -333,7 +333,7 @@ Ajustes: IA, integraciones, manuales, copia de seguridad, editor de video; Audit
 | 4 | El método dentro (**implementada**; los creadores con el estilo, sin probar con la IA real) | Grande | P3, P4, P6–P9, P13, C1–C3; estilos de fábrica; mes y semana en cuatro pasos |
 | 5 | Un Claude corto (**implementada**: de ≈28.600 a ≈6.600 tokens; sin probar en un claude.ai real) | Mediana | M1–M14 y las recetas nuevas |
 | 6 | Modo negocio de verdad (**implementada**; la prueba fija está en `tests/vivo/navegador.test.js`, «un NEGOCIO en el teléfono») | Grande | D1, D5–D13, C4–C9, C12; retirar lo que no se usa |
-| 7 | Vender | Grande | Planes, cobro, correo, registro abierto, marca blanca, panel del dueño |
+| 7 | Vender (**implementada**, 0098: precios, límites y cobro se configuran en /plataforma; el correo y el registro, apagados hasta poner la llave; sin cobro automático con tarjeta) | Grande | Planes, cobro, correo, registro abierto, marca blanca, panel del dueño |
 
 Las entregas 1 y 2 son condición para la primera empresa de fuera. La 3, la 4 y la 5 son las que hacen que «crear como
 Juan» sea cierto para otro.

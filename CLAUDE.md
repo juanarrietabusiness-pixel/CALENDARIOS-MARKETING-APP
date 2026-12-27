@@ -148,6 +148,7 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/mcp` | El servidor MCP (del Worker, no de la SPA) |
 | `/equipo` | Quién entra en el espacio |
 | `/plataforma` | Todas las empresas que usan el calendario, sólo para quien lleva la plataforma (`plataforma_duenos`): dar altas (el enlace `/invitacion/<testigo>` con el que un emprendedor abre su cuenta y su espacio), sus créditos de IA, «Redes» (la página, el Instagram y la cuenta publicitaria que van a cada empresa por el portafolio de la agencia), «Funciones» (qué se le apaga: video, voz, música, anuncios y los modelos caros del Estudio; y «Copiar mi método»), el detalle de sólo lectura (queda en el registro) y el registro. Para cualquier otra persona, el panel; la API contesta 404 |
+| `/registro` · `/olvide` | Crear la cuenta uno mismo y pedir otra contraseña por correo (sin sesión; apagadas hasta configurarlas en /plataforma) |
 | `/invitacion/<testigo>` | Enlace de invitación (sin sesión) |
 | `/aprobar?t=<testigo>` | Página del cliente final (sin sesión) |
 | `/informe?t=<testigo>` | Informe mensual del cliente final (sin sesión) |
@@ -474,11 +475,13 @@ no aquí.
 - `docs/auditoria-plataforma-2026-12.md` — auditoría profunda (2026-12-27) del paso de calendario de la agencia a
   plataforma: los datos de producción (Claude produce, el método no está guardado, qué no se usa), las fugas entre
   empresas confirmadas (S1–S10), el primer día de una empresa en navegador, planear la semana y el mes, estilos de
-  fábrica, el MCP para un novato, qué quitar y el plan en siete entregas, APROBADO entero. Hechas: 1 (la puerta cerrada, 0096) y
+  fábrica, el MCP para un novato, qué quitar y el plan en siete entregas, APROBADO entero y HECHO: 1 (la puerta cerrada, 0096) y
   2 (el país de cada empresa, 0097: `worker/lib/pais.js`, `usuario.local`, `localDe(acceso)` y `hoyDe(acceso)`) y
   3 (la marca en un paso: `worker/lib/marca/logo.js`, `aplicaDirecto`) y 4 (el método dentro: `worker/lib/planear.js`,
   «Planear mi semana / mi mes», `estilosFabrica.js`, `post.produccion`) y 5 (el conector corto de un negocio:
   `worker/lib/mcpNegocio.js`, `recetasNegocio.js`) y
+  7 (vender, 0098: `worker/lib/suscripciones.js`, `src/lib/planes.js`, `Vender.jsx`; precios, límites y cobro se configuran en
+  /plataforma, `registrarPago` es la única puerta que mueve la fecha; correo y registro apagados hasta poner `CORREO_API_KEY`) y
   6 (la pantalla de un negocio: cuatro pestañas, el mes arriba, el panel corto, `segun()`, `esteCliente()` y `preguntar()`).
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero

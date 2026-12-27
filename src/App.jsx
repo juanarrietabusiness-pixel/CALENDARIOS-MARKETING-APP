@@ -46,6 +46,8 @@ import { zonaDelEspacio } from "./lib/zona";
 const cargarCalendario = () => import("./components/CalendarView");
 const CalendarView = lazy(cargarCalendario);
 const Invitacion = lazy(() => import("./pages/Invitacion"));
+const Registro = lazy(() => import("./pages/Registro"));
+const BarraVisita = lazy(() => import("./components/plataforma/BarraVisita"));
 const ChatPanel = lazy(() => import("./components/ChatPanel"));
 const PanelTareas = lazy(() => import("./components/PanelTareas"));
 // «Tus tareas de hoy» del inicio: la lista de clientes se pinta sin esperarla (las tareas y su selector de fecha pesan).
@@ -189,6 +191,9 @@ function Panel({ ruta }) {
       <Invitacion onAcceso={(s) => { setSession(s); navegar("/", { reemplazar: true }); }} />
     </Suspense>
   );
+
+  // Crear la cuenta o pedir otra contraseña (0098), también sin sesión.
+  if (ruta.vista === "registro" || ruta.vista === "olvide") return <Suspense fallback={<Aviso>Cargando…</Aviso>}><Registro olvide={ruta.vista === "olvide"} /></Suspense>;
 
   if (loading) return <Aviso>Cargando…</Aviso>;
   // `setSession` es el arreglo del fallo de acceso: sin pasárselo a
@@ -1545,6 +1550,8 @@ function Workspace({ session, ruta, setSession }) {
   const tareasAcopladas = showTareas && anchoAmplio;
 
   return (
+    <>
+    {yo.visita && <Suspense fallback={null}><BarraVisita empresa={yo.visita.empresa} /></Suspense>}
     <div className="app-shell" data-lateral={chatAcoplado || tareasAcopladas ? "acoplado" : undefined}>
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
 
@@ -1632,7 +1639,7 @@ function Workspace({ session, ruta, setSession }) {
 
         <main id="contenido" className="app-main">
           <div className="app-content">
-            {yo.soloLectura && (
+            {yo.soloLectura && !yo.visita && (
               <p className="notice" role="note" style={{ display: "block" }}>
                 <Icon name="alert" size={14} /> Tu papel es de <strong>sólo lectura</strong>: puedes mirar todo, pero lo que cambies no se guarda.
               </p>
@@ -2078,6 +2085,7 @@ function Workspace({ session, ruta, setSession }) {
         </BarreraErrores>
       )}
     </div>
+    </>
   );
 }
 

@@ -20,6 +20,7 @@
 // El papel se lee de la sesión, jamás del cuerpo de la petición.
 // ============================================================
 
+import { sinCupo } from "../lib/suscripciones.js";
 import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import { uuid, testigo, sha256, ahora, enHoras } from "../lib/ids.js";
 import {
@@ -154,6 +155,10 @@ export async function rutasEquipo(req, env, ctx) {
     const elegido = papel ?? rol;
     if (!PAPELES.includes(elegido)) return error("Ese papel no existe.");
     const columnas = columnasDePapel(elegido, clientes);
+    // Las personas que incluye su plan (0098), contando a quien ya tiene un enlace por usar. La agencia no tiene límite.
+    const [gente, enlaces] = await Promise.all([acceso.leerColumnas("memberships", ["user_id"]), acceso.leer("invitaciones")]);
+    const lleno = await sinCupo(acceso, "personas", gente.length + enlaces.filter((i) => !i.aceptada_at && i.expires_at > ahora()).length);
+    if (lleno) return error(lleno, 403);
 
     // El testigo se devuelve UNA vez, aquí. En la base queda su huella,
     // así que ni una consulta ni un volcado pueden reconstruir el
@@ -308,7 +313,7 @@ async function rutaAltaPublica(req, env, { bruto, metodo }) {
     if (!alta) return rutaContrasenaPublica(req, env, { bruto, metodo });
     return json({
       alta: true, empresa: alta.empresa, email: alta.email, nombre: "", rol: "admin",
-      invita: alta.invita, caducada: alta.caducada, aceptada: alta.aceptada, pais: alta.pais, zona: alta.zona,
+      invita: alta.invita, caducada: alta.caducada, aceptada: alta.aceptada, correoFijo: alta.correoFijo, pais: alta.pais, zona: alta.zona,
     });
   }
   if (metodo === "POST") {

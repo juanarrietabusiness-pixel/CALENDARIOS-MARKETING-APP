@@ -133,6 +133,7 @@ Ahora que el Worker existe, ya tiene dónde guardarlas.
 | `META_CONFIG_ID_ANUNCIOS` | El ID de la configuración CON los permisos de anuncios *(opcional)* | Ver «Anuncios de Meta» abajo. Sólo hace falta si se usa `META_CONFIG_ID` |
 | `POSTPEER_API_KEY` | La llave de PostPeer (publica en TikTok) | Ver «TikTok (por PostPeer)» abajo |
 | `POSTPEER_WEBHOOK_SECRET` | El secreto del webhook de PostPeer *(opcional)* | Ver «TikTok (por PostPeer)» abajo |
+| `CORREO_API_KEY` | La llave de tu servicio de correo (Resend o Brevo) *(opcional)* | resend.com → API Keys, o brevo.com → SMTP & API. Antes hay que verificar tu dominio ahí. Con ella, y el servicio y el remitente puestos en Plataforma → Planes y cobro, se recuperan contraseñas por correo y se puede abrir el registro. «Mandarme una prueba» dice si funciona |
 | `SCRAPECREATORS_API_KEY` | La llave de Scrape Creators: la Biblioteca de anuncios con TODOS los anuncios *(opcional)* | app.scrapecreators.com → API key. Cada búsqueda gasta un crédito; la misma búsqueda se repite gratis unas horas |
 
 El `GITHUB_TOKEN` es para leer el ADN de marca de los repositorios de los

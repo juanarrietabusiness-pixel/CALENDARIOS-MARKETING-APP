@@ -19,16 +19,25 @@
 //   POST   /api/plataforma/espacios/<id>/contrasena → { testigo, expira }: el enlace de contraseña nueva del fundador
 //   POST   /api/plataforma/altas/<id>/renovar      → { testigo, expira }: otro enlace para un alta vencida
 //   GET    /api/plataforma/ayuda · PUT { whatsapp, portafolio }: lo que ven las empresas para pedir ayuda y dar sus redes
+//   GET    /api/plataforma/venta · PUT { … }        Los planes, los últimos pagos y cómo se cobra, el registro y el correo (0098)
+//   POST   /api/plataforma/venta/correo { para }    Una prueba del correo
+//   POST   /api/plataforma/planes · PUT|DELETE /<id>  El catálogo de planes
+//   GET    /api/plataforma/espacios/<id>/plan · PUT { planId, pagaHasta }   El plan de una empresa
+//   POST   /api/plataforma/espacios/<id>/pagos { id, monto?, veces?, metodo?, referencia? }   Apuntar un pago
+//   POST   /api/plataforma/espacios/<id>/visitar    Ver la aplicación como ella, sin cambiar nada, una hora (en el registro)
+//   GET    /api/plataforma/consumo                  El gasto del mes por proveedor y los saldos que se pueden leer
 //   POST   /api/plataforma/espacios/<id>/metodo    Le copia lo que le falte del método guardado de la agencia
 //
 // Para cualquier otra persona, 404: ni siquiera se cuenta que esto existe. La lógica (y el SQL) en
 // worker/lib/plataforma.js; el enlace del alta lo contesta /api/invitacion/<testigo> (worker/rutas/equipo.js).
 // ============================================================
 
+import { asignarPlan, borrarPlan, consumoPorProveedor, fijarVenta, guardarPlan, panelDeVenta, probarCorreo, registrarPago, suscripcionDe } from "../lib/suscripciones.js";
+import { cookieVisita } from "../lib/sesion.js";
 import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import {
   listarEspacios, detalleEspacio, listarRegistro, registrar, listarAltas, crearAlta, cancelarAlta,
-  renovarAlta, fijarModo, crearEnlaceContrasena, leerAyuda, fijarAyuda, fijarEstado, borrarEmpresa, fijarCredito, recargar, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA,
+  renovarAlta, fijarModo, crearEnlaceContrasena, leerAyuda, fijarAyuda, fijarEstado, borrarEmpresa, fijarCredito, recargar, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA, espacioConPlan,
 } from "../lib/plataforma.js";
 import { difundir } from "../lib/vivo.js";
 
@@ -122,11 +131,20 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
   }
   if (seccion === "registro" && metodo === "GET") return json(await listarRegistro(db));
 
+  // ---- Vender (0098): planes, pagos, cobro, registro y correo ----
+  if (["venta", "planes", "consumo"].includes(seccion) || (seccion === "espacios" && id && ["plan", "pagos", "visitar"].includes(sub))) {
+    try {
+      return (await rutasVenta(req, env, { seccion, id, sub, metodo, usuario })) ?? noEncontrado("Ruta");
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
+
   if (seccion === "altas" && !id && metodo === "GET") return json(await listarAltas(db));
   if (seccion === "altas" && !id && metodo === "POST") {
-    const { empresa, email, credito, pais, zona } = (await cuerpo(req)) ?? {};
+    const { empresa, email, credito, pais, zona, plan } = (await cuerpo(req)) ?? {};
     try {
-      return json(await crearAlta(db, { empresa, email, credito, pais, zona, creadaPor: usuario.id }), 201);
+      return json(await crearAlta(db, { empresa, email, credito, pais, zona, plan: plan || null, creadaPor: usuario.id }), 201);
     } catch (e) {
       return error(e.message, 400);
     }
@@ -147,4 +165,43 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
     return (await cancelarAlta(db, id, usuario.id)) ? sinContenido() : noEncontrado("Alta");
   }
   return noEncontrado("Ruta");
+}
+
+async function rutasVenta(req, env, { seccion, id, sub, metodo, usuario }) {
+  const db = env.DB;
+  const datos = metodo === "GET" || metodo === "DELETE" ? {} : (await cuerpo(req)) ?? {};
+  if (seccion === "consumo" && metodo === "GET") return json(await consumoPorProveedor(env, { otraVez: new URL(req.url).searchParams.get("otraVez") === "1" }));
+  if (seccion === "venta" && id === "correo" && metodo === "POST") {
+    await probarCorreo(env, usuario.email);
+    return json({ para: usuario.email });
+  }
+  if (seccion === "venta" && !id) {
+    if (metodo === "PUT") await fijarVenta(env, datos, usuario.id);
+    return metodo === "GET" || metodo === "PUT" ? json(await panelDeVenta(env)) : null;
+  }
+  if (seccion === "planes") {
+    if (metodo === "DELETE" && id) await borrarPlan(db, id, usuario.id);
+    else if ((metodo === "POST" && !id) || (metodo === "PUT" && id)) await guardarPlan(db, id ?? null, datos, usuario.id);
+    else return null;
+    return json(await panelDeVenta(env));
+  }
+  if (sub === "plan" && metodo === "GET") return json(await suscripcionDe(db, id));
+  // Su pantalla y su Claude releen el plan sin recargar.
+  const avisar = () => difundir(env, id, { tipo: "plan", por: { userId: usuario.id, nombre: "Juancito Ads", color: "#1E90FF" } });
+  if (sub === "plan" && metodo === "PUT") {
+    const r = await asignarPlan(db, id, datos, usuario.id);
+    avisar();
+    return json(r);
+  }
+  if (sub === "pagos" && metodo === "POST") {
+    const r = await registrarPago(db, id, datos, usuario.id);
+    avisar();
+    return json(r, 201);
+  }
+  if (sub === "visitar" && metodo === "POST") {
+    const nombre = await espacioConPlan(db, id);
+    await registrar(db, usuario.id, "visita", id, nombre);
+    return json({ empresa: nombre }, 200, { "Set-Cookie": cookieVisita(id) });
+  }
+  return null;
 }

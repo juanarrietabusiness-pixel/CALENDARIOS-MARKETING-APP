@@ -202,6 +202,8 @@ export function analizarRuta(url = window.location) {
   if (partes[0] === "aprobar" || hash.includes("/aprobar")) return { vista: "aprobar" };
 
   if (partes[0] === "invitacion") return { vista: "invitacion", testigo: partes[1] ?? "" };
+  // Crear la cuenta uno mismo y pedir otra contraseña (0098): sin sesión.
+  if (partes[0] === "registro" || partes[0] === "olvide") return { vista: partes[0] };
   if (partes[0] === "informe") return { vista: "informe" };
   if (partes[0] === "informe-anuncios") return { vista: "informe-anuncios" };
   if (partes[0] === "ventas") return { vista: "ventas" };
@@ -241,7 +243,7 @@ export function analizarRuta(url = window.location) {
 
 /** La dirección de una vista. El inverso exacto de `analizarRuta`. */
 /** Las vistas que son una dirección fija (la de Producción se llama distinto que su vista, por su nombre de antes). */
-const DIRECTAS = ["equipo", "plataforma", "tareas", "ajustes", "resultados", "bandeja", "anuncios", "campanas", "plan-campanas", "auditorias", "biblioteca", "lo-mejor", "claude"];
+const DIRECTAS = ["registro", "olvide", "equipo", "plataforma", "tareas", "ajustes", "resultados", "bandeja", "anuncios", "campanas", "plan-campanas", "auditorias", "biblioteca", "lo-mejor", "claude"];
 
 export function construirRuta({ vista = "panel", cliente = null, calendario = null, pestana = "calendario", seccion = null, testigo = "", publicacion = null } = {}) {
   if (DIRECTAS.includes(vista)) return `/${vista}`;

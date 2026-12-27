@@ -1,3 +1,4 @@
+import PieFirma from "../components/PieFirma";
 import { useEffect, useId, useState } from "react";
 import { vozPublica, responderVoz } from "../lib/whatsappApi";
 import { limpiarRespuestaVoz, MAX_RESPUESTA_VOZ, MAX_NOMBRE_VOZ } from "../lib/vozCliente";
@@ -147,6 +148,7 @@ export default function VozCliente() {
             <p className="voz-ayuda">No te pedimos teléfono ni correo. Lo que escribas sólo lo ve {marca} y quien le ayuda con su comunicación.</p>
           </form>
         )}
+        <PieFirma firma={datos.firma} className="voz-ayuda" />
       </div>
     </main>
   );

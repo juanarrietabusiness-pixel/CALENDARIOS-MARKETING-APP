@@ -243,6 +243,9 @@ export async function planDePlataforma(acceso) {
     const credito = Math.max(Number(f.credito_usd) || 0, 0);
     const extra = f.extra_mes === mesActual() ? Math.max(Number(f.extra_usd) || 0, 0) : 0;
     plan = { credito, extra, limite: Math.round((credito + extra) * 100) / 100, ...(Number(f.almacen_mb) > 0 ? { almacenMb: Number(f.almacen_mb) } : {}), ...(f.estado === "suspendida" ? { suspendida: true } : {}) };
+    // Cuántas marcas, personas y publicaciones al mes incluye su plan (0098); sin límite, la clave no aparece.
+    const limites = Object.fromEntries(["marcas", "personas", "publicaciones"].map((k) => [k, Number(f[k]) || 0]).filter(([, n]) => n > 0));
+    if (Object.keys(limites).length) plan.limites = limites;
   }
   planes.set(acceso, { plan, hasta: Date.now() + 60_000 });
   return plan;

@@ -36,6 +36,9 @@ const MODULOS_CON_ACCESO = [
   "worker/lib/sesion.js",
   "worker/lib/publico.js",
   "worker/lib/plataforma.js",
+  // El catálogo de planes, los pagos y los ajustes de cobro no son de ningún espacio, y el cobro mira todas las empresas a
+  // la vez (0098). De una empresa sólo lee lo suyo cuando pregunta ella, con el espacio de su sesión.
+  "worker/lib/suscripciones.js",
 ];
 
 /**

@@ -59,7 +59,8 @@ self.addEventListener("push", (e) => {
   const titulo = String(d.titulo || "Juancito Ads").slice(0, 80);
   e.waitUntil(self.registration.showNotification(titulo, {
     body: String(d.texto || "").slice(0, 300),
-    icon: "/icon-192.png",
+    // El logo de la empresa (0098): sólo por su ruta pública de aquí.
+    icon: /^\/api\/firma-logo\/[\w.-]+$/.test(d.icono || "") ? d.icono : "/icon-192.png",
     badge: "/favicon-32.png",
     tag: d.etiqueta ? String(d.etiqueta).slice(0, 40) : undefined,
     lang: "es",

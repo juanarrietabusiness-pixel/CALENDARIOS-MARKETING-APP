@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { leerPuerta } from "../lib/ayudaApi";
 import { signIn } from "../lib/auth";
 import Icon from "../components/Icon";
 import logoMark from "../assets/logo-mark.png";
@@ -23,6 +24,10 @@ export default function Login({ onAcceso }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Con el correo configurado (0098), la contraseña se recupera sola y quizá se pueda crear la cuenta.
+  const [puerta, setPuerta] = useState({});
+  useEffect(() => { let vivo = true; leerPuerta().then((p) => { if (vivo) setPuerta(p); }); return () => { vivo = false; }; }, []);
 
   const ids = useId();
   const errorId = `${ids}-error`;
@@ -133,11 +138,12 @@ export default function Login({ onAcceso }) {
         </form>
 
         <p className="hint" style={{ marginTop: "var(--sp-5)", textAlign: "center" }}>
+          {puerta.correo ? <><a href="/olvide">¿Olvidaste tu contraseña?</a>{puerta.registro && <> · <a href="/registro">Crear una cuenta</a></>}</> : <>
           ¿Olvidaste tu contraseña? Quien administra tu espacio te pone otra desde <strong>Equipo</strong>; si lo
-          administras tú, escríbenos y te mandamos un enlace. ¿No tienes cuenta? Se entra con un enlace de invitación.
+          administras tú, escríbenos y te mandamos un enlace. ¿No tienes cuenta? Se entra con un enlace de invitación.</>}
         </p>
         <div style={{ textAlign: "center", marginTop: "var(--sp-3)" }}>
-          <BotonAyuda etiqueta="No puedo entrar" sinNumero="Escríbele a quien te dio tu cuenta: te manda un enlace para poner otra contraseña." texto="Hola, no puedo entrar a mi calendario. ¿Me ayudas con mi contraseña?" />
+          <BotonAyuda etiqueta="No puedo entrar" sinNumero={puerta.correo ? "" : "Escríbele a quien te dio tu cuenta: te manda un enlace para poner otra contraseña."} texto="Hola, no puedo entrar a mi calendario. ¿Me ayudas con mi contraseña?" />
         </div>
       </main>
     </div>

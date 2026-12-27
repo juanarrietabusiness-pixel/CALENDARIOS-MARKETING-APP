@@ -23,7 +23,9 @@
     "directory": "./dist/",
     "not_found_handling": "single-page-application",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/mcp", "/oauth/*", "/.well-known/oauth-*"]
+    "run_worker_first": ["/api/*", "/mcp", "/oauth/*", "/.well-known/oauth-*",
+      // Las páginas del cliente final: su vista previa lleva la marca de la empresa (worker/lib/marcaPublica.js).
+      "/aprobar", "/informe", "/informe-anuncios", "/ventas", "/voz", "/auditoria", "/formulario"]
   },
 
   "d1_databases": [
