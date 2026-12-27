@@ -37,6 +37,23 @@ export const semanasDelPlan = (year, month) => semanasDelMes(year, month).map((s
 export const unoPorSemana = (lista = [], n = 5) => Array.from({ length: Math.max(0, n) }, (_, i) => (Array.isArray(lista) ? lista[i] ?? "" : ""));
 
 /**
+ * Los conceptos de las semanas con las PARTIDAS entre dos meses heredadas: la primera fila que no empieza en lunes toma el
+ * concepto de la última del mes anterior, y la última que no acaba en domingo, el de la primera del siguiente. Sólo donde
+ * no hay nada escrito. `anterior` y `siguiente`: los calendarios vecinos (o null). Pura.
+ */
+export function conceptosHeredados(conceptos = [], { semanas = [], anterior = null, siguiente = null } = {}) {
+  const dow = (f) => new Date(`${f}T12:00:00Z`).getUTCDay();
+  const de = (cal, i) => String((cal?.weekConcepts ?? []).at(i) ?? "").trim();
+  return semanas.map((s, i) => {
+    const suyo = String(conceptos[i] ?? "").trim();
+    if (suyo) return suyo;
+    if (i === 0 && dow(s.desde) !== 1 && anterior) return de(anterior, semanasDelPlan(anterior.year, anterior.month).length - 1);
+    if (i === semanas.length - 1 && dow(s.hasta) !== 0 && siguiente) return de(siguiente, 0);
+    return "";
+  });
+}
+
+/**
  * Los días de ese mes que ya tienen alguna publicación en el calendario del cliente (`client.calendars`): ahí el plan
  * no pone nada nuevo. → Set de «AAAA-MM-DD». Pura.
  */

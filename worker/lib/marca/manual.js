@@ -13,6 +13,7 @@
 //   temporada         Los ajustes de temporada: LIBRES, como la estrategia del mes (no cambian la base de la marca).
 // ============================================================
 
+import { ESTILOS_FABRICA, fabricaDe, estiloDesdeFabrica, estiloDeRespaldo } from "../../../src/lib/estilosFabrica.js";
 import { hoyDe } from "../configIA.js";
 import { firmarCon, leerFirmado } from "../firmas.js";
 import { secretoDeVista } from "../medioVista.js";
@@ -53,7 +54,7 @@ export const EXENTAS_PUERTA = Object.freeze(new Set([
   "crear_tarea", "completar_tarea", "anadir_idea", "cancelar_programacion",
   "mover_a_papelera", "recuperar_de_papelera", "vaciar_papelera", "borrar_carpeta", "ordenar_galeria",
   "guardar_numeros_negocio", "ajustar_plan_campanas", "estrategia_del_mes", "acta_de_edicion", "previsualizar_voz",
-  "temporada",
+  "temporada", "plan_semanal", "fechas_del_negocio",
   // El Ads Manager: tienen su propio permiso (puede_lanzar) y no crean piezas del calendario.
   "pausar_anuncios", "activar_anuncios", "cambiar_presupuesto_anuncios", "crear_campana_anuncios",
   // Las que sólo llama la vista previa del chat (MCP Apps), no el modelo.
@@ -236,7 +237,7 @@ export const DEFINICIONES_MARCA = Object.freeze([
         cliente: clienteP,
         estilo: {
           type: "object",
-          description: `{ id? (para corregir uno), nombre, piezas: [${IDS_PIEZA.join(" | ")}], cuando: { texto, productos: [], pauta: "si"|"no"|"", redes: [] }, `
+          description: `{ fabrica: id } para tomar uno de FÁBRICA tal cual (${ESTILOS_FABRICA.map((e) => e.id).join(", ")}), o uno propio: { id? (para corregir uno), nombre, piezas: [${IDS_PIEZA.join(" | ")}], cuando: { texto, productos: [], pauta: "si"|"no"|"", redes: [] }, `
             + `metodo: ${IDS_METODO.join(" | ")}, reglas (≤ 2000: lo que no se ve en la imagen), paleta, tipografia, ejemplos: [ids de la galería, ≤ 6], `
             + "tecnico: { plantillaId?, estiloVideoId?, estiloEdicionId?, estiloVisual? }, porDefecto: true|false, soloSiSePide: true|false (un tipo de guion o una pieza especial: nunca lo escoge el calendario solo) }",
         },
@@ -301,7 +302,12 @@ export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }
       if (!IDS_PIEZA.includes(pieza)) throw new ErrorManual(`«pieza» es una de: ${IDS_PIEZA.join(", ")}.`);
       const kit = kitDe(c);
       const hoy = await hoyDe(acceso);
-      const { estilo, otros, motivo } = resolverEstilo(kit, { pieza, pauta: typeof pauta === "boolean" ? pauta : null, producto, tema, estiloId: estiloPedido });
+      let { estilo, otros, motivo } = resolverEstilo(kit, { pieza, pauta: typeof pauta === "boolean" ? pauta : null, producto, tema, estiloId: estiloPedido });
+      // Un estilo DE FÁBRICA pedido por su id (el que lleva la publicación), o el que hace de estilo de una empresa que
+      // todavía no escogió: así su Claude empieza en vez de preguntar cómo la quiere.
+      const respaldo = estilo ? null : estiloDeRespaldo(kit, pieza);
+      if (fabricaDe(estiloPedido) && estilo?.id !== estiloPedido) ({ estilo, motivo } = { estilo: estiloDesdeFabrica(estiloPedido, kit), motivo: "el de fábrica que se pidió" });
+      else if (respaldo && usuario?.empresa) ({ estilo, otros, motivo } = { estilo: respaldo.estilo, otros: respaldo.otros, motivo: "el de fábrica: la marca todavía no escogió el suyo. Enséñale una pieza; si le gusta, guárdalo con guardar_estilo y { fabrica: su id }" });
       const [pautas, publicado, funciono, codigo, ejemplos] = await Promise.all([
         pautasDe(env, acceso, c.id),
         loPublicado(acceso, c, hoy),
@@ -329,7 +335,7 @@ export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }
         "4. EL ESTILO DE ESTA PIEZA",
         estilo
           ? [`${textoDelEstilo(estilo)}`, `(Escogido por: ${motivo}.)`].join("\n  ")
-          : `${c.name} NO tiene estilo guardado para «${PIEZAS_ESTILO[pieza]}». No inventes uno: pregúntale a la persona cómo lo quiere (o si hay una pieza anterior que sirva de modelo) y, cuando te diga que quedó bien, propón guardarlo con guardar_estilo.`,
+          : `${c.name} NO tiene estilo guardado para «${PIEZAS_ESTILO[pieza]}». No inventes uno: pregúntale a la persona cómo lo quiere (o si hay una pieza anterior que sirva de modelo) y, cuando te diga que quedó bien, propón guardarlo con guardar_estilo.${respaldo ? ` Los de fábrica, por si prefiere partir de uno: ${[respaldo.estilo, ...respaldo.otros].map((e) => `«${e.nombre}» (${e.id})`).join(", ")}; se ponen con guardar_estilo y { fabrica: id }.` : ""}`,
         otros.length ? `Otros estilos de este tipo (sólo si la persona pide otro): ${otros.slice(0, 5).map((e) => `«${e.nombre}» (${e.id})`).join(", ")}.` : "",
         ejemplos.nombres.length ? `Ejemplos (videos o archivos de la galería): ${ejemplos.nombres.join("; ")}.` : "",
         ejemplos.vistas.length ? `Van ${ejemplos.vistas.length} ejemplos en miniatura: es el nivel y el estilo a igualar.` : "",
@@ -371,8 +377,10 @@ export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }
     },
 
     // Con candado: sólo llega aquí cuando ya se aprobó (worker/lib/marca/candado.js).
-    async guardar_estilo({ cliente, estilo }) {
+    async guardar_estilo({ cliente, estilo: pedido }) {
       const c = await resolverCliente(cliente);
+      if (pedido?.fabrica && !fabricaDe(pedido.fabrica)) throw new ErrorManual(`No hay un estilo de fábrica «${pedido.fabrica}». Los que hay: ${ESTILOS_FABRICA.map((e) => e.id).join(", ")}.`);
+      const estilo = pedido?.fabrica ? estiloDesdeFabrica(pedido.fabrica, kitDe(c), { porDefecto: pedido.porDefecto !== false }) : pedido;
       const limpio = limpiarEstiloMarca({ ...(estilo ?? {}), actualizado: ahora(), por: firma() });
       if (!limpio) throw new ErrorManual("El estilo necesita al menos «nombre» y «piezas» (uno o más tipos de pieza).");
       const actuales = limpiarEstilosMarca(kitDe(c).estilosMarca);

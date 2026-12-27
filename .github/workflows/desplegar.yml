@@ -70,6 +70,7 @@ jobs:
       # pero si no dibuja, mejor saberlo aquí que con el Worker ya cambiado.
       - name: Probar la imagen del Container
         run: |
+          bash scripts/imagen-base.sh
           docker build -f container/Dockerfile -t video-animado .
           docker run -d -p 8080:8080 --name video video-animado
           node container/probar.mjs http://localhost:8080 || { docker logs video; exit 1; }

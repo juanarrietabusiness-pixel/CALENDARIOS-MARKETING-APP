@@ -59,6 +59,7 @@ import { fieldHeaderStyle } from "./formato";
 import { SeRepite } from "./repeticionesMes";
 import { promptListo } from "../../lib/promptImagen";
 import GuionUgc from "./GuionUgc";
+import { TipoDeVideo, EstiloDeLaPieza } from "./ComoSeHace";
 import { ReferenciasPost } from "./referenciasPost";
 import { PautaPublicacion } from "./pautaPublicacion";
 import { EnPautaPublicacion } from "./enPautaPublicacion";
@@ -102,6 +103,7 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
   // A lo ancho, Pieza y Publicar van en dos columnas: lo que se hace a la izquierda y «Así se va a ver» a la derecha.
   const enColumnas = ancho && (enPublicar || pestana === "pieza");
   const sf = (k, v) => setForm((p) => ({ ...p, [k]: v }));
+  const cambiarVarios = (cambios) => setForm((p) => ({ ...p, ...cambios }));
 
   // ---- El asistente de esta publicación ----
   // Recibe un calendario en el que la publicación es la del FORMULARIO (lo que se ve, aunque no se haya guardado) y su
@@ -397,14 +399,10 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
               </button>
             ))}
           </div>
-          {/* Un reel que graba una persona hablando a cámara: la IA le escribe el guion para grabar, no lo crea. */}
-          {form.format === "reel" && (
-            <label htmlFor={`${ids}-rostro`} style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)", marginTop: "var(--sp-2)", fontSize: "var(--fs-xs)", minHeight: "var(--tap-sm)" }}>
-              <input id={`${ids}-rostro`} type="checkbox" checked={Boolean(form.rostro)} onChange={(e) => sf("rostro", e.target.checked || undefined)} />
-              UGC · guion para grabar: lo graba una persona; la IA escribe lo que dice y lo que se ve
-            </label>
-          )}
+          {/* Quién hace el video. «Lo grabo yo» es el UGC de siempre (`rostro`): la IA escribe el guion para grabar. */}
+          {form.format === "reel" && <TipoDeVideo form={form} onCambio={cambiarVarios} />}
         </fieldset>
+        <EstiloDeLaPieza form={form} client={client} onCambio={cambiarVarios} />
 
         <div className="field">
           <label className="label" htmlFor={`${ids}-titulo`}>Título <span style={{ fontWeight: 400, textTransform: "none" }}>· opcional</span></label>

@@ -678,3 +678,14 @@ flechas y «saltar a la siguiente por revisar» siguen el orden del MES, no el d
   Las funciones de `fechasEspeciales.js` leen el `localActual()` de la pantalla; en el Worker `local` se PASA. Las de
   comercio con fecha variable (Hot Sale, CyberDay) dicen «fecha por confirmar». Escritas de memoria: sin contrastar.
 - **El dinero se lee con `src/lib/dinero.js`** (€, S/, ₡, «pesos», miles con punto): no escribir otro patrón de «$».
+- **Planear tiene UN camino en el servidor** (`worker/lib/planear.js`): la pantalla de un negocio (/api/planear) y
+  `preparar_mes`. Va por RANGO (una semana puede partir dos meses: escribe en los dos cajones). Lo que sólo vale para una
+  EMPRESA —el plan inicial si no tiene el suyo, una pieza de más en una fecha de venta en día sin plan, nada a pauta sin
+  cuenta publicitaria, el estilo de fábrica de respaldo— cuelga de `usuario.empresa`: un cliente de la agencia contrata un
+  número de publicaciones y no le puede salir una de más. El asistente del mes de la agencia sigue siendo el suyo.
+- **`post.produccion` y `post.rostro` van juntos** (`conComo`, src/lib/comoSeHace.js): `rostro: true` es la verdad de un UGC;
+  un `produccion.como: "ugc"` sin `rostro` no se cree. Un reel `codigo` no entra en «Diseñar» (lo arma Claude).
+- **Las marcas de una fecha**: `vende` (feriado que también es de compra), `saludo` (sólo felicitar), `cobro` (día de pago; el
+  31 es el último del mes). Una fecha propia con `hasta` sale dos veces: su primer y su último día.
+- **El cliente se lee UNA vez por conversación** en las herramientas: quien cambia su fila (plan_semanal, fechas_del_negocio)
+  hace `Object.assign(c, fila)`, o la siguiente herramienta trabaja con lo de antes.

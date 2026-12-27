@@ -75,7 +75,7 @@ const QUE = Object.freeze({
 export function resumenDePropuesta(nombre, a = {}) {
   const que = QUE[nombre] ?? nombre;
   const detalle = nombre === "guardar_en_cerebro" ? `«${String(a.titulo ?? a.nota ?? "").slice(0, 80)}»: ${String(a.texto ?? "").slice(0, 300)}`
-    : nombre === "guardar_estilo" ? `«${String(a.estilo?.nombre ?? a.nombre ?? "").slice(0, 80)}»`
+    : nombre === "guardar_estilo" ? `«${String(a.estilo?.nombre ?? a.estilo?.fabrica ?? a.nombre ?? "").slice(0, 80)}»`
       : nombre === "voz_de_marca" ? `voz ${a.voz}`
         : nombre === "guardar_estilo_video" ? `«${String(a.nombre ?? "").slice(0, 80)}» desde el video ${a.video_id ?? ""}`
           : JSON.stringify(Object.fromEntries(Object.entries(a).filter(([k]) => !["cliente", "confirmado", "codigo_manual"].includes(k)))).slice(0, 300);

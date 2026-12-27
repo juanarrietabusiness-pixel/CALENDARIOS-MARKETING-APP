@@ -143,7 +143,11 @@ export function sugerenciasDeTemporada({ year, month, ritmo, fechas = [] }) {
   for (const f of fechas.filter((x) => x.delicada)) {
     if (VENDE.has(r[diaDeSemana(f.fecha)])) proponer(f.fecha, "educativo", `${f.nombre}: fecha delicada, sin promociones`, 0);
   }
-  for (const f of fechas.filter((x) => !x.delicada && (x.tipo === "comercial" || (x.tipo === "propia" && x.destacada)))) {
+  // Navidad y Año Nuevo: ese día se felicita, no se vende.
+  for (const f of fechas.filter((x) => x.saludo && !x.delicada)) {
+    if (!["humano", "educativo"].includes(r[diaDeSemana(f.fecha)])) proponer(f.fecha, "humano", `${f.nombre}: sólo felicitar`, 0);
+  }
+  for (const f of fechas.filter((x) => !x.delicada && !x.saludo && (x.tipo === "comercial" || x.vende || (x.tipo === "propia" && x.destacada)))) {
     for (const fecha of [f.fecha, restarDia(f.fecha)]) {
       if (!VENDE.has(r[diaDeSemana(fecha)])) proponer(fecha, "beneficios", `${f.nombre}: día de promoción`, 1);
     }

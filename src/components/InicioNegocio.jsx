@@ -5,13 +5,14 @@ import LogoYColores from "./LogoYColores";
 import { useConexionClaude } from "../lib/conexionClaude";
 import { BotonAyuda } from "./Ayuda";
 import { pedir } from "../lib/db";
-import { navegar } from "../lib/rutas";
+import { navegar, slugsDeClientes } from "../lib/rutas";
 import { MONTHS } from "../constants";
 import { fechaEnZona } from "../lib/agenda";
 import { zonaDelEspacio } from "../lib/zona";
 import "./InicioNegocio.css";
 
 const HoyInicio = lazy(() => import("./HoyInicio"));
+const PlanearNegocio = lazy(() => import("./PlanearNegocio"));
 
 // ============================================================
 // El inicio en MODO NEGOCIO (0095): una marca, cuatro pasos y lo siguiente que toca
@@ -22,7 +23,6 @@ const HoyInicio = lazy(() => import("./HoyInicio"));
 // ============================================================
 
 const ATAJOS = [
-  { id: "plan-del-mes", icono: "calendar", titulo: "Planear mi mes" },
   { id: "contenido-de-la-semana", icono: "list", titulo: "Lo de esta semana" },
   { id: "ideas-de-contenido", icono: "bulb", titulo: "Ideas de contenido" },
 ];
@@ -35,6 +35,7 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
   const [vuelta, setVuelta] = useState(0);
   const [abierto, setAbierto] = useState(null); // el paso que la persona abrió; null: el que toca
   const [saltados, setSaltados] = useState([]); // «Lo hago después», mientras dure la visita
+  const [planear, setPlanear] = useState(null); // «semana» o «mes», con el diálogo abierto
   const releerPasos = () => { setAbierto(null); setVuelta((n) => n + 1); };
   useEffect(() => {
     let vivo = true;
@@ -79,8 +80,8 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
     },
     {
       id: "mes", titulo: "Planea tu primer mes", hecho: Boolean(estado.mesPlaneado),
-      texto: "Claude te propone el mes entero y tú decides qué se queda.",
-      cuerpo: <button type="button" className="btn btn-primary" onClick={() => navegar("/claude")}><Icon name="calendar" size={18} /> Planearlo con Claude</button>,
+      texto: "Cuatro preguntas y tu calendario queda armado: qué días, qué tipo de publicación y a qué hora.",
+      cuerpo: <button type="button" className="btn btn-primary" onClick={() => setPlanear("mes")}><Icon name="calendar" size={18} /> Planear mi mes</button>,
     },
   ];
   const siguiente = pasos.find((p) => !p.hecho && !saltados.includes(p.id)) ?? pasos.find((p) => !p.hecho);
@@ -127,6 +128,13 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
         </section>
       )}
 
+      {!yo?.soloLectura && (
+        <div className="inicio-negocio-atajos">
+          <button type="button" className="card" onClick={() => setPlanear("semana")}><Icon name="list" size={20} /> <span>Planear mi semana</span></button>
+          <button type="button" className="card" onClick={() => setPlanear("mes")}><Icon name="calendar" size={20} /> <span>Planear mi mes</span></button>
+        </div>
+      )}
+
       {pasos.length > 0 && conectado && (
         <section aria-labelledby="inicio-atajos">
           <h2 id="inicio-atajos" className="label">Pídeselo a Claude</h2>
@@ -141,6 +149,11 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
         </section>
       )}
 
+      {planear && (
+        <Suspense fallback={null}>
+          <PlanearNegocio client={marca} slug={slugsDeClientes(clients).get(id) ?? id} que={planear} onCerrar={() => { setPlanear(null); releerPasos(); }} />
+        </Suspense>
+      )}
       <Suspense fallback={null}><HoyInicio clients={clients} yo={yo} pulso={pulso} /></Suspense>
       <BotonAyuda etiqueta="¿Dudas? Escríbenos" texto={`Hola, soy de ${marca.name}. Tengo una duda con mi calendario.`} />
     </div>

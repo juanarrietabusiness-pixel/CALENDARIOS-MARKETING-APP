@@ -4,7 +4,8 @@
 //   GET    /api/marca/<cliente>/estilos                       El catálogo (con lo que ya estaba en el kit), las temporadas
 //                                                             y si quien mira aprueba
 //   PUT    /api/marca/<cliente>/estilos                       { estilosMarca?, temporadas? }: el catálogo, sólo quien aprueba;
-//                                                             las temporadas, cualquiera que escriba (son libres)
+//                                                             las temporadas, cualquiera que escriba (son libres). Con
+//                                                             { fabrica: [ids] }, los de fábrica escogidos
 //   POST   /api/marca/<cliente>/identidad                     «Tu logo y tus colores»: { logo?, miniatura?, colores? } →
 //                                                             el kit, la ficha y la firma (worker/lib/marca/logo.js)
 //   POST   /api/marca/<cliente>/instagram                     { usuario? }: la IA mira su Instagram y PROPONE el estilo
@@ -17,6 +18,7 @@
 //                                                             aprobar ejecuta la herramienta propuesta tal cual
 // ============================================================
 
+import { conEstilosFabrica, fabricaEscogidos } from "../../src/lib/estilosFabrica.js";
 import { salidaCliente } from "./datos.js";
 import { aplicarIdentidad } from "../lib/marca/logo.js";
 import { json, error, cuerpo, noEncontrado } from "../lib/respuesta.js";
@@ -39,6 +41,8 @@ const estado = (cliente, usuario) => {
   return {
     estilos: catalogoCompleto(kit),
     propios: limpiarEstilosMarca(kit.estilosMarca),
+    fabrica: fabricaEscogidos(kit),
+    paleta: kit.paleta,
     temporadas: limpiarTemporadas(kit.temporadas),
     puedeAprobar: apruebaMarca(usuario),
     piezas: PIEZAS_ESTILO,
@@ -101,7 +105,11 @@ export async function rutasMarca(req, env, { acceso, usuario, partes, metodo }) 
     const actual = kitDe(cliente);
     const cambios = {};
     if (entrada.temporadas !== undefined) cambios.temporadas = entrada.temporadas;
-    if (entrada.estilosMarca !== undefined) {
+    // Los de fábrica escogidos: { fabrica: ["ef-…"] }. Los propios no se tocan (src/lib/estilosFabrica.js).
+    if (Array.isArray(entrada.fabrica)) {
+      if (!apruebaMarca(usuario)) return error("Los estilos los escoge quien administra este espacio.", 403);
+      cambios.estilosMarca = conEstilosFabrica(actual, entrada.fabrica.map(String).slice(0, 40)).map((e) => ({ ...e, actualizado: e.actualizado || ahora(), por: e.por || String(usuario?.nombre ?? "") }));
+    } else if (entrada.estilosMarca !== undefined) {
       if (!apruebaMarca(usuario)) return error("Los estilos de la marca sólo los cambia quien lleva la agencia: propónlo.", 403);
       // Los archivos no se mandan desde aquí: los de cada estilo se conservan (se suben y se quitan por su ruta).
       const guardados = limpiarEstilosMarca(actual.estilosMarca);

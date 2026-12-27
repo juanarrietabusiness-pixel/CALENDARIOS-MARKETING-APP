@@ -19,7 +19,7 @@ import { sinLoNecesario } from "../lib/completitud";
 import { useEquipo } from "../hooks/useEquipo";
 import { useBancoIdeas } from "../hooks/useBancoIdeas";
 import { filtrarBanco } from "../lib/bancoIdeas";
-import { yoActual, esAdmin } from "../lib/sesionActual";
+import { yoActual, esAdmin, modoNegocio } from "../lib/sesionActual";
 import { fechaEnZona } from "../lib/agenda";
 import { fechasDelMes, fechasPorDia } from "../lib/fechasEspeciales";
 import { semanasDelMes, conceptosDelMes, pedidoDeNombres, leerNombres } from "../lib/campanas";
@@ -49,6 +49,7 @@ import { repeticionesPendientes, copiaRepetida, conRegla } from "../lib/repetir"
 // «Preparar el mes»: el ASISTENTE DEL MES (fase 6), de la estrategia al envío en una pantalla. Dentro van «Revisar las
 // ideas», «Diseñar las aprobadas» (también los reels), «Guiones para grabar», «Completar los textos» y «Revisar el mes»,
 // que antes eran cinco entradas del menú «⋯». Se carga al abrirlo.
+const PlanearNegocio = lazy(() => import("./PlanearNegocio"));
 const AsistenteMes = lazy(() => import("./calendario/AsistenteMes"));
 const GuardarMesDrive = lazy(() => import("./calendario/GuardarMesDrive"));
 const PlanSemanal = lazy(() => import("./calendario/PlanSemanal"));
@@ -277,6 +278,7 @@ export default function CalendarView({
   const [capa, setCapa] = useState(() => (new URLSearchParams(window.location.search).get("asistente") ? "asistente" : null));
   // El paso con que se abre el asistente (null = el que le toca al mes): «Revisar» y «Diseñar» del envío lo fijan.
   const [pasoAsistente, setPasoAsistente] = useState(null);
+  const mesAbierto = useMemo(() => ({ year: cal.year, month: cal.month }), [cal.year, cal.month]);
   const abrirAsistente = useCallback((paso = null) => { setPasoAsistente(paso); setCapa("asistente"); }, []);
   useEffect(() => {
     const leer = (abrir) => {
@@ -1009,9 +1011,9 @@ export default function CalendarView({
       <div className="toolbar">
         {/* «Preparar el mes»: el ASISTENTE DEL MES (estrategia → plan → ideas → diseñar → revisar y enviar). Se abre en el
             paso que le toca al mes; lo que se hizo queda en el calendario y lo retoma cualquiera del equipo. */}
-        <button className="btn btn-accent" onClick={() => abrirAsistente()} disabled={Boolean(yoActual()?.soloLectura)}>
+        <button className="btn btn-accent" onClick={() => (modoNegocio() ? setCapa("planear") : abrirAsistente())} disabled={Boolean(yoActual()?.soloLectura)}>
           <Icon name="sparkles" size={18} />
-          {genLoading ? genStatus : "Preparar el mes"}
+          {genLoading ? genStatus : modoNegocio() ? "Planear" : "Preparar el mes"}
         </button>
 
         <div className="segmented" role="group" aria-label="Vista del calendario" style={{ width: "auto", flexShrink: 0 }}>
@@ -1690,6 +1692,12 @@ export default function CalendarView({
         </Suspense>
       )}
 
+      {/* Un negocio planea en cuatro pasos (PlanearNegocio.jsx); el asistente le queda para escribir los textos con la IA. */}
+      {capa === "planear" && (
+        <Suspense fallback={null}>
+          <PlanearNegocio client={client} slug={decodeURIComponent(window.location.pathname.split("/")[2] ?? client.id)} que="mes" mes={mesAbierto} onCerrar={cerrarCapa} />
+        </Suspense>
+      )}
       {/* El asistente del mes (fase 6): «Preparar el mes». Escribe por `escribirMes`, que parte del calendario más nuevo. */}
       {capa === "asistente" && (
         <Suspense fallback={<div className="panel-cargando" role="status">Abriendo el asistente del mes…</div>}>

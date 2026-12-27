@@ -16,6 +16,7 @@
 // en la publicación, para que la segunda vez salga al instante).
 // ============================================================
 
+import { bloqueDelEstilo } from "../../../src/lib/estilosFabrica.js";
 import { llamarIA } from "../cerebro/ia.js";
 import { contexto as contextoCerebro } from "../cerebro/cerebro.js";
 import { kitDe } from "./kit.js";
@@ -150,13 +151,19 @@ export async function fichasDeDiseno(env, acceso, cliente, { piezas = [], concep
   const aPauta = (p) => Boolean(p?.pauta) || p?.formato === "anuncio";
   const aprendido = lista.some(aPauta) ? (await preferenciasDelCliente(acceso, cliente.id))?.linea ?? "" : "";
 
+  // El estilo del catálogo que le toca a cada pieza (o el que ya lleva escrito desde el plan).
+  const estiloDe = (p) => bloqueDelEstilo(kit, {
+    pieza: aPauta(p) ? "anuncio" : ["carrusel", "historia"].includes(p?.formato) ? p.formato : "post", pauta: aPauta(p),
+    producto: activos.find((x) => x.id === idsDeProductos(p)[0])?.nombre ?? "", tema: String(p?.idea ?? "").slice(0, 200), estiloId: p?.estiloId ?? "",
+  });
+
   const disenar = async (pieza, { concepto: c, previas: antes }) => {
     const original = lista[encargo.indexOf(pieza)];
     const lineas = lineasDe(original);
     const r = await llamarIA(env, acceso, cliente, {
       prompt: conVistas(imagenes, pedidoDeFichas({ conLogo: Boolean(kit?.logo),
         cliente: cliente.name, rubro: cliente.industry ?? "", piezas: [pieza], serie: total,
-        marca: kitVacio(kit) ? "" : bloqueDeMarca(kit), tiposArte: kit.tiposArte, guia: ctx.guia, sobreLaMarca: ctx.sobreLaMarca, catalogo: ctx.catalogo,
+        marca: [kitVacio(kit) ? "" : bloqueDeMarca(kit), estiloDe(original)].filter(Boolean).join("\n"), tiposArte: kit.tiposArte, guia: ctx.guia, sobreLaMarca: ctx.sobreLaMarca, catalogo: ctx.catalogo,
         plantillas: kit.plantillas, manual: ctx.manual, concepto: c, productos: lineas.join("\n"),
         correcciones: ctx.correcciones, vistas: imagenes.length - deEspeciales.length, especiales: papeles, previas: antes,
         aprendido: aPauta(original) ? aprendido : "",

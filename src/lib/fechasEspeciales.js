@@ -71,11 +71,13 @@ const REGLAS = {
 /**
  * El catálogo. `tipo`: feriado (de Panamá, nacional o local), comercial
  * (mueve ventas) o internacional (días mundiales). `delicada`: un día de
- * duelo o de conmemoración seria; la IA no hace promociones ahí.
+ * duelo o de conmemoración seria; la IA no hace promociones ahí. `vende`: un
+ * feriado que también es fecha de compra (Día de la Madre); `saludo`: ese día
+ * sólo se felicita (Navidad, Año Nuevo).
  */
 export const CATALOGO = Object.freeze([
   // Feriados y fechas patrias de Panamá
-  { id: "anio-nuevo", dia: "01-01", nombre: "Año Nuevo", tipo: "feriado" },
+  { id: "anio-nuevo", dia: "01-01", nombre: "Año Nuevo", tipo: "feriado", saludo: true },
   { id: "martires", dia: "01-09", nombre: "Día de los Mártires", tipo: "feriado", delicada: true },
   { id: "sabado-carnaval", regla: "sabadoCarnaval", nombre: "Inicio del Carnaval", tipo: "comercial" },
   { id: "martes-carnaval", regla: "martesCarnaval", nombre: "Martes de Carnaval", tipo: "feriado" },
@@ -90,9 +92,9 @@ export const CATALOGO = Object.freeze([
   { id: "colon", dia: "11-05", nombre: "Consolidación de la Separación (Colón)", tipo: "feriado" },
   { id: "grito", dia: "11-10", nombre: "Primer Grito de Independencia", tipo: "feriado" },
   { id: "independencia", dia: "11-28", nombre: "Independencia de Panamá de España", tipo: "feriado" },
-  { id: "madre", dia: "12-08", nombre: "Día de la Madre", tipo: "feriado" },
+  { id: "madre", dia: "12-08", nombre: "Día de la Madre", tipo: "feriado", vende: true },
   { id: "duelo", dia: "12-20", nombre: "Día de Duelo Nacional", tipo: "feriado", delicada: true },
-  { id: "navidad", dia: "12-25", nombre: "Navidad", tipo: "feriado" },
+  { id: "navidad", dia: "12-25", nombre: "Navidad", tipo: "feriado", saludo: true },
   // Comerciales
   { id: "san-valentin", dia: "02-14", nombre: "Día del Amor y la Amistad", tipo: "comercial" },
   { id: "padre", regla: "diaDelPadre", nombre: "Día del Padre", tipo: "comercial" },
@@ -197,12 +199,13 @@ export function preferenciasFechas(guardado, local = localActual()) {
     .filter((p) => p && typeof p.nombre === "string" && p.nombre.trim() && (esDia(p.dia) || esFecha(p.fecha)))
     .map((p) => ({
       id: String(p.id || `${p.dia || p.fecha}-${p.nombre}`).slice(0, 80),
-      ...(esDia(p.dia) ? { dia: p.dia } : { fecha: p.fecha }),
+      ...(esDia(p.dia) ? { dia: p.dia } : { fecha: p.fecha, ...(esFecha(p.hasta) && p.hasta > p.fecha ? { hasta: p.hasta } : {}) }),
       nombre: p.nombre.trim().slice(0, 120),
       porque: String(p.porque ?? "").slice(0, 300),
       ...(p.verificar ? { verificar: true } : {}),
     }));
-  return { elegidas: lista(g.elegidas), ocultas: lista(g.ocultas), propias, ...(g.elegidasAt ? { elegidasAt: String(g.elegidasAt) } : {}) };
+  const cobros = [...new Set((Array.isArray(g.cobros) ? g.cobros : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 31))].sort((a, b) => a - b).slice(0, 4);
+  return { elegidas: lista(g.elegidas), ocultas: lista(g.ocultas), propias, cobros, ...(g.elegidasAt ? { elegidasAt: String(g.elegidasAt) } : {}) };
 }
 
 /** Las fechas del catálogo en un año, con su día. Pura. */
@@ -224,14 +227,46 @@ export function fechasDelMes(year, month, guardado, local = localActual()) {
     if (!f.fecha.startsWith(prefijo) || ocultas.has(f.id)) continue;
     const destacada = elegidas.has(f.id);
     if (f.tipo === "internacional" && !destacada) continue;
-    salida.push({ id: f.id, fecha: f.fecha, nombre: f.nombre, tipo: f.tipo, destacada, ...(f.delicada ? { delicada: true } : {}) });
+    salida.push({ id: f.id, fecha: f.fecha, nombre: f.nombre, tipo: f.tipo, destacada, ...(f.delicada ? { delicada: true } : {}), ...(f.vende ? { vende: true } : {}), ...(f.saludo ? { saludo: true } : {}) });
   }
   for (const p of pref.propias) {
     const fecha = p.dia ? `${year}-${p.dia}` : p.fecha;
+    const marcas = { tipo: "propia", destacada: true, porque: p.porque, ...(p.verificar ? { verificar: true } : {}) };
+    // Una temporada (con «hasta»): se ven su primer y su último día.
+    if (p.hasta) {
+      if (p.hasta.startsWith(prefijo)) salida.push({ ...marcas, id: `${p.id}-fin`, fecha: p.hasta, nombre: `Último día: ${p.nombre}` });
+      if (p.fecha.startsWith(prefijo)) salida.push({ ...marcas, id: p.id, fecha: p.fecha, nombre: `Empieza: ${p.nombre}`, hasta: p.hasta });
+      continue;
+    }
     if (!fecha.startsWith(prefijo) || !esFecha(fecha)) continue;
-    salida.push({ id: p.id, fecha, nombre: p.nombre, tipo: "propia", destacada: true, porque: p.porque, ...(p.verificar ? { verificar: true } : {}) });
+    salida.push({ ...marcas, id: p.id, fecha, nombre: p.nombre });
+  }
+  // Los días de pago: cuando la gente tiene con qué comprar. El 31 es «el último del mes».
+  const ultimo = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  for (const d of new Set(pref.cobros.map((c) => Math.min(c, ultimo)))) {
+    salida.push({ id: `cobro-${d}`, fecha: `${prefijo}-${dos(d)}`, nombre: "Día de pago", tipo: "propia", destacada: true, cobro: true, porque: "La gente acaba de cobrar" });
   }
   return salida.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : Number(b.destacada) - Number(a.destacada)));
+}
+
+/** ¿Es una fecha para vender? Las comerciales, el Día de la Madre y las propias del negocio; nunca un duelo. Pura. */
+export const vendeEnFecha = (f) => Boolean(f) && !f.delicada && !f.saludo && (f.tipo === "comercial" || f.vende === true || (f.tipo === "propia" && f.destacada));
+
+/** Cuántos días antes se recuerda una fecha de venta. */
+export const CUENTA_ATRAS = Object.freeze([5, 3, 1]);
+
+/** fecha → «Faltan 3 días para el Día de la Madre», antes de cada fecha de venta (un día de pago no la lleva). Pura. */
+export function cuentaAtras(fechas = []) {
+  const con = new Set(fechas.map((f) => f.fecha));
+  const m = new Map();
+  for (const f of fechas) {
+    if (!vendeEnFecha(f) || f.cobro) continue;
+    for (const n of CUENTA_ATRAS) {
+      const dia = masDias(f.fecha, -n);
+      if (dia.slice(0, 7) === f.fecha.slice(0, 7) && !con.has(dia) && !m.has(dia)) m.set(dia, n === 1 ? `Mañana: ${f.nombre}` : `Faltan ${n} días: ${f.nombre}`);
+    }
+  }
+  return m;
 }
 
 /** fecha → [fechas especiales de ese día]. Pura. */
@@ -310,6 +345,7 @@ export function fundirEleccion(guardado, deIA, ahora = new Date().toISOString())
     elegidas: [...new Set([...pref.elegidas, ...deIA.elegidas])].filter((id) => !ocultas.has(id)),
     ocultas: pref.ocultas,
     propias: [...confirmadas, ...deIA.propias.filter((p) => !nombres.has(p.nombre.toLowerCase()))],
+    cobros: pref.cobros,
     elegidasAt: ahora,
   });
 }

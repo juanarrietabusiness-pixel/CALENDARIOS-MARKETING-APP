@@ -30,7 +30,7 @@
 
 import {
   limpiarPlanCliente, plantillaDelCliente, planParaGuardar, lineaDelPlan, MAX_POR_DIA, FORMATOS_PLAN, HORA_PLAN, OBJETIVOS_PLAN,
-  NEGOCIOS_PLAN,
+  NEGOCIOS_PLAN, comoDeReel,
 } from "./plantillasPlan.js";
 import { limpiarRitmo, idDePilar, pilarDe, RITMO_POR_DEFECTO } from "./pilares.js";
 import { limpiarNotasSemana } from "./notasSemana.js";
@@ -59,6 +59,7 @@ export const valorDeFormato = (h) => (h?.format === "reel" && h?.rostro ? "rostr
 export const conFormato = (h, valor) => {
   const resto = { ...(h ?? {}) };
   delete resto.rostro;
+  delete resto.como;
   return valor === "rostro" ? { ...resto, format: "reel", rostro: true } : { ...resto, format: valor };
 };
 /** «Post», «UGC»… Pura. */
@@ -81,7 +82,7 @@ function limpiarPub(h) {
   const pilar = idDePilar(h?.pilar);
   if (!format || !pilarDe(pilar)) return null;
   const hora = limpiarHoraPlan(h?.hora);
-  return { format, pilar, ...(format === "reel" && h?.rostro === true ? { rostro: true } : {}), ...(hora ? { hora } : {}) };
+  return { format, pilar, ...comoDeReel(format, h), ...(hora ? { hora } : {}) };
 }
 
 /**
@@ -161,7 +162,7 @@ export function semanaDelCliente(cliente, lista = []) {
   for (let dow = 0; dow < 7; dow++) {
     dias[dow] = plantilla
       ? (plantilla.dias?.[dow] ?? []).map((h) => ({
-        format: h.format, pilar: idDePilar(h.pilar) || ritmo[dow] || "", ...(h.format === "reel" && h.rostro ? { rostro: true } : {}),
+        format: h.format, pilar: idDePilar(h.pilar) || ritmo[dow] || "", ...comoDeReel(h.format, h),
         ...(limpiarHoraPlan(h.hora) ? { hora: h.hora } : {}),
       }))
       : ritmo[dow] ? [{ format: null, pilar: ritmo[dow] }] : [];
@@ -209,7 +210,7 @@ export function semanaParaGuardar(cliente, lista, dias, nombreCliente = "") {
     nuevos[dow] = l.map((h, i) => {
       const format = h.format || "post";
       const hora = limpiarHoraPlan(h.hora);
-      return { format, pilar: i === 0 ? "" : idDePilar(h.pilar), ...(format === "reel" && h.rostro ? { rostro: true } : {}), ...(hora ? { hora } : {}) };
+      return { format, pilar: i === 0 ? "" : idDePilar(h.pilar), ...comoDeReel(format, h), ...(hora ? { hora } : {}) };
     });
   }
   const nombre = nombreCliente || cliente?.name || "este cliente";

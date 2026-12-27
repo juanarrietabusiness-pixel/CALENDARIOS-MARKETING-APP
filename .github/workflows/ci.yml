@@ -96,6 +96,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Bajar la imagen base
+        run: bash scripts/imagen-base.sh
       - name: Construir la imagen
         run: docker build -f container/Dockerfile -t video-animado .
       - name: Arrancarla
