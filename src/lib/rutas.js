@@ -99,10 +99,12 @@ export const PESTANAS_DEL_CLIENTE = Object.freeze([
   ["anuncios", "Anuncios", "megaphone"],
 ]);
 
-/** Las de un negocio con una marca (modo negocio): cuatro, con palabras suyas. Las demás direcciones siguen abriendo. */
+/** Las de un negocio con una marca (modo negocio): cinco, con palabras suyas. Las demás direcciones siguen abriendo. */
 export const PESTANAS_DE_NEGOCIO = Object.freeze([
   ["calendario", "Calendario", "calendar"],
   ["crear", "Crear", "sparkles"],
+  // «Ideas»: lo que funciona en su rubro (sus cuentas, sus temas en tendencia y lo suyo), para recrearlo con su marca.
+  ["referencias", "Ideas", "bulb"],
   ["marca", "Mi marca", "palette"],
   ["resultados", "Resultados", "chart"],
 ]);

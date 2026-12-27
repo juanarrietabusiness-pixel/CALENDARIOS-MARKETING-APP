@@ -82,6 +82,14 @@ describe("lo esencial de la marca", () => {
     expect(pautas).toContain("OBJETIVO: vender");
   });
 
+  it("las cuentas que dice mirar pasan a sus cuentas de referencia, sin quitar las que ya tenía", async () => {
+    db.sqlite.prepare("update clients set competidores = ? where id = 'c-flor'").run(JSON.stringify([{ red: "tiktok", usuario: "floresya", tipo: "competencia" }]));
+    await guardar(FLOR, "c-flor", { cuentas: "@ramos.bonitos, https://instagram.com/flores_pty/" });
+    await guardar(FLOR, "c-flor", { cuentas: "@ramos.bonitos, @flores_pty" });
+    const lista = JSON.parse(db.sqlite.prepare("select competidores from clients where id = 'c-flor'").get().competidores);
+    expect(lista.map((c) => `${c.red}:${c.usuario}:${c.tipo}`)).toEqual(["tiktok:floresya:competencia", "instagram:ramos.bonitos:inspiracion", "instagram:flores_pty:inspiracion"]);
+  });
+
   it("otra empresa no la toca, y sin datos no se guarda", async () => {
     expect((await guardar(FLOR, "c-juan", { trato: "tu" })).status).toBe(404);
     expect((await guardar(JUAN, "c-juan", null)).status).toBe(400);

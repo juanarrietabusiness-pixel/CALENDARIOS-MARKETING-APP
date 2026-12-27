@@ -241,3 +241,12 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   («Codificar URL» + «Abrir URL» con `…/compartir?texto=`), y el diálogo enseña los pasos y la dirección para copiar.
   Sin service worker: Chrome ya no lo exige para instalar. **Ni la instalación ni el Atajo se han probado en un
   teléfono**: lo comprobado es la dirección en Chromium.
+- **En una EMPRESA los créditos de Scrape Creators son de la plataforma.** Tres cosas que no se ven: «Actualizar» en su
+  pestaña Ideas lee TikTok como `auto` (respeta el tope semanal; en la agencia lo de a mano nunca se bloquea); la función
+  `tendencias` de /plataforma (`funcionDeRuta`: el PUT de las palabras) al guardarse escribe también
+  `lo_mejor_ajustes.tiktok_tendencias` de ese espacio (`fijarFunciones`), que es lo que mira la cola del cron: guardar las
+  funciones de una empresa por otro motivo lo vuelve a encender; y las cuentas de «Lo esencial» entran en
+  `clients.competidores` como «inspiración» sólo si caben (10) y nunca quitan una (`guardarEsencial`).
+- **«Ideas» del negocio es la pestaña `referencias`** con una sola vista (`Referencias.jsx` en `modoNegocio()` pinta
+  `Inspiracion` sin sub-pestañas). Está en TRES sitios: `PESTANAS_DE_NEGOCIO`, `deNegocio` de NavPrincipal.jsx y la prueba
+  `pantallaNegocio.test.js`.

@@ -8,7 +8,9 @@ import { TIPOS_DE_VIDEO, tiposDeVideo } from "./tiposDeVideo";
 describe("la pantalla de un negocio", () => {
   afterEach(() => fijarYo(null));
 
-  it("tiene cuatro pestañas", () => expect(PESTANAS_DE_NEGOCIO).toHaveLength(4));
+  it("tiene cinco pestañas, con «Ideas» (lo que funciona en su rubro)", () => {
+    expect(PESTANAS_DE_NEGOCIO.map(([id, nombre]) => `${id}:${nombre}`)).toEqual(["calendario:Calendario", "crear:Crear", "referencias:Ideas", "marca:Mi marca", "resultados:Resultados"]);
+  });
 
   it("habla de «tu negocio» y de «Tus redes»; la agencia, como siempre", () => {
     fijarYo({ rol: "admin" });

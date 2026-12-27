@@ -9,6 +9,7 @@ import { enlaceDePerfil } from "../lib/inspiracion";
 import { VENTANAS, FUENTES, FORMATOS_LO_MEJOR } from "../lib/loMejor";
 import { abrirGuardarReferencia } from "../lib/bancoIdeasApi";
 import { navegar } from "../lib/rutas";
+import { segun } from "../lib/sesionActual";
 import "./Inspiracion.css";
 import "./LoMejor.css";
 
@@ -122,7 +123,7 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
   return (
     <section className={`bank-panel inspiracion${panel ? "" : " bank-panel-pagina"}`} aria-labelledby={`${ids}-t`}>
       <div className="bank-panel-cabecera">
-        <h3 id={`${ids}-t`} className="bank-panel-titulo"><Icon name="trending" size={18} /> Lo mejor · {client.name}</h3>
+        <h3 id={`${ids}-t`} className="bank-panel-titulo"><Icon name="trending" size={18} /> {segun(`Lo mejor · ${client.name}`, "Lo que funciona en tu rubro")}</h3>
         <div style={{ display: "flex", gap: "var(--sp-1)" }}>
           {!lectura && conFeed && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={actualizar} disabled={actualizando} aria-busy={actualizando || undefined}>
@@ -145,12 +146,12 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
 
       {(editandoCuentas || (feed && !cuentas.length)) && (
         <div id={`${ids}-cuentas`} className="inspiracion-cuentas">
-          {!cuentas.length && <p className="hint" style={{ margin: 0 }}>Añade hasta 10 cuentas que sigue {client.name}: su competencia y las que le inspiran (Instagram de empresa o creador, YouTube o TikTok).</p>}
+          {!cuentas.length && <p className="hint" style={{ margin: 0 }}>{segun(`Añade hasta 10 cuentas que sigue ${client.name}: su competencia y las que le inspiran`, "Añade hasta 10 cuentas de tu rubro que te gustan o que compiten contigo, aunque no las sigas")} (Instagram de empresa o creador, YouTube o TikTok). Aquí sale lo que mejor les funciona, para recrearlo con tu marca.</p>}
           {onPersistClient && !lectura
             ? <CuentasReferencia client={client} onGuardar={(competidores) => onPersistClient({ ...client, competidores })} />
             : !cuentas.length && <p className="hint" style={{ margin: 0 }}>Las cuentas se añaden en la pestaña Resultados del cliente.</p>}
           {feed && (
-            <TendenciasTikTok clienteId={clienteId} tendencias={feed.tendencias} sc={Boolean(feed.sc)} lectura={lectura || !onPersistClient}
+            <TendenciasTikTok clienteId={clienteId} tendencias={feed.tendencias} sugeridas={[client.industry, client.esencial?.estrella]} sc={Boolean(feed.sc)} lectura={lectura || !onPersistClient}
               onCambio={(tendencias) => setFeed((f) => ({ ...f, tendencias }))} />
           )}
         </div>
@@ -220,7 +221,7 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
         {cargando && !datos && <p className="hint" style={{ textAlign: "center", padding: "var(--sp-4) 0" }}>Cargando…</p>}
         {!cargando && datos && !piezas.length && (
           <p className="hint" style={{ textAlign: "center", padding: "var(--sp-4) var(--sp-2)" }}>
-            {actualizando ? "Leyendo sus publicaciones…" : cuentas.length ? `Nada ${ventana === "semana" ? "esta semana" : "en el último mes"} con estos filtros.` : "Añade sus cuentas o pega el enlace de una referencia."}
+            {actualizando ? "Leyendo sus publicaciones…" : cuentas.length ? `Nada ${ventana === "semana" ? "esta semana" : "en el último mes"} con estos filtros.` : segun("Añade sus cuentas o pega el enlace de una referencia.", "Añade arriba las cuentas y los temas de tu rubro, o pega el enlace de algo que te gustó.")}
           </p>
         )}
         <LoMejorTarjetas piezas={piezas} clientes={clientes?.length ? clientes : [client]} clienteFijo={clienteId} lectura={lectura}

@@ -172,10 +172,10 @@ export const ACCIONES_CLAUDE = Object.freeze([
   },
 ]);
 
-/** Las diez de todos los días para un negocio; las demás, en «Ver todas». */
+/** Las once de todos los días para un negocio; las demás, en «Ver todas». */
 export const RECETAS_DE_DIARIO = Object.freeze([
   "conocer-mi-marca", "mi-primera-semana", "mi-mes-completo", "ideas-de-contenido", "publicar-ya",
-  "reel-grabado-por-mi", "reel-animado", "carrusel-paso-a-paso", "oferta-clara", "como-voy",
+  "reel-grabado-por-mi", "reel-animado", "recrear-lo-que-funciona", "carrusel-paso-a-paso", "oferta-clara", "como-voy",
 ]);
 
 const DE_VIDEO = new Set(["video", "animado", "editado"]);

@@ -7,11 +7,13 @@
 // La pauta es DERIVADA: se reescribe entera al guardar; quien quiera cambiarla cambia la ficha.
 // ============================================================
 
-import { limpiarEsencial, pautaEsencial, TITULO_PAUTA_ESENCIAL } from "../../src/lib/esencialMarca.js";
+import { limpiarEsencial, pautaEsencial, cuentasDe, TITULO_PAUTA_ESENCIAL } from "../../src/lib/esencialMarca.js";
+import { cuentasDeReferencia } from "../../src/lib/inspiracion.js";
 import { guardarNota } from "./cerebro/guardar.js";
 import { ahora } from "./ids.js";
 
 const FUENTE = "esencial";
+const listaDe = (v) => { if (Array.isArray(v)) return v; try { const x = JSON.parse(v ?? "[]"); return Array.isArray(x) ? x : []; } catch { return []; } };
 
 /** La ficha guardada de un cliente (la fila, tal como sale de D1 o ya parseada). */
 export function esencialDe(cliente) {
@@ -28,7 +30,14 @@ export function esencialDe(cliente) {
 export async function guardarEsencial(env, acceso, cliente, entrada, { reemplazar = false } = {}) {
   const previa = esencialDe(cliente);
   const nueva = limpiarEsencial(reemplazar ? entrada : { ...previa, ...(entrada ?? {}) });
-  await acceso.actualizar("clients", { id: cliente.id }, { esencial: Object.keys(nueva).length ? JSON.stringify(nueva) : null, updated_at: ahora() });
+  // Las cuentas que dijo mirar pasan a sus CUENTAS de referencia (las que alimentan «Lo mejor»): sólo se añaden, nunca
+  // se quita una que puso a mano, y hasta el tope de siempre.
+  const antes = cuentasDeReferencia(listaDe(cliente.competidores));
+  const cuentas = cuentasDeReferencia([...antes, ...cuentasDe(nueva.cuentas).map((usuario) => ({ red: "instagram", usuario, tipo: "inspiracion" }))]);
+  await acceso.actualizar("clients", { id: cliente.id }, {
+    esencial: Object.keys(nueva).length ? JSON.stringify(nueva) : null, updated_at: ahora(),
+    ...(cuentas.length > antes.length ? { competidores: JSON.stringify(cuentas) } : {}),
+  });
   try {
     const texto = pautaEsencial(nueva, { nombre: cliente.name });
     const nota = await acceso.leerUno("cerebro_notas", { client_id: cliente.id, fuente: FUENTE, tipo: "pautas" });

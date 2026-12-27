@@ -278,7 +278,7 @@ const FACHADA = [
   },
   {
     name: "ver_lo_mejor", annotations: lee, usa: ["ver_lo_mejor"],
-    description: "Lo que mejor funciona ahora: suyo, de su competencia y de cuentas que inspiran, para tomar la idea.",
+    description: "Lo que mejor funciona ahora en su rubro: suyo, de las cuentas que mira y de los temas en tendencia (los pone en la pestaña Ideas), para tomar la idea y rehacerla con su marca.",
     campos: { ventana: UNO(["semana", "mes", "nuevo"]), formato: UNO(["imagen", "carrusel", "video"]), cuantas: N() },
     hacer: (a, { ej }) => ej("ver_lo_mejor", a),
   },

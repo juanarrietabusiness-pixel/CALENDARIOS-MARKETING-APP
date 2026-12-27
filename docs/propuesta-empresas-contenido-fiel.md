@@ -50,5 +50,13 @@ Apuntes de Juan cruzados con el código. Decisiones suyas:
    (una semana a la vez o el mes completo). Quien dijo «no me grabo» empieza con reels animados
    (`semanaSegunEsencial`). Las guías del negocio (`recetasNegocio.js`) ya no traen las preguntas fijas de antes.
    Sin probar con un Claude real: lo comprobado es lo que la herramienta contesta y guarda.
-4. **Tendencias del rubro y recrear.**
+4. **Tendencias del rubro y recrear** — HECHA. Casi todo existía para la agencia (las cuentas que mira cada cliente,
+   las palabras de tendencia de TikTok, «Lo mejor» por formato y «Recrear» con guion para grabar): faltaba que el
+   negocio lo tuviera. Ahora: pestaña y menú **«Ideas»** en modo negocio («Lo que funciona en tu rubro»: sus cuentas,
+   sus temas, filtro por formato, recrear); el **rubro** y lo que más vende salen como temas sugeridos a un toque (también
+   en la agencia); las cuentas que escribió en «Lo esencial» pasan solas a sus cuentas de referencia (sólo se añaden); la
+   guía «Recrear lo que funciona en mi rubro» para su Claude. Los créditos de Scrape Creators son de la plataforma: en
+   una empresa «Actualizar» también respeta su tope semanal (10 por defecto) y hay una función nueva en /plataforma →
+   Funciones, **«Tendencias de su rubro»**, que al apagarse esconde los temas, niega guardarlos y los saca de la cola.
+   Nace ENCENDIDA (como toda función nueva). Sin probar contra Scrape Creators ni Instagram reales.
 5. **Contenido para pauta.**

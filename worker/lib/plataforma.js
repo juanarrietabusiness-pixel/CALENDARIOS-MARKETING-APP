@@ -958,6 +958,15 @@ export async function fijarFunciones(db, espacioId, { funciones = [], modelos = 
   } else {
     await db.prepare("delete from plataforma_funciones where id = ?").bind(id).run();
   }
+  // Las tendencias apagadas salen también de la cola del cron (el interruptor del espacio): sin esto, las palabras que
+  // ya tenía seguirían gastando cada semana.
+  await db
+    .prepare(
+      `insert into lo_mejor_ajustes (id, owner_id, tiktok_tendencias, updated_at) values (?,?,?,?)
+       on conflict(id) do update set tiktok_tendencias = excluded.tiktok_tendencias, updated_at = excluded.updated_at`,
+    )
+    .bind(id, id, limpias.funciones.includes("tendencias") ? 0 : 1, t)
+    .run();
   const nombres = limpias.funciones.map((f) => FUNCIONES_PLAN.find((x) => x.id === f)?.nombre ?? f);
   const detalle = hayApagadas(limpias)
     ? `Apagado: ${[...nombres, limpias.modelos.length ? `${limpias.modelos.length} modelo${limpias.modelos.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")}`
