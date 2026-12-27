@@ -491,7 +491,7 @@ function enviarConProgreso(metodo, ruta, cuerpo, alProgreso) {
 /** Sube un archivo grande trozo a trozo y devuelve su clave. Si algo falla, suelta lo subido. */
 async function subirPorTrozos(clientId, file, carpeta, alProgreso) {
   const { clave, id, tamano } = await pedir("/media/trozos", conCuerpo("POST", {
-    clientId, carpeta, nombre: file.name, tipo: file.type,
+    clientId, carpeta, nombre: file.name, tipo: file.type, bytes: file.size,
   }));
   const partes = [];
   try {

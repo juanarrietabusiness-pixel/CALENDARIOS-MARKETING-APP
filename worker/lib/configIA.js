@@ -233,14 +233,14 @@ export async function planDePlataforma(acceso) {
   if (!acceso?.leerUno || !acceso.ownerId) return null;
   const guardado = planes.get(acceso);
   if (guardado && guardado.hasta > Date.now()) return guardado.plan;
-  const f = await acceso.leerUno("plataforma_planes", { id: acceso.ownerId }).catch(() => null);
+  const f = await acceso.leerUno("plataforma_planes", { id: acceso.ownerId });
   // Sólo una fila de plan de verdad (con su columna y su dueño): un doble de pruebas que contesta cualquier cosa no
   // pone tope.
   let plan = null;
   if (f && f.credito_usd != null && f.owner_id === acceso.ownerId) {
     const credito = Math.max(Number(f.credito_usd) || 0, 0);
     const extra = f.extra_mes === mesActual() ? Math.max(Number(f.extra_usd) || 0, 0) : 0;
-    plan = { credito, extra, limite: Math.round((credito + extra) * 100) / 100 };
+    plan = { credito, extra, limite: Math.round((credito + extra) * 100) / 100, ...(Number(f.almacen_mb) > 0 ? { almacenMb: Number(f.almacen_mb) } : {}), ...(f.estado === "suspendida" ? { suspendida: true } : {}) };
   }
   planes.set(acceso, { plan, hasta: Date.now() + 60_000 });
   return plan;
@@ -405,11 +405,30 @@ const textoBloqueo = (config, situacion = null) =>
  * presupuesto las deja pasar. Devuelve el texto del bloqueo, o null.
  * «Bajar» no aplica: Gemini no tiene nivel que bajar.
  */
-export async function bloqueoPorPresupuesto(acceso) {
+export async function bloqueoPorPresupuesto(acceso, { costo = 0, yaApuntado = false } = {}) {
   if (!acceso) return null;
   const config = await leerConfigIA(acceso);
-  const s = situacionPresupuesto(config, await gastoDelMes(acceso));
-  return s.estado === "agotado" && s.alLimite === "detener" ? textoBloqueo(config, s) : null;
+  const gasto = await gastoDelMes(acceso);
+  const s = situacionPresupuesto(config, gasto);
+  if (s.estado === "agotado" && s.alLimite === "detener") return textoBloqueo(config, s);
+  // El gasto se apunta al ENTREGAR: sin contar lo que está en marcha, veinte pedidos a la vez pasaban todos el tope.
+  // Sólo con créditos de la plataforma; `yaApuntado`: el pedido ya es una de esas filas.
+  if (!config.plataforma || !(costo > 0)) return null;
+  const vivo = await comprometido(acceso);
+  if (vivo.n > MAX_A_LA_VEZ) return `Ya hay ${MAX_A_LA_VEZ} piezas creándose a la vez. Espera a que terminen y sigue.`;
+  if (gasto + vivo.usd + (yaApuntado ? 0 : costo) <= config.plataforma.limite + 0.0001) return null;
+  return `Este pedido no cabe en los créditos de IA que quedan este mes ($${Math.max(config.plataforma.limite - gasto, 0).toFixed(2)}` +
+    `${vivo.usd > 0 ? `, con $${vivo.usd.toFixed(2)} en marcha` : ""}). Haz algo más pequeño o pide una recarga.`;
+}
+
+/** Cuántas piezas puede tener creándose a la vez una empresa con créditos. */
+export const MAX_A_LA_VEZ = 40;
+
+/** Lo que van a costar los trabajos del Estudio que siguen vivos, y cuántos son. */
+async function comprometido(acceso) {
+  const filas = (await Promise.all(["en_cola", "en_marcha"].map((estado) =>
+    acceso.leerColumnas("estudio_trabajos", ["costo_estimado"], { estado }, "created_at desc", 200)))).flat();
+  return { n: filas.length, usd: filas.reduce((t, f) => t + (Number(f.costo_estimado) || 0), 0) };
 }
 
 /**

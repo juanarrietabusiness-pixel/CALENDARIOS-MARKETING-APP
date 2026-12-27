@@ -5,7 +5,7 @@ import { fmtDate } from "../utils";
 import {
   cargarEspacios, cargarEspacio, cargarRegistro, cargarAltas, crearAlta, cancelarAlta, fijarCredito, recargar,
   cargarPortafolio, asignarPortafolio, cargarFunciones, fijarFunciones, copiarMetodo, enlaceDeAlta, mensajeDeAlta, nombreDeEspacio,
-  textoDelRegistro, fijarModo, enlaceContrasena, renovarAlta, cargarAyuda, guardarAyuda, mensajeDeContrasena,
+  textoDelRegistro, fijarModo, fijarEstado, borrarEmpresa, enlaceContrasena, renovarAlta, cargarAyuda, guardarAyuda, mensajeDeContrasena,
 } from "../lib/plataformaApi";
 import { ZONAS, ZONA_POR_DEFECTO } from "../lib/zona";
 import { FUNCIONES_PLAN, CARO_DESDE } from "../lib/funcionesPlataforma";
@@ -516,6 +516,56 @@ function Cuenta({ espacio, onCambio }) {
   );
 }
 
+/** Suspender una empresa, volver a activarla y, sólo si ya está suspendida, borrarla escribiendo su nombre (0096). */
+function PararEmpresa({ espacio, onCambio }) {
+  const ids = useId();
+  const [seguro, setSeguro] = useState(false);
+  const [escrito, setEscrito] = useState("");
+  const [ocupado, setOcupado] = useState("");
+  const [error, setError] = useState("");
+  const nombre = nombreDeEspacio(espacio);
+  const hacer = async (que, accion) => {
+    setOcupado(que);
+    setError("");
+    try { await accion(); setSeguro(false); onCambio(); } catch (e) { setError(e.message || "No se pudo."); }
+    setOcupado("");
+  };
+  return (
+    <div className="plataforma-redes" role="group" aria-labelledby={`${ids}-t`}>
+      <h3 className="label" id={`${ids}-t`}>{espacio.suspendida ? "Está suspendida" : "Suspender"}</h3>
+      <p className="hint">
+        {espacio.suspendida
+          ? "Entra y ve lo suyo, pero no puede crear ni publicar, y su Claude no trabaja. No se ha borrado nada."
+          : "Podrá entrar y ver lo suyo, pero no crear ni publicar (tampoco lo que tenga programado). No se borra nada y lo puedes deshacer."}
+      </p>
+      <div className="plataforma-acciones">
+        {espacio.suspendida ? (
+          <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(ocupado)} onClick={() => hacer("estado", () => fijarEstado(espacio.id, false))}>Volver a activar</button>
+        ) : seguro ? (
+          <>
+            <button type="button" className="btn btn-danger btn-sm" disabled={Boolean(ocupado)} onClick={() => hacer("estado", () => fijarEstado(espacio.id, true))}>Sí, suspender a {nombre}</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSeguro(false)}>No</button>
+          </>
+        ) : (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSeguro(true)}>Suspender</button>
+        )}
+      </div>
+      {espacio.suspendida && (
+        <div className="field" style={{ maxWidth: 420, marginTop: "var(--sp-3)" }}>
+          <label className="label" htmlFor={`${ids}-n`}>Borrar para siempre: escribe «{nombre}»</label>
+          <input id={`${ids}-n`} className="input" value={escrito} autoComplete="off" disabled={Boolean(ocupado)} aria-describedby={`${ids}-np`} onChange={(e) => setEscrito(e.target.value)} />
+          <p id={`${ids}-np`} className="hint">Se borran sus cuentas, sus marcas, sus calendarios y todos sus archivos. No se puede recuperar.</p>
+          <button type="button" className="btn btn-danger btn-sm" disabled={Boolean(ocupado) || escrito.trim() !== nombre}
+            onClick={() => hacer("borrar", () => borrarEmpresa(espacio.id, escrito))}>
+            <Icon name="trash" size={16} /> {ocupado === "borrar" ? "Borrando… no cierres esta pantalla" : "Borrar para siempre"}
+          </button>
+        </div>
+      )}
+      {error && <p role="alert" className="notice notice-error">{error}</p>}
+    </div>
+  );
+}
+
 /** Lo que ven las empresas para pedirte ayuda y compartirte sus redes. */
 function DatosDeAyuda() {
   const ids = useId();
@@ -626,7 +676,7 @@ export default function Plataforma({ yo }) {
               <li key={e.id} className="card">
                 <div className="plataforma-fila">
                   <div style={{ minWidth: 0 }}>
-                    <p className="plataforma-nombre">{nombreDeEspacio(e)}</p>
+                    <p className="plataforma-nombre">{nombreDeEspacio(e)}{e.suspendida ? " · suspendida" : ""}</p>
                     <p className="hint">
                       {e.fundador || e.correo} · desde {dia(e.desde)} · {e.personas} {e.personas === 1 ? "persona" : "personas"} ·{" "}
                       {e.clientes} {e.clientes === 1 ? "cliente" : "clientes"} · {usd(e.gasto)} en 30 días · último mes guardado {dia(e.actividad)}
@@ -665,7 +715,7 @@ export default function Plataforma({ yo }) {
                 {!e.agencia && <Creditos key={`${e.id}-${e.plan?.credito ?? "x"}`} espacio={e} onCambio={releer} />}
                 {conRedes === e.id && <div id={`${ids}-n-${e.id}`}><Redes espacio={e} onCambio={releer} /></div>}
                 {conFunciones === e.id && <div id={`${ids}-f-${e.id}`}><Funciones espacio={e} onCambio={releer} /></div>}
-                {conCuenta === e.id && <div id={`${ids}-c-${e.id}`}><Cuenta espacio={e} onCambio={releer} /></div>}
+                {conCuenta === e.id && <div id={`${ids}-c-${e.id}`}><Cuenta espacio={e} onCambio={releer} /><PararEmpresa espacio={e} onCambio={releer} /></div>}
                 {abierto === e.id && <div id={`${ids}-d-${e.id}`}><Detalle id={e.id} /></div>}
               </li>
             ))}

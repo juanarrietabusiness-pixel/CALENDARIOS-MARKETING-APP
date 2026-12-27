@@ -11,7 +11,7 @@
 import { describe, it, expect } from "vitest";
 import { leer, listar, buscar, rel, hay, migraciones } from "../utils/repo.js";
 import { fallo, fallos } from "../utils/fallo.js";
-import { TABLAS_CON_DUENO, TABLAS_POR_CALENDARIO } from "../../worker/lib/acceso.js";
+import { TABLAS_CON_DUENO, TABLAS_CON_CLIENTE, TABLAS_POR_CALENDARIO } from "../../worker/lib/acceso.js";
 
 const CAPA = "worker/lib/acceso.js";
 const ESQUEMA = "migraciones/d1/";
@@ -142,6 +142,16 @@ describe("la lista de tablas con dueño y el esquema dicen lo mismo", () => {
         }),
       ).toBe(false);
     }
+  });
+});
+
+describe("la base se niega a escribir en el cliente de otro espacio (0096)", () => {
+  it("toda tabla con dueño y cliente lleva sus dos disparadores", () => {
+    const sql = migraciones().map((f) => leer(rel(f))).join("\n");
+    const faltan = TABLAS_CON_CLIENTE.filter((t) => TABLAS_CON_DUENO.includes(t))
+      .filter((t) => !["alta", "cambio"].every((x) => new RegExp(`create trigger if not exists ${t}_cliente_${x} `, "i").test(sql)));
+    // El arreglo: copia de 0096_puerta_cerrada.sql los dos disparadores de otra tabla y cambia el nombre.
+    expect(faltan).toEqual([]);
   });
 });
 

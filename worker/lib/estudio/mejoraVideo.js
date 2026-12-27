@@ -117,7 +117,7 @@ export async function crearMejora(env, acceso, cliente, cuerpo = {}, { usuario =
     });
   }
   if (plan.costo > 0) {
-    const bloqueo = await bloqueoPorPresupuesto(acceso);
+    const bloqueo = await bloqueoPorPresupuesto(acceso, { costo: plan.costo });
     if (bloqueo) throw new ErrorEstudio(bloqueo, 402, { codigo: "presupuesto" });
   }
   // Los FOTOGRAMAS del original que van de imagen inicial o final (alargar, entrada o cierre nuevos): se sacan ahora

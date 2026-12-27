@@ -87,6 +87,9 @@ del cliente (239 enlaces, 56 comentarios), cerebro (453 notas), «Lo mejor» (1.
 
 ## 3. Seguridad: lo que hay que cerrar antes de la primera alta
 
+**Implementada (entrega 1, 0096), S1–S10.** Probada contra workerd y D1 en local (`tests/vivo/aislamiento.test.js`,
+`tests/vivo/plataforma.test.js`); no contra una empresa real.
+
 Hoy no hay ninguna empresa dada de alta (sólo la agencia, dos personas), así que nadie de fuera puede aprovecharlo aún.
 
 | # | Qué pasa | Dónde | Arreglo |

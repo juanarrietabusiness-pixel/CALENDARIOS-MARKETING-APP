@@ -98,6 +98,7 @@ export async function listarEspacios(db) {
               (select coalesce(sum(g.costo_usd), 0) from consumo_ia g where g.owner_id = e.owner_id and g.mes = ?) as gasto_mes,
               (select credito_usd from plataforma_planes pl where pl.owner_id = e.owner_id) as credito,
               (select case when extra_mes = ? then extra_usd else 0 end from plataforma_planes pl where pl.owner_id = e.owner_id) as extra,
+              (select pl.estado from plataforma_planes pl where pl.owner_id = e.owner_id) as estado,
               (select max(k.updated_at) from calendars k where k.owner_id = e.owner_id) as actividad,
               (select empresa from plataforma_altas a where a.espacio_id = e.owner_id order by a.created_at desc limit 1) as empresa,
               (select modo from plataforma_altas a where a.espacio_id = e.owner_id order by a.created_at desc limit 1) as modo,
@@ -128,6 +129,7 @@ export async function listarEspacios(db) {
       credito: numero(f.credito), extra: numero(f.extra), limite: Math.round((numero(f.credito) + numero(f.extra)) * 100) / 100,
     },
     actividad: f.actividad || null,
+    suspendida: f.estado === "suspendida",
     // Lo que tiene apagado (0092): { funciones, modelos }, vacías si lo tiene todo.
     apagadas: limpiarApagadas(f.fun_apagadas, f.fun_modelos),
     // El espacio de quien lleva la plataforma: la agencia de siempre.
@@ -281,15 +283,19 @@ export async function aceptarAlta(db, bruto, { email, contrasena, nombre, userAg
 
   let sesion;
   try {
-    sesion = await crearCuentaConEspacio(db, { email: email ?? alta.email, contrasena, nombre, userAgent });
+    // Toda empresa nace con su plan, en la MISMA tanda que la cuenta: sin él su IA no tendría más tope que el que ella
+    // misma se pusiera. Un alta de antes de 0090 (sin créditos) toma los de por defecto.
+    sesion = await crearCuentaConEspacio(db, {
+      email: email ?? alta.email, contrasena, nombre, userAgent,
+      tambien: (id) => [
+        sentenciaPlan(db, id, alta.credito > 0 ? alta.credito : CREDITO_POR_DEFECTO, alta.creadaPor),
+        db.prepare("update plataforma_altas set espacio_id = ? where id = ?").bind(id, alta.id),
+      ],
+    });
   } catch (e) {
     await db.prepare("update plataforma_altas set aceptada_at = null where id = ? and aceptada_at = ?").bind(alta.id, t).run();
     throw e;
   }
-  await db.prepare("update plataforma_altas set espacio_id = ? where id = ?").bind(sesion.usuario.ownerId, alta.id).run();
-  // Toda empresa nace con su plan: sin él, su IA no tendría más tope que el que ella misma se pusiera. Un alta de antes
-  // de 0090 (sin créditos) toma los de por defecto.
-  await guardarPlan(db, sesion.usuario.ownerId, alta.credito > 0 ? alta.credito : CREDITO_POR_DEFECTO, alta.creadaPor);
   await registrar(db, alta.creadaPor, "alta-aceptada", sesion.usuario.ownerId, alta.empresa);
   // Nace con SU MARCA ya creada: una pantalla vacía que pide «crea un cliente» no le dice nada a quien viene por lo
   // suyo. Sin aprobación del cliente final: aquí la marca es de quien la lleva. Si falla, la crea a mano.
@@ -311,6 +317,71 @@ export async function aceptarAlta(db, bruto, { email, contrasena, nombre, userAg
       .catch((e) => console.error("plataforma: no se copió el método al alta", e));
   }
   return { ...sesion, empresa: alta.empresa };
+}
+
+// ------------------------------------------------------------
+// Suspender y borrar una empresa (0096)
+// ------------------------------------------------------------
+
+/** Suspende o vuelve a activar una empresa. Suspendida: entra y mira; no crea, no publica, y su Claude no trabaja. */
+export async function fijarEstado(db, espacioId, suspendida, userId, motivo = "") {
+  const id = String(espacioId ?? "");
+  const nombre = await espacioConPlan(db, id);
+  await db.batch([
+    // Una empresa de antes de los planes no tendría fila que suspender.
+    db.prepare("insert or ignore into plataforma_planes (id, owner_id, credito_usd) values (?,?,?)").bind(id, id, CREDITO_POR_DEFECTO),
+    db.prepare("update plataforma_planes set estado = ?, motivo = ?, updated_by = ?, updated_at = ? where owner_id = ?")
+      .bind(suspendida ? "suspendida" : "activa", suspendida ? String(motivo ?? "").slice(0, 200) : "", userId, ahora(), id),
+  ]);
+  await registrar(db, userId, suspendida ? "suspendida" : "activada", id, nombre);
+  return { suspendida: Boolean(suspendida) };
+}
+
+/** Cuántas carpetas de R2 se vacían por petición: cada una son dos llamadas o más, y una petición tiene su tope. */
+const LISTAS_POR_TANDA = 15;
+
+/**
+ * BORRA una empresa para siempre: sus archivos de R2 y, al final, sus personas (que arrastran todo lo suyo en cascada).
+ * Sólo si ya está suspendida y se escribe su nombre tal cual. Va por TANDAS: la pantalla repite mientras conteste
+ * `{ hecho: false }`. Los archivos van primero: con la base borrada ya no se sabría cuáles eran.
+ */
+export async function borrarEmpresa(env, espacioId, nombre, userId) {
+  const db = env.DB;
+  const id = String(espacioId ?? "");
+  const suyo = await espacioConPlan(db, id);
+  if (String(nombre ?? "").trim() !== suyo) throw new Error(`Escribe el nombre tal cual: ${suyo}`);
+  const plan = await db.prepare("select estado from plataforma_planes where owner_id = ?").bind(id).first();
+  if (plan?.estado !== "suspendida") throw new Error("Primero suspéndela: así nada suyo se publica mientras se borra.");
+
+  const [clientes, ajustes] = await Promise.all([
+    db.prepare("select id from clients where owner_id = ? order by id").bind(id).all(),
+    db.prepare("select firma_logo from ajustes_espacio where owner_id = ?").bind(id).first().catch(() => null),
+  ]);
+  const carpetas = [
+    `canciones/${id}/`, `turnos/${id}/`,
+    ...clientes.results.flatMap((c) => [`clientes/${c.id}/`, `reducidas/clientes/${c.id}/`, `cerebro/${c.id}/`]),
+  ];
+  let listas = 0;
+  for (const prefix of carpetas) {
+    for (;;) {
+      if (listas >= LISTAS_POR_TANDA) return { hecho: false };
+      const r = await env.MEDIA.list({ prefix, limit: 1000 });
+      const claves = (r.objects ?? []).map((o) => o.key);
+      if (!claves.length) break;
+      listas += 1;
+      await env.MEDIA.delete(claves);
+      if (!r.truncated) break;
+    }
+  }
+  if (ajustes?.firma_logo) await env.MEDIA.delete(ajustes.firma_logo).catch(() => {});
+
+  await registrar(db, userId, "borrada", null, suyo);
+  await db.batch([
+    db.prepare("delete from plataforma_altas where espacio_id = ?").bind(id),
+    db.prepare("delete from users where id in (select user_id from memberships where owner_id = ? and user_id <> ?)").bind(id, id),
+    db.prepare("delete from users where id = ?").bind(id),
+  ]);
+  return { hecho: true };
 }
 
 // ------------------------------------------------------------
@@ -447,15 +518,16 @@ export async function cuentaEnOtroEspacio(db, { ownerId, red, externoId }) {
 // Créditos de IA (Fase 2, migraciones/d1/0090_plataforma_creditos.sql)
 // ------------------------------------------------------------
 
-async function guardarPlan(db, espacioId, credito, userId) {
+const guardarPlan = (db, espacioId, credito, userId) => sentenciaPlan(db, espacioId, credito, userId).run();
+
+function sentenciaPlan(db, espacioId, credito, userId) {
   const t = ahora();
-  await db
+  return db
     .prepare(
       `insert into plataforma_planes (id, owner_id, credito_usd, updated_by, created_at, updated_at) values (?,?,?,?,?,?)
        on conflict(id) do update set credito_usd = excluded.credito_usd, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
     )
-    .bind(espacioId, espacioId, credito, userId, t, t)
-    .run();
+    .bind(espacioId, espacioId, credito, userId, t, t);
 }
 
 /**

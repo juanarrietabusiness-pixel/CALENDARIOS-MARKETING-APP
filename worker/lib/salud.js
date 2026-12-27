@@ -49,6 +49,7 @@ export const TAREAS_CRON = Object.freeze([
   { id: "inspiracion", nombre: "Inspiración", que: "Lo que publican las cuentas que sigue cada cliente." },
   { id: "lo-mejor", nombre: "Lo mejor del momento", que: "Anuncios de las búsquedas guardadas, TikTok y clasificar." },
   { id: "3q", nombre: "Revisión de campañas", que: "Lo grave de las campañas de un cliente al día." },
+  { id: "limpieza", nombre: "Limpieza diaria", que: "Las sesiones y los intentos vencidos." },
 ]);
 /** Nombres de tareas que pueden sumarse a la cascada sin estar en la lista de arriba. */
 const OTRAS_TAREAS = Object.freeze({

@@ -187,6 +187,8 @@ export const TABLAS_CON_DUENO = Object.freeze([
   // Las funciones y los motores que la plataforma le apagó (0092). Igual: el espacio sólo la LEE.
   "plataforma_funciones",
   "plataforma_metodo",
+  // Lo que ocupa el espacio en R2 (0096, worker/lib/almacen.js).
+  "uso_almacen",
 ]);
 
 /**
@@ -321,6 +323,28 @@ export function crearAcceso(db, ownerId, { clientes = null } = {}) {
     if (!permitidos.includes(String(id))) throw new ErrorAcceso();
   }
 
+  /**
+   * Ninguna fila puede NOMBRAR un archivo de otro espacio: con la ruta escrita en su mes, una empresa lo leía por su
+   * propio enlace público. Se mira en las tablas cuyo contenido se sirve o se publica; sólo consulta si aparece la
+   * carpeta de otro cliente (lo normal es que no). Que el CLIENTE de la fila sea del espacio lo vigila la base (0096).
+   */
+  async function comprobarMedios(tabla, campos, clienteId = null) {
+    if (tabla !== "calendars" && tabla !== "clients") return;
+    const propio = tabla === "clients" ? campos.id ?? clienteId : campos.client_id ?? clienteId;
+    const ids = new Set();
+    for (const v of Object.values(campos)) {
+      if (typeof v !== "string" || !v.includes("clientes/")) continue;
+      for (const m of v.matchAll(/clientes\/([\w-]{1,80})\//g)) if (m[1] !== propio) ids.add(m[1]);
+    }
+    if (!ids.size) return;
+    const lista = [...ids].slice(0, 80);
+    const ajeno = await db
+      .prepare(`select 1 as si from clients where owner_id <> ? and id in (${lista.map(() => "?").join(",")}) limit 1`)
+      .bind(ownerId, ...lista)
+      .first();
+    if (ajeno?.si) throw new ErrorAcceso("Ese archivo no es de tu espacio.");
+  }
+
   /** Lo que se añade al `on conflict … where` para no pisar la fila de otro cliente con el mismo id. */
   function guardaUpsert(tabla) {
     const r = porCliente(tabla, tabla);
@@ -424,6 +448,7 @@ export function crearAcceso(db, ownerId, { clientes = null } = {}) {
       exigirTabla(tabla);
       const fila = CON_DUENO.has(tabla) ? { ...datos, owner_id: ownerId } : { ...datos };
       comprobarCliente(tabla, fila);
+      await comprobarMedios(tabla, fila);
       const cols = exigirColumnas(Object.keys(fila));
       await db
         .prepare(`insert into ${tabla} (${cols.join(",")}) values (${cols.map(() => "?").join(",")})`)
@@ -437,6 +462,7 @@ export function crearAcceso(db, ownerId, { clientes = null } = {}) {
       exigirTabla(tabla);
       const fila = CON_DUENO.has(tabla) ? { ...datos, owner_id: ownerId } : { ...datos };
       comprobarCliente(tabla, fila);
+      await comprobarMedios(tabla, fila);
       if ("updated_at" in fila) fila.updated_at = ahora();
       const cols = exigirColumnas(Object.keys(fila));
       const sinId = cols.filter((c) => c !== "id");
@@ -476,6 +502,7 @@ export function crearAcceso(db, ownerId, { clientes = null } = {}) {
       const campos = { ...cambios };
       const cols = exigirColumnas(Object.keys(campos));
       if (!cols.length) throw new Error("actualizar sin cambios");
+      await comprobarMedios(tabla, campos, where?.client_id ?? (tabla === "clients" ? where?.id : null));
       const { meta } = await db
         .prepare(`update ${tabla} set ${cols.map((c) => `${c} = ?`).join(", ")} where ${sql}`)
         .bind(...cols.map((c) => campos[c]), ...valores)
@@ -572,6 +599,7 @@ export function crearAcceso(db, ownerId, { clientes = null } = {}) {
       exigirTabla(tabla);
       const fila = CON_DUENO.has(tabla) ? { ...datos, owner_id: ownerId } : { ...datos };
       comprobarCliente(tabla, fila);
+      await comprobarMedios(tabla, fila);
       const cols = exigirColumnas(Object.keys(fila));
       const { meta } = await db
         .prepare(`insert into ${tabla} (${cols.join(",")}) values (${cols.map(() => "?").join(",")}) on conflict do nothing`)
@@ -609,6 +637,12 @@ export function crearAcceso(db, ownerId, { clientes = null } = {}) {
 }
 
 /**
+ * Lo de una empresa SUSPENDIDA no corre (0096): el cron recorre todos los espacios y ésta es la condición que la salta.
+ * `dueno`: la columna del dueño en esa consulta.
+ */
+const ACTIVO = (dueno = "owner_id") => `${dueno} not in (select pl.owner_id from plataforma_planes pl where pl.estado <> 'activa')`;
+
+/**
  * La cola de publicación, de TODOS los espacios: lo que ya toca publicar
  * o volver a mirar. Es la única lectura sin dueño fuera de la sesión y
  * el enlace público, y por eso vive aquí: devuelve sólo id y dueño, y
@@ -622,6 +656,7 @@ export async function colaPendiente(db, ahoraISO, limite = 3) {
         where estado in ('programada','procesando')
           and programada_para <= ?
           and (siguiente_intento is null or siguiente_intento <= ?)
+          and ${ACTIVO()}
         order by programada_para asc
         limit ?`,
     )
@@ -642,6 +677,7 @@ export async function colaDelEspacio(db, ownerId, ahoraISO, limite = 2) {
         where owner_id = ? and estado in ('programada','procesando')
           and programada_para <= ?
           and (siguiente_intento is null or siguiente_intento <= ?)
+          and ${ACTIVO()}
         order by programada_para asc
         limit ?`,
     ).bind(ownerId, ahoraISO, ahoraISO, limite).all(),
@@ -665,7 +701,7 @@ export async function cuentasSinFoto(db, fecha, limite = 1) {
   const { results } = await db
     .prepare(
       `select c.id, c.owner_id from cuentas_sociales c
-        where c.client_id is not null and c.red in ('instagram','facebook','youtube')
+        where c.client_id is not null and c.red in ('instagram','facebook','youtube') and ${ACTIVO('c.owner_id')}
           and not exists (select 1 from metricas_cuenta m where m.cuenta_id = c.id and m.fecha = ?)
         order by c.updated_at asc
         limit ?`,
@@ -683,7 +719,7 @@ export async function clientesSinInforme(db, mes, limite = 1) {
   const { results } = await db
     .prepare(
       `select distinct c.client_id, c.owner_id from cuentas_sociales c
-        where c.client_id is not null
+        where c.client_id is not null and ${ACTIVO('c.owner_id')}
           and not exists (select 1 from informes i where i.client_id = c.client_id and i.mes = ?)
         limit ?`,
     )
@@ -701,7 +737,7 @@ export async function clientesSinInformeAnuncios(db, mes, limite = 1) {
   const { results } = await db
     .prepare(
       `select a.client_id, a.owner_id from anuncios_clientes a
-        where a.informe_automatico = 1
+        where a.informe_automatico = 1 and ${ACTIVO('a.owner_id')}
           and exists (select 1 from cuentas_anuncios c where c.client_id = a.client_id and c.owner_id = a.owner_id)
           and not exists (select 1 from informes_anuncios i where i.client_id = a.client_id and i.mes = ?)
         limit ?`,
@@ -721,7 +757,7 @@ export async function clientesConHistoriasPendientes(db, hasta, limite = 50) {
   const { results } = await db
     .prepare(
       `select client_id, owner_id, hora, ultima_fecha from historias_auto
-        where activa = 1 and (ultima_fecha is null or ultima_fecha < ?)
+        where activa = 1 and ${ACTIVO()} and (ultima_fecha is null or ultima_fecha < ?)
         order by coalesce(ultima_fecha, '') asc
         limit ?`,
     )
@@ -740,7 +776,7 @@ export async function historiasPorRevisar(db, antes, limite = 1) {
     .prepare(
       `select p.client_id, p.owner_id from historias_auto_piezas p
          join historias_auto h on h.client_id = p.client_id and h.owner_id = p.owner_id
-        where h.activa = 1 and p.vigencia = 'sin_revisar' and p.excluida = 0
+        where h.activa = 1 and ${ACTIVO('p.owner_id')} and p.vigencia = 'sin_revisar' and p.excluida = 0
           and (p.revision_intento_at is null or p.revision_intento_at < ?)
         group by p.client_id, p.owner_id
         limit ?`,
@@ -850,7 +886,7 @@ export async function clientesConInspiracionVieja(db, antesDe, limite = 1) {
   const { results } = await db
     .prepare(
       `select c.id, c.owner_id from clients c
-        where c.competidores is not null and c.competidores not in ('', '[]')
+        where ${ACTIVO('c.owner_id')} and c.competidores is not null and c.competidores not in ('', '[]')
           and not exists (select 1 from inspiracion_cuentas i where i.client_id = c.id and i.actualizada_at > ?)
         order by (select max(i.actualizada_at) from inspiracion_cuentas i where i.client_id = c.id) asc
         limit ?`,
@@ -918,7 +954,7 @@ export async function tareasScPendientes(db, antesDe, semana, limite = 1) {
          select t.owner_id, 'tendencia', t.id, t.leida_at from tendencias_palabras t
           where not exists (select 1 from lo_mejor_ajustes a where a.id = t.owner_id and a.tiktok_tendencias = 0)
        ) x
-       where (x.fecha is null or x.fecha < ?)
+       where (x.fecha is null or x.fecha < ?) and ${ACTIVO('x.owner_id')}
          and not exists (select 1 from lo_mejor_ajustes a where a.id = x.owner_id and a.sc_lleno = ?)
        order by x.fecha is not null, x.fecha asc
        limit ?`,
@@ -951,7 +987,7 @@ export async function espaciosPorClasificar(db, desde, limite = 1) {
          select v.owner_id from tendencias_videos v
           where v.visto_at >= ?
             and not exists (select 1 from lo_mejor_piezas l where l.owner_id = v.owner_id and l.clave = 'tt:' || v.externo_id)
-       ) limit ?`,
+       ) where ${ACTIVO()} limit ?`,
     )
     .bind(desde, desde, desde, limite)
     .all();
@@ -969,7 +1005,7 @@ export async function clientesPorAlertar(db, hoy, limite = 1) {
       `select c.client_id, c.owner_id from cuentas_anuncios c
         join integracion_meta m on m.owner_id = c.owner_id
         left join anuncios_clientes a on a.client_id = c.client_id and a.owner_id = c.owner_id
-        where c.client_id is not null
+        where c.client_id is not null and ${ACTIVO('c.owner_id')}
           and coalesce(json_extract(a.alertas, '$.fecha'), '') < ?
         order by coalesce(json_extract(a.alertas, '$.fecha'), '') asc
         limit ?`,
@@ -994,7 +1030,7 @@ export async function cerebrosPorRevisar(db, { ahoraISO, revisadoAntes, fichaAnt
               coalesce(s.pendientes, 0) as pendientes, coalesce(s.ficha_pendiente, 0) as ficha_pendiente
          from clients c
          left join cerebro_sync s on s.client_id = c.id
-        where coalesce(c.github_repo, '') != ''
+        where coalesce(c.github_repo, '') != '' and ${ACTIVO('c.owner_id')}
           and exists (select 1 from cerebro_notas n where n.client_id = c.id and n.origen = 'repositorio')
           and coalesce(s.bloqueado_hasta, '') <= ?
           and (s.id is null or s.revisado_at is null or s.revisado_at < ? or s.pendientes > 0

@@ -155,4 +155,34 @@ describe("la plataforma, aparte de la agencia", () => {
     const rastro = await (await espacio.api(ANA, "/api/plataforma/registro")).json();
     expect(rastro[0]).toMatchObject({ accion: "ver-espacio", espacioId: CARLA.id });
   });
+
+  it("suspender una empresa la deja mirando, y borrarla se lleva todo lo suyo y nada de la agencia", async () => {
+    const antes = await foto();
+    const { testigo } = await (await espacio.api(ANA, "/api/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa: "Se Va", credito: 5 }) })).json();
+    const acepta = await fetch(`${espacio.base}/api/invitacion/${testigo}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "seva@prueba.local", password: "una-clave-larga-2", nombre: "Seva" }),
+    });
+    const { usuario } = await acepta.json();
+    const cookie = (acepta.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
+    const suya = (ruta, o = {}) => fetch(`${espacio.base}${ruta}`, { ...o, headers: { "content-type": "application/json", Cookie: cookie } });
+    const marca = (await (await suya("/api/espacio")).json()).clients[0];
+    const renombrar = () => suya(`/api/clientes/${marca.id}`, { method: "PUT", body: JSON.stringify({ ...marca, industry: "bar" }) });
+    const accion = (que, metodo, cuerpo) => espacio.api(ANA, `/api/plataforma/espacios/${usuario.ownerId}/${que}`, { method: metodo, body: JSON.stringify(cuerpo) });
+    expect((await renombrar()).status).toBe(200);
+
+    // Sin suspender no se borra, y con otro nombre tampoco.
+    expect((await accion("borrar", "POST", { nombre: "Se Va" })).status).toBe(400);
+    expect((await accion("estado", "PUT", { suspendida: true })).status).toBe(200);
+    expect((await suya("/api/espacio")).status).toBe(200);
+    expect((await (await suya("/api/yo")).json()).usuario.suspendida).toBe(true);
+    expect((await renombrar()).status).toBe(403);
+    expect((await accion("borrar", "POST", { nombre: "Otra" })).status).toBe(400);
+
+    expect(await (await accion("borrar", "POST", { nombre: "Se Va" })).json()).toEqual({ hecho: true });
+    expect((await suya("/api/yo")).status).toBe(401);
+    // La agencia ni se borra ni se suspende.
+    expect((await espacio.api(ANA, `/api/plataforma/espacios/${ANA.id}/estado`, { method: "PUT", body: JSON.stringify({ suspendida: true }) })).status).toBe(400);
+    expect(await foto()).toEqual(antes);
+  });
 });

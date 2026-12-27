@@ -34,6 +34,16 @@ export const fijarFunciones = (id, { funciones, modelos }) =>
 export const copiarMetodo = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/metodo`, { method: "POST" });
 /** Cómo ve la aplicación una empresa: «negocio» o «completo» (0095). → { modo } */
 export const fijarModo = (id, modo) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/modo`, { method: "PUT", body: JSON.stringify({ modo }) });
+/** Suspender (mira lo suyo, no crea ni publica) o volver a activar una empresa. → { suspendida } */
+export const fijarEstado = (id, suspendida) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/estado`, { method: "PUT", body: JSON.stringify({ suspendida }) });
+/** Borra una empresa para siempre. Va por tandas: repite hasta que el servidor dice que acabó. */
+export async function borrarEmpresa(id, nombre) {
+  for (let vuelta = 0; vuelta < 500; vuelta++) {
+    const { hecho } = await pedir(`/plataforma/espacios/${encodeURIComponent(id)}/borrar`, { method: "POST", body: JSON.stringify({ nombre }) });
+    if (hecho) return;
+  }
+  throw new Error("Tiene muchísimos archivos y no se terminó. Vuelve a pulsar «Borrar para siempre» y sigue donde iba.");
+}
 /** El enlace de un día para que quien fundó esa empresa ponga una contraseña nueva. → { testigo, expira } */
 export const enlaceContrasena = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/contrasena`, { method: "POST" });
 /** Otro enlace para un alta sin usar; el de antes deja de valer. → { testigo, expira, empresa } */
@@ -77,9 +87,12 @@ const ACCIONES = {
   contrasena: "Creó un enlace de contraseña nueva para",
   "alta-renovada": "Renovó el enlace de",
   ayuda: "Cambió los datos de ayuda:",
+  suspendida: "Suspendió a",
+  activada: "Volvió a activar a",
+  borrada: "Borró para siempre a",
 };
 // Las que llevan la cifra en el detalle («Floristería · 10 $ al mes»): se cuenta el detalle, no sólo el nombre.
-const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes", "funciones", "metodo", "modo", "contrasena", "alta-renovada", "ayuda"]);
+const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes", "funciones", "metodo", "modo", "contrasena", "alta-renovada", "ayuda", "suspendida", "activada", "borrada"]);
 /** Una línea del rastro, en palabras. */
 export const textoDelRegistro = (r) =>
   `${ACCIONES[r.accion] ?? r.accion} ${(CON_CIFRA.has(r.accion) ? r.detalle : r.empresa) || r.detalle || r.empresa || ""}`.trim();

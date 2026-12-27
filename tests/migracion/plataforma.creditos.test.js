@@ -144,3 +144,29 @@ describe("los créditos de una empresa", () => {
     expect((await (await pedir("/api/ajustes")).json()).plataforma).toBeUndefined();
   });
 });
+
+describe("lo que está en marcha cuenta (0096)", () => {
+  const trabajo = (n, usd, dueno = OTRA) => {
+    db.sqlite.prepare("insert or ignore into clients (id, owner_id, name) values (?,?,?)").run(`c-${dueno}`, dueno, "Marca");
+    for (let i = 0; i < n; i++) {
+      db.sqlite.prepare("insert into estudio_trabajos (id, owner_id, client_id, tipo, motor, modelo, prompt, estado, costo_estimado) values (?,?,?,?,?,?,?,?,?)")
+        .run(`t-${dueno}-${usd}-${i}`, dueno, `c-${dueno}`, "imagen", "google", "m", "p", "en_cola", usd);
+    }
+  };
+  const plan = (usd) => db.sqlite.prepare("insert or replace into plataforma_planes (id, owner_id, credito_usd) values (?,?,?)").run(OTRA, OTRA, usd);
+
+  it("un pedido que no cabe con lo pendiente se niega; uno que cabe, no", async () => {
+    plan(5);
+    trabajo(4, 1);
+    const acceso = crearAcceso(db, OTRA);
+    expect(await bloqueoPorPresupuesto(acceso, { costo: 1 })).toBeNull();
+    expect(await bloqueoPorPresupuesto(acceso, { costo: 1.5 })).toMatch(/no cabe/);
+    // Ya apuntado: es una de las filas, no se cuenta dos veces.
+    expect(await bloqueoPorPresupuesto(acceso, { costo: 1, yaApuntado: true })).toBeNull();
+  });
+
+  it("la agencia, sin plan, sigue sin tope", async () => {
+    trabajo(60, 3, JUAN);
+    expect(await bloqueoPorPresupuesto(crearAcceso(db, JUAN), { costo: 99 })).toBeNull();
+  });
+});

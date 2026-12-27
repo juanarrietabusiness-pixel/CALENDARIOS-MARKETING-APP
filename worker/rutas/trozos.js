@@ -19,6 +19,7 @@
 // ============================================================
 
 import { json, error, noEncontrado } from "../lib/respuesta.js";
+import { tipoGuardado, sinSitio, sumarSubida } from "../lib/almacen.js";
 
 /** Lo que mide cada trozo (menos el último). R2 pide al menos 5 MiB y que todos midan lo mismo. */
 export const TAMANO_TROZO = 10 * 1024 * 1024;
@@ -28,9 +29,6 @@ const TROZO_MAX = 50 * 1024 * 1024;
 const MAX_PARTES = 200;
 
 const CLAVE = /^clientes\/([^/]+)\/[a-z]+\/[0-9a-f-]{36}\.[a-z0-9]{1,8}$/;
-
-/** El tipo que se guarda: imagen o video; lo demás, como binario (se sirve como descarga). */
-const tipoGuardado = (t) => (/^(image|video)\/[\w.+-]+$/.test(String(t ?? "")) ? String(t) : "application/octet-stream");
 
 /** ¿La clave es de un cliente de este espacio? Devuelve el id del cliente o null. */
 async function clienteDeLaClave(acceso, clave) {
@@ -47,6 +45,8 @@ export async function rutasTrozos(req, env, { acceso, partes, metodo }) {
     const d = await req.json().catch(() => ({}));
     const clientId = String(d.clientId ?? "");
     if (!(await acceso.leerUno("clients", { id: clientId }))) return noEncontrado("Cliente");
+    const lleno = await sinSitio(env, acceso, Math.max(Number(d.bytes) || 0, 0));
+    if (lleno) return error(lleno, 413);
     const carpeta = String(d.carpeta ?? "posts").replace(/[^a-z]/g, "") || "posts";
     const ext = (String(d.nombre ?? "").split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) || "bin";
     const clave = `clientes/${clientId}/${carpeta}/${crypto.randomUUID()}.${ext}`;
@@ -78,7 +78,14 @@ export async function rutasTrozos(req, env, { acceso, partes, metodo }) {
       .map((p) => ({ partNumber: Number(p?.n), etag: String(p?.etag ?? "") }))
       .sort((a, b) => a.partNumber - b.partNumber);
     if (partesR2.some((p, i) => p.partNumber !== i + 1 || !p.etag)) return error("Los trozos no están completos.");
-    await env.MEDIA.resumeMultipartUpload(d.clave, String(d.id)).complete(partesR2);
+    const hecho = await env.MEDIA.resumeMultipartUpload(d.clave, String(d.id)).complete(partesR2);
+    // El tamaño que dijo la pantalla no se cree: se mide el archivo ya entero, y si no cabe se borra.
+    const lleno = await sinSitio(env, acceso, Number(hecho?.size) || 0);
+    if (lleno) {
+      await env.MEDIA.delete(d.clave);
+      return error(lleno, 413);
+    }
+    await sumarSubida(acceso, Number(hecho?.size) || 0);
     return json({ clave: d.clave }, 201);
   }
 

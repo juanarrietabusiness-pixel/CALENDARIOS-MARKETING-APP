@@ -120,3 +120,65 @@ describe("por el MCP de su Claude", () => {
     }
   });
 });
+
+// Lo que encontró la auditoría de 2026-12-27 (docs/auditoria-plataforma-2026-12.md, §3) y cerró la entrega 1.
+describe("por los enlaces públicos y los archivos", () => {
+  const SECRETA = `clientes/${CLIENTE.id}/posts/secreta.jpg`;
+  const DE_CARLA = { id: "c0ffee00-0000-4000-8000-0000000000c1", name: "Marca de Carla" };
+  const calendario = (id, extra) => ({ id, name: "Mes", month: 0, year: 2027, days: [], ...extra });
+  const guardar = (quien, cal) => espacio.api(quien, `/api/calendarios/${cal.id}`, { method: "PUT", body: JSON.stringify(cal) });
+
+  it("Carla no puede guardar un mes en el cliente de Ana", async () => {
+    const r = await guardar(CARLA, calendario("ca100000-0000-4000-8000-0000000000c1", { client_id: CLIENTE.id }));
+    expect(r.status).toBe(404);
+    expect(await r.text()).not.toContain(CLIENTE.name);
+  });
+
+  it("ni un archivo de Ana en un mes suyo", async () => {
+    expect((await espacio.api(CARLA, `/api/clientes/${DE_CARLA.id}`, { method: "PUT", body: JSON.stringify(DE_CARLA) })).ok).toBe(true);
+    const cal = calendario("ca100000-0000-4000-8000-0000000000c2", { client_id: DE_CARLA.id });
+    expect((await guardar(CARLA, cal)).ok).toBe(true);
+    const con = { ...cal, days: [{ date: "2027-01-05", posts: [{ id: "p1", idea: "x", image: `/api/media/${SECRETA}` }] }] };
+    expect((await guardar(CARLA, con)).status).toBe(403);
+    // Aunque ya estuviera escrito en la base, el enlace público no lo sirve.
+    const testigo = "f".repeat(48);
+    await espacio.d1(`update calendars set share_token = '${testigo}', share_enabled = 1, days = '${JSON.stringify(con.days)}' where id = '${cal.id}';`);
+    expect((await fetch(`${espacio.base}/api/publico/${testigo}`)).status).toBe(200);
+    expect((await fetch(`${espacio.base}/api/publico/${testigo}/media/${SECRETA}`)).status).toBe(404);
+    expect((await fetch(`${espacio.base}/api/publico/${testigo}/media/firmas/enlaces-v2.key`)).status).toBe(404);
+  });
+
+  it("la base se niega aunque la ruta no mire de quién es el cliente", async () => {
+    await expect(espacio.d1(
+      `insert into calendars (id, owner_id, client_id, name, month, year) values ('ca1', '${CARLA.id}', '${CLIENTE.id}', 'x', 0, 2027);`,
+    )).rejects.toThrow(/cliente de otro espacio/);
+  });
+});
+
+describe("la puerta de la contraseña", () => {
+  const probar = (password) => fetch(`${espacio.base}/api/acceso`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: CARLA.email, password }),
+  });
+
+  it("a los ocho fallos se para, y a otra persona no le afecta", async () => {
+    const estados = [];
+    for (let i = 0; i < 9; i++) estados.push((await probar(`mala-${i}`)).status);
+    expect(estados.slice(0, 8)).toEqual(Array(8).fill(401));
+    expect(estados[8]).toBe(429);
+    expect((await espacio.entrar(ANA)).id).toBe(ANA.id);
+  });
+
+  it("al cambiar la contraseña se desconecta su Claude y se cierran sus otros equipos", async () => {
+    const otra = await espacio.tokenMCP(ANA);
+    expect((await espacio.mcp(otra, "listar_clientes")).status).toBe(200);
+    const antes = await (await espacio.api(ANA, "/api/equipo/yo/sesiones")).json();
+    expect(antes.filter((s) => s.esta)).toHaveLength(1);
+    expect(antes.length).toBeGreaterThan(1);
+    const r = await espacio.api(ANA, "/api/equipo/yo/contrasena", {
+      method: "PUT", body: JSON.stringify({ actual: "contrasena-de-prueba-larga", nueva: "otra-contrasena-bien-larga" }),
+    });
+    expect(r.status).toBe(200);
+    expect((await espacio.mcp(otra, "listar_clientes")).status).toBe(401);
+    expect(await (await espacio.api(ANA, "/api/equipo/yo/sesiones")).json()).toHaveLength(1);
+  });
+});

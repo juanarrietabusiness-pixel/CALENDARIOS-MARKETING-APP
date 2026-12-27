@@ -235,6 +235,7 @@ src/
     accionesClaude.js     Las ACCIONES de la galería /claude (recetas con salida «plan»), sus grupos y las que no salen en modo negocio
     conectarClaude.js     El enlace oficial que abre Claude con el conector escrito
     conexionClaude.js     `useConexionClaude`: si esta persona ya conectó su Claude; se relee al volver a la pestaña
+    sesiones.js           Los equipos donde está abierta mi cuenta: verlos y cerrarlos (0096)
     ayudaApi.js           /api/ayuda: el WhatsApp de ayuda y avisar a quien lleva la plataforma (0095)
     recetasApi.js         Cliente de /api/recetas y «Crear con Claude» (guarda el pedido, copia el mensaje, abre claude.ai)
     kitMarca.js           El kit de marca del Estudio: paleta, el bloque de marca (va en toda pieza), un preset
@@ -846,6 +847,7 @@ worker/
   lib/
     acceso.js             La capa que sustituye a las políticas RLS
     sesion.js             PBKDF2, cookie __Host-, espacio de trabajo e invitaciones
+    almacen.js            Lo que ocupa cada empresa en R2: su cuota, el recuento y con qué tipo se guarda un archivo (0096)
     plataforma.js         La PLATAFORMA: el cuarto módulo con D1 (cruza espacios a propósito, sólo para leer): la lista y el
                           detalle de los espacios, las altas (el enlace con el que un emprendedor abre su cuenta y su
                           espacio), los créditos de IA de cada empresa (fijar y recargar), las redes por el portafolio
@@ -1582,6 +1584,7 @@ tests/migracion/plataforma.herencia.test.js  El método heredado (lo nuevo y lo 
                           igual, programar en su zona, su Claude)
 migraciones/d1/0094_firma_empresa.sql  ajustes_espacio.firma_nombre y firma_logo: cómo firma una empresa sus páginas públicas
 migraciones/d1/0095_empresas_puerta.sql  El modo de cada empresa, los enlaces de contraseña, la ayuda y el portafolio, y los perfiles de PostPeer con dueño
+migraciones/d1/0096_puerta_cerrada.sql  Los disparadores «cliente de otro espacio», suspender una empresa, su cuota y los intentos de contraseña
 tests/migracion/plataforma.firma.test.js  La firma de cada empresa (su nombre y su logo en aprobar, informes y auditoría, y en el
                           texto de la IA de sus informes), la agencia sin firma y la ruta del logo que no abre nada más de R2
 tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la foto de Ana (yo, espacio, clientes, IA, redes y

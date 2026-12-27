@@ -24,6 +24,7 @@ import { aprobacionVigente, tipoAprobacion, huellaPieza } from "../../src/lib/ap
 import { visibleParaCliente } from "../../src/lib/trabajo.js";
 import { resumenDePublicacion } from "./cerebro/senales.js";
 import { sinCosto } from "../../src/lib/informeAnuncios.js";
+import { claveDelCliente } from "./estudio/archivos.js";
 
 const MIN_TESTIGO = 24;
 const corta = (s, n) => (s == null ? null : String(s).slice(0, n));
@@ -123,8 +124,8 @@ export async function calendarioPorTestigo(db, token, { registrar = false } = {}
   }
 
   const cliente = await db
-    .prepare("select name, industry, instagram, primary_color, secondary_color, accent_color, logo, revision_interna from clients where id = ?")
-    .bind(cal.client_id)
+    .prepare("select name, industry, instagram, primary_color, secondary_color, accent_color, logo, revision_interna from clients where id = ? and owner_id = ?")
+    .bind(cal.client_id, cal.owner_id)
     .first();
   if (!cliente) return null;
 
@@ -425,6 +426,9 @@ export async function actualizarContenido(db, { token, postId, descripcion, guio
 export async function mediaPermitida(db, token, clave) {
   const cal = await calendarioVigente(db, token);
   if (!cal) return false;
+  // Que la ruta esté escrita en el mes no basta: lo escribe quien lo edita, y con la de otra empresa la leía por su
+  // propio enlace. Sólo lo que cuelga de la carpeta de ESTE cliente (lo demás de R2, secretos incluidos, nunca).
+  if (!claveDelCliente(clave, cal.client_id)) return false;
 
   // La interfaz guarda la imagen como ruta (`/api/media/<clave>`), que
   // es lo que pinta un <img>; aquí llega la clave a secas.
@@ -439,7 +443,7 @@ export async function mediaPermitida(db, token, clave) {
   const refs = JSON.parse(cal.visual_references || "[]");
   if (refs.some((r) => r?.url === clave)) return true;
 
-  const cliente = await db.prepare("select logo from clients where id = ?").bind(cal.client_id).first();
+  const cliente = await db.prepare("select logo from clients where id = ? and owner_id = ?").bind(cal.client_id, cal.owner_id).first();
   return cliente?.logo === clave;
 }
 
@@ -456,8 +460,8 @@ export async function informePorTestigo(db, token) {
     .first();
   if (!inf) return null;
   const cliente = await db
-    .prepare("select name, instagram, primary_color, secondary_color, accent_color, logo from clients where id = ?")
-    .bind(inf.client_id)
+    .prepare("select name, instagram, primary_color, secondary_color, accent_color, logo from clients where id = ? and owner_id = ?")
+    .bind(inf.client_id, inf.owner_id)
     .first();
   if (!cliente) return null;
   let contenido = {};

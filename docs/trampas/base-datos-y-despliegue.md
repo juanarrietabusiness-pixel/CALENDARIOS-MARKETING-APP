@@ -559,3 +559,17 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **Un aviso del SERVIDOR no es de todos los espacios** (0095): `avisarAdministradores` mandaba «se acabó el saldo de Gemini» a
   los administradores de cada empresa. Va sólo a `espaciosDelServidor()` salvo que nombre un espacio, y `/api/salud` le
   contesta a una empresa nada más que lo suyo.
+- **La capa de acceso pone el dueño, pero no miraba de quién es el CLIENTE** (0096): un mes propio con el `client_id` de otra
+  empresa enseñaba su nombre y su logo por el enlace público. Lo cierran dos disparadores por tabla con `owner_id` y
+  `client_id` («cliente de otro espacio», que `worker/index.js` contesta como 404). Una tabla nueva así lleva los suyos (lo
+  vigila `tests/despliegue/acceso.test.js`), y RECONSTRUIR una tabla los pierde: hay que volver a crearlos. El `BEGIN` va en
+  mayúsculas: wrangler parte el SQL por «;» y sólo así reconoce el bloque entero.
+- **Que una ruta de R2 esté escrita en el mes no da permiso para leerla** (0096): la escribe quien edita el mes. `mediaPermitida`,
+  `urlDe` (publicador) y `comprobarMedios` (acceso) exigen la carpeta del cliente. El secreto de los enlaces firmados vivía
+  en R2 y se podía leer así: ahora es `FIRMA_ENLACES` (lo pone «Desplegar» si falta) y el de R2, sólo de respaldo.
+- **El gasto de IA se apunta al ENTREGAR** (0096): con créditos de la plataforma, `bloqueoPorPresupuesto` suma lo que está en
+  marcha (`costo`) y `crearTrabajo` lo comprueba otra vez con el pedido ya escrito (`yaApuntado`).
+- **Suspendida** (0096, `plataforma_planes.estado`): se corta en `worker/index.js` como el sólo lectura, en `/mcp` y en
+  `sinSitio`; el cron la salta con `ACTIVO()` en `acceso.js`: una consulta global nueva del cron lleva esa condición.
+- **Cambiar la contraseña desconecta los Claudes** (0096, `sinClaude`), también el de la agencia: se vuelven a conectar.
+- **Los intentos se cuentan ANTES de comprobar** (`contarIntentos`): contando sólo los fallos, mil peticiones a la vez pasan.

@@ -26,7 +26,7 @@
 import { json, error, cuerpo, noEncontrado, sinContenido, CABECERAS_API } from "../lib/respuesta.js";
 import { crearAcceso } from "../lib/acceso.js";
 import {
-  registrarClienteMCP, clienteMCP, crearCodigoMCP, canjearCodigoMCP, renovarTokenMCP, usuarioDeTokenMCP,
+  contarIntentos, direccionDe, registrarClienteMCP, clienteMCP, crearCodigoMCP, canjearCodigoMCP, renovarTokenMCP, usuarioDeTokenMCP,
 } from "../lib/sesion.js";
 import { HERRAMIENTAS_MCP, crearHerramientasMCP } from "../lib/mcp.js";
 import { REGLA_RECETAS } from "../../src/lib/recetas.js";
@@ -34,7 +34,7 @@ import { URI_VISTA, MIME_VISTA, conMetaDeVista, conEnlace, metaDeVista } from ".
 import { PAGINA_VISTA } from "../lib/mcpVista/pagina.generada.js";
 import { pideCandado, proponer } from "../lib/marca/candado.js";
 import { pidePuerta, conCodigoManual, comprobarCodigo, textoDePuerta } from "../lib/marca/manual.js";
-import { herramientaApagada, funcionApagada, funcionDeHerramienta, textoApagada } from "../../src/lib/funcionesPlataforma.js";
+import { herramientaApagada, funcionApagada, funcionDeHerramienta, textoApagada, TEXTO_SUSPENDIDA } from "../../src/lib/funcionesPlataforma.js";
 import { empresaDelEspacio, alDiaDelMetodo } from "../lib/plataforma.js";
 import { zonaDe } from "../lib/configIA.js";
 import { herramientasParaEmpresa, instruccionesNegocio, resultadoParaEmpresa, tratoDeEmpresa } from "../lib/mcpEmpresa.js";
@@ -131,6 +131,10 @@ export async function rutasMCPPublicas(req, env) {
   if (ruta.startsWith("/.well-known/oauth-authorization-server") && metodo === "GET") return conCors(metadatos(req).servidor);
 
   if (ruta === "/oauth/register" && metodo === "POST") {
+    // Alto a propósito: los Claudes de mucha gente llegan desde las mismas direcciones de claude.ai.
+    if ((await contarIntentos(env.DB, [[`registro-mcp:${direccionDe(req)}`, 60]], 60)).pasado) {
+      return conCors({ error: "temporarily_unavailable", error_description: "Demasiados registros seguidos. Espera un rato." }, 429);
+    }
     const b = (await cuerpo(req)) ?? {};
     const c = await registrarClienteMCP(env.DB, { nombre: b.client_name ?? "", redirectUris: b.redirect_uris });
     if (!c) return errorOAuth("invalid_redirect_uri", "Las direcciones de vuelta tienen que ser https (o http en la propia máquina).");
@@ -255,6 +259,10 @@ async function servidorMCP(req, env) {
         const herramienta = HERRAMIENTAS_MCP.find((h) => h.name === nombre);
         if (herramientaApagada(usuario.apagadas, nombre)) {
           respuestas.push(rpc(m.id, { content: [{ type: "text", text: textoApagada(funcionDeHerramienta(nombre)) }], isError: true }));
+          break;
+        }
+        if (usuario.suspendida && !herramienta.annotations?.readOnlyHint) {
+          respuestas.push(rpc(m.id, { content: [{ type: "text", text: TEXTO_SUSPENDIDA }], isError: true }));
           break;
         }
         if (usuario.soloLectura && !herramienta.annotations?.readOnlyHint) {

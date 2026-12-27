@@ -25,7 +25,7 @@
 
 import { json, error, noAutenticado, noEncontrado, cuerpo, CABECERAS_API, rangoServido } from "./lib/respuesta.js";
 import { crearAcceso } from "./lib/acceso.js";
-import { usuarioDeLaPeticion, iniciarSesion, cerrarSesion, cookieSesion, cookieBorrada } from "./lib/sesion.js";
+import { usuarioDeLaPeticion, entrar, purgarSesiones, TEXTO_INTENTOS, cerrarSesion, cookieSesion, cookieBorrada } from "./lib/sesion.js";
 import { registrarRespuesta, registrarComentario } from "./lib/cerebro/aprender.js";
 import { calendarioPorTestigo, enviarAprobacion, actualizarContenido, mediaPermitida, comentarCliente, enviarRevision, informePorTestigo, informeAnunciosPorTestigo, auditoriaPorTestigo, firmaLogoPermitido } from "./lib/publico.js";
 import { difundir } from "./lib/vivo.js";
@@ -39,6 +39,7 @@ import { barrerRendersVencidos } from "./lib/estudio/render.js";
 import { avisarRespuestaCliente, avisarRevisionCliente } from "./lib/equipo.js";
 import { aprobarTodas } from "./lib/aprobarTodas.js";
 import { rutasEquipo, rutaInvitacionPublica } from "./rutas/equipo.js";
+import { tipoGuardado, sinSitio, sumarSubida } from "./lib/almacen.js";
 import { rutasPlataforma } from "./rutas/plataforma.js";
 import { rutaIA } from "./rutas/ia.js";
 import { rutaChat, rutaResumenChat, rutaTurnoChat } from "./rutas/chat.js";
@@ -96,7 +97,7 @@ import { avisosAManoPendiente } from "./lib/avisosAMano.js";
 import { encargosDelCron } from "./lib/estudio/bomba.js";
 import { encargosPorTerminar } from "./lib/estudio/encargos.js";
 import { rutasBandeja, rutaWebhookMeta } from "./rutas/bandeja.js";
-import { funcionDeRuta, funcionApagada, textoApagada } from "../src/lib/funcionesPlataforma.js";
+import { funcionDeRuta, funcionApagada, textoApagada, TEXTO_SUSPENDIDA } from "../src/lib/funcionesPlataforma.js";
 import { leerAyuda, pedirALaPlataforma, envDeGithub, alDiaDelMetodo } from "./lib/plataforma.js";
 
 // El Durable Object del espacio. Se reexporta desde aquí porque
@@ -390,7 +391,8 @@ const trabajador = {
       // ---------- 2. Acceso ----------
       if (partes[0] === "acceso" && metodo === "POST") {
         const { email, password } = (await cuerpo(req)) ?? {};
-        const sesion = await iniciarSesion(env.DB, email, password, req.headers.get("User-Agent") ?? "");
+        const sesion = await entrar(env.DB, req, email, password);
+        if (sesion?.demasiados) return error(TEXTO_INTENTOS, 429);
         if (!sesion) return error("Usuario o contraseña incorrectos.", 401);
         return json({ usuario: sesion.usuario }, 200, { "Set-Cookie": cookieSesion(sesion.testigo) });
       }
@@ -418,6 +420,11 @@ const trabajador = {
         (partes[0] === "equipo" && partes[1] === "yo") || partes[0] === "avisos"
       )) {
         return error("Tu papel es de sólo lectura: puedes mirar, pero no cambiar nada.", 403);
+      }
+
+      // Una empresa SUSPENDIDA (0096): igual, mira lo suyo y no cambia nada (su contraseña y sus avisos, sí).
+      if (usuario.suspendida && metodo !== "GET" && !((partes[0] === "equipo" && partes[1] === "yo") || partes[0] === "avisos")) {
+        return json({ error: TEXTO_SUSPENDIDA, codigo: "suspendida" }, 403);
       }
 
       // Lo que la plataforma le apagó a esta empresa (0092, src/lib/funcionesPlataforma.js): las áreas enteras se cortan
@@ -614,11 +621,15 @@ const trabajador = {
           if (!archivo || typeof archivo === "string") return error("Falta el archivo");
           if (!(await acceso.leerUno("clients", { id: clientId }))) return noEncontrado("Cliente");
 
-          const ext = (archivo.name?.split(".").pop() || "jpg").toLowerCase().slice(0, 8);
+          const lleno = await sinSitio(env, acceso, archivo.size);
+          if (lleno) return error(lleno, 413);
+
+          const ext = (archivo.name?.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) || "jpg";
           const clave = `clientes/${clientId}/${carpeta}/${crypto.randomUUID()}.${ext}`;
           await env.MEDIA.put(clave, archivo.stream(), {
-            httpMetadata: { contentType: archivo.type || "image/jpeg" },
+            httpMetadata: { contentType: tipoGuardado(archivo.type || "image/jpeg") },
           });
+          await sumarSubida(acceso, archivo.size);
           // Su copia reducida, ya (la pintan el chip del mes y la página del cliente): detrás de la respuesta.
           if (/^image\/(jpeg|png|webp|gif)$/i.test(archivo.type ?? "")) ctx?.waitUntil?.(crearReducida(env, clave));
           return json({ clave }, 201);
@@ -649,6 +660,8 @@ const trabajador = {
     } catch (e) {
       // Escribir en un cliente que no es de los tuyos (colaborador).
       if (e?.name === "ErrorAcceso") return error(e.message, 403);
+      // El disparador de 0096: la fila nombra un cliente de otra empresa. Como si no existiera.
+      if (/cliente de otro espacio/.test(String(e?.message ?? ""))) return noEncontrado("Cliente");
       console.error("worker:", e);
       return new Response(JSON.stringify({ error: "Error interno" }), {
         status: 500, headers: CABECERAS_API,
@@ -689,6 +702,8 @@ const trabajador = {
         ["lo-mejor", () => loMejorPendiente(env, cuando)],
         ["cerebro", () => cerebroPendiente(env, cuando)], // el cerebro de UN cliente al día con GitHub
         ["3q", () => revision3qPendiente(env, cuando)],
+        // Una vez al día: las sesiones y los intentos vencidos, y las aplicaciones que nadie llegó a conectar.
+        ["limpieza", async () => (cuando.getUTCHours() === 8 && cuando.getUTCMinutes() === 23 ? (await purgarSesiones(env.DB)) > 0 : false)],
       ]);
     })());
   },

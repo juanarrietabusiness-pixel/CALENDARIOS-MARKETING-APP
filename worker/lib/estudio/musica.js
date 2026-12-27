@@ -155,7 +155,7 @@ export async function pedirMusica(env, acceso, cliente, { estilo, letra, instrum
       },
     );
   }
-  const bloqueo = await bloqueoPorPresupuesto(acceso);
+  const bloqueo = await bloqueoPorPresupuesto(acceso, { costo: Number(costo?.usd) || 0 });
   if (bloqueo) throw new ErrorMusica(bloqueo, 402, { codigo: "presupuesto" });
   const ahora = new Date().toISOString();
   const fila = await acceso.insertar("estudio_trabajos", {

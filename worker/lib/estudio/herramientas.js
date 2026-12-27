@@ -554,7 +554,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
           : "Díselo al usuario con esa cifra y pregúntale si lo hago. Sólo si responde que sí, vuelve a llamar con los MISMOS datos y confirmado=true.",
       ].filter(Boolean).join(" ");
     }
-    const bloqueo = costo > 0 ? await bloqueoPorPresupuesto(acceso) : null;
+    const bloqueo = costo > 0 ? await bloqueoPorPresupuesto(acceso, { costo }) : null;
     if (bloqueo) throw new ErrorHerramientaEstudio(bloqueo);
     const ficha = esFicha(idea);
     const proporcion = v.pedido.ajustes.aspectRatio ?? "";

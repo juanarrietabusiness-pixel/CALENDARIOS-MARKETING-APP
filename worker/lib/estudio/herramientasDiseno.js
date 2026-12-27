@@ -261,6 +261,7 @@ export const DEFINICIONES_DISENO_MCP = Object.freeze([
         archivo_id: { type: "string", description: "El ID de la pieza en la galería (de estado_encargo o ver_pieza)." },
         indicacion: { type: "string", description: "Qué cambiar, concreto y con medidas: «donde dice X debe decir Y», «el titular baja al 10–24 % de la altura»." },
         igual_a: { type: "string", description: "Opcional: el ID de la pieza de la misma serie a la que igualar el texto." },
+        confirmado: { type: "boolean", description: "Sólo si te pidió confirmar el costo y la persona dijo que sí." },
       },
       required: ["cliente", "archivo_id"],
     },
@@ -480,7 +481,7 @@ export function crearHerramientasDiseno({ env, acceso, resolverCliente, usuario,
       return { texto: textoEstado, imagenes, vista };
     },
 
-    async corregir_pieza({ cliente, archivo_id: archivoId, indicacion = "", igual_a: igualA = "" }) {
+    async corregir_pieza({ cliente, archivo_id: archivoId, indicacion = "", igual_a: igualA = "", confirmado = false }) {
       const c = await resolverCliente(cliente);
       const f = await archivoDe(c, archivoId);
       if (!f || !String(f.mime ?? "").startsWith("image/")) throw new ErrorDiseno("No encontré esa imagen en la galería de este cliente (usa su ID de estado_encargo o ver_pieza).");
@@ -496,7 +497,7 @@ export function crearHerramientasDiseno({ env, acceso, resolverCliente, usuario,
       const { prompt, medios } = pedidoDeCorreccion({ clave: a.clave, instruccion, ejemplos: buenaF ? [ejemploParaIgualar(archivoPublico(buenaF))] : [], modelo: m });
       try {
         const t = await crearTrabajo(env, acceso, c, {
-          modelo: m.id, prompt, n: 1, ajustes: ajustesDe(m, { aspectRatio: aspecto }, medios), medios, confirmado: true,
+          modelo: m.id, prompt, n: 1, ajustes: ajustesDe(m, { aspectRatio: aspecto }, medios), medios, confirmado: confirmado === true,
           ...(a.carpetaId ? { carpetaId: a.carpetaId } : {}),
         }, { usuario, origen: "claude", por });
         const { vista } = await vistaDeTrabajo(env, acceso, t, { titulo: "Versión corregida" });

@@ -27,6 +27,7 @@ import { firmarCon, leerFirmado } from "../firmas.js";
 import { secretoDeVista } from "../medioVista.js";
 import { difundir } from "../vivo.js";
 import { uuid } from "../ids.js";
+import { sinSitio, sumarSubida } from "../almacen.js";
 import { claveDeArchivo, tipoPorBytes } from "./archivos.js";
 import { abrirDescarga, guardarDescarga } from "./descarga.js";
 import { archivoPublico } from "./galeria.js";
@@ -307,6 +308,9 @@ export async function rutaSubir(req, env, partes) {
   if (!cliente) return error(404, "Ese cliente ya no está.");
   if (await acceso.leerUno("estudio_archivos", { id: d.id, client_id: d.c }).catch(() => null)) return error(409, "Este enlace de subida ya se usó. Pide otro con subir_a_galeria.");
 
+  const lleno = await sinSitio(env, acceso, largo);
+  if (lleno) return error(413, lleno);
+
   // El primer trozo se lee para saber qué es; luego vuelve a ir por delante.
   const lector = req.body.getReader();
   const primero = await lector.read();
@@ -341,6 +345,7 @@ export async function rutaSubir(req, env, partes) {
     await env.MEDIA.delete(clave).catch(() => null);
     return error(400, "El archivo no llegó entero (el tamaño no coincide con lo que se mandó). Vuelve a subirlo.");
   }
+  await sumarSubida(acceso, largo);
   try {
     const a = await registrarSubida(env, acceso, d.c, {
       id: d.id, clave, mime, bytes: largo, titulo: d.t, uso: d.a,
