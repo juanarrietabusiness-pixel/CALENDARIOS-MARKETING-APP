@@ -33,13 +33,11 @@ import { zonaDe, leerConfigIA, llaveMeta, MODELOS_ELEGIBLES, RAZONAMIENTOS, ACCI
 import { resincronizarCalendario } from "../lib/publicador.js";
 import { asignarTarea, alGuardarCalendario, avisarNota, avisar, enlacePublicacion } from "../lib/equipo.js";
 import { registrarCorrecciones } from "../lib/cerebro/aprender.js";
+import { JSON_CLIENTES, parsear, salidaDeCliente, columnasDelPlan } from "../lib/clienteFila.js";
 import { obtenerOCrearMes, moverDeMes, ErrorMes } from "../lib/meses.js";
 import { olvidarIndice } from "../lib/cerebro/cerebro.js";
 import { olvidarClave } from "../lib/estudio/galeria.js";
 import { limpiarDias } from "../../src/lib/semanaTareas.js";
-import { limpiarPlanSemanal } from "../../src/lib/planSemanal.js";
-import { limpiarPlanCliente } from "../../src/lib/plantillasPlan.js";
-import { limpiarRitmo } from "../../src/lib/pilares.js";
 import { TOPE_MAXIMO_SIN_PREGUNTAR } from "../../src/lib/sinPreguntar.js";
 import { motivoParaNoContar, huellaPieza } from "../../src/lib/aprobacion.js";
 import { zonaValida, ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
@@ -85,25 +83,10 @@ function publicacionDelCalendario(cal, postId) {
 /** Borrar un cliente o un calendario entero, sólo quien administra. */
 const soloAdmin = (ctx) => (ctx.usuario?.rol === "admin" ? null : error("Sólo quien administra el espacio puede borrar clientes o calendarios enteros.", 403));
 
-const JSON_CLIENTES = ["ideas_bank", "saved_categories", "weekly_structure", "meta_recipe", "competidores", "fechas_especiales", "kit_marca", "ritmo_contenido", "plan_contenido", "notas_semana", "dias_trabajo", "plan_semanal"];
 const JSON_CALENDARIOS = ["week_concepts", "days", "visual_references", "day_labels", "opciones"];
 const BOOL_CALENDARIOS = ["share_enabled", "allow_editing"];
 
-function parsear(fila, columnas, booleanos = []) {
-  if (!fila) return fila;
-  const salida = { ...fila };
-  for (const c of columnas) {
-    if (typeof salida[c] === "string") {
-      try { salida[c] = JSON.parse(salida[c]); } catch { salida[c] = null; }
-    }
-  }
-  for (const b of booleanos) {
-    if (salida[b] !== null && salida[b] !== undefined) salida[b] = salida[b] === 1 || salida[b] === true;
-  }
-  return salida;
-}
-
-export const salidaCliente = (f) => parsear(f, JSON_CLIENTES);
+export const salidaCliente = salidaDeCliente;
 const salidaCalendario = (f) => parsear(f, JSON_CALENDARIOS, BOOL_CALENDARIOS);
 
 /** Lo contrario: el jsonb del front vuelve a texto antes de entrar en D1. */
@@ -405,16 +388,8 @@ export async function rutasDatos(req, env, ctx) {
     // lista de plantillas, con `planSemanalParaGuardar`); aquí sólo se limpian.
     if (sub === "plan-semanal" && metodo === "PUT") {
       const datos = (await cuerpo(req)) ?? {};
-      const ps = limpiarPlanSemanal(datos.planSemanal);
-      if (!ps) return error("Falta el plan semanal");
-      const plan = limpiarPlanCliente(datos.planContenido);
-      const cambios = {
-        plan_semanal: JSON.stringify(ps),
-        plan_contenido: plan.plantilla || plan.personalizada ? JSON.stringify(plan) : null,
-        ritmo_contenido: datos.ritmoContenido && typeof datos.ritmoContenido === "object" ? JSON.stringify(limpiarRitmo(datos.ritmoContenido)) : null,
-        notas_semana: ps.notas ? JSON.stringify(ps.notas) : null,
-        updated_at: ahora(),
-      };
+      const cambios = columnasDelPlan(datos);
+      if (!cambios) return error("Falta el plan semanal");
       const n = await acceso.actualizar("clients", { id }, cambios);
       if (!n) return noEncontrado("Cliente");
       const guardado = salidaCliente(await acceso.leerUno("clients", { id }));

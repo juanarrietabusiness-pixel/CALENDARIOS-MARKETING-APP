@@ -34,16 +34,13 @@ import { obtenerOCrearMes, ErrorMes } from "./meses.js";
 import { leerMercado } from "./mercado.js";
 import { leerNegocio } from "./negocio.js";
 import { plantillasDelEspacio } from "./plantillasPlan.js";
-import { uuid } from "./ids.js";
+import { ahora } from "./ids.js";
 import { rowToClient } from "../../src/lib/filas.js";
 import { MONTHS, FORMATS } from "../../src/constants.js";
 import { casillaDeCampos, aplicarCampos, textosQueFaltan, camposConSuBoton, conceptoDelDia } from "../../src/lib/camposTexto.js";
 import { usadosDelMes, casillasSinIdea, conIdea, formatoDelPlan } from "../../src/lib/ideaPublicacionPura.js";
-import {
-  PASO_MES, limpiarAsistente, conAsistente, conCasillas, planDelAsistente, matrizDelPlan, pautaDelPlan, publicacionesDelPlan,
-} from "../../src/lib/asistenteMes.js";
 import { estrategiaDelCalendario, limpiarEstrategia, balanceDelMes, objetivoDe, OBJETIVOS_MES, ETAPAS, embudoDelMes, idEtapaCiclo } from "../../src/lib/estrategiaMes.js";
-import { semanasDelPlan, unoPorSemana } from "../../src/lib/planMes.js";
+import { semanasDelPlan, unoPorSemana, conceptosHeredados } from "../../src/lib/planMes.js";
 import { revisarMes, revisarPauta, resumenRevision, resumenPauta, corregirVoseo } from "../../src/lib/revisionMes.js";
 import { vaAPauta, describirPauta, avisoCuentaNueva, llamadoPorDefecto, recortarHashtags, MAX_HASHTAGS_PAUTA, BOTONES_PAUTA } from "../../src/lib/pauta.js";
 import { separarHashtags, juntarHashtags } from "../../src/lib/reglasFormato.js";
@@ -51,7 +48,15 @@ import { nombreDeForma } from "../../src/lib/formasGancho.js";
 import { anguloDe, productosParaPlan, limpiarEstudio } from "../../src/lib/estudioMercado.js";
 import { avisoDeLoQueFalta } from "../../src/lib/materialTipo.js";
 import { nombreDePilar } from "../../src/lib/pilares.js";
-import { fechasDelMes } from "../../src/lib/fechasEspeciales.js";
+import { fechasDelMes, preferenciasFechas, vendeEnFecha } from "../../src/lib/fechasEspeciales.js";
+import { PASO_MES, limpiarAsistente, conAsistente } from "../../src/lib/asistenteMes.js";
+import { planeador, ponerPlan, mesesDelRango, masDias, esDia } from "./planear.js";
+import { semanaInicial, cambiarSemana } from "../../src/lib/planInicial.js";
+import { semanaDelCliente, planSemanalParaGuardar, notasDelCliente } from "../../src/lib/planSemanal.js";
+import { HORA_PLAN, FORMATOS_PLAN } from "../../src/lib/plantillasPlan.js";
+import { PILARES } from "../../src/lib/pilares.js";
+import { columnasDelPlan, salidaDeCliente } from "./clienteFila.js";
+import { difundir } from "./vivo.js";
 import { nombreEtapaCiclo } from "../../src/lib/cicloVentas.js";
 
 /** Un error de lo pedido: vuelve a Claude con `isError`, no como fallo del servidor. */
@@ -102,11 +107,53 @@ export const DEFINICIONES_TEXTOS = Object.freeze([
     inputSchema: {
       type: "object",
       properties: {
-        cliente: clienteP, mes: mesP,
+        cliente: clienteP, mes: { ...mesP, description: `${mesP.description} O bien unos días, con desde y hasta.` },
+        desde: { type: "string", description: "Para una SEMANA o unos días: el primero, AAAA-MM-DD. Puede partir dos meses." },
+        hasta: { type: "string", description: "El último día, AAAA-MM-DD. Sin él, siete días desde «desde»." },
         llenar_ocupados: { type: "boolean", description: "También en los días que ya tienen publicaciones. Por defecto no." },
         temporada: { type: "boolean", description: "Aplicar los ajustes de temporada. Por defecto sí." },
       },
-      required: ["cliente", "mes"],
+      required: ["cliente"],
+    },
+  },
+  {
+    name: "plan_semanal",
+    description: "El PLAN SEMANAL de un cliente: qué se publica cada día (formato, tipo, hora y cómo se hacen sus videos), igual todas las semanas. De él salen las publicaciones de preparar_mes. Sin más, lo lee. Con por_semana y video se arma uno equilibrado; con video u hora solos, cambia eso en el que tiene; con dias, escribe los días que se pasen. Enséñaselo a la persona y guárdalo con su sí.",
+    annotations: escribe,
+    inputSchema: {
+      type: "object",
+      properties: {
+        cliente: clienteP,
+        por_semana: { type: "integer", minimum: 1, maximum: 7, description: "Cuántas publicaciones por semana puede sostener. Rehace la semana entera." },
+        video: { type: "string", enum: ["ugc", "codigo", "ia"], description: "Cómo se hacen sus videos: ugc (los graba la persona con un guion), codigo (animados, los armas tú) o ia (escenas hechas con IA: gastan créditos)." },
+        hora: { type: "string", description: "La misma hora para todas, HH:MM." },
+        dias: {
+          type: "object", description: "Sólo los días que cambian: { lunes: [{ formato, tipo, hora, video }], domingo: [] }. Un día vacío no publica.",
+          additionalProperties: { type: "array", items: { type: "object", properties: { formato: { type: "string", enum: FORMATOS_PLAN }, tipo: { type: "string", enum: PILARES.map((p) => p.id) }, hora: { type: "string" }, video: { type: "string", enum: ["ugc", "codigo", "ia"] } }, required: ["formato"] } },
+        },
+      },
+      required: ["cliente"],
+    },
+  },
+  {
+    name: "fechas_del_negocio",
+    description: "Las FECHAS de un cliente: las de su país, las suyas (aniversario, feria, temporada con principio y fin) y los DÍAS DE PAGO, cuando la gente compra más. preparar_mes las usa: promoción en las de venta, sólo felicitar en Navidad y Año Nuevo, nada de ofertas en un duelo. Sin más, lee las del mes. Con guardar, añade las suyas; con dias_de_pago, los días del mes (p. ej. [15, 31]; 31 es el último). Guarda sólo lo que la persona te dijo.",
+    annotations: escribe,
+    inputSchema: {
+      type: "object",
+      properties: {
+        cliente: clienteP, mes: mesP,
+        guardar: {
+          type: "array", items: {
+            type: "object",
+            properties: { nombre: { type: "string" }, desde: { type: "string", description: "AAAA-MM-DD." }, hasta: { type: "string", description: "Si dura varios días." }, cada_anio: { type: "boolean", description: "Se repite cada año el mismo día." }, porque: { type: "string" } },
+            required: ["nombre", "desde"],
+          },
+        },
+        quitar: { type: "string", description: "El id de la fecha (sale entre corchetes) que ya no se quiere ver." },
+        dias_de_pago: { type: "array", items: { type: "integer", minimum: 1, maximum: 31 }, description: "[] los quita." },
+      },
+      required: ["cliente"],
     },
   },
   {
@@ -152,7 +199,6 @@ const JSON_CLIENTE = ["competidores", "fechas_especiales", "kit_marca", "ritmo_c
 /** El cliente de D1 con la forma de la aplicación (lo que reciben las funciones puras: planSemanal, fechasEspeciales…). */
 export const clienteDeFila = (fila) => rowToClient(Object.fromEntries(Object.entries(fila ?? {}).map(([k, v]) => [k, JSON_CLIENTE.includes(k) ? leerJSON(v, null) : v])));
 const corto = (t, max) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-const idPublicacion = () => `p${uuid().replace(/-/g, "").slice(0, 12)}`;
 /** Una semilla estable por mes: el motor da la misma forma a las mismas piezas en cada tanda. */
 const semillaDe = (t) => [...String(t ?? "")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7);
 const fechaLegible = (iso) => {
@@ -169,6 +215,7 @@ function mesDe(texto) {
   if (!m || month < 0 || month > 11) throw new ErrorTextos("El mes va como AAAA-MM (por ejemplo 2026-11).");
   return { year: Number(m[1]), month, texto: `${m[1]}-${m[2]}` };
 }
+const NOMBRE_DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const nombreMes = (year, month) => `${MONTHS[month]?.toLowerCase() ?? ""} de ${year}`;
 /** Un mes sin cajón todavía (el calendario siempre activo: se crea al escribir, nunca al mirar). */
 const mesVacio = (clientId, year, month) => ({ id: null, client_id: clientId, year, month, days: [], weekConcepts: [], opciones: {}, campaign: "", offers: "", promoCode: "" });
@@ -511,68 +558,114 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
       ].filter((x, i, t) => x !== "" || t[i - 1] !== "").join("\n");
     },
 
-    async preparar_mes({ cliente, mes, llenar_ocupados: llenar = false, temporada = true }) {
+    async preparar_mes({ cliente, mes, desde = "", hasta = "", llenar_ocupados: llenar = false, temporada = true }) {
       const c = await resolverCliente(cliente);
-      const { year, month, texto } = mesDe(mes);
-      const hoy = await hoyDe(acceso);
-      const app = clienteDeFila(c);
-      const lista = await plantillasDelEspacio(acceso);
-      const llenarOcupados = llenar === true;
-      const [mercado, negocio] = await Promise.all([leerMercado(acceso, c.id).catch(() => null), leerNegocio(acceso, c.id).catch(() => null)]);
-
-      /** El plan sobre el mes como esté AHORA: lo mismo que el paso «Plan» de la pantalla. */
-      const local = await localDe(acceso);
-      const delMes = (m) => {
-        const base = planDelAsistente({ cliente: app, cal: m, lista, aceptadas: [], llenarOcupados, hoy, local });
-        const aceptadas = temporada === false ? [] : base.sugerencias;
-        const plan = aceptadas.length ? planDelAsistente({ cliente: app, cal: m, lista, aceptadas, llenarOcupados, hoy, local }) : base;
-        // Con «llenar los ocupados», lo que el plan ya puso no se pone dos veces (una segunda llamada lo duplicaría).
-        const yaDelPlan = new Set((m.days ?? []).filter((d) => (d.posts ?? []).some((p) => p.delPlan)).map((d) => d.date));
-        const casillas = llenarOcupados ? plan.casillas.filter((x) => !yaDelPlan.has(x.fecha)) : plan.casillas;
-        const matriz = matrizDelPlan(casillas, { mercado, notas: plan.notas, foco: limpiarEstrategia(m.opciones?.estrategia)?.focoId ?? "" });
-        const sugeridas = pautaDelPlan(casillas, matriz, { ofertas: m.offers, codigo: m.promoCode, cuenta: negocio?.cuenta ?? "" });
-        return { plan, aceptadas, casillas, sugeridas, publicaciones: publicacionesDelPlan(casillas, { matriz, sugeridas, nuevoId: idPublicacion }) };
-      };
-
-      const antes = await mesDelCliente(c, year, month);
-      const previo = delMes(antes.mes);
-      if (previo.plan.pasado) throw new ErrorTextos(`${nombreMes(year, month)} ya pasó: el plan no pone nada en un mes pasado.`);
-      if (!previo.casillas.length) {
-        return previo.plan.ocupados.size
-          ? `Los días del plan semanal de ${c.name} en ${nombreMes(year, month)} ya tienen sus publicaciones: no puse nada. Con llenar_ocupados: true se añaden también ahí. Siguiente: escribir_textos con cliente y mes.`
-          : `El plan semanal de ${c.name} no tiene publicaciones para ${nombreMes(year, month)}: edítalo en Marca → Plan semanal y vuelve a llamar.`;
+      if (!mes && !desde) throw new ErrorTextos("Indica el mes (AAAA-MM) o los días (desde y hasta).");
+      if (desde || hasta) {
+        if (!esDia(desde) || (hasta && !esDia(hasta))) throw new ErrorTextos("«desde» y «hasta» van como AAAA-MM-DD.");
       }
-      let fila = antes.fila;
-      if (!fila) fila = (await delMotor(obtenerOCrearMes(acceso, c.id, year, month))).fila;
-      let hecho = null;
-      const res = await cambiarCalendario(env, acceso, {
-        clienteId: c.id, calendarId: fila.id, por,
-        cambiar: (m) => {
-          hecho = delMes(m);
-          if (!hecho.publicaciones.length) return null;
-          const guardado = limpiarAsistente(m.opciones?.asistente).paso;
-          return conAsistente(conCasillas(m, hecho.publicaciones), {
-            paso: Math.max(guardado ?? 0, PASO_MES.ideas),
-            aceptadas: hecho.aceptadas.map((s) => ({ id: s.id, fecha: s.fecha, de: s.de, a: s.a, motivo: s.motivo })), llenarOcupados,
-          }, { por: usuario?.nombre ?? "Claude" });
-        },
-      });
-      if (res.aviso) throw new ErrorTextos(res.aviso);
-      if (res.sinCambios || !hecho?.publicaciones.length) return "No había nada que poner: los días del plan ya tienen sus publicaciones.";
-
-      const porDia = new Map();
-      for (const { fecha, post } of hecho.publicaciones) porDia.set(fecha, [...(porDia.get(fecha) ?? []), post]);
-      const lineas = [...porDia.entries()].sort().map(([fecha, ps]) => `· ${fechaLegible(fecha)}: ${ps.map((p) => [formatoLegible(p), nombreDePilar(p.pilar, p.pilarSub), p.producto, p.publishTime, p.pauta ? `a pauta (${nombreEtapaCiclo(p.pauta.etapa)})` : ""].filter(Boolean).join(" · ")).join(" | ")}`);
-      const aPauta = hecho.publicaciones.filter((x) => x.post.pauta).length;
-      const nueva = avisoCuentaNueva(hecho.sugeridas);
+      const fin = desde ? hasta || masDias(desde, 6) : "";
+      if (desde && (fin < desde || masDias(desde, 62) < fin)) throw new ErrorTextos("«hasta» va después de «desde», y como mucho dos meses más tarde.");
+      const trozos = desde ? mesesDelRango(desde, fin) : [mesDe(mes)];
+      const llenarOcupados = llenar === true;
+      const p = await planeador({ acceso, cliente: c, app: clienteDeFila(c), usuario, llenar: llenarOcupados, temporada });
+      const lineas = [];
+      const todas = [];
+      const ajustes = [];
+      const fechas = [];
+      let nueva = "";
+      let ocupados = 0;
+      const donde = desde ? `del ${fechaLegible(desde)} al ${fechaLegible(fin)}` : `en ${nombreMes(trozos[0].year, trozos[0].month)} (${trozos[0].texto})`;
+      for (const t of trozos) {
+        const previo = p.delMes((await mesDelCliente(c, t.year, t.month)).mes, t);
+        if (previo.plan.pasado) throw new ErrorTextos(`${nombreMes(t.year, t.month)} ya pasó: el plan no pone nada en un mes pasado.`);
+        ocupados += previo.plan.ocupados.size;
+        if (!previo.casillas.length) continue;
+        const r = await delMotor(ponerPlan({ env, acceso, clientId: c.id, trozo: t, delMes: p.delMes, por, firma: usuario?.nombre ?? "Claude", llenar: llenarOcupados }));
+        if (r.aviso) throw new ErrorTextos(r.aviso);
+        if (!r.hecho) continue;
+        const porDia = new Map();
+        for (const { fecha, post } of r.hecho.publicaciones) porDia.set(fecha, [...(porDia.get(fecha) ?? []), post]);
+        lineas.push(...[...porDia.entries()].sort().map(([fecha, ps]) => `· ${fechaLegible(fecha)}: ${ps.map((x) => [formatoLegible(x), nombreDePilar(x.pilar, x.pilarSub), x.producto, x.publishTime, x.pauta ? `a pauta (${nombreEtapaCiclo(x.pauta.etapa)})` : ""].filter(Boolean).join(" · ")).join(" | ")}`));
+        todas.push(...r.hecho.publicaciones);
+        ajustes.push(...r.hecho.aceptadas);
+        fechas.push(...r.hecho.plan.fechas.filter((f) => (!t.desde || f.fecha >= t.desde) && (!t.hasta || f.fecha <= t.hasta)));
+        nueva ||= avisoCuentaNueva(r.hecho.sugeridas);
+      }
+      if (!todas.length) {
+        return ocupados
+          ? `Los días del plan semanal de ${c.name} ${donde} ya tienen sus publicaciones: no puse nada. Con llenar_ocupados: true se añaden también ahí. Siguiente: ficha_de_textos con cliente y mes.`
+          : `El plan semanal de ${c.name} no tiene publicaciones ${donde}: cámbialo con plan_semanal (o en Marca → Plan semanal) y vuelve a llamar.`;
+      }
+      const aPauta = todas.filter((x) => x.post.pauta).length;
       return [
-        `Puse ${hecho.publicaciones.length} publicaciones del plan semanal en ${nombreMes(year, month)} (${texto}) de ${c.name}, sin ideas todavía (su formato, su tipo, su hora y su producto):`,
+        `Puse ${todas.length} publicaciones del plan semanal ${donde} de ${c.name}, sin ideas todavía (su formato, su tipo, su hora y su producto):`,
         ...lineas,
-        hecho.aceptadas.length ? `\nAjustes de temporada aplicados: ${hecho.aceptadas.map((s) => `${fechaLegible(s.fecha)} ${nombreDePilar(s.de)} → ${nombreDePilar(s.a)} (${s.motivo})`).join("; ")}.` : "",
-        hecho.plan.fechas.length ? `Fechas especiales del mes: ${hecho.plan.fechas.map((f) => `${fechaLegible(f.fecha)} ${f.nombre}${f.delicada ? " (delicada: sin promociones)" : ""}`).join("; ")}.` : "",
+        ajustes.length ? `\nAjustes de temporada aplicados: ${ajustes.map((s) => `${fechaLegible(s.fecha)} ${nombreDePilar(s.de)} → ${nombreDePilar(s.a)} (${s.motivo})`).join("; ")}.` : "",
+        fechas.length ? `Fechas especiales: ${fechas.map((f) => `${fechaLegible(f.fecha)} ${f.nombre}${f.delicada ? " (delicada: sin promociones)" : ""}`).join("; ")}.` : "",
         aPauta ? `${aPauta} ${aPauta === 1 ? "va" : "van"} a pauta solas (se escribirán como anuncio). Para quitar una: editar_publicacion con pauta: false.` : "",
         nueva,
-        "\nAhora llama a escribir_textos con el cliente y el mes (el motor escribe cada una por tandas), o a ficha_de_textos si la persona quiere que las escribas tú con el método.",
+        "\nAhora ficha_de_textos con el cliente y el mes: los textos los escribes TÚ con ese método y los guardas (escribir_textos, que gasta la IA del calendario, sólo si la persona lo pide).",
+      ].filter(Boolean).join("\n");
+    },
+
+    async plan_semanal({ cliente, por_semana: porSemana, video, hora, dias }) {
+      const c = await resolverCliente(cliente);
+      const app = clienteDeFila(c);
+      const lista = await plantillasDelEspacio(acceso);
+      const describirSemana = (x) => [1, 2, 3, 4, 5, 6, 0].map((d) => {
+        const l = x[d] ?? [];
+        return `· ${NOMBRE_DIA[d]}: ${l.map((h) => [h.format === "reel" ? `reel (${h.rostro ? "lo graba la persona" : h.como === "ia" ? "escenas con IA" : "animado"})` : h.format ?? "post", nombreDePilar(h.pilar), h.hora].filter(Boolean).join(" · ")).join(" | ") || "no se publica"}`;
+      }).join("\n");
+      const actual = semanaDelCliente(app, lista);
+      const hoyTiene = usuario?.empresa && !actual.conPlan ? semanaInicial() : actual.dias;
+      if (porSemana === undefined && video === undefined && hora === undefined && !dias) return `El plan semanal de ${c.name}${usuario?.empresa && !actual.conPlan ? " (el de inicio: todavía no ha escogido el suyo)" : ""}:\n${describirSemana(hoyTiene)}`;
+      if (hora && !HORA_PLAN.test(hora)) throw new ErrorTextos("La hora va como HH:MM (24 horas).");
+      const nuevos = { ...cambiarSemana(hoyTiene, { porSemana, video, hora }) };
+      for (const [k, l] of Object.entries(dias && typeof dias === "object" ? dias : {})) {
+        const d = NOMBRE_DIA.indexOf(String(k).toLowerCase().normalize("NFC"));
+        if (d < 0) throw new ErrorTextos(`No conozco el día «${k}»: van en español (lunes, martes…).`);
+        nuevos[d] = (Array.isArray(l) ? l : []).map((h) => ({ format: h?.formato, pilar: h?.tipo || "servicios", hora: h?.hora, ...(h?.video === "ugc" ? { rostro: true } : { como: h?.video }) }));
+      }
+      const guardar = planSemanalParaGuardar(app, lista, { dias: nuevos, notas: notasDelCliente(app), nombreCliente: c.name });
+      await acceso.actualizar("clients", { id: c.id }, columnasDelPlan(guardar));
+      const fila = await acceso.leerUno("clients", { id: c.id });
+      Object.assign(c, fila);
+      difundir(env, acceso.ownerId, { tipo: "cliente", cliente: salidaDeCliente(fila), por });
+      return `Guardado el plan semanal de ${c.name} (vale para todas las semanas que se preparen desde ahora; lo que ya está en el calendario no cambia):\n${describirSemana(semanaDelCliente(clienteDeFila(fila), lista).dias)}`;
+    },
+
+    async fechas_del_negocio({ cliente, mes, guardar, quitar, dias_de_pago: pagos }) {
+      const c = await resolverCliente(cliente);
+      const local = await localDe(acceso);
+      const pref = preferenciasFechas(leerJSON(c.fechas_especiales, {}), local);
+      if (guardar || quitar || pagos !== undefined) {
+        const nuevas = (Array.isArray(guardar) ? guardar : guardar ? [guardar] : []).map((f) => ({
+          nombre: f?.nombre, porque: f?.porque, ...(f?.cada_anio ? { dia: String(f?.desde ?? "").slice(5) } : { fecha: f?.desde, hasta: f?.hasta }),
+        }));
+        const limpias = preferenciasFechas({ propias: nuevas }, local).propias;
+        if (limpias.length < nuevas.length) throw new ErrorTextos("Cada fecha lleva «nombre» y «desde» (AAAA-MM-DD, un día que exista); «hasta» si dura varios días.");
+        const ids = new Set(limpias.map((p) => p.id));
+        const final = preferenciasFechas({
+          ...pref, cobros: pagos === undefined ? pref.cobros : pagos,
+          propias: [...pref.propias.filter((p) => !ids.has(p.id) && p.id !== quitar && p.nombre.toLowerCase() !== String(quitar ?? "").toLowerCase()), ...limpias],
+          ocultas: quitar ? [...pref.ocultas, quitar] : pref.ocultas,
+        }, local);
+        await acceso.actualizar("clients", { id: c.id }, { fechas_especiales: JSON.stringify(final), updated_at: ahora() });
+        const fila = await acceso.leerUno("clients", { id: c.id });
+        Object.assign(c, fila); // el cliente ya leído en esta conversación (preparar_mes lo usa después)
+        difundir(env, acceso.ownerId, { tipo: "cliente", cliente: salidaDeCliente(fila), por });
+        Object.assign(pref, final);
+      }
+      const hoy = await hoyDe(acceso);
+      const { year, month } = mes ? mesDe(mes) : mesDe(hoy.slice(0, 7));
+      const delMes = fechasDelMes(year, month, pref, local);
+      return [
+        `Fechas de ${c.name} en ${nombreMes(year, month)}:`,
+        ...delMes.map((f) => `· ${fechaLegible(f.fecha)}: ${f.nombre}${f.delicada ? " (delicada: sin promociones)" : f.saludo ? " (sólo felicitar)" : vendeEnFecha(f) ? " (para vender)" : ""} [${f.id}]`),
+        delMes.length ? "" : "(ninguna)",
+        `Días de pago: ${pref.cobros.length ? pref.cobros.map((d) => (d === 31 ? "último del mes" : `el ${d}`)).join(" y ") : "sin guardar (pregúntale cuándo cobra la gente que le compra)"}.`,
+        pref.propias.length ? `Suyas, todo el año: ${pref.propias.map((p) => `${p.nombre} (${p.dia ? `cada ${p.dia}` : `${p.fecha}${p.hasta ? ` → ${p.hasta}` : ""}`}) [${p.id}]`).join("; ")}.` : "",
       ].filter(Boolean).join("\n");
     },
 
@@ -585,6 +678,12 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
       const mercado = await leerMercado(acceso, c.id).catch(() => null);
       const productos = productosParaPlan(mercado?.catalogo ?? [], mercado?.inventario);
       const e0 = limpiarEstrategia(m.opciones?.estrategia);
+      // La semana que parte dos meses es UNA: su concepto se hereda del mes vecino mientras aquí no haya otro.
+      const [anterior, siguiente] = await Promise.all([-1, 1].map(async (n) => {
+        const d = new Date(Date.UTC(year, month + n, 1));
+        return (await mesDelCliente(c, d.getUTCFullYear(), d.getUTCMonth())).mes;
+      }));
+      const vecinos = { anterior, siguiente };
 
       const describir = ({ objetivo, foco, campana, ofertas, codigo, conceptos, etapas, razon }) => [
         `Objetivo: ${objetivoDe(objetivo) ? `${objetivoDe(objetivo).nombre} — ${objetivoDe(objetivo).ayuda}` : "sin escoger"}`,
@@ -597,7 +696,7 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
       ].filter(Boolean).join("\n");
       const actual = {
         objetivo: e0?.objetivo ?? "", foco: e0?.foco ?? "", focoId: e0?.focoId ?? "", campana: m.campaign ?? "", ofertas: m.offers ?? "", codigo: m.promoCode ?? "",
-        conceptos: unoPorSemana(m.weekConcepts, semanas.length), etapas: unoPorSemana(e0?.etapas, semanas.length), razon: e0?.razon ?? "",
+        conceptos: conceptosHeredados(unoPorSemana(m.weekConcepts, semanas.length), { semanas, ...vecinos }), etapas: unoPorSemana(e0?.etapas, semanas.length), razon: e0?.razon ?? "",
       };
       const buscarProducto = (x) => {
         const t = String(x ?? "").trim().toLowerCase();

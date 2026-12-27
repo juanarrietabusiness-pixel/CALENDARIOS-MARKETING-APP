@@ -34,6 +34,7 @@
 // consultas del MCP— no puede gastar.
 // ============================================================
 
+import { produccionDe } from "../../src/lib/comoSeHace.js";
 import { nombreDeZona } from "../../src/lib/zona.js";
 import { hoyDe, zonaDe } from "./configIA.js";
 import { sumarDias } from "../../src/lib/agenda.js";
@@ -222,6 +223,12 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
     return c;
   }
 
+  /** Cómo se hace y con qué estilo, si ya se decidió. */
+  const comoEnTexto = (p) => {
+    const { como, estiloId } = produccionDe(p);
+    return `${como ? ` · ${{ ugc: "lo graba la persona", codigo: "animado (con código)", ia: "escenas con IA" }[como]}` : ""}${estiloId ? ` · estilo ${estiloId}` : ""}`;
+  };
+
   const acciones = {
     async ver_calendario({ cliente, mes }) {
       const c = await resolverCliente(cliente);
@@ -251,7 +258,7 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
       for (const d of dias) {
         for (const p of d.posts ?? []) {
           lineas.push([
-            `${d.date} · ID ${p.id} · ${p.format}${p.category ? ` · ${p.category}` : ""}${p.publishTime ? ` · ${p.publishTime}` : ""} · ${estadoDe(p)}${vaAPauta(p) ? ` · VA A PAUTA (${describirPauta(p.pauta)}; su descripción ES el texto del anuncio${limpiarAnuncio(p.anuncio)?.textos.length ? `, con ${limpiarAnuncio(p.anuncio).textos.length} textos de anuncio aparte` : ", sin sus textos de anuncio aparte"})` : ""}${enPautaDe(p)}`,
+            `${d.date} · ID ${p.id} · ${p.format}${p.category ? ` · ${p.category}` : ""}${p.publishTime ? ` · ${p.publishTime}` : ""}${comoEnTexto(p)} · ${estadoDe(p)}${vaAPauta(p) ? ` · VA A PAUTA (${describirPauta(p.pauta)}; su descripción ES el texto del anuncio${limpiarAnuncio(p.anuncio)?.textos.length ? `, con ${limpiarAnuncio(p.anuncio).textos.length} textos de anuncio aparte` : ", sin sus textos de anuncio aparte"})` : ""}${enPautaDe(p)}`,
             // La corrección que dejó la agencia en su revisión (Ver el mes → Feed) va igual que la del cliente: Claude la corrige.
             p.cambiosPedidos ? `  ${p.correccionInterna ? "La agencia pidió corregir" : "El cliente pidió"}: «${recorta(p.cambiosPedidos, 300)}»` : "",
             p.idea ? `  Idea: ${recorta(p.idea, 300)}` : "",

@@ -46,6 +46,7 @@ const IdentidadVideo = lazy(() => import("../IdentidadVideo"));
 const EstilosEdicion = lazy(() => import("../EstilosEdicion"));
 const LexicoMarca = lazy(() => import("../LexicoMarca"));
 // Los ESTILOS DE LA MARCA por tipo de pieza, las temporadas y los cambios de marca propuestos (src/lib/estilosMarca.js).
+const EstilosFabrica = lazy(() => import("../EstilosFabrica"));
 const EstilosMarca = lazy(() => import("../EstilosMarca"));
 // La biblioteca de sonido del cliente: su música (Suno, subidas) y sus efectos, con «Usar de la agencia».
 const BibliotecaSonido = lazy(() => import("../BibliotecaSonido"));
@@ -93,6 +94,14 @@ function KitYVoz({ client, estudio, lectura, onCambio, onError }) {
           <EstiloDeFotos key={client.id} client={client} kit={estudio.kit} lectura={lectura} onCambio={onCambio} />
         </section>
       )}
+      <section className="card" aria-label="Estilos de fábrica">
+        {modoNegocio() ? <EstilosFabrica key={client.id} client={client} lectura={lectura} onCambio={onCambio} /> : (
+          <details>
+            <summary style={{ cursor: "pointer", minHeight: "var(--tap)", display: "flex", alignItems: "center" }}>Partir de un estilo de fábrica</summary>
+            <EstilosFabrica key={client.id} client={client} lectura={lectura} onCambio={onCambio} />
+          </details>
+        )}
+      </section>
       <section className="card" aria-label="Estilos de la marca">
         <EstilosMarca key={client.id} client={client} lectura={lectura} />
       </section>

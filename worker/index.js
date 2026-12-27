@@ -23,6 +23,7 @@
 // que genera el código del Worker.
 // ============================================================
 
+import { rutaPlanear } from "./rutas/planear.js";
 import { hoyDe } from "./lib/configIA.js";
 import { json, error, noAutenticado, noEncontrado, cuerpo, CABECERAS_API, rangoServido } from "./lib/respuesta.js";
 import { crearAcceso } from "./lib/acceso.js";
@@ -593,6 +594,7 @@ const trabajador = {
       if (partes[0] === "whatsapp") return await rutasWhatsApp(req, env, { acceso, usuario, partes, metodo });
       if (partes[0] === "formulario") return await rutasFormulario(req, env, { acceso, usuario, partes, metodo });
       // «Primeros pasos» de un cliente: lo que le falta para arrancar, en una lectura ligera (worker/rutas/primerosPasos.js).
+      if (partes[0] === "planear") return await rutaPlanear(req, env, { acceso, usuario, partes, metodo });
       if (partes[0] === "primeros-pasos") return await rutaPrimerosPasos(req, env, { acceso, usuario, partes, metodo });
 
       // ---------- Medios ----------

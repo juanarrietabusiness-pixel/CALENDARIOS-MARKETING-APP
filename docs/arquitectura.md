@@ -39,6 +39,11 @@ src/
     paises.js             Los países que se pueden escoger, con sus zonas (0097, pura; sólo la lista)
     local.js              Lo LOCAL de una empresa (`usuario.local`): país, moneda, impuesto, español. null en la agencia
     logoArchivo.js        El archivo del logo listo para subir: original, copia pequeña y colores (navegador)
+    comoSeHace.js         Cómo se hace cada pieza y con qué estilo (`post.produccion`; UGC, animado o con IA)
+    planInicial.js        El plan semanal con el que empieza un negocio, y cambiarlo con dos respuestas
+    estilosFabrica.js     Los estilos de fábrica por tipo de pieza, y cómo pasan al catálogo de la marca
+    cuandoPlanear.js      «Esta semana, la quincena, el mes…» → desde y hasta
+    planearApi.js         Cliente de /api/planear
     dinero.js             Leer cantidades de dinero en un texto, en cualquier moneda (puro; el único lector)
     funcionesPlataforma.js  Lo que la plataforma le APAGA a una empresa (0092, puro, de los dos lados): las funciones (video,
                           voz, música, anuncios), qué herramientas del MCP y qué rutas de /api son de cada una, modelo a modelo
@@ -635,6 +640,10 @@ src/
     SeccionZona.jsx       Ajustes → Zona horaria del espacio (0093; sólo el administrador; al guardar, recarga)
     LogoYColores.jsx      «Tu logo y tus colores»: un solo sitio, los colores salen del logo (inicio de una empresa y Marca → Kit)
     EstiloDeFotos.jsx     «Tu estilo» desde su Instagram o de fotos que le gusten (la IA propone; no guarda sola)
+    PlanearNegocio.jsx    «Planear mi semana / mi mes» en cuatro pasos (modo negocio)
+    EstilosFabrica.jsx    Escoger los estilos de fábrica viéndolos con los colores de la marca
+    VistaEstilo.jsx       El dibujo (SVG) de un estilo de fábrica
+    calendario/ComoSeHace.jsx  En el panel: el tipo de video de un reel y el estilo de la pieza
     CampoPais.jsx         «¿En qué país está tu negocio?» y su hora (alta, invitación y Ajustes; 0097)
     SeccionFirma.jsx      Ajustes → Tu marca (0094): el nombre y el logo con que una EMPRESA firma aprobar, informes y auditoría;
                           la agencia no la ve (firma como Juancito Ads); sólo el administrador
@@ -873,6 +882,8 @@ worker/
     flujoAnthropic.js     El SSE de Anthropic, reconstruido en mensaje (puro)
     anthropic.js          La llamada a Anthropic: streaming, reintento, rechazo con motivo
     marca/logo.js         EL logo de una marca: de una vez a la ficha (copia en R2), al kit y a la firma; los `data:` de antes
+    planear.js            Poner el plan semanal en un rango de días: lo comparten /api/planear y preparar_mes
+    clienteFila.js        La fila de un cliente al salir del Worker y las columnas de su plan semanal
     pais.js               Los datos de cada país (fechas, moneda, impuesto, español) y `adaptarPeticion`/`adaptarTexto`: lo que
                           se le dice a la IA y al Claude de una empresa, sin Panamá ni Juancito Ads (0097)
     configIA.js           Modelo y razonamiento del espacio, Opus de la cuenta, costo,

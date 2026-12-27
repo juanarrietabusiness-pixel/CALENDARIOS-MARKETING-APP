@@ -65,7 +65,7 @@ describe("preferenciasFechas", () => {
     const p = preferenciasFechas({ elegidas: ["cafe", "no-existe", "cafe"], propias: [{ nombre: "x", dia: "13-40" }, { nombre: " Feria ", fecha: "2026-10-02" }] });
     expect(p.elegidas).toEqual(["cafe"]);
     expect(p.propias).toEqual([{ id: "2026-10-02- Feria ", fecha: "2026-10-02", nombre: "Feria", porque: "" }]);
-    expect(preferenciasFechas("basura")).toEqual({ elegidas: [], ocultas: [], propias: [] });
+    expect(preferenciasFechas("basura")).toEqual({ elegidas: [], ocultas: [], propias: [], cobros: [] });
   });
 });
 

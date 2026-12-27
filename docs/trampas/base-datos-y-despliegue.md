@@ -578,3 +578,6 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   agencia), y el «hoy» es `hoyDe(acceso)`: `fechaEnZona()` a secas es el de Panamá y una empresa de España perdía el día.
 - **El mes no va en la carga inicial**: `CalendarView` e `Invitacion` son lazy (de 180 a 128 kB); `Workspace` pide el
   calendario nada más entrar. Lo que App.jsx importe de `components/calendario/` vuelve a meterlo entero.
+- **La imagen base del Container se baja aparte** (`scripts/imagen-base.sh`, en CI y en Desplegar): ECR público contesta 429
+  «Data limit exceeded» a los servidores compartidos de GitHub y el despliegue se caía sin culpa del código. Reintenta y usa
+  `mirror.gcr.io`, con el mismo nombre local, que es el que toman `docker build` y `wrangler deploy`.

@@ -16,6 +16,7 @@
 // que Claude pida confirmación antes.
 // ============================================================
 
+import { conComo, limpiarProduccion } from "../../src/lib/comoSeHace.js";
 import { textoFormularioDeCliente } from "./formulario.js";
 import { crearEjecutor } from "./herramientasServidor.js";
 import { difundir } from "./vivo.js";
@@ -143,6 +144,8 @@ export const HERRAMIENTAS_MCP = Object.freeze([
           type: "object", description: "Los textos de anuncio aparte, para lo que va a pauta: de 3 a 5 textos, títulos (40 caracteres), descripción (30) y botón (p. ej. WHATSAPP_MESSAGE).",
           properties: { textos: { type: "array", items: { type: "string" } }, titulos: { type: "array", items: { type: "string" } }, descripcion: { type: "string" }, boton: { type: "string" } },
         },
+        produccion: { type: "string", enum: ["ugc", "codigo", "ia"], description: "Cómo se hace un reel: ugc (lo graba una persona), codigo (animado, lo armas tú) o ia (escenas con IA)." },
+        estilo: { type: "string", description: "El id del estilo de la marca (o de fábrica) con que se hace la pieza. \"\" lo quita." },
         hashtags: { type: "string" }, hora: { type: "string" }, formato: { type: "string", enum: FORMATOS },
         redes: redesParam, nota_interna: { type: "string" },
         pauta: {
@@ -394,7 +397,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
 
     async editar_publicacion({
       publicacion_id: id, titulo, idea, descripcion, guion, texto_pieza: textoPieza, hashtags, hora: h, formato, redes, nota_interna: nota, pauta: p,
-      escena, forma_gancho: formaGancho, angulo, anuncio: a, referencia, youtube: yt,
+      escena, forma_gancho: formaGancho, angulo, anuncio: a, referencia, youtube: yt, produccion, estilo,
     }) {
       const { cal, days, dia, indice, post } = await buscar(id);
       if (formato !== undefined && !FORMATOS.includes(formato)) throw new ErrorHerramienta(`Formato no válido: ${formato}.`);
@@ -416,6 +419,11 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
         // La configuración de YouTube: se fusiona con la que tenga (null la quita).
         youtube: yt === undefined ? undefined : yt === null ? null : limpiarYouTube({ ...(post.youtube ?? {}), ...yt }) ?? null,
       }).filter(([, v]) => v !== undefined));
+      if (produccion !== undefined) {
+        if ((formato ?? post.format) !== "reel") throw new ErrorHerramienta("«produccion» es sólo de un reel.");
+        Object.assign(cambios, conComo(post, produccion));
+      }
+      if (estilo !== undefined) cambios.produccion = limpiarProduccion({ ...post.produccion, ...cambios.produccion, estiloId: estilo }) ?? undefined;
       if (!Object.keys(cambios).length) throw new ErrorHerramienta("No indicaste nada que cambiar.");
       dia.posts[indice] = { ...post, ...cambios };
       await guardarDias(cal, days);

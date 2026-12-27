@@ -89,6 +89,13 @@ export const esDeArranque = (id) => IDS_BASE.has(id);
 
 const ID = /^[\w-]{1,60}$/;
 
+/** Cómo se hace un reel del plan: lo graba una persona (`rostro`), animado con código o con IA (`como`). Pura. */
+export function comoDeReel(format, h) {
+  if (format !== "reel") return {};
+  if (h?.rostro === true) return { rostro: true };
+  return h?.como === "codigo" || h?.como === "ia" ? { como: h.como } : {};
+}
+
 /**
  * Una publicación de la plantilla, limpia. Null si el formato no existe. `rostro`: un reel que GRABA una persona
  * hablando a cámara (UGC): la IA le escribe un guion para grabar, no se hace con IA. Sólo existe en un reel.
@@ -98,7 +105,7 @@ function limpiarHueco(h) {
   if (!format) return null;
   // La HORA de la publicación (plan semanal único, «HH:MM»): sólo si es válida; sin ella, la del día o la sugerida.
   const hora = HORA_PLAN.test(String(h?.hora ?? "")) ? String(h.hora) : "";
-  return { format, pilar: idDePilar(h?.pilar), ...(format === "reel" && h?.rostro === true ? { rostro: true } : {}), ...(hora ? { hora } : {}) };
+  return { format, pilar: idDePilar(h?.pilar), ...comoDeReel(format, h), ...(hora ? { hora } : {}) };
 }
 
 /** Una plantilla, limpia. Null si no tiene id o nombre. Pura. */

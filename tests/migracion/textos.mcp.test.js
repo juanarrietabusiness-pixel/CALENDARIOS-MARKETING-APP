@@ -119,7 +119,8 @@ describe("las definiciones", () => {
     expect(por.estrategia_del_mes.annotations.readOnlyHint).toBe(false);
     expect(por.ficha_de_textos.annotations.readOnlyHint).toBe(true);
     expect(por.revisar_mes.annotations.readOnlyHint).toBe(true);
-    for (const n of ["preparar_mes", "estrategia_del_mes", "revisar_mes"]) expect(por[n].inputSchema.required).toEqual(["cliente", "mes"]);
+    expect(por.preparar_mes.inputSchema.required).toEqual(["cliente"]); // el mes, o unos días
+    for (const n of ["estrategia_del_mes", "revisar_mes"]) expect(por[n].inputSchema.required).toEqual(["cliente", "mes"]);
     expect(por.editar_publicacion.inputSchema.properties).toHaveProperty("forma_gancho");
     expect(por.editar_publicacion.inputSchema.properties).toHaveProperty("angulo");
     expect(por.editar_publicacion.inputSchema.properties).toHaveProperty("anuncio");

@@ -39,7 +39,7 @@ export const METODOS_ESTILO = Object.freeze({
 });
 export const IDS_METODO = Object.freeze(Object.keys(METODOS_ESTILO));
 
-export const MAX_ESTILOS_MARCA = 24;
+export const MAX_ESTILOS_MARCA = 36;
 export const MAX_TEMPORADAS = 8;
 export const MAX_EJEMPLOS = 6;
 export const MAX_ARCHIVOS_ESTILO = 20;

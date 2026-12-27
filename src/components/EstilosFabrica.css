@@ -1,0 +1,18 @@
+/* Los estilos de fábrica (EstilosFabrica.jsx, VistaEstilo.jsx). */
+.estilos-fabrica { display: flex; flex-direction: column; gap: var(--sp-3); }
+.estilos-fabrica > .crear-titulo, .estilos-fabrica > p { margin: 0; }
+.estilos-fabrica > .btn { align-self: flex-start; }
+.estilos-fabrica-grupos { display: flex; gap: var(--sp-2); overflow-x: auto; padding: 2px 2px var(--sp-2); scrollbar-width: thin; }
+.estilos-fabrica-grupos .filter-chip { flex-shrink: 0; min-height: var(--tap); }
+.estilos-fabrica-n { margin-left: var(--sp-1); font-size: var(--fs-2xs, 12px); font-weight: 700; }
+.estilos-fabrica-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.estilos-fabrica-lista button { width: 100%; height: 100%; padding: var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-1); text-align: left; font: inherit; font-size: var(--fs-sm); color: inherit; background: var(--surface-2); border: 2px solid transparent; border-radius: var(--radius); cursor: pointer; }
+.estilos-fabrica-lista button[aria-pressed="true"] { border-color: var(--accent); }
+.estilos-fabrica-lista button[aria-busy] { opacity: .6; }
+.estilos-fabrica-lista button:disabled { cursor: default; }
+.estilos-fabrica-vista { position: relative; display: block; border-radius: var(--radius-sm); overflow: hidden; }
+.estilos-fabrica-si { position: absolute; top: var(--sp-2); right: var(--sp-2); width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--accent); color: #fff; }
+.vista-estilo { display: block; width: 100%; height: auto; }
+.estilos-fabrica-lista[data-vertical] { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.estilos-fabrica-lista[data-vertical] .vista-estilo { max-height: 240px; }
+.estilos-fabrica-lista[data-vertical] .estilos-fabrica-vista { background: var(--surface-3); }

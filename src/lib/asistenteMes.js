@@ -33,7 +33,8 @@ import { limpiarEstrategia } from "./embudo.js";
 import { nombreDePilar, sugerenciasDeTemporada, ritmoDelMes, asignarMatriz, CAMPOS_MATRIZ } from "./pilares.js";
 import { ponerEnDia } from "./subir.js";
 import { horaDelPlan, limpiarHoraPlan, semanaDelCliente, ritmoDelCliente, notasDelCliente } from "./planSemanal.js";
-import { fechasDelMes } from "./fechasEspeciales.js";
+import { fechasDelMes, vendeEnFecha, cuentaAtras } from "./fechasEspeciales.js";
+import { limpiarProduccion, produccionDe, piezaDePost } from "./comoSeHace.js";
 import { conNotasDelDia } from "./notasSemana.js";
 import { productosParaPlan, limpiarEstudio } from "./estudioMercado.js";
 import { sugerirPauta } from "./pauta.js";
@@ -75,7 +76,7 @@ export function conAsistente(cal, cambios = {}, { por = "", ahora = new Date().t
 }
 
 /** ¿Se diseña con IA? Una idea APROBADA por dentro de imagen, carrusel o reel hecho con IA (un UGC se graba). Pura. */
-export const paraDisenar = (post) => aprobadaPorDentro(post) && (["post", "historia", "carrusel"].includes(post?.format) || (post?.format === "reel" && !post?.rostro));
+export const paraDisenar = (post) => aprobadaPorDentro(post) && (["post", "historia", "carrusel"].includes(post?.format) || (post?.format === "reel" && !post?.rostro && produccionDe(post).como !== "codigo"));
 
 const todasLas = (cal) => (cal?.days ?? []).flatMap((d) => (d.posts ?? []).map((post) => ({ post, day: d })));
 const tieneIdea = (p) => Boolean(String(p?.idea || p?.title || "").trim());
@@ -126,13 +127,14 @@ export function pasoQueToca(cal) {
  * `fechas`: las especiales del mes ([{ fecha, nombre }]). → [{ clave, fecha, format, pilar, rostro?, hora?, especial? }].
  * Pura.
  */
-export function casillasDelMes({ year, month, semana, ritmoMes = {}, ocupados = new Set(), llenarOcupados = false, desde = "", fechas = [] }) {
+export function casillasDelMes({ year, month, semana, ritmoMes = {}, ocupados = new Set(), llenarOcupados = false, desde = "", hasta = "", fechas = [] }) {
   const total = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const especial = new Map((fechas ?? []).map((f) => [f.fecha, f.nombre]));
+  const horaDeFecha = Object.values(semana?.dias ?? {}).flat().map((h) => limpiarHoraPlan(h?.hora)).find(Boolean) ?? "";
   const salida = [];
   for (let d = 1; d <= total; d++) {
     const fecha = `${year}-${dos(month + 1)}-${dos(d)}`;
-    if ((desde && fecha < desde) || (ocupados.has(fecha) && !llenarOcupados)) continue;
+    if ((desde && fecha < desde) || (hasta && fecha > hasta) || (ocupados.has(fecha) && !llenarOcupados)) continue;
     const dow = new Date(Date.UTC(year, month, d)).getUTCDay();
     (semana?.dias?.[dow] ?? []).forEach((h, j) => {
       const pilar = (j === 0 ? ritmoMes[fecha] : "") || h.pilar || "";
@@ -140,11 +142,14 @@ export function casillasDelMes({ year, month, semana, ritmoMes = {}, ocupados = 
       const hora = limpiarHoraPlan(h.hora);
       salida.push({
         clave: `${fecha}|${j}`, fecha, format: h.format || "post", pilar,
-        ...(h.format === "reel" && h.rostro ? { rostro: true } : {}),
+        ...(h.format === "reel" && h.rostro ? { rostro: true } : h.format === "reel" && h.como ? { como: h.como } : {}),
         ...(hora ? { hora } : {}),
         ...(especial.get(fecha) ? { especial: especial.get(fecha) } : {}),
       });
     });
+    // Una fecha de venta o de saludo en un día en que el plan no publica (un domingo) también lleva su pieza.
+    const extra = (fechas ?? []).find((f) => f.fecha === fecha && f.pieza);
+    if (extra && !(semana?.dias?.[dow] ?? []).length) salida.push({ clave: `${fecha}|0`, fecha, format: "post", pilar: extra.pieza, ...(horaDeFecha ? { hora: horaDeFecha } : {}), especial: extra.nombre });
   }
   return salida;
 }
@@ -156,18 +161,28 @@ export function casillasDelMes({ year, month, semana, ritmoMes = {}, ocupados = 
  * que se aceptaron; `hoy`: AAAA-MM-DD (en el mes en curso, sólo desde hoy). → { semana, ritmo, notas, todasLasFechas,
  * fechas (las que se enseñan), sugerencias (de temporada), ocupados, casillas, pasado }. Pura.
  */
-export function planDelAsistente({ cliente, cal, lista = [], aceptadas = [], llenarOcupados = false, hoy = "", local = localActual() }) {
+export function planDelAsistente({ cliente, cal, lista = [], aceptadas = [], llenarOcupados = false, hoy = "", local = localActual(), semanaBase = null, desde = "", hasta = "", conFechas = false }) {
   const { year, month } = cal;
   const mes = `${year}-${dos(month + 1)}`;
-  const semana = semanaDelCliente(cliente, lista);
+  // Un negocio sin plan todavía empieza por `semanaBase` (lib/planInicial.js); la agencia no la pasa.
+  const suya = semanaDelCliente(cliente, lista);
+  const semana = semanaBase && !suya.conPlan ? { dias: semanaBase, conPlan: false, personalizada: false } : suya;
   const todasLasFechas = fechasDelMes(year, month, cliente?.fechasEspeciales, local);
   const fechas = todasLasFechas.filter((f) => f.destacada || f.tipo !== "internacional");
-  const ritmo = ritmoDelCliente(cliente);
+  const ritmo = semana === suya ? ritmoDelCliente(cliente) : Object.fromEntries(Object.entries(semanaBase).map(([d, l]) => [d, l[0]?.pilar ?? ""]));
   const sugerencias = sugerenciasDeTemporada({ year, month, ritmo, fechas: todasLasFechas });
   const ocupados = new Set((cal?.days ?? []).filter((d) => (d.posts ?? []).length).map((d) => d.date));
   const casillas = casillasDelMes({
     year, month, semana, ritmoMes: ritmoDelMes(year, month, ritmo, aceptadas), ocupados, llenarOcupados,
-    desde: hoy && mes === hoy.slice(0, 7) ? hoy : "", fechas: fechas.map((f) => ({ fecha: f.fecha, nombre: f.delicada ? `${f.nombre} (fecha delicada: sin promociones)` : f.nombre })),
+    desde: [desde, hoy && mes === hoy.slice(0, 7) ? hoy : ""].sort().at(-1), hasta,
+    fechas: [
+      ...fechas.map((f) => ({
+        fecha: f.fecha, nombre: f.delicada ? `${f.nombre} (fecha delicada: sin promociones)` : f.nombre,
+        // Sólo si se pide (una empresa): un cliente de la agencia contrata un número de publicaciones.
+        ...(!conFechas ? {} : f.saludo ? { pieza: "humano" } : vendeEnFecha(f) && !f.cobro ? { pieza: "beneficios" } : {}),
+      })),
+      ...[...cuentaAtras(fechas)].map(([fecha, nombre]) => ({ fecha, nombre })),
+    ],
   });
   return { semana, ritmo, notas: notasDelCliente(cliente) ?? {}, todasLasFechas, fechas, sugerencias, ocupados, casillas, pasado: Boolean(hoy) && mes < hoy.slice(0, 7) };
 }
@@ -201,12 +216,15 @@ export const pautaDelPlan = (casillas = [], matriz = new Map(), { ofertas = "", 
  * pauta (o `false` si alguien la quitó: `sinPauta`, por clave, así no se vuelve a proponer). `nuevoId()`: el id de cada
  * una. → [{ fecha, especial, post }]. Pura salvo por `nuevoId`.
  */
-export function publicacionesDelPlan(casillas = [], { matriz = new Map(), sugeridas = [], sinPauta = new Set(), nuevoId } = {}) {
+export function publicacionesDelPlan(casillas = [], { matriz = new Map(), sugeridas = [], sinPauta = new Set(), nuevoId, estiloDe = null } = {}) {
   const enPauta = new Map(sugeridas.map((x) => [x.id, x]));
   return casillas.map((c) => {
     const post = publicacionDeCasilla(c, { id: nuevoId(), matriz: matriz.get(c.clave) ?? {} });
     const s = enPauta.get(c.clave);
-    return { fecha: c.fecha, especial: c.especial ?? "", post: s ? { ...post, pauta: sinPauta.has(c.clave) ? false : s.pauta } : post };
+    const final = s ? { ...post, pauta: sinPauta.has(c.clave) ? false : s.pauta } : post;
+    // El estilo que le toca a la pieza queda escrito desde el plan (`estiloDe(pieza, post)` → id).
+    const produccion = estiloDe ? limpiarProduccion({ ...final.produccion, estiloId: estiloDe(piezaDePost(final), final) }) : final.produccion;
+    return { fecha: c.fecha, especial: c.especial ?? "", post: produccion ? { ...final, produccion } : final };
   });
 }
 
@@ -220,6 +238,7 @@ export function publicacionDeCasilla(c, { id, matriz = {} } = {}) {
   return {
     id, format: c.format, pilar: c.pilar, ...m,
     ...(c.rostro ? { rostro: true } : {}),
+    ...(c.como ? { produccion: { como: c.como } } : {}),
     idea: "", title: "", descripcion: "", guion: "", hashtagsFinales: "", comment: "",
     // Sin `aprobacion`: el cliente aprobará la pieza si la tiene (lo de siempre), no sólo la idea.
     status: "pending", category: nombreDePilar(c.pilar, m.pilarSub) || "",

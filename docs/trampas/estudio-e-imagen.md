@@ -1178,3 +1178,7 @@ calendario y `status: "published"`. Si su día pasó y no consta que saliera, el
 lo da por publicado. El día se calcula en Panamá (`fechaEnZona`), porque un `publicada_at` de las 9 p. m. de Panamá ya es
 el día siguiente en UTC. La lectura de la cola va con `.catch(() => [])`, así que una base sin esa tabla no tumba la
 galería. No está probado contra la galería real: los datos fueron de prueba.
+- **Los estilos de fábrica** (`src/lib/estilosFabrica.js`, ids `ef-…`) no están en la marca hasta que se escogen: al escogerlos se
+  copian al catálogo con un id fijo (`idEnCatalogo`), así escogerlos dos veces no los repite y uno que la marca cambió se
+  queda como lo dejó. Los creadores del servidor suman ahora las reglas del estilo del CATÁLOGO (`bloqueDelEstilo`); los que
+  vienen del kit (plantillas, estilos de video) ya entraban por su camino y no se repiten.

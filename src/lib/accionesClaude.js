@@ -54,7 +54,7 @@ export const ACCIONES_CLAUDE = Object.freeze([
     instrucciones: [
       "1. Lee: ver_calendario del mes (no pises lo que ya está), ver_estudio_mercado y ver_resultados (qué funcionó).",
       "2. Propón la estrategia en pocas líneas: el objetivo, dos o tres temas y las fechas que tocan. Espera su «sí» y guárdala con estrategia_del_mes.",
-      "3. preparar_mes para poner los días. Después manual_de_pieza y ficha_de_textos del mes, y escribe TÚ la idea, el texto y el caption de cada una con editar_publicacion, siguiendo la ficha. Repite hasta que no queden.",
+      "3. Si el mes ya tiene sus publicaciones puestas y sin texto, sáltate esto. Si no: plan_semanal (enséñaselo; si no le va, cámbialo con lo que diga), fechas_del_negocio (sus fechas y cuándo cobra su gente) y preparar_mes. Después manual_de_pieza y ficha_de_textos del mes, y escribe TÚ la idea, el texto y el caption de cada una con editar_publicacion, siguiendo la ficha. Repite hasta que no queden.",
       "4. revisar_mes y corrige lo que avise.",
       "5. Enséñale el mes como una lista por semana (día, formato, de qué va) y pregúntale qué cambiaría.",
       "6. El siguiente paso es crear las piezas: propón empezar por UNA de muestra.",
@@ -70,7 +70,7 @@ export const ACCIONES_CLAUDE = Object.freeze([
     controles: ["Cada publicación con su texto y su imagen", "Las horas, las del calendario"],
     instrucciones: [
       "1. ver_calendario de los próximos siete días y ver_cola: di en una lista qué está listo, qué le falta a cada una (texto, imagen, aprobación) y qué días están vacíos.",
-      "2. Si hay huecos, propón ideas para llenarlos y espera su «sí».",
+      "2. Si la semana está vacía, preparar_mes con desde y hasta (sólo esos días). Si hay huecos sueltos, propón ideas para llenarlos y espera su «sí».",
       "3. Los textos que falten: manual_de_pieza, ficha_de_textos y editar_publicacion. Las piezas que falten, con la receta crear-con-claude, de una en una.",
       "4. Cuando estén, pregunta si las dejas programadas (programar_lo_aprobado o programar_publicacion).",
       SIN_PERMISO, EN_SIMPLE,

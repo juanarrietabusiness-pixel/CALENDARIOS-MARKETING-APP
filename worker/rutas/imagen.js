@@ -12,6 +12,7 @@
 //   5. Devuelve la clave R2
 // ============================================================
 
+import { bloqueDelEstilo } from "../../src/lib/estilosFabrica.js";
 import { json, error, cuerpo } from "../lib/respuesta.js";
 import { uuid } from "../lib/ids.js";
 import { bloqueoPorPresupuesto, registrarConsumoGemini, registrarConsumoFijo, leerConfigIA, llaveMeta, motorDeImagen } from "../lib/configIA.js";
@@ -233,7 +234,7 @@ export async function rutaGenerarImagen(req, env, ctx) {
     parts = [
       { text: construirPromptHistoria(historia.variante, {
         clientName: cliente.name, visualStyle: cliente.visual_style || "",
-        marca: bloqueDeMarca(kitDe(cliente)), info: informacionDelPost(historia.post && typeof historia.post === "object" ? historia.post : {}),
+        marca: [bloqueDeMarca(kitDe(cliente)), bloqueDelEstilo(kitDe(cliente), { pieza: "historia" })].filter(Boolean).join("\n"), info: informacionDelPost(historia.post && typeof historia.post === "object" ? historia.post : {}),
       }) },
       { text: "\nIMAGEN DE LA PUBLICACIÓN (referencia del producto y del estilo, no la base):" },
       base,
