@@ -5,6 +5,9 @@
 //                                                             y si quien mira aprueba
 //   PUT    /api/marca/<cliente>/estilos                       { estilosMarca?, temporadas? }: el catálogo, sólo quien aprueba;
 //                                                             las temporadas, cualquiera que escriba (son libres)
+//   POST   /api/marca/<cliente>/identidad                     «Tu logo y tus colores»: { logo?, miniatura?, colores? } →
+//                                                             el kit, la ficha y la firma (worker/lib/marca/logo.js)
+//   POST   /api/marca/<cliente>/instagram                     { usuario? }: la IA mira su Instagram y PROPONE el estilo
 //   POST   /api/marca/<cliente>/estilos/proponer              { estilo }: quien no aprueba propone un estilo (candado)
 //   POST   /api/marca/<cliente>/estilos/<estilo>/archivos     Un archivo del estilo (el motor, sus fondos…), formulario
 //                                                             con «archivo». Sólo quien aprueba
@@ -14,10 +17,12 @@
 //                                                             aprobar ejecuta la herramienta propuesta tal cual
 // ============================================================
 
+import { salidaCliente } from "./datos.js";
+import { aplicarIdentidad } from "../lib/marca/logo.js";
 import { json, error, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import { difundir, firma } from "../lib/vivo.js";
 import { ahora } from "../lib/ids.js";
-import { kitDe } from "../lib/estudio/kit.js";
+import { kitDe, prepararKitDesdeInstagram } from "../lib/estudio/kit.js";
 import { crearHerramientasMCP } from "../lib/mcp.js";
 import { apruebaMarca, proponer, listarPropuestas, decidir } from "../lib/marca/candado.js";
 import { guardarCatalogo, unSoloPorDefecto } from "../lib/marca/manual.js";
@@ -61,10 +66,33 @@ export async function rutasMarca(req, env, { acceso, usuario, partes, metodo }) 
     return noEncontrado("Ruta");
   }
 
-  // ---------- Los estilos de un cliente ----------
-  if (!a || b !== "estilos") return noEncontrado("Ruta");
+  if (!a || !["estilos", "identidad", "instagram"].includes(b)) return noEncontrado("Ruta");
   const cliente = await acceso.leerUno("clients", { id: a });
   if (!cliente) return noEncontrado("Cliente");
+
+  // ---------- El logo, los colores y el estilo de sus fotos (entrega 3) ----------
+  if (b !== "estilos") {
+    if (c || metodo !== "POST") return noEncontrado("Ruta");
+    if (usuario?.soloLectura) return error("Tu papel es de sólo lectura.", 403);
+    const datos = (await cuerpo(req)) ?? {};
+    try {
+      if (b === "instagram") return json(await prepararKitDesdeInstagram(env, acceso, cliente, datos.usuario || cliente.instagram));
+      const r = await aplicarIdentidad(env, acceso, usuario, cliente, datos);
+      if (r.error) return error(r.error);
+      // Sin la pestaña que lo pide: así también se entera ella (el logo sale en la cabecera, la lista y el inicio).
+      const por = { ...firma(usuario, req), tab: null };
+      const guardado = salidaCliente(r.cliente);
+      difundir(env, acceso.ownerId, { tipo: "cliente", cliente: guardado, por });
+      difundir(env, acceso.ownerId, { tipo: "estudio", clientId: cliente.id, por });
+      return json({ cliente: guardado });
+    } catch (e) {
+      if (e?.estado && e.estado < 500) return error(e.message, e.estado);
+      if (e?.status && e.status < 600) return error(e.message, e.status);
+      throw e;
+    }
+  }
+
+  // ---------- Los estilos de un cliente ----------
   if (!c && metodo === "GET") return json(estado(cliente, usuario));
   if (usuario?.soloLectura) return error("Tu papel es de sólo lectura.", 403);
 

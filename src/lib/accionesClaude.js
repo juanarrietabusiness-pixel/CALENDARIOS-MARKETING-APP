@@ -39,7 +39,7 @@ export const ACCIONES_CLAUDE = Object.freeze([
       "2. Si te dio su web o un documento, léelo primero y pregunta sólo lo que falte.",
       "3. Pregunta de UNA en una, como mucho ocho: qué vende y a qué precio, a quién, qué le preguntan siempre antes de comprar, por qué la escogen a ella, cómo habla (tuteo o usted, palabras suyas), qué no quiere decir nunca, dónde vende y cómo le compran.",
       "4. Resume lo entendido en una pantalla y pide que lo corrija.",
-      "5. Con su «sí», guárdalo con guardar_en_cerebro en notas separadas: el negocio, sus productos y precios, su cliente y cómo habla. Quedan propuestas: dile que las apruebe en el calendario.",
+      "5. Con su «sí», guárdalo con guardar_en_cerebro en notas separadas: el negocio, sus productos y precios, su cliente y cómo habla. Si la herramienta contesta que quedó PROPUESTO, dile que lo apruebe en el calendario; si no, ya está guardado.",
       "6. Termina con el siguiente paso: subir su logo y las fotos de sus productos, y después el plan del mes.",
       EN_SIMPLE,
     ].join("\n"),

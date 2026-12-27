@@ -72,6 +72,17 @@ export async function firmaPublica(db, ownerId) {
   return nombre ? { nombre: nombre.slice(0, 80), logo: rutaLogoFirma(f.logo) } : null;
 }
 
+/** La ruta pública del logo de una marca (worker/lib/marca/logo.js). */
+export const RUTA_LOGO_MARCA = "/api/logo-marca/";
+/** El logo de un cliente, si se puede pintar SIN sesión: incrustado o por su ruta pública. Una de R2 necesitaría sesión. */
+export const logoPublicable = (logo) => (typeof logo === "string" && (logo.startsWith("data:image/") || logo.startsWith(RUTA_LOGO_MARCA)) ? logo : null);
+/** ¿Es ese archivo el logo PUESTO de ese cliente? → su clave en R2, o null. */
+export async function logoMarcaPermitido(db, clientId, archivo) {
+  if (!/^[\w-]{1,80}$/.test(clientId) || !/^[0-9a-f-]{36}\.(png|jpg|webp)$/.test(archivo)) return null;
+  const f = await db.prepare("select 1 as si from clients where id = ? and logo = ?").bind(clientId, `${RUTA_LOGO_MARCA}${clientId}/${archivo}`).first().catch(() => null);
+  return f ? `clientes/${clientId}/marca/${archivo}` : null;
+}
+
 /** ¿Es `firma/<archivo>` el logo puesto de alguna empresa? Sólo eso se sirve sin sesión por /api/firma-logo. */
 export async function firmaLogoPermitido(db, archivo) {
   if (!ARCHIVO_FIRMA.test(String(archivo ?? ""))) return null;
@@ -475,8 +486,7 @@ export async function informePorTestigo(db, token) {
     cliente: {
       name: cliente.name, instagram: cliente.instagram,
       primaryColor: cliente.primary_color, secondaryColor: cliente.secondary_color, accentColor: cliente.accent_color,
-      // Sólo un logo incrustado: una ruta de R2 necesitaría sesión.
-      logo: typeof cliente.logo === "string" && cliente.logo.startsWith("data:image/") ? cliente.logo : null,
+      logo: logoPublicable(cliente.logo),
     },
   };
 }
@@ -511,7 +521,7 @@ export async function informeAnunciosPorTestigo(db, token) {
     cliente: {
       name: cliente.name,
       primaryColor: cliente.primary_color, secondaryColor: cliente.secondary_color, accentColor: cliente.accent_color,
-      logo: typeof cliente.logo === "string" && cliente.logo.startsWith("data:image/") ? cliente.logo : null,
+      logo: logoPublicable(cliente.logo),
     },
   };
 }
@@ -546,7 +556,7 @@ export async function auditoriaPorTestigo(db, token) {
     analisis,
     cliente: cliente ? {
       name: cliente.name, primaryColor: cliente.primary_color, secondaryColor: cliente.secondary_color, accentColor: cliente.accent_color,
-      logo: typeof cliente.logo === "string" && cliente.logo.startsWith("data:image/") ? cliente.logo : null,
+      logo: logoPublicable(cliente.logo),
     } : null,
   };
 }
@@ -574,7 +584,7 @@ export async function clienteDeVentasPorTestigo(db, token) {
     clientId: f.client_id,
     nombre: f.name ?? "",
     color: f.primary_color ?? "",
-    logo: typeof f.logo === "string" && f.logo.startsWith("data:image/") ? f.logo : null,
+    logo: logoPublicable(f.logo),
   };
 }
 
@@ -600,7 +610,7 @@ export async function clienteDeVozPorTestigo(db, token) {
     clientId: f.client_id,
     nombre: f.name ?? "",
     color: f.primary_color ?? "",
-    logo: typeof f.logo === "string" && f.logo.startsWith("data:image/") ? f.logo : null,
+    logo: logoPublicable(f.logo),
   };
 }
 
@@ -625,6 +635,6 @@ export async function clienteDeFormularioPorTestigo(db, token) {
     clientId: f.client_id,
     nombre: f.name ?? "",
     color: f.primary_color ?? "",
-    logo: typeof f.logo === "string" && f.logo.startsWith("data:image/") ? f.logo : null,
+    logo: logoPublicable(f.logo),
   };
 }

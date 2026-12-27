@@ -413,3 +413,6 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   prompts se escriben para la agencia y `adaptarPeticion` (worker/lib/pais.js) cambia NUESTRAS frases enteras («de la agencia
   Juancito Ads», «español de Panamá»…): «Panamá» suelto no se toca, puede ser del contenido. Una frase nueva con otra forma
   necesita su regla (lo vigila `tests/migracion/pais.test.js`). Lo firmado del asistente no se toca nunca.
+- **El candado de la marca tiene una excepción** (`aplicaDirecto`): una empresa de UNA persona aplica en el momento lo que
+  guarda su Claude. Al entrar un segundo miembro vuelve a proponer. La agencia, siempre con candado; sus propuestas salen
+  también en el inicio de quien aprueba. Las instrucciones del conector dicen lo que toca (`directo`).

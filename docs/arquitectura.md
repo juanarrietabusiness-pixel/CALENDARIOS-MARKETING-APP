@@ -38,6 +38,7 @@ src/
                           a mano (`zonaDe(acceso)`, configIA.js)
     paises.js             Los países que se pueden escoger, con sus zonas (0097, pura; sólo la lista)
     local.js              Lo LOCAL de una empresa (`usuario.local`): país, moneda, impuesto, español. null en la agencia
+    logoArchivo.js        El archivo del logo listo para subir: original, copia pequeña y colores (navegador)
     dinero.js             Leer cantidades de dinero en un texto, en cualquier moneda (puro; el único lector)
     funcionesPlataforma.js  Lo que la plataforma le APAGA a una empresa (0092, puro, de los dos lados): las funciones (video,
                           voz, música, anuncios), qué herramientas del MCP y qué rutas de /api son de cada una, modelo a modelo
@@ -632,6 +633,8 @@ src/
     RecrearLoMejor.jsx    «Recrear para [cliente]»: UN recreador (también el del estudio de mercado): camino, producto, el costo
                           y el día antes de crear (lazy)
     SeccionZona.jsx       Ajustes → Zona horaria del espacio (0093; sólo el administrador; al guardar, recarga)
+    LogoYColores.jsx      «Tu logo y tus colores»: un solo sitio, los colores salen del logo (inicio de una empresa y Marca → Kit)
+    EstiloDeFotos.jsx     «Tu estilo» desde su Instagram o de fotos que le gusten (la IA propone; no guarda sola)
     CampoPais.jsx         «¿En qué país está tu negocio?» y su hora (alta, invitación y Ajustes; 0097)
     SeccionFirma.jsx      Ajustes → Tu marca (0094): el nombre y el logo con que una EMPRESA firma aprobar, informes y auditoría;
                           la agencia no la ve (firma como Juancito Ads); sólo el administrador
@@ -869,6 +872,7 @@ worker/
     respuesta.js          Cabeceras y errores de la API
     flujoAnthropic.js     El SSE de Anthropic, reconstruido en mensaje (puro)
     anthropic.js          La llamada a Anthropic: streaming, reintento, rechazo con motivo
+    marca/logo.js         EL logo de una marca: de una vez a la ficha (copia en R2), al kit y a la firma; los `data:` de antes
     pais.js               Los datos de cada país (fechas, moneda, impuesto, español) y `adaptarPeticion`/`adaptarTexto`: lo que
                           se le dice a la IA y al Claude de una empresa, sin Panamá ni Juancito Ads (0097)
     configIA.js           Modelo y razonamiento del espacio, Opus de la cuenta, costo,

@@ -320,3 +320,9 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **El modo negocio (0095) se decide en la SESIÓN** (`usuario.empresa`, que la agencia no lleva: ni la clave). En pantalla,
   `modoNegocio()` y `marcaUnica` (App.jsx): con dos marcas vuelve la lista de clientes. Nada se quita, sólo se guarda detrás
   de «Ver todo» y «Ajustes avanzados»; un enlace a `#presupuesto` los abre solos.
+- **El logo del cliente es UNO** (entrega 3 de la auditoría de plataforma): se pone con `POST /api/marca/<cliente>/identidad`
+  (worker/lib/marca/logo.js), que escribe `clients.logo` (una copia de 320 px en R2, por `/api/logo-marca/…`, sin sesión
+  pero sólo si es el puesto), `kit.logo` (el original, el de las piezas) y, en modo negocio, la firma. Una ficha que llega
+  con `data:` pasa sola a R2. Una página pública nueva usa `logoPublicable()`, no `startsWith("data:image/")`.
+- **«Para empezar» y «Primeros pasos» no miran lo mismo:** la empresa cuenta además las notas que guardó su Claude y da el
+  mes por planeado con 4 publicaciones (`notas`, `mesPlaneado`); la agencia sigue con `estado` como estaba.
