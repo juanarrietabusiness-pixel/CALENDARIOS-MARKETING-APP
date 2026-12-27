@@ -19,7 +19,8 @@ import { salidaDeCliente, columnasDelPlan } from "../lib/clienteFila.js";
 import { clienteDeFila } from "../lib/herramientasTextos.js";
 import { ErrorMes } from "../lib/meses.js";
 import { planeador, ponerPlan, mesesDelRango, mesDe, masDias, esDia } from "../lib/planear.js";
-import { semanaInicial, cambiarSemana, resumenDeSemana, FRECUENCIA_POR_DEFECTO } from "../../src/lib/planInicial.js";
+import { esencialDe } from "../lib/esencial.js";
+import { semanaSegunEsencial, cambiarSemana, resumenDeSemana, FRECUENCIA_POR_DEFECTO } from "../../src/lib/planInicial.js";
 import { semanaDelCliente, planSemanalParaGuardar, notasDelCliente } from "../../src/lib/planSemanal.js";
 import { preferenciasFechas, fechasDelMes, vendeEnFecha } from "../../src/lib/fechasEspeciales.js";
 import { limpiarEstrategia } from "../../src/lib/estrategiaMes.js";
@@ -42,7 +43,7 @@ export async function rutaPlanear(req, env, { acceso, usuario, partes, metodo })
   const app = clienteDeFila(cliente);
   const [hoy, local, lista, mercado] = await Promise.all([hoyDe(acceso), localDe(acceso), plantillasDelEspacio(acceso, env), leerMercado(acceso, cliente.id).catch(() => null)]);
   const suya = semanaDelCliente(app, lista);
-  const semana = usuario?.empresa && !suya.conPlan ? semanaInicial() : suya.dias;
+  const semana = usuario?.empresa && !suya.conPlan ? semanaSegunEsencial(esencialDe(cliente)) : suya.dias;
   const productos = productosActivos(mercado?.catalogo ?? []).map((p) => ({ id: p.id, nombre: p.nombre }));
 
   if (metodo === "GET") {

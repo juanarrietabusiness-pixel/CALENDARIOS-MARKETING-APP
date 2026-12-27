@@ -120,6 +120,26 @@ describe("una empresa planea", () => {
     expect(calendarios()).toEqual([]);
   });
 
+  it("antes de planear dice lo que ya se sabe y pregunta sólo lo que falta; lo contestado se guarda", async () => {
+    const h = mcpDe(id, { nombre: "Tacos", modo: "negocio" });
+    const antes = texto(await h.llamar("plan_semanal", { cliente: "Tacos" }));
+    expect(antes).toContain("PREGUNTA SÓLO ESTO");
+    expect(antes).toContain("¿Te grabas tú");
+    expect(antes).toContain("¿Tratas a tus clientes de tú o de usted?");
+    const tras = texto(await h.llamar("plan_semanal", { cliente: "Tacos", respuestas: { objetivo: "ventas", se_graba: "no", trato: "usted", ritmo: "semana", otra: "x" } }));
+    expect(tras).toContain("Guardado en lo esencial de");
+    expect(tras).toContain("YA SE SABE");
+    expect(tras).toContain("Objetivo: vender");
+    expect(tras).toContain("Trato: de usted");
+    expect(tras).not.toContain("¿Te grabas tú");
+    expect(tras).toContain("¿Hay algo especial en estos días");
+    const fila = db.sqlite.prepare("select esencial from clients where id = ?").get(CLIENTE);
+    expect(JSON.parse(fila.esencial)).toMatchObject({ objetivo: "ventas", seGraba: "no", trato: "usted", ritmo: "semana" });
+    const pauta = db.sqlite.prepare("select texto from cerebro_notas where client_id = ? and fuente = 'esencial'").get(CLIENTE);
+    expect(pauta.texto).toContain("TRATO: de USTED");
+    expect(pauta.texto).toContain("PLANEAR: una semana a la vez");
+  });
+
   it("su Claude ve y cambia el plan y las fechas, y prepara sólo una semana", async () => {
     const h = mcpDe(id, { nombre: "Tacos", modo: "negocio" });
     expect(texto(await h.llamar("plan_semanal", { cliente: "Tacos" }))).toContain("el de inicio");

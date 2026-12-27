@@ -28,6 +28,12 @@ export const HORAS = Object.freeze({ post: "12:00", carrusel: "19:00", reel: "18
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** La semana (dow → publicaciones) con la que empieza un negocio. `hora`: la misma para todas, si la escogió. Pura. */
+/**
+ * La semana de inicio según lo esencial de la marca: quien dijo «no me grabo» no empieza con reels a cámara (van
+ * animados, que no gastan créditos). Pura.
+ */
+export const semanaSegunEsencial = (esencial) => semanaInicial(esencial?.seGraba === "no" ? { video: "codigo" } : {});
+
 export function semanaInicial({ porSemana = FRECUENCIA_POR_DEFECTO, video = "ugc", hora = "" } = {}) {
   const n = Math.min(7, Math.max(1, Math.round(Number(porSemana)) || FRECUENCIA_POR_DEFECTO));
   const como = IDS_COMO.includes(video) ? video : "ugc";

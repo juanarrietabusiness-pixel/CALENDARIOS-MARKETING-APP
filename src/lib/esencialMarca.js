@@ -28,6 +28,10 @@ export const GRABACION = Object.freeze([
   ["a-veces", "A veces", "Uno de vez en cuando; lo demás, sin salir nadie."],
   ["no", "No, prefiero no salir", "Todo con fotos, animación o video hecho con IA."],
 ]);
+export const RITMOS = Object.freeze([
+  ["semana", "Una semana a la vez", "Se planea y se produce semana por semana: se ajusta sobre la marcha."],
+  ["mes", "El mes completo", "Todo el mes de una vez; después sólo se revisa."],
+]);
 export const IMAGENES = Object.freeze([
   ["propia", "Uso la que ya tengo", "Tu logo y tus colores, tal cual."],
   ["nueva", "Quiero una imagen nueva", "Se te propone logo, colores y letras antes de crear."],
@@ -60,6 +64,9 @@ export const PASOS_ESENCIAL = Object.freeze([
   ] },
   { id: "imagen", titulo: "Tu imagen", texto: "El logo, los colores y las letras de todo lo que se crea.", campos: [
     ["imagen", "¿Con qué imagen trabajamos?", IMAGENES, ""],
+  ] },
+  { id: "planear", titulo: "Cómo planeamos", texto: "Se puede cambiar cuando quieras.", campos: [
+    ["ritmo", "¿Cómo prefieres tu contenido?", RITMOS, ""],
   ] },
   { id: "competencia", titulo: "A quién miras", texto: "Cuentas de tu rubro: tu competencia o las que te inspiran. De ahí sale lo que mejor funciona para recrearlo.", campos: [
     ["cuentas", "Cuentas de Instagram o TikTok, una por línea", "parrafo", "@tiendadebebes\n@otracuenta"],
@@ -120,6 +127,8 @@ export function pautaEsencial(e = {}, { nombre = "la marca" } = {}) {
   if (e.seGraba === "a-veces") l.push("VIDEO: la persona se graba sólo de vez en cuando: como mucho un reel grabado por semana, con su guion.");
   if (e.seGraba === "si") l.push("VIDEO: la persona se graba: los reels a cámara llevan su guion listo para leer.");
   if (e.material) l.push(`Material real que tiene: ${e.material}`);
+  if (e.ritmo === "semana") l.push("PLANEAR: una semana a la vez. No prepares el mes entero sin que lo pida.");
+  if (e.ritmo === "mes") l.push("PLANEAR: el mes completo de una vez.");
   if (e.imagen === "nueva") l.push("IMAGEN: quiere una imagen nueva. Antes de producir piezas, propónle logo, colores y letras y espera su sí.");
   const contacto = [
     e.whatsapp && `WhatsApp ${e.whatsapp}`, e.instagram && `Instagram ${e.instagram}`, e.facebook && `Facebook ${e.facebook}`,

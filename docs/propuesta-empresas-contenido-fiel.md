@@ -29,7 +29,7 @@ Apuntes de Juan cruzados con el código. Decisiones suyas:
 
 ## Entregas
 
-1. **Lo esencial de la marca** — HECHA. `clients.esencial` (0102), siete pasos cortos (`src/lib/esencialMarca.js`,
+1. **Lo esencial de la marca** — HECHA. `clients.esencial` (0102), ocho pasos cortos (`src/lib/esencialMarca.js`,
    `EsencialMarca.jsx`): contacto y redes, qué vende, objetivo, tú o usted y lo que no se dice, si se graba, imagen
    propia o nueva, cuentas que mira. Al guardar sale una PAUTA del cerebro (`worker/lib/esencial.js`), que el manual de
    pieza y la IA ya cumplen siempre. Al terminar ofrece el estudio de mercado (no lo lanza solo: gasta créditos).
@@ -42,6 +42,13 @@ Apuntes de Juan cruzados con el código. Decisiones suyas:
    no se publica** (la IA lo sabe y no lo escribe; la revisión del mes señala la pieza que lo escriba) y la **nota
    privada** (nunca llega a la IA). «¿Cuánto hay?» está siempre a la vista y enciende el inventario solo. Sigue el tope
    de 30 productos: la lista entera la lee la IA cada vez que escribe.
-3. **Planear sin repetir preguntas.**
+3. **Planear sin repetir preguntas** — HECHA. `plan_semanal` (por donde empieza todo plan, en la agencia y en un
+   negocio) contesta además «YA SE SABE» y «PREGUNTA SÓLO ESTO» (`src/lib/preguntasPlan.js`): junta lo esencial, el
+   plan semanal, los estilos escogidos por pieza, los productos (agotados y los que se acaban) y Drive; pregunta sólo
+   lo que falta y lo que cambia cada vez (algo especial, material nuevo). Lo que la persona contesta se guarda con
+   `respuestas` en la misma herramienta (va a «Lo esencial» y a su pauta). Paso nuevo en lo esencial: «Cómo planeamos»
+   (una semana a la vez o el mes completo). Quien dijo «no me grabo» empieza con reels animados
+   (`semanaSegunEsencial`). Las guías del negocio (`recetasNegocio.js`) ya no traen las preguntas fijas de antes.
+   Sin probar con un Claude real: lo comprobado es lo que la herramienta contesta y guarda.
 4. **Tendencias del rubro y recrear.**
 5. **Contenido para pauta.**

@@ -23,7 +23,8 @@ import {
   PASO_MES, limpiarAsistente, conAsistente, conCasillas, planDelAsistente, matrizDelPlan, pautaDelPlan, publicacionesDelPlan,
 } from "../../src/lib/asistenteMes.js";
 import { limpiarEstrategia } from "../../src/lib/estrategiaMes.js";
-import { semanaInicial } from "../../src/lib/planInicial.js";
+import { semanaSegunEsencial } from "../../src/lib/planInicial.js";
+import { esencialDe } from "./esencial.js";
 import { resolverEstilo } from "../../src/lib/estilosMarca.js";
 import { estiloDeRespaldo } from "../../src/lib/estilosFabrica.js";
 import { estilosDeEspacio } from "./plataforma.js";
@@ -84,7 +85,7 @@ export async function planeador({ env = null, acceso, cliente, app, usuario, lle
   const delMes = (m, { desde = "", hasta = "" } = {}) => {
     const base = {
       cliente: app, cal: m, lista, llenarOcupados: llenar, hoy, local, desde, hasta, conFechas: deEmpresa,
-      semanaBase: deEmpresa ? semana ?? semanaInicial() : null,
+      semanaBase: deEmpresa ? semana ?? semanaSegunEsencial(esencialDe(cliente)) : null,
     };
     const sinAjustes = planDelAsistente({ ...base, aceptadas: [] });
     const aceptadas = temporada === false ? [] : sinAjustes.sugerencias.filter((s) => (!desde || s.fecha >= desde) && (!hasta || s.fecha <= hasta));

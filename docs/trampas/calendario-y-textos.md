@@ -689,3 +689,6 @@ flechas y «saltar a la siguiente por revisar» siguen el orden del MES, no el d
   31 es el último del mes). Una fecha propia con `hasta` sale dos veces: su primer y su último día.
 - **El cliente se lee UNA vez por conversación** en las herramientas: quien cambia su fila (plan_semanal, fechas_del_negocio)
   hace `Object.assign(c, fila)`, o la siguiente herramienta trabaja con lo de antes.
+- **«Ya se sabe / pregunta sólo esto» sale de `plan_semanal` SIN argumentos** (`textoParaPlanear`). Un dato nuevo que
+  Claude pregunte cada vez se añade a `loQueSeSabe` (src/lib/preguntasPlan.js) con dónde se guarda; si no tiene dónde
+  guardarse, se volverá a preguntar siempre. `respuestas` sólo acepta las claves declaradas: lo demás se ignora.

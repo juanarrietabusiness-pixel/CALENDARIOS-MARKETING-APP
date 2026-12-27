@@ -11,7 +11,7 @@ describe("lo esencial de una marca", () => {
   it("el avance va por pasos y dice cuál falta", () => {
     expect(progresoEsencial({})).toMatchObject({ hechos: 0, total: PASOS_ESENCIAL.length, falta: "contacto", completo: false });
     expect(progresoEsencial({ instagram: "@x" }).falta).toBe("vende");
-    const todo = { instagram: "@x", queVende: "Pan", objetivo: "ambos", trato: "tu", seGraba: "no", imagen: "propia", cuentas: "@otra" };
+    const todo = { instagram: "@x", queVende: "Pan", objetivo: "ambos", trato: "tu", seGraba: "no", imagen: "propia", ritmo: "semana", cuentas: "@otra" };
     expect(progresoEsencial(todo)).toMatchObject({ completo: true, falta: null });
   });
 

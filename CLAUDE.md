@@ -496,8 +496,8 @@ no aquí.
 - `docs/propuesta-empresas-contenido-fiel.md` — los apuntes de Juan (2026-12-27) para que una empresa cree contenido FIEL por su
   cuenta, cruzados con lo que ya había, y el plan en cinco entregas (vale igual para la agencia por cada cliente): 1 lo esencial
   de la marca (0102, `src/lib/esencialMarca.js`, hecha), 2 productos (`Productos.jsx` sobre el catálogo que ya había: detalle,
-  precio que no se publica, nota privada; hecha), 3 planear sin repetir preguntas, 4 tendencias
-  del rubro y recrear, 5 contenido para pauta.
+  precio que no se publica, nota privada; hecha), 3 planear sin repetir preguntas (`src/lib/preguntasPlan.js`, `respuestas` en
+  `plan_semanal`; hecha), 4 tendencias del rubro y recrear, 5 contenido para pauta.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,
