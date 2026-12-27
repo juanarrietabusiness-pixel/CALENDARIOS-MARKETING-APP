@@ -40,6 +40,7 @@
 // herramientasServidor.js) este archivo, y sería circular.
 // ============================================================
 
+import { difundir } from "../vivo.js";
 import {
   MODELOS, modeloPorId, modeloPorDefecto, nombreDelModelo, textoCosto, MAX_VIDEOS_POR_PEDIDO, NOMBRE_ESTADO, estaVivo, MAX_PROMPT,
   modeloQueRespeta, validarPedido, estimar, ajustesDe,
@@ -632,6 +633,9 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
     return clavesDeLaMarca(kitDe(cliente), fotosDelCatalogo(catalogoDeLaFila(fila)));
   }
 
+  /** La galería abierta en una pantalla se entera de lo que hizo Claude (M13). */
+  const avisar = (c) => difundir(env, acceso.ownerId, { tipo: "estudio", clientId: c.id, clienteId: c.id, por });
+
   /** Los ids que llegan de una herramienta: limpios, sin repetidos y con tope. */
   const idsDe = (ids) => [...new Set((Array.isArray(ids) ? ids : [ids]).map((x) => String(x ?? "").trim()).filter(Boolean))].slice(0, MAX_LOTE);
 
@@ -885,6 +889,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
       const lista = idsDe(ids);
       if (!lista.length) throw new ErrorHerramientaEstudio("Dime los IDs de las piezas (de ver_estudio).");
       const r = await variasAPapelera(acceso, c.id, lista, { protegidas: await marcaProtegida(c) });
+      avisar(c);
       const marca = (r.quedan ?? []).map((q) => `${q.id} (${q.que})`);
       return [
         r.hechas ? `${r.hechas} ${r.hechas === 1 ? "pieza" : "piezas"} de ${c.name} a la papelera. Se recuperan 30 días (recuperar_de_papelera).` : `No se movió nada de ${c.name}.`,
@@ -902,6 +907,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
       for (const id of lista) {
         if (await recuperar(acceso, c.id, id)) hechas += 1; else sin.push(id);
       }
+      if (hechas) avisar(c);
       return [
         hechas ? `${hechas} ${hechas === 1 ? "pieza" : "piezas"} de vuelta en la galería de ${c.name}.` : "No se recuperó nada.",
         sin.length ? `No están en ${c.name}: ${sin.join(", ")}.` : "",
@@ -914,6 +920,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
       if (!cid) throw new ErrorHerramientaEstudio("Dime el ID de la carpeta (de ver_estudio).");
       const con = conPiezas === true;
       const r = await borrarCarpeta(acceso, c.id, cid, { conArchivos: con, protegidas: con ? await marcaProtegida(c) : null });
+      if (r) avisar(c);
       if (!r) throw new ErrorHerramientaEstudio(`No encontré la carpeta «${cid}» de ${c.name}.`);
       const marca = (r.quedan ?? []).length;
       return [
@@ -935,6 +942,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
         ].join(" ");
       }
       const r = await vaciarPapelera(env, acceso, c.id, { protegidas: await marcaProtegida(c) });
+      if (r.borrados) avisar(c);
       const enUso = (r.quedan ?? []).filter((q) => q.motivo === "publicacion").length;
       const marca = (r.quedan ?? []).filter((q) => q.motivo === "marca").length;
       return [

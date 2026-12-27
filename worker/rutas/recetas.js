@@ -21,11 +21,11 @@ const ID = /^[a-z0-9][a-z0-9-]{1,59}$/;
 
 export async function rutasRecetas(req, env, { acceso, usuario, partes, metodo }) {
   const [, id, accion] = partes;
-  if (!id && metodo === "GET") return json({ recetas: await recetasDelEspacio(acceso) });
+  if (!id && metodo === "GET") return json({ recetas: await recetasDelEspacio(acceso, usuario) });
   if (!ID.test(String(id ?? ""))) return noEncontrado("Receta");
 
   if (accion === "handoff" && metodo === "POST") {
-    const receta = (await recetasDelEspacio(acceso)).find((r) => r.id === id);
+    const receta = (await recetasDelEspacio(acceso, usuario)).find((r) => r.id === id);
     if (!receta) return noEncontrado("Receta");
     const r = await crearHandoff(acceso, usuario, receta, (await cuerpo(req)) ?? {});
     return r.error ? error(r.error, r.estado) : json(r, 201);
@@ -47,13 +47,13 @@ export async function rutasRecetas(req, env, { acceso, usuario, partes, metodo }
       if ((await acceso.leer("recetas", {})).length >= MAX_RECETAS) return error(`Como mucho ${MAX_RECETAS} recetas guardadas.`);
       await acceso.insertar("recetas", { id: uuid(), receta_id: id, datos: JSON.stringify(datos), creado_por: usuario.id, created_at: momento, updated_at: momento });
     }
-    return json({ recetas: await recetasDelEspacio(acceso) });
+    return json({ recetas: await recetasDelEspacio(acceso, usuario) });
   }
 
   if (metodo === "DELETE") {
     const n = await acceso.borrar("recetas", { receta_id: id });
     if (!n && !esDeCasa(id)) return noEncontrado("Receta");
-    return json({ recetas: await recetasDelEspacio(acceso) });
+    return json({ recetas: await recetasDelEspacio(acceso, usuario) });
   }
   return noEncontrado("Ruta");
 }

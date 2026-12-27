@@ -36,7 +36,11 @@ import { pideCandado, proponer, aplicaDirecto } from "../lib/marca/candado.js";
 import { pidePuerta, conCodigoManual, comprobarCodigo, textoDePuerta } from "../lib/marca/manual.js";
 import { herramientaApagada, funcionApagada, funcionDeHerramienta, textoApagada, TEXTO_SUSPENDIDA } from "../../src/lib/funcionesPlataforma.js";
 import { empresaDelEspacio, alDiaDelMetodo } from "../lib/plataforma.js";
-import { zonaDe } from "../lib/configIA.js";
+import { gastoDelMes, hoyDe, leerConfigIA, situacionPresupuesto, zonaDe } from "../lib/configIA.js";
+import { enNegocio, esCorta, herramientasNegocio, llamarCorta } from "../lib/mcpNegocio.js";
+import { leerPrimerosPasos } from "../lib/primerosPasos.js";
+import { sumarDias } from "../../src/lib/agenda.js";
+import { NOMBRES_DIA } from "../../src/lib/meses.js";
 import { herramientasParaEmpresa, instruccionesNegocio, resultadoParaEmpresa, tratoDeEmpresa } from "../lib/mcpEmpresa.js";
 import { ZONA_POR_DEFECTO, nombreDeZona } from "../../src/lib/zona.js";
 
@@ -194,6 +198,64 @@ const RECURSO_VISTA = Object.freeze({
 const rpc = (id, result) => ({ jsonrpc: "2.0", id, result });
 const rpcError = (id, code, message) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
+const conTexto = (text, isError = true) => ({ content: [{ type: "text", text }], ...(isError ? { isError } : {}) });
+
+/**
+ * UNA herramienta de siempre, con TODAS sus comprobaciones: lo apagado, la suspensión, el sólo lectura, el candado de la
+ * marca y la puerta del manual. Por aquí pasan las llamadas directas y las que hace el conector corto por dentro.
+ * `sinCodigo`: en el conector corto, escribir textos o mover de día no pide el código del manual (las piezas, sí), y un
+ * código no caduca por un cambio menor de la marca mientras se trabaja.
+ */
+async function ejecutarHerramienta({ env, acceso, usuario, herramientas }, nombre, args, { corto = false } = {}) {
+  const herramienta = HERRAMIENTAS_MCP.find((h) => h.name === nombre);
+  if (herramientaApagada(usuario.apagadas, nombre)) return conTexto(textoApagada(funcionDeHerramienta(nombre)));
+  if (usuario.suspendida && !herramienta.annotations?.readOnlyHint) return conTexto(TEXTO_SUSPENDIDA);
+  // Sólo lectura: Claude puede consultar por esa persona, no escribir.
+  if (usuario.soloLectura && !herramienta.annotations?.readOnlyHint) return conTexto("Tu papel es de sólo lectura: puedo consultar, pero no cambiar nada.");
+  // El CANDADO de la marca (worker/lib/marca/candado.js): lo que cambiaría la marca no se hace, se PROPONE, y lo
+  // aprueba quien lleva la agencia en la pantalla. Vale para todo Claude, también el de quien aprueba.
+  if (pideCandado(nombre, args) && !(await aplicaDirecto(acceso, usuario))) {
+    const cliente = await herramientas.clienteDe(args);
+    return conTexto(await proponer(env, acceso, usuario, { nombre, argumentos: args, cliente }), false);
+  }
+  // La PUERTA del manual (worker/lib/marca/manual.js): lo que escribe contenido pide el código de manual_de_pieza.
+  if (pidePuerta(herramienta) && !(corto && SIN_CODIGO.has(nombre))) {
+    const cliente = await herramientas.clienteDe(args);
+    const r = await comprobarCodigo(env, acceso, args.codigo_manual, { clienteId: cliente?.id ?? null, tolerante: corto });
+    if (!r.ok) return conTexto(textoDePuerta(nombre, r.motivo));
+  }
+  const entrada = args && typeof args === "object" && "codigo_manual" in args ? Object.fromEntries(Object.entries(args).filter(([k]) => k !== "codigo_manual")) : args;
+  return herramientas.llamar(nombre, entrada);
+}
+
+/** En el conector corto, lo que no crea ni sube piezas: el método ya viene en metodo_de_textos. */
+const SIN_CODIGO = new Set([
+  "guardar_textos", "crear_publicacion", "editar_publicacion", "mover_publicacion", "eliminar_publicacion", "preparar_mes",
+  "programar_publicacion", "programar_lo_aprobado",
+]);
+
+/** Lo que necesita una herramienta corta (worker/lib/mcpNegocio.js). Lo caro se lee sólo si lo pide. */
+async function contextoCorto({ env, acceso, usuario, herramientas, origen }) {
+  const marcas = await acceso.leerColumnas("clients", ["id", "name"], {}, "created_at asc", 50);
+  const fecha = await hoyDe(acceso);
+  return {
+    marcas, origen,
+    hoy: { fecha, enSiete: sumarDias(fecha, 6), dia: `${NOMBRES_DIA[new Date(`${fecha}T12:00:00Z`).getUTCDay()]} ${fecha}` },
+    ej: (nombre, args) => ejecutarHerramienta({ env, acceso, usuario, herramientas }, nombre, args, { corto: true }),
+    estadoDe: async (id) => {
+      const c = await acceso.leerUno("clients", { id });
+      return c ? (await leerPrimerosPasos(acceso, c)).estado : null;
+    },
+    ver: (postId) => herramientas.dondeEsta(postId),
+    creditos: async () => {
+      const s = situacionPresupuesto(await leerConfigIA(acceso), await gastoDelMes(acceso));
+      if (!s.dePlataforma) return "";
+      return s.estado === "agotado" ? "CRÉDITOS DE IA: se acabaron este mes. Lo que hagas TÚ (textos, piezas con código) no gasta."
+        : `CRÉDITOS DE IA: va por el ${Math.round(s.porcentaje)} % de los de este mes. Lo que hagas TÚ (textos, piezas con código) no gasta.`;
+    },
+  };
+}
+
 async function servidorMCP(req, env) {
   // Sin flujo SSE del servidor: cada petición tiene su respuesta JSON.
   if (req.method === "GET") return new Response(null, { status: 405, headers: { ...CORS, Allow: "POST, OPTIONS" } });
@@ -235,7 +297,7 @@ async function servidorMCP(req, env) {
         break;
       case "tools/list":
         // Lo que la plataforma le apagó a esta empresa (0092) ni aparece: su Claude no lo ofrece.
-        respuestas.push(rpc(m.id, { tools: herramientasParaEmpresa(usuario, usuario.apagadas ? HERRAMIENTAS_CON_VISTA.filter((h) => !herramientaApagada(usuario.apagadas, h.name)) : HERRAMIENTAS_CON_VISTA) }));
+        respuestas.push(rpc(m.id, { tools: enNegocio(usuario) ? herramientasNegocio(usuario, HERRAMIENTAS_CON_VISTA) : herramientasParaEmpresa(usuario, usuario.apagadas ? HERRAMIENTAS_CON_VISTA.filter((h) => !herramientaApagada(usuario.apagadas, h.name)) : HERRAMIENTAS_CON_VISTA) }));
         break;
       case "resources/list":
         respuestas.push(rpc(m.id, { resources: [{ ...RECURSO_VISTA, _meta: metaDeVista(origenDe(req)) }] }));
@@ -252,47 +314,18 @@ async function servidorMCP(req, env) {
         break;
       case "tools/call": {
         const nombre = m.params?.name;
-        if (!HERRAMIENTAS_MCP.some((h) => h.name === nombre)) {
+        const corta = enNegocio(usuario) && esCorta(nombre);
+        if (!corta && !HERRAMIENTAS_MCP.some((h) => h.name === nombre)) {
           respuestas.push(rpcError(m.id, -32602, `Herramienta desconocida: ${nombre}`));
           break;
         }
-        // Sólo lectura: Claude puede consultar por esa persona, no escribir.
-        const herramienta = HERRAMIENTAS_MCP.find((h) => h.name === nombre);
-        if (herramientaApagada(usuario.apagadas, nombre)) {
-          respuestas.push(rpc(m.id, { content: [{ type: "text", text: textoApagada(funcionDeHerramienta(nombre)) }], isError: true }));
-          break;
-        }
-        if (usuario.suspendida && !herramienta.annotations?.readOnlyHint) {
-          respuestas.push(rpc(m.id, { content: [{ type: "text", text: TEXTO_SUSPENDIDA }], isError: true }));
-          break;
-        }
-        if (usuario.soloLectura && !herramienta.annotations?.readOnlyHint) {
-          respuestas.push(rpc(m.id, { content: [{ type: "text", text: "Tu papel es de sólo lectura: puedo consultar, pero no cambiar nada." }], isError: true }));
-          break;
-        }
         const args = m.params?.arguments ?? {};
-        // El CANDADO de la marca (worker/lib/marca/candado.js): lo que cambiaría la marca no se hace, se PROPONE, y lo
-        // aprueba quien lleva la agencia en la pantalla. Vale para todo Claude, también el de quien aprueba.
-        if (pideCandado(nombre, args) && !(await aplicaDirecto(acceso, usuario))) {
-          const cliente = await herramientas.clienteDe(args);
-          const texto = await proponer(env, acceso, usuario, { nombre, argumentos: args, cliente });
-          respuestas.push(rpc(m.id, { content: [{ type: "text", text: texto }] }));
-          break;
-        }
-        // La PUERTA del manual (worker/lib/marca/manual.js): lo que escribe contenido pide el código de manual_de_pieza.
-        let entrada = args;
-        if (pidePuerta(herramienta)) {
-          const cliente = await herramientas.clienteDe(args);
-          const r = await comprobarCodigo(env, acceso, args.codigo_manual, { clienteId: cliente?.id ?? null });
-          if (!r.ok) {
-            respuestas.push(rpc(m.id, { content: [{ type: "text", text: textoDePuerta(nombre, r.motivo) }], isError: true }));
-            break;
-          }
-        }
-        if (entrada && typeof entrada === "object" && "codigo_manual" in entrada) entrada = Object.fromEntries(Object.entries(entrada).filter(([k]) => k !== "codigo_manual"));
+        const r = corta
+          ? await llamarCorta(nombre, args, await contextoCorto({ env, acceso, usuario, herramientas, origen: origenDe(req) }))
+          : await ejecutarHerramienta({ env, acceso, usuario, herramientas }, nombre, args);
         // La vista sabe abrir el Estudio del cliente en ESTA aplicación (la dirección del conector), y los audios y
         // videos llevan su dirección firmada completa (en la vista y en el texto que lee Claude).
-        respuestas.push(rpc(m.id, conEnlace(resultadoParaEmpresa(usuario, await herramientas.llamar(nombre, entrada)), origenDe(req))));
+        respuestas.push(rpc(m.id, conEnlace(resultadoParaEmpresa(usuario, r), origenDe(req))));
         break;
       }
       default:

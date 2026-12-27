@@ -434,6 +434,13 @@ export function crearAcceso(db, ownerId, { clientes = null } = {}) {
       return salida;
     },
 
+    /** La primera fila cuya `columna` (texto) contiene ese trozo tal cual, acotada como `leer`: el mes de una publicación por su id, sin traer los demás. */
+    async leerQueContenga(tabla, columna, trozo, orden = "created_at desc") {
+      exigirColumnas([columna]);
+      const { sql, valores } = acotar(tabla, {});
+      return db.prepare(`select * from ${tabla} where ${sql} and instr(${columna}, ?) > 0 order by ${orden} limit 1`).bind(...valores, String(trozo)).first();
+    },
+
     async leerUno(tabla, where = {}) {
       const { sql, valores } = acotar(tabla, where);
       return db.prepare(`select * from ${tabla} where ${sql} limit 1`).bind(...valores).first();

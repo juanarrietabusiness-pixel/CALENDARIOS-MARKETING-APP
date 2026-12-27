@@ -477,7 +477,8 @@ no aquí.
   fábrica, el MCP para un novato, qué quitar y el plan en siete entregas, APROBADO entero. Hechas: 1 (la puerta cerrada, 0096) y
   2 (el país de cada empresa, 0097: `worker/lib/pais.js`, `usuario.local`, `localDe(acceso)` y `hoyDe(acceso)`) y
   3 (la marca en un paso: `worker/lib/marca/logo.js`, `aplicaDirecto`) y 4 (el método dentro: `worker/lib/planear.js`,
-  «Planear mi semana / mi mes», `estilosFabrica.js`, `post.produccion`).
+  «Planear mi semana / mi mes», `estilosFabrica.js`, `post.produccion`) y 5 (el conector corto de un negocio:
+  `worker/lib/mcpNegocio.js`, `recetasNegocio.js`).
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,
