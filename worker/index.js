@@ -46,6 +46,7 @@ import { aprobarTodas } from "./lib/aprobarTodas.js";
 import { rutasEquipo, rutaInvitacionPublica } from "./rutas/equipo.js";
 import { tipoGuardado, sinSitio, sumarSubida } from "./lib/almacen.js";
 import { rutasPlataforma } from "./rutas/plataforma.js";
+import { rutasCatalogo, muestraDeEstilo } from "./rutas/catalogo.js";
 import { rutaIA } from "./rutas/ia.js";
 import { rutaChat, rutaResumenChat, rutaTurnoChat } from "./rutas/chat.js";
 import { rutasConversaciones } from "./rutas/conversaciones.js";
@@ -104,6 +105,7 @@ import { encargosPorTerminar } from "./lib/estudio/encargos.js";
 import { rutasBandeja, rutaWebhookMeta } from "./rutas/bandeja.js";
 import { funcionDeRuta, funcionApagada, textoApagada, TEXTO_SUSPENDIDA } from "../src/lib/funcionesPlataforma.js";
 import { leerAyuda, pedirALaPlataforma, envDeGithub, alDiaDelMetodo } from "./lib/plataforma.js";
+import { alDiaDelCatalogo } from "./lib/catalogoEstilos.js";
 
 // El Durable Object del espacio. Se reexporta desde aquí porque
 // `wrangler.jsonc` apunta su `class_name` al módulo de entrada: si se
@@ -429,6 +431,8 @@ const trabajador = {
       // El método heredado de la agencia (0093): una empresa de la plataforma lo pone al día sola, en segundo plano y
       // como mucho cada diez minutos (worker/lib/plataforma.js, `alDiaDelMetodo`). Nunca retrasa la respuesta.
       ctx?.waitUntil?.(alDiaDelMetodo(env.DB, usuario.ownerId));
+      // Y los estilos que tomó del catálogo de la plataforma (0100): lo que ya no se le da sale y lo mejorado le llega.
+      if (usuario.empresa && !usuario.visita) ctx?.waitUntil?.(alDiaDelCatalogo(env, usuario));
 
       if (partes[0] === "yo" && metodo === "GET") return json({ usuario });
 
@@ -569,7 +573,11 @@ const trabajador = {
 
       if (partes[0] === "equipo") return await rutasEquipo(req, env, { acceso, partes, metodo, usuario });
       // Todas las empresas, para quien lleva la plataforma (404 para los demás). Ver worker/rutas/plataforma.js.
+      // El catálogo de estilos y plantillas de plan para las empresas (0100) tiene su archivo: worker/rutas/catalogo.js.
+      if (partes[0] === "plataforma" && partes[1] === "catalogo") return await rutasCatalogo(req, env, { partes, metodo, usuario, acceso });
       if (partes[0] === "plataforma") return await rutasPlataforma(req, env, { partes, metodo, usuario });
+      // La imagen de muestra de un estilo del catálogo de la plataforma (0100): la ve cualquier sesión.
+      if (partes[0] === "muestra-estilo" && metodo === "GET") return await muestraDeEstilo(env, partes[1]);
 
       // ---------- Google Drive: el banco de contenido ----------
       if (partes[0] === "drive") return await rutasDrive(req, env, { acceso, usuario, partes, metodo });

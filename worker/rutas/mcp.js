@@ -36,6 +36,7 @@ import { pideCandado, proponer, aplicaDirecto } from "../lib/marca/candado.js";
 import { pidePuerta, conCodigoManual, comprobarCodigo, textoDePuerta } from "../lib/marca/manual.js";
 import { herramientaApagada, funcionApagada, funcionDeHerramienta, textoApagada, TEXTO_SUSPENDIDA } from "../../src/lib/funcionesPlataforma.js";
 import { empresaDelEspacio, alDiaDelMetodo } from "../lib/plataforma.js";
+import { NOMBRES_CATALOGO, usaCatalogo } from "../lib/herramientasCatalogo.js";
 import { gastoDelMes, hoyDe, leerConfigIA, situacionPresupuesto, zonaDe } from "../lib/configIA.js";
 import { enNegocio, esCorta, herramientasNegocio, llamarCorta } from "../lib/mcpNegocio.js";
 import { leerPrimerosPasos } from "../lib/primerosPasos.js";
@@ -297,7 +298,8 @@ async function servidorMCP(req, env) {
         break;
       case "tools/list":
         // Lo que la plataforma le apagó a esta empresa (0092) ni aparece: su Claude no lo ofrece.
-        respuestas.push(rpc(m.id, { tools: enNegocio(usuario) ? herramientasNegocio(usuario, HERRAMIENTAS_CON_VISTA) : herramientasParaEmpresa(usuario, usuario.apagadas ? HERRAMIENTAS_CON_VISTA.filter((h) => !herramientaApagada(usuario.apagadas, h.name)) : HERRAMIENTAS_CON_VISTA) }));
+        // Y el catálogo de la plataforma (0100) sólo lo ve quien la lleva.
+        respuestas.push(rpc(m.id, { tools: enNegocio(usuario) ? herramientasNegocio(usuario, HERRAMIENTAS_CON_VISTA) : herramientasParaEmpresa(usuario, HERRAMIENTAS_CON_VISTA.filter((h) => !(usuario.apagadas && herramientaApagada(usuario.apagadas, h.name)) && (usaCatalogo(usuario) || !NOMBRES_CATALOGO.has(h.name)))) }));
         break;
       case "resources/list":
         respuestas.push(rpc(m.id, { resources: [{ ...RECURSO_VISTA, _meta: metaDeVista(origenDe(req)) }] }));

@@ -600,3 +600,14 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   `usuario.plataforma` es false, así que «Empezar de cero» SALE primero y luego llama a `/api/plataforma/prueba`.
   El negocio de prueba se crea con `crearAlta` + `aceptarAlta` (correo `@prueba.invalid`, contraseña al azar): lo que
   cambie en el alta de una empresa, él lo hereda. No se probó con R2 lleno (el borrado va por tandas).
+- **El catálogo de la plataforma (0100): la lista de estilos ya no es una constante.** `ESTILOS_FABRICA` es sólo lo que
+  viene en el código; lo que ve un espacio sale de `estilosDeEspacio(db, ownerId)` (en el Worker, `fabricaDe(env, acceso)`
+  de worker/lib/catalogoEstilos.js) y TODA función de `src/lib/estilosFabrica.js` recibe esa lista como último argumento.
+  Quien llame sin lista verá los de fábrica de siempre y ninguno publicado, apagado o quitado: no falla, sólo miente. La
+  pantalla la recibe en `datos.catalogo` (sin reglas ni a quién se le da). Una empresa = un espacio con alta
+  (`plataforma_altas`); la agencia y cualquier espacio sin alta lo ven todo. La copia en la marca lleva `base` (huella de
+  nombre + reglas): sin ella (copias de antes de 0100) una mejora NO llega, pero una retirada sí. `repartirCatalogo` recorre
+  todas las empresas en la petición de quien publica (pocas hoy; con cientos habrá que pasarlo a una cola) y además cada
+  empresa se pone al día sola al entrar (`alDiaDelCatalogo`, cada 10 min). Las cinco herramientas MCP del catálogo se
+  filtran en `tools/list` y se niegan al llamarlas (`usaCatalogo`): un editor de la agencia tampoco las tiene. No probado
+  con un Claude real.

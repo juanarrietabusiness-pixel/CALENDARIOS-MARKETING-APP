@@ -44,6 +44,7 @@ src/
     planInicial.js        El plan semanal con el que empieza un negocio, y cambiarlo con dos respuestas
     estilosFabrica.js     Los estilos de fábrica por tipo de pieza, y cómo pasan al catálogo de la marca
     cuandoPlanear.js      «Esta semana, la quincena, el mes…» → desde y hasta
+    catalogoPlataforma.js El catálogo de la plataforma (0100), puro: estilos publicados + de fábrica, a quién se le da cada uno
     planearApi.js         Cliente de /api/planear
     dinero.js             Leer cantidades de dinero en un texto, en cualquier moneda (puro; el único lector)
     funcionesPlataforma.js  Lo que la plataforma le APAGA a una empresa (0092, puro, de los dos lados): las funciones (video,
@@ -600,6 +601,7 @@ src/
     PieFirma.jsx          Quién firma una página pública de una empresa (0098)
     plataforma/Vender.jsx Planes y cobro, el plan y los pagos de una empresa, y el gasto por proveedor (0098)
     plataforma/BarraVisita.jsx  «Ves lo de…» y Salir, mientras se mira como una empresa
+    plataforma/Catalogo.jsx  /plataforma → Estilos y planes para las empresas: encender, publicar, editar, por plan y por empresa
     PlanYAyuda.jsx        Ajustes → Tu plan y ayuda de una empresa: créditos, recarga y contacto
     PropuestasMarca.jsx   Ajustes → Por aprobar: los cambios de marca propuestos sin cliente (en una empresa, todos)
     HoyInicio.jsx         «Tus tareas de hoy» en el inicio (sustituye al panel de tareas rápidas)
@@ -877,6 +879,8 @@ worker/
                           del cron, el registro abierto y la contraseña por correo
     correo.js             Mandar un correo por Resend o Brevo (sin probar con llave real)
     marcaPublica.js       La vista previa de /aprobar, /informe… con la marca de la empresa (HTMLRewriter); la agencia, tal cual
+    catalogoEstilos.js    Los estilos del espacio (`fabricaDe`) y el reparto: mejoras y retiradas en las marcas de las empresas
+    herramientasCatalogo.js  Las 5 herramientas MCP del catálogo (sólo quien lleva la plataforma): publicar_estilo, plantilla_de_plan…
     plataforma.js         La PLATAFORMA: el cuarto módulo con D1 (cruza espacios a propósito, sólo para leer): la lista y el
                           detalle de los espacios, las altas (el enlace con el que un emprendedor abre su cuenta y su
                           espacio), los créditos de IA de cada empresa (fijar y recargar), las redes por el portafolio
@@ -1082,6 +1086,7 @@ worker/
     plataforma.js         /api/plataforma: espacios, detalle, registro, altas, créditos, redes, funciones y «Copiar mi método»;
                           404 para quien no la lleva
     ia.js                 Generación del calendario (Anthropic)
+    catalogo.js           /api/plataforma/catalogo (estilos, muestras, plantillas, excepciones por empresa) y /api/muestra-estilo
     iaEspacio.js          Modelos de la cuenta y consumo del mes
     chat.js               El asistente: streaming, bucle de herramientas de
                           servidor y resumen de conversaciones largas

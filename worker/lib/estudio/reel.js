@@ -9,6 +9,7 @@
 // ============================================================
 
 import { bloqueDelEstilo } from "../../../src/lib/estilosFabrica.js";
+import { fabricaDe } from "../catalogoEstilos.js";
 import { llamarIA } from "../cerebro/ia.js";
 import { leerMercado } from "../mercado.js";
 import { kitDe } from "./kit.js";
@@ -88,7 +89,7 @@ export async function guionDeReel(env, acceso, cliente, datos = {}) {
       tipo: preset ? nombreDePreset(preset, kit) : "",
       estilo: lineaDeEstilo(kit, estiloDeLaPieza(kit, preset, String(datos.estilo ?? ""))),
       personajes: kit.personajes.filter((p) => ids.includes(p.id)).map((p) => `${p.nombre}${p.descripcion ? `: ${p.descripcion}` : ""}`),
-      identidad: [bloqueDeMarca(kit), bloqueDelEstilo(kit, { pieza: "reel-ia", tema: idea, estiloId: String(datos.estiloId ?? "") })].filter(Boolean).join("\n"),
+      identidad: [bloqueDeMarca(kit), bloqueDelEstilo(kit, { pieza: "reel-ia", tema: idea, estiloId: String(datos.estiloId ?? ""), fabrica: await fabricaDe(env, acceso) })].filter(Boolean).join("\n"),
       musica: String(datos.musica ?? "").slice(0, 300), locucion: String(datos.locucion ?? "").slice(0, 500), estructura,
       // El criterio comercial de la agencia va en TODO guion de video (lib/directorVideo.js).
       criterio: ctx.criterio, guionPost: ctx.guionPost, montaje: datos.montaje !== false,

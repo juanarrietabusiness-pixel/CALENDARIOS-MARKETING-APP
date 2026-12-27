@@ -275,6 +275,15 @@ ventana de 390 px), «Empezar de cero» y «Volver a mi agencia». «Ver como el
 lectura y gana «Ver en teléfono». Sin hacer: sembrarle un mes de ejemplo, y conectar un Claude al negocio de prueba (la
 conexión de Claude va con la cuenta, que es la de la agencia).
 
+**Entrega 3 (estilos y planes para las empresas, 0100).** El catálogo de la plataforma: los estilos de fábrica y los que
+Juan publica (de cualquier tipo de pieza), cada uno encendido o apagado, para todas las empresas, para unos planes o
+para una empresa a mano; lo mismo con las plantillas de plan. Sin etiquetas de nivel: la empresa sólo ve los suyos. Lo
+que una empresa escogió es una copia en su marca con la huella del original: si Juan lo mejora y ella no lo tocó, le
+llega; si deja de dársele, sale de su marca. Se lleva desde /plataforma → «Estilos y planes para las empresas» y por
+Claude (`catalogo_plataforma`, `publicar_estilo`, `quitar_estilo_publicado`, `catalogo_de_empresa`, `plantilla_de_plan`),
+que sólo ve quien lleva la plataforma. «Mensual» es la plantilla semanal repetida: no hay otra forma de plan. Sin hacer:
+subir la imagen de muestra por Claude (va por la pantalla) y probarlo con un Claude de verdad en claude.ai.
+
 ## G. Preguntas para Juan (contestadas el 2026-12-27)
 
 Estilos: los ven todas; Juan decide cuáles se activan por plan o por empresa, **sin etiquetas de «básico» o «premium»**, y

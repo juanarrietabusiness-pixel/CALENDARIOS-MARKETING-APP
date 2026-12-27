@@ -14,6 +14,7 @@
 // ============================================================
 
 import { ESTILOS_FABRICA, fabricaDe, estiloDesdeFabrica, estiloDeRespaldo } from "../../../src/lib/estilosFabrica.js";
+import { estilosDeEspacio } from "../plataforma.js";
 import { hoyDe } from "../configIA.js";
 import { firmarCon, leerFirmado } from "../firmas.js";
 import { secretoDeVista } from "../medioVista.js";
@@ -55,6 +56,8 @@ export const EXENTAS_PUERTA = Object.freeze(new Set([
   "mover_a_papelera", "recuperar_de_papelera", "vaciar_papelera", "borrar_carpeta", "ordenar_galeria",
   "guardar_numeros_negocio", "ajustar_plan_campanas", "estrategia_del_mes", "acta_de_edicion", "previsualizar_voz",
   "temporada", "plan_semanal", "fechas_del_negocio",
+  // El catálogo de la plataforma (worker/lib/herramientasCatalogo.js): no es contenido de un cliente.
+  "publicar_estilo", "quitar_estilo_publicado", "catalogo_de_empresa", "plantilla_de_plan",
   // El Ads Manager: tienen su propio permiso (puede_lanzar) y no crean piezas del calendario.
   "pausar_anuncios", "activar_anuncios", "cambiar_presupuesto_anuncios", "crear_campana_anuncios",
   // Las que sólo llama la vista previa del chat (MCP Apps), no el modelo.
@@ -297,6 +300,9 @@ export async function guardarCatalogo(env, acceso, cliente, { estilosMarca, temp
 
 export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }) {
   const firma = () => String(usuario?.nombre ?? "").slice(0, 80);
+  // Los estilos «de fábrica» de ESTE espacio: los de la casa y los que la plataforma le publicó (0100). Una vez por llamada.
+  let fabricaLeida = null;
+  const fabricaDelEspacio = () => (fabricaLeida ??= env?.DB ? estilosDeEspacio(env.DB, acceso.ownerId).catch(() => ESTILOS_FABRICA) : Promise.resolve(ESTILOS_FABRICA));
 
   return {
     async manual_de_pieza({ cliente, pieza, producto = "", pauta, tema = "", estilo: estiloPedido = "" }) {
@@ -307,8 +313,9 @@ export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }
       let { estilo, otros, motivo } = resolverEstilo(kit, { pieza, pauta: typeof pauta === "boolean" ? pauta : null, producto, tema, estiloId: estiloPedido });
       // Un estilo DE FÁBRICA pedido por su id (el que lleva la publicación), o el que hace de estilo de una empresa que
       // todavía no escogió: así su Claude empieza en vez de preguntar cómo la quiere.
-      const respaldo = estilo ? null : estiloDeRespaldo(kit, pieza);
-      if (fabricaDe(estiloPedido) && estilo?.id !== estiloPedido) ({ estilo, motivo } = { estilo: estiloDesdeFabrica(estiloPedido, kit), motivo: "el de fábrica que se pidió" });
+      const fabrica = await fabricaDelEspacio();
+      const respaldo = estilo ? null : estiloDeRespaldo(kit, pieza, fabrica);
+      if (fabricaDe(estiloPedido, fabrica) && estilo?.id !== estiloPedido) ({ estilo, motivo } = { estilo: estiloDesdeFabrica(estiloPedido, kit, { lista: fabrica }), motivo: "el de fábrica que se pidió" });
       else if (respaldo && usuario?.empresa) ({ estilo, otros, motivo } = { estilo: respaldo.estilo, otros: respaldo.otros, motivo: "el de fábrica: la marca todavía no escogió el suyo. Enséñale una pieza; si le gusta, guárdalo con guardar_estilo y { fabrica: su id }" });
       const [pautas, publicado, funciono, codigo, ejemplos] = await Promise.all([
         pautasDe(env, acceso, c.id),
@@ -381,8 +388,9 @@ export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }
     // Con candado: sólo llega aquí cuando ya se aprobó (worker/lib/marca/candado.js).
     async guardar_estilo({ cliente, estilo: pedido }) {
       const c = await resolverCliente(cliente);
-      if (pedido?.fabrica && !fabricaDe(pedido.fabrica)) throw new ErrorManual(`No hay un estilo de fábrica «${pedido.fabrica}». Los que hay: ${ESTILOS_FABRICA.map((e) => e.id).join(", ")}.`);
-      const estilo = pedido?.fabrica ? estiloDesdeFabrica(pedido.fabrica, kitDe(c), { porDefecto: pedido.porDefecto !== false }) : pedido;
+      const fabrica = pedido?.fabrica ? await fabricaDelEspacio() : ESTILOS_FABRICA;
+      if (pedido?.fabrica && !fabricaDe(pedido.fabrica, fabrica)) throw new ErrorManual(`No hay un estilo de fábrica «${pedido.fabrica}». Los que hay: ${fabrica.map((e) => `${e.id} (${e.nombre})`).join(", ")}.`);
+      const estilo = pedido?.fabrica ? estiloDesdeFabrica(pedido.fabrica, kitDe(c), { porDefecto: pedido.porDefecto !== false, lista: fabrica }) : pedido;
       const limpio = limpiarEstiloMarca({ ...(estilo ?? {}), actualizado: ahora(), por: firma() });
       if (!limpio) throw new ErrorManual("El estilo necesita al menos «nombre» y «piezas» (uno o más tipos de pieza).");
       const actuales = limpiarEstilosMarca(kitDe(c).estilosMarca);

@@ -40,7 +40,7 @@ export async function rutaPlanear(req, env, { acceso, usuario, partes, metodo })
   const cliente = await acceso.leerUno("clients", { id: clienteId });
   if (!cliente) return noEncontrado("Cliente");
   const app = clienteDeFila(cliente);
-  const [hoy, local, lista, mercado] = await Promise.all([hoyDe(acceso), localDe(acceso), plantillasDelEspacio(acceso), leerMercado(acceso, cliente.id).catch(() => null)]);
+  const [hoy, local, lista, mercado] = await Promise.all([hoyDe(acceso), localDe(acceso), plantillasDelEspacio(acceso, env), leerMercado(acceso, cliente.id).catch(() => null)]);
   const suya = semanaDelCliente(app, lista);
   const semana = usuario?.empresa && !suya.conPlan ? semanaInicial() : suya.dias;
   const productos = productosActivos(mercado?.catalogo ?? []).map((p) => ({ id: p.id, nombre: p.nombre }));
@@ -86,7 +86,7 @@ export async function rutaPlanear(req, env, { acceso, usuario, partes, metodo })
 
   const foco = productos.find((p) => p.id === d.foco) ?? null;
   const oferta = corto(d.oferta, 300);
-  const p = await planeador({ acceso, cliente, app: nuevo, usuario, foco: foco?.id ?? "", quitar: Array.isArray(d.quitar) ? d.quitar.map(String).slice(0, 100) : [] });
+  const p = await planeador({ env, acceso, cliente, app: nuevo, usuario, foco: foco?.id ?? "", quitar: Array.isArray(d.quitar) ? d.quitar.map(String).slice(0, 100) : [] });
   const trozos = mesesDelRango(inicio, hasta);
 
   if (d.simular) {

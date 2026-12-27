@@ -147,7 +147,7 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/a-mano/<calendario>/<publicación>` | Publicar a mano desde el teléfono |
 | `/mcp` | El servidor MCP (del Worker, no de la SPA) |
 | `/equipo` | Quién entra en el espacio |
-| `/plataforma` | Todas las empresas que usan el calendario, sólo para quien lleva la plataforma (`plataforma_duenos`): dar altas (el enlace `/invitacion/<testigo>` con el que un emprendedor abre su cuenta y su espacio), sus créditos de IA, «Redes» (la página, el Instagram y la cuenta publicitaria que van a cada empresa por el portafolio de la agencia), «Funciones» (qué se le apaga: video, voz, música, anuncios y los modelos caros del Estudio; y «Copiar mi método»), el detalle de sólo lectura (queda en el registro) y el registro. Para cualquier otra persona, el panel; la API contesta 404 |
+| `/plataforma` | Todas las empresas que usan el calendario, sólo para quien lleva la plataforma (`plataforma_duenos`): dar altas (el enlace `/invitacion/<testigo>` con el que un emprendedor abre su cuenta y su espacio), sus créditos de IA, «Redes» (la página, el Instagram y la cuenta publicitaria que van a cada empresa por el portafolio de la agencia), «Funciones» (qué se le apaga: video, voz, música, anuncios y los modelos caros del Estudio; y «Copiar mi método»), «Estilos y planes para las empresas» (qué estilos y plantillas de plan ve cada una: todas, por plan o a mano), el detalle de sólo lectura (queda en el registro) y el registro. Para cualquier otra persona, el panel; la API contesta 404 |
 | `/registro` · `/olvide` | Crear la cuenta uno mismo y pedir otra contraseña por correo (sin sesión; apagadas hasta configurarlas en /plataforma) |
 | `/invitacion/<testigo>` | Enlace de invitación (sin sesión) |
 | `/aprobar?t=<testigo>` | Página del cliente final (sin sesión) |
@@ -487,7 +487,9 @@ no aquí.
   agencia y como negocio, en teléfono y computadora: lo que está mal (A), lo que se quita (B), se reubica (C), se simplifica
   (D) y se agrega (E: estilos de la agencia para las empresas y probar como un cliente), con el plan en siete entregas.
   APROBADA entera. Hechas la 1 (lo que está mal) y la 2 (0099: el NEGOCIO DE PRUEBA de quien lleva la plataforma,
-  `crearNegocioDePrueba`, la visita que ahí sí escribe y «Ver en teléfono»); lo hecho, en su §H.
+  `crearNegocioDePrueba`, la visita que ahí sí escribe y «Ver en teléfono») y la 3 (0100: el CATÁLOGO de estilos y plantillas
+  de plan para las empresas, por plan y por empresa, `src/lib/catalogoPlataforma.js`, `worker/lib/catalogoEstilos.js`, y sus
+  herramientas MCP sólo para quien lleva la plataforma); lo hecho, en su §H.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

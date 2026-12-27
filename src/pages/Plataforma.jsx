@@ -1,6 +1,6 @@
 import { PAIS_POR_DEFECTO } from "../lib/paises";
 import CampoPais from "../components/CampoPais";
-import { useCallback, useEffect, useId, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useState } from "react";
 import Icon from "../components/Icon";
 import { ConsumoYSaldos, PlanDeEmpresa, PlanesYCobro } from "../components/plataforma/Vender";
 import { diaEnPalabras, precioDelPlan } from "../lib/planes";
@@ -37,6 +37,8 @@ import { MODELOS, costoDePieza, etiquetaDeCosto, NOMBRE_MOTOR } from "../lib/est
 
 const dia = (iso) => (iso ? fmtDate(new Date(iso)) : "—");
 const usd = (n) => `${(Number(n) || 0).toFixed(2).replace(".", ",")} $`;
+
+const Catalogo = lazy(() => import("../components/plataforma/Catalogo"));
 
 function Detalle({ id }) {
   const [d, setD] = useState(null);
@@ -685,6 +687,7 @@ export default function Plataforma({ yo }) {
       {error && <p role="alert" className="notice notice-error" style={{ display: "block" }}>{error}</p>}
 
       <PlanesYCobro onPlanes={setPlanes} />
+      <Suspense fallback={<p role="status" className="hint">Cargando los estilos…</p>}><Catalogo /></Suspense>
       <DarAlta onCreada={releer} planes={planes} />
       <DatosDeAyuda />
       <ConsumoYSaldos />

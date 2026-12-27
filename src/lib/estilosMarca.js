@@ -56,6 +56,16 @@ const linea = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, m
 const lista = (v, max, largo = 80) => [...new Set((Array.isArray(v) ? v : []).map((x) => linea(x, largo)).filter(Boolean))].slice(0, max);
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
+/**
+ * La huella de un estilo (su nombre y sus reglas): con ella se sabe si la copia que una marca tomó del catálogo de la
+ * plataforma sigue como se le dio —y entonces le llega la mejora— o la cambió —y manda la suya—. Pura.
+ */
+export function huellaDeEstilo(nombre, reglas) {
+  let h = 5381;
+  for (const c of `${linea(nombre, MAX_NOMBRE)}\n${texto(reglas, MAX_REGLAS)}`) h = (Math.imul(h, 33) ^ c.codePointAt(0)) >>> 0;
+  return h.toString(36);
+}
+
 /** Un id nuevo para un estilo o una temporada. */
 export function idNuevo(prefijo = "em") {
   return `${prefijo}-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
@@ -98,6 +108,8 @@ export function limpiarEstiloMarca(e) {
     soloSiSePide: e.soloSiSePide === true,
     actualizado: linea(e.actualizado, 40),
     por: linea(e.por, 80),
+    // Si salió del catálogo de la plataforma: la huella de lo que se le copió (`huellaDeEstilo`).
+    ...(/^[a-z0-9]{1,12}$/.test(String(e.base ?? "")) ? { base: String(e.base) } : {}),
   };
 }
 

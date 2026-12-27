@@ -18,7 +18,9 @@
 //                                                             aprobar ejecuta la herramienta propuesta tal cual
 // ============================================================
 
-import { conEstilosFabrica, fabricaEscogidos } from "../../src/lib/estilosFabrica.js";
+import { conEstilosFabrica, fabricaEscogidos, ESTILOS_FABRICA } from "../../src/lib/estilosFabrica.js";
+import { paraPantalla } from "../../src/lib/catalogoPlataforma.js";
+import { estilosDeEspacio } from "../lib/plataforma.js";
 import { salidaCliente } from "./datos.js";
 import { aplicarIdentidad } from "../lib/marca/logo.js";
 import { json, error, cuerpo, noEncontrado } from "../lib/respuesta.js";
@@ -36,12 +38,14 @@ import {
 const MAX_BYTES_ARCHIVO = 15 * 1024 * 1024;
 const nombreArchivo = (n) => String(n ?? "archivo").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 100) || "archivo";
 
-const estado = (cliente, usuario) => {
+const estado = (cliente, usuario, fabrica) => {
   const kit = kitDe(cliente);
   return {
     estilos: catalogoCompleto(kit),
     propios: limpiarEstilosMarca(kit.estilosMarca),
-    fabrica: fabricaEscogidos(kit),
+    fabrica: fabricaEscogidos(kit, fabrica),
+    // Los estilos para escoger en ESTE espacio (los de fábrica y los que la plataforma le publicó, 0100), sin sus reglas.
+    catalogo: paraPantalla(fabrica),
     paleta: kit.paleta,
     temporadas: limpiarTemporadas(kit.temporadas),
     puedeAprobar: apruebaMarca(usuario),
@@ -97,7 +101,8 @@ export async function rutasMarca(req, env, { acceso, usuario, partes, metodo }) 
   }
 
   // ---------- Los estilos de un cliente ----------
-  if (!c && metodo === "GET") return json(estado(cliente, usuario));
+  const fabrica = await estilosDeEspacio(env.DB, acceso.ownerId).catch(() => ESTILOS_FABRICA);
+  if (!c && metodo === "GET") return json(estado(cliente, usuario, fabrica));
   if (usuario?.soloLectura) return error("Tu papel es de sólo lectura.", 403);
 
   if (!c && metodo === "PUT") {
@@ -108,7 +113,7 @@ export async function rutasMarca(req, env, { acceso, usuario, partes, metodo }) 
     // Los de fábrica escogidos: { fabrica: ["ef-…"] }. Los propios no se tocan (src/lib/estilosFabrica.js).
     if (Array.isArray(entrada.fabrica)) {
       if (!apruebaMarca(usuario)) return error("Los estilos los escoge quien administra este espacio.", 403);
-      cambios.estilosMarca = conEstilosFabrica(actual, entrada.fabrica.map(String).slice(0, 40)).map((e) => ({ ...e, actualizado: e.actualizado || ahora(), por: e.por || String(usuario?.nombre ?? "") }));
+      cambios.estilosMarca = conEstilosFabrica(actual, entrada.fabrica.map(String).slice(0, 60), fabrica).map((e) => ({ ...e, actualizado: e.actualizado || ahora(), por: e.por || String(usuario?.nombre ?? "") }));
     } else if (entrada.estilosMarca !== undefined) {
       if (!apruebaMarca(usuario)) return error("Los estilos de la marca sólo los cambia quien lleva la agencia: propónlo.", 403);
       // Los archivos no se mandan desde aquí: los de cada estilo se conservan (se suben y se quitan por su ruta).
@@ -121,7 +126,7 @@ export async function rutasMarca(req, env, { acceso, usuario, partes, metodo }) 
     }
     await guardarCatalogo(env, acceso, cliente, cambios);
     difundir(env, acceso.ownerId, { tipo: "estudio", clientId: cliente.id, por: firma(usuario, req) });
-    return json(estado(await acceso.leerUno("clients", { id: cliente.id }), usuario));
+    return json(estado(await acceso.leerUno("clients", { id: cliente.id }), usuario, fabrica));
   }
 
   if (c === "proponer" && metodo === "POST") {
@@ -156,7 +161,7 @@ export async function rutasMarca(req, env, { acceso, usuario, partes, metodo }) 
       return noEncontrado("Ruta");
     }
     await guardarCatalogo(env, acceso, cliente, { estilosMarca: estilos.map((e) => (e.id === estilo.id ? { ...e, archivos } : e)) });
-    return json(estado(await acceso.leerUno("clients", { id: cliente.id }), usuario));
+    return json(estado(await acceso.leerUno("clients", { id: cliente.id }), usuario, fabrica));
   }
 
   return noEncontrado("Ruta");

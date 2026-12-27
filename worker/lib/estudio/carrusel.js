@@ -12,6 +12,7 @@
 // ============================================================
 
 import { bloqueDelEstilo } from "../../../src/lib/estilosFabrica.js";
+import { fabricaDe } from "../catalogoEstilos.js";
 import { llamarIA } from "../cerebro/ia.js";
 import { pautasDe, bloqueDePautas } from "../cerebro/cerebro.js";
 import { contextoDelDirector, idsDeProductos, limpiarVistas, conVistas } from "./fichas.js";
@@ -50,7 +51,7 @@ export async function propuestaDeCarrusel(env, acceso, cliente, datos = {}) {
     cliente: cliente.name, rubro: cliente.industry ?? "", laminas, tema, producto, personajes, indicacion: String(datos.indicacion ?? "").slice(0, 300),
     tipo: preset ? nombreDePreset(preset, kit) : "",
     estilo: lineaDeEstilo(kit, estiloDeLaPieza(kit, preset, String(datos.estilo ?? ""))),
-    marca: [kitVacio(kit) ? "" : bloqueDeMarca(kit), bloqueDelEstilo(kit, { pieza: "carrusel", tema, estiloId: String(datos.estiloId ?? "") })].filter(Boolean).join("\n"), tiposArte: kit.tiposArte, guia: ctx.guia, sobreLaMarca: ctx.sobreLaMarca, catalogo: ctx.catalogo,
+    marca: [kitVacio(kit) ? "" : bloqueDeMarca(kit), bloqueDelEstilo(kit, { pieza: "carrusel", tema, estiloId: String(datos.estiloId ?? ""), fabrica: await fabricaDe(env, acceso) })].filter(Boolean).join("\n"), tiposArte: kit.tiposArte, guia: ctx.guia, sobreLaMarca: ctx.sobreLaMarca, catalogo: ctx.catalogo,
     plantillas: kit.plantillas, manual: ctx.manual, correcciones: ctx.correcciones, vistas: imagenes.length,
     estructura: estructura ? lineaDeEstructura(estructura) : "",
   }), pautas].filter(Boolean).join("\n\n");

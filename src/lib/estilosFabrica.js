@@ -8,7 +8,7 @@
 // pieza usa el de `porDefecto` de ese tipo (sólo en una empresa).
 // ============================================================
 
-import { limpiarEstiloMarca, limpiarEstilosMarca, PIEZAS_ESTILO, resolverEstilo } from "./estilosMarca.js";
+import { limpiarEstiloMarca, limpiarEstilosMarca, PIEZAS_ESTILO, resolverEstilo, huellaDeEstilo } from "./estilosMarca.js";
 
 const LIENZO = "Lienzo 1080×1350. Márgenes de 72 px. Una sola idea por pieza. El color principal de la marca manda, el secundario apoya y el acento va en una cosa. Foto y logo reales, tal cual, sin redibujar.";
 const VERTICAL = "Lienzo 1080×1920. Nada importante en los 250 px de arriba ni en los 340 px de abajo (los tapa Instagram).";
@@ -74,9 +74,11 @@ export const ESTILOS_FABRICA = Object.freeze([
     `${VERTICAL} Arriba la línea que suena y abajo el producto que nombra el verso, cambiando en el golpe del compás. Precio exacto en el coro.`, { metodo: "calendario" }),
 ]);
 
-export const fabricaDe = (id) => ESTILOS_FABRICA.find((e) => e.id === id) ?? null;
+// Todas reciben `lista`: los estilos que ve ESE espacio (los de fábrica y los que la plataforma publicó, 0100:
+// src/lib/catalogoPlataforma.js). Sin ella, los de fábrica.
+export const fabricaDe = (id, lista = ESTILOS_FABRICA) => lista.find((e) => e.id === id) ?? null;
 /** Los de fábrica de un tipo de pieza, el de por defecto primero. Pura. */
-export const fabricaDePieza = (pieza) => ESTILOS_FABRICA.filter((e) => e.piezas.includes(pieza)).sort((a, b) => Number(Boolean(b.porDefecto)) - Number(Boolean(a.porDefecto)));
+export const fabricaDePieza = (pieza, lista = ESTILOS_FABRICA) => lista.filter((e) => e.piezas.includes(pieza)).sort((a, b) => Number(Boolean(b.porDefecto)) - Number(Boolean(a.porDefecto)));
 
 /** La paleta de la marca, dicha para una regla: «#C8102E (principal), #FFB81C (secundario)». Pura. */
 const paletaEnTexto = (kit) => (kit?.paleta ?? []).filter((c) => c?.hex).slice(0, 5).map((c) => `${c.hex}${c.rol ? ` (${c.rol})` : ""}`).join(", ");
@@ -85,34 +87,34 @@ const paletaEnTexto = (kit) => (kit?.paleta ?? []).filter((c) => c?.hex).slice(0
 export const idEnCatalogo = (id) => `em-${String(id).replace(/^ef-/, "").replace(/-/g, "").slice(0, 24)}`;
 
 /** Un estilo de fábrica como estilo de ESTA marca, teñido con lo suyo. Pura. */
-export function estiloDesdeFabrica(id, kit = {}, { porDefecto = false } = {}) {
-  const f = fabricaDe(id);
+export function estiloDesdeFabrica(id, kit = {}, { porDefecto = false, lista = ESTILOS_FABRICA } = {}) {
+  const f = fabricaDe(id, lista);
   if (!f) return null;
   return limpiarEstiloMarca({
     id: idEnCatalogo(id), nombre: f.nombre, piezas: f.piezas, cuando: { texto: f.cuando }, metodo: f.metodo, reglas: f.reglas,
-    paleta: paletaEnTexto(kit), tipografia: kit?.tipografia ?? "", porDefecto,
+    paleta: paletaEnTexto(kit), tipografia: kit?.tipografia ?? "", porDefecto, base: huellaDeEstilo(f.nombre, f.reglas),
   });
 }
 
 /** Los ids de fábrica que la marca ya tiene en su catálogo. Pura. */
-export function fabricaEscogidos(kit = {}) {
+export function fabricaEscogidos(kit = {}, lista = ESTILOS_FABRICA) {
   const ya = new Set(limpiarEstilosMarca(kit.estilosMarca).map((e) => e.id));
-  return ESTILOS_FABRICA.filter((e) => ya.has(idEnCatalogo(e.id))).map((e) => e.id);
+  return lista.filter((e) => ya.has(idEnCatalogo(e.id))).map((e) => e.id);
 }
 
 /**
  * El catálogo con los de fábrica `ids` puestos y los que se dejaron de escoger quitados. Los estilos PROPIOS no se tocan;
  * uno de fábrica que la marca cambió y sigue escogido se queda como lo dejó. El primero escogido de cada tipo sin estilo por defecto pasa a serlo. Pura.
  */
-export function conEstilosFabrica(kit = {}, ids = []) {
-  const quiere = [...new Set(ids)].filter(fabricaDe);
-  const deFabrica = new Set(ESTILOS_FABRICA.map((e) => idEnCatalogo(e.id)));
+export function conEstilosFabrica(kit = {}, ids = [], lista0 = ESTILOS_FABRICA) {
+  const quiere = [...new Set(ids)].filter((id) => fabricaDe(id, lista0));
+  const deFabrica = new Set(lista0.map((e) => idEnCatalogo(e.id)));
   const lista = limpiarEstilosMarca(kit.estilosMarca).filter((e) => !deFabrica.has(e.id) || quiere.some((id) => idEnCatalogo(id) === e.id));
   const conDefecto = new Set(lista.filter((e) => e.porDefecto).flatMap((e) => e.piezas));
   for (const id of quiere) {
     if (lista.some((e) => e.id === idEnCatalogo(id))) continue;
-    const porDefecto = !fabricaDe(id).piezas.some((p) => conDefecto.has(p));
-    const e = estiloDesdeFabrica(id, kit, { porDefecto });
+    const porDefecto = !fabricaDe(id, lista0).piezas.some((p) => conDefecto.has(p));
+    const e = estiloDesdeFabrica(id, kit, { porDefecto, lista: lista0 });
     if (porDefecto) e.piezas.forEach((p) => conDefecto.add(p));
     lista.push(e);
   }
@@ -120,17 +122,17 @@ export function conEstilosFabrica(kit = {}, ids = []) {
 }
 
 /** El de fábrica que hace de estilo mientras la marca no escoge: { estilo, otros } o null. Pura. */
-export function estiloDeRespaldo(kit, pieza) {
-  const [primero, ...otros] = fabricaDePieza(pieza);
+export function estiloDeRespaldo(kit, pieza, lista = ESTILOS_FABRICA) {
+  const [primero, ...otros] = fabricaDePieza(pieza, lista);
   if (!primero) return null;
-  return { estilo: { ...estiloDesdeFabrica(primero.id, kit), id: primero.id }, otros };
+  return { estilo: { ...estiloDesdeFabrica(primero.id, kit, { lista }), id: primero.id }, otros };
 }
 
 /** Los tipos de pieza en el orden y con el nombre con que se enseñan a un negocio. */
 export const GRUPOS_FABRICA = Object.freeze([
   { pieza: "post", nombre: "Tus posts" }, { pieza: "carrusel", nombre: "Tus carruseles" }, { pieza: "grabado", nombre: "Los videos que grabas tú" },
   { pieza: "video-animado", nombre: "Tus videos animados" }, { pieza: "reel-ia", nombre: "Tus videos con IA" }, { pieza: "historia", nombre: "Tus historias" },
-  { pieza: "video-letra", nombre: "Tus videos con canción" },
+  { pieza: "video-letra", nombre: "Tus videos con canción" }, { pieza: "anuncio", nombre: "Tus anuncios" },
 ].map((g) => Object.freeze({ ...g, tipo: PIEZAS_ESTILO[g.pieza] })));
 
 /** Las reglas de un estilo que caben en el pedido de un creador del servidor. */
@@ -141,8 +143,8 @@ const MAX_BLOQUE_ESTILO = 1400;
  * kit: el escogido (`estiloId`) o el que toca del CATÁLOGO de la marca. Los que vienen del kit ya entran por su camino
  * (plantillas, estilos de video) y aquí no se repiten. "" si no hay. Pura.
  */
-export function bloqueDelEstilo(kit, { pieza, pauta = null, producto = "", tema = "", estiloId = "" } = {}) {
-  const e = fabricaDe(estiloId) ? estiloDesdeFabrica(estiloId, kit) : resolverEstilo(kit, { pieza, pauta, producto, tema, estiloId }).estilo;
+export function bloqueDelEstilo(kit, { pieza, pauta = null, producto = "", tema = "", estiloId = "", fabrica = ESTILOS_FABRICA } = {}) {
+  const e = fabricaDe(estiloId, fabrica) ? estiloDesdeFabrica(estiloId, kit, { lista: fabrica }) : resolverEstilo(kit, { pieza, pauta, producto, tema, estiloId }).estilo;
   if (!e || e.origen === "kit" || !e.reglas) return "";
   return `ESTILO DE LA MARCA para esta pieza («${e.nombre}», se cumple): ${e.reglas}`.slice(0, MAX_BLOQUE_ESTILO);
 }
