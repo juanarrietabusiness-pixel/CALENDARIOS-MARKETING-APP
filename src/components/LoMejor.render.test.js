@@ -51,8 +51,10 @@ describe("«Lo mejor» se pinta", () => {
 
   it("la página y la barra del móvil", () => {
     expect(renderToString(createElement(LoMejor, { clients: CLIENTES }))).toContain("Lo mejor del momento");
-    const barra = renderToString(createElement(BarraInferior, { ruta: { vista: "lo-mejor" }, onLoMejor: () => {}, onMiDia: () => {}, onCalendario: () => {}, onChat: () => {}, onSubir: () => {}, onMas: () => {} }));
-    expect(barra).toContain("Lo mejor");
+    const barra = renderToString(createElement(BarraInferior, { ruta: { vista: "lo-mejor" }, onProduccion: () => {}, onMiDia: () => {}, onCalendario: () => {}, onChat: () => {}, onSubir: () => {}, onMas: () => {} }));
+    // Decisión de Juan (auditoría de interfaz, B4): abajo va Producción; «Lo mejor» sigue en «Más».
+    expect(barra).toContain("Producción");
+    expect(barra).not.toContain("Lo mejor");
     expect(barra).not.toContain("Enlace");
   });
 

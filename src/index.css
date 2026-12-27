@@ -137,6 +137,41 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* ---------- Modo claro ----------
+   Opcional y por persona (src/lib/tema.js). SÓLO cambia tokens: una regla que necesite saber el tema es una regla que
+   debería usar un token. El azul y el ámbar bajan de luz: los de siempre no llegan a 4,5:1 sobre blanco. */
+:root[data-tema="claro"] {
+  color-scheme: light;
+  --bg: #F4F6FA;
+  --surface: #FFFFFF;
+  --surface-2: #EEF2F8;
+  --surface-3: #E4EAF3;
+  --accent: #1268C4;
+  --accent-hover: #0F58A8;
+  --accent-alt: #9A5B00;
+  --border: rgba(20, 50, 90, .18);
+  --border-strong: rgba(20, 50, 90, .32);
+  --border-light: rgba(20, 50, 90, .10);
+  --border-soft: rgba(20, 50, 90, .14);
+  --text: #101B2D;
+  --text-muted: #1B5BA3;
+  --text-dim: #45556B;
+  --text-faint: #5F6E83;
+  --danger: #C62828;
+  --success: #1B7A33;
+  --purple: #7B2D8E;
+  --pink: #C2185B;
+  --accent-soft: rgba(18, 104, 196, .10);
+  --accent-line: rgba(18, 104, 196, .32);
+  --accent-glow: rgba(18, 104, 196, .22);
+  --alt-soft: rgba(154, 91, 0, .11);
+  --alt-line: rgba(154, 91, 0, .36);
+  --danger-soft: rgba(198, 40, 40, .08);
+  --danger-line: rgba(198, 40, 40, .36);
+  --elev-1: 0 1px 2px rgba(16, 27, 45, .08), 0 4px 12px rgba(16, 27, 45, .07);
+  --elev-2: 0 8px 24px rgba(16, 27, 45, .16), 0 2px 6px rgba(16, 27, 45, .10);
+}
+
 html { -webkit-text-size-adjust: 100%; }
 
 body {
@@ -801,26 +836,6 @@ input[type="radio"] {
 @keyframes chatDotPulse { 0%, 80% { opacity: .3; transform: scale(.8); } 40% { opacity: 1; transform: scale(1); } }
 
 /* Botón flotante del chat */
-.chat-fab {
-  position: fixed;
-  bottom: calc(var(--sp-5) + var(--safe-bottom));
-  right: calc(var(--sp-5) + var(--safe-right));
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  cursor: pointer;
-  box-shadow: var(--elev-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--z-menu);
-  transition: transform .15s ease, box-shadow .15s ease;
-}
-.chat-fab:hover { transform: scale(1.08); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
-.chat-fab:active { transform: scale(.95); }
 
 /* Pestañas del selector de contexto del chat */
 .chat-mode-tabs {
@@ -1879,7 +1894,6 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
   .toolbar > .btn-accent, .toolbar > .btn-primary { order: 1; flex: 1 1 calc(50% - var(--sp-1)); min-height: var(--tap); font-size: var(--fs-xs); justify-content: center; }
   .stat-strip { gap: var(--sp-2); flex-wrap: wrap; }
   .page-header-actions { gap: var(--sp-1); }
-  .chat-fab { width: 48px; height: 48px; bottom: calc(var(--sp-3) + var(--safe-bottom)); right: calc(var(--sp-3) + var(--safe-right)); }
 }
 
 /* Pantallas muy estrechas (<= 360px) */
@@ -2469,8 +2483,8 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
   .barra-inferior-icono { position: relative; display: inline-flex; }
   .barra-inferior-icono .contador-atrasadas { top: -6px; right: -12px; }
   .app-main { padding-bottom: calc(var(--barra-inferior-h) + var(--sp-6) + var(--safe-bottom)); }
-  /* El asistente ya tiene su botón abajo: el flotante sobraría y tapaba la última publicación. */
-  .chat-fab { display: none; }
+  /* El asistente ya tiene su botón abajo: el de la cabecera sobraría. */
+  .boton-asistente { display: none; }
 }
 
 /* El asistente acoplado (pantalla ancha) */
@@ -2491,7 +2505,6 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
 @media (min-width: 1280px) {
   .app-shell[data-lateral="acoplado"] .app-body { margin-right: var(--chat-w); }
   /* El botón del asistente no se queda encima del panel de tareas. */
-  .app-shell[data-lateral="acoplado"] .chat-fab { right: calc(var(--chat-w) + var(--sp-5)); }
 }
 
 /* ============================================================
@@ -2689,33 +2702,12 @@ a.btn, a.btn-icon { text-decoration: none; }
 .hoy-inicio-nueva { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .hoy-inicio-nueva .input { flex: 1 1 220px; }
 
-/* ---- Plataforma (src/pages/Plataforma.jsx): todas las empresas, aparte del panel de la agencia ---- */
-.plataforma { display: grid; gap: var(--sp-5); }
-.plataforma .card { padding: var(--sp-4); }
-.plataforma-seccion { display: grid; gap: var(--sp-3); }
-.plataforma-cambio { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
-.plataforma-form { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: end; }
-.plataforma-enlace { display: grid; gap: var(--sp-2); }
-.plataforma-url { font-family: var(--font-mono, monospace); font-size: var(--fs-xs); word-break: break-all; }
-.plataforma-acciones { display: inline-flex; gap: var(--sp-2); flex-wrap: wrap; }
-.plataforma-espacios { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
-.plataforma-fila { display: flex; gap: var(--sp-3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.plataforma-nombre { font-weight: 600; font-size: var(--fs-md); }
-.plataforma-lista { margin: 0; padding-left: var(--sp-4); display: grid; gap: var(--sp-1); font-size: var(--fs-sm); }
-.plataforma-creditos { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
-.plataforma-cifra { width: 8.5rem; }
-.plataforma-detalle { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--border); }
-.plataforma-redes { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--border); justify-items: start; }
-.plataforma-opciones { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); width: 100%; }
-.plataforma-check { display: flex; gap: var(--sp-2); align-items: center; min-height: var(--tap-sm); font-size: var(--fs-sm); cursor: pointer; }
-.plataforma-check input { width: 20px; height: 20px; flex: none; }
-.plataforma-modelos { width: 100%; }
-.plataforma-modelos > summary { min-height: var(--tap-sm); display: flex; align-items: center; cursor: pointer; font-size: var(--fs-sm); }
+/* Lo de /plataforma (y lo poco que usan Registro y «Tu plan y ayuda») vive en src/pages/Plataforma.css: no pesa en la
+   carga inicial. */
 
 /* Quien lleva la plataforma, mirando como una empresa (0098): siempre a la vista, sin tapar la barra de arriba. */
 .barra-visita { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: calc(var(--sp-2) + var(--safe-top)) var(--sp-4) var(--sp-2); background: var(--surface-3); border-bottom: 2px solid var(--accent); font-size: var(--fs-sm); }
 
-.plataforma-resumen { min-height: var(--tap); display: list-item; align-content: center; cursor: pointer; font-weight: 600; }
 
 /* Lo que va plegado bajo el mes de un negocio (A7 de la auditoría de interfaz): el tema y las fechas, a un toque. */
 .plegado-mes { margin-top: var(--sp-3); }
@@ -2739,12 +2731,7 @@ a.btn, a.btn-icon { text-decoration: none; }
 @media (max-width: 719px) { .barra-visita-telefono { display: none; } }
 
 /* La vista por semanas de un mes vacío (CalendarView.jsx). */
-.semanas-vacio { padding: var(--sp-5); display: grid; gap: var(--sp-3); }
-.semanas-vacio p { margin: 0; color: var(--text-dim); }
-.semanas-vacio-botones { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
 /* La barra del mes de la agencia (B3): «Ver el mes» e «Ideas» sólo a la vista donde caben; si no, en «···». */
-.toolbar-ancho { display: none; }
-@media (min-width: 1280px) { .toolbar-ancho { display: inline-flex; } }
 /* La cabecera del cliente (B1): el nombre y, a su lado, «···» (y el botón principal cuando lo hay). En el teléfono no
    baja a otra fila: el nombre se recorta. */
 .page-header-cliente { flex-direction: row; align-items: center; flex-wrap: nowrap; }
@@ -2754,3 +2741,11 @@ a.btn, a.btn-icon { text-decoration: none; }
 @media (max-width: 599px) { .page-header-cliente > .page-header-actions > .btn { padding-inline: var(--sp-3); font-size: var(--fs-sm); } }
 @media (max-width: 599px) { .page-header-largo { display: none; } .page-header-cliente > .page-header-actions > .btn { min-width: var(--tap); padding-inline: 0; } }
 .escribir-falta { align-self: flex-start; margin-bottom: var(--sp-3); }
+.marca-apartados .filter-chip, .ajustes-grupos .filter-chip { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
+/* El inicio de la agencia (D5): una frase por cliente, con su tono. */
+.inicio-titulo { margin: var(--sp-5) 0 var(--sp-2); }
+.inicio-cliente-frase { font-size: var(--fs-xs); font-weight: 600; color: var(--text-dim); }
+.inicio-cliente-frase[data-tono="mal"] { color: var(--danger); }
+.inicio-cliente-frase[data-tono="falta"] { color: var(--accent-alt); }
+.inicio-cliente-frase[data-tono="espera"] { color: var(--text-muted); }
+.inicio-cliente-frase[data-tono="bien"] { color: var(--success); }

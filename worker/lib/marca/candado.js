@@ -104,7 +104,7 @@ export async function proponer(env, acceso, usuario, { nombre, argumentos = {}, 
   difundir(env, acceso.ownerId, { tipo: "marca:propuestas", clientId: cliente?.id ?? null, por });
   return [
     `PROPUESTO, NO APLICADO: ${resumen}.`,
-    `Los cambios de la marca${cliente ? ` de ${cliente.name}` : ""} sólo los aprueba ${usuario?.empresa ? "quien administra este espacio" : "quien lleva la agencia"}: le llegó el aviso y lo verá en Marca → Kit y voz → Estilos (Cambios propuestos). Díselo así a la persona: queda pendiente de aprobación, no está guardado todavía. No lo repitas ni busques otro camino para guardarlo.`,
+    `Los cambios de la marca${cliente ? ` de ${cliente.name}` : ""} sólo los aprueba ${usuario?.empresa ? "quien administra este espacio" : "quien lleva la agencia"}: le llegó el aviso y lo verá en Marca → Estilos (Cambios propuestos). Díselo así a la persona: queda pendiente de aprobación, no está guardado todavía. No lo repitas ni busques otro camino para guardarlo.`,
   ].join("\n");
 }
 

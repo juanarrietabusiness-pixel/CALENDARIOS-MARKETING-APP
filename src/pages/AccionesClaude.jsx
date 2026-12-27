@@ -29,6 +29,9 @@ export default function AccionesClaude({ clients = [], clienteInicial = null, pu
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
   const [error, setError] = useState("");
+  // La agencia (D7): los grupos, plegados; abierto el primero (y el de la acción que venía en la dirección). Eran 6 pantallas.
+  const [gruposAbiertos, setGruposAbiertos] = useState(null);
+  const plegable = !modoNegocio();
 
   useEffect(() => {
     let vivo = true;
@@ -86,11 +89,23 @@ export default function AccionesClaude({ clients = [], clienteInicial = null, pu
       {error && <p role="alert" className="notice notice-error">{error}</p>}
       {!recetas && !error && <p role="status" className="hint">Cargando…</p>}
 
-      {recetas && galeriaDeClaude(recetas, apagada, { negocio: modoNegocio(), soloDiario: corta }).map((g) => (
+      {recetas && galeriaDeClaude(recetas, apagada, { negocio: modoNegocio(), soloDiario: corta }).map((g, i) => {
+        const pedida = new URLSearchParams(window.location.search).get("accion");
+        const abierto = !plegable || (gruposAbiertos ? gruposAbiertos.has(g.id) : pedida ? g.recetas.some((r) => r.id === pedida) : i === 0);
+        const alternar = () => setGruposAbiertos((a) => {
+          const n = new Set(a ?? (abierto ? [g.id] : []));
+          if (n.has(g.id)) n.delete(g.id); else n.add(g.id);
+          return n;
+        });
+        return (
         <section key={g.id} className="acciones-claude-grupo" aria-labelledby={`${ids}-g-${g.id}`}>
-          <h2 id={`${ids}-g-${g.id}`}>{g.nombre}</h2>
-          <p className="hint">{g.detalle}</p>
-          <ul className="acciones-claude-lista">
+          <h2 id={`${ids}-g-${g.id}`}>
+            {plegable
+              ? <button type="button" className="acciones-claude-plegar" aria-expanded={abierto} onClick={alternar}><Icon name={abierto ? "chevronDown" : "chevronRight"} size={18} /> {g.nombre} <span className="hint">({g.recetas.length})</span></button>
+              : g.nombre}
+          </h2>
+          {abierto && <p className="hint">{g.detalle}</p>}
+          {abierto && <ul className="acciones-claude-lista">
             {g.recetas.map((r) => {
               const estaAbierta = abierta === r.id;
               return (
@@ -129,9 +144,10 @@ export default function AccionesClaude({ clients = [], clienteInicial = null, pu
                 </li>
               );
             })}
-          </ul>
+          </ul>}
         </section>
-      ))}
+        );
+      })}
       {recetas && modoNegocio() && (
         <button type="button" className="btn btn-ghost" aria-expanded={!corta} onClick={() => setCorta((v) => !v)}>
           <Icon name={corta ? "chevronDown" : "chevronUp"} size={18} /> {corta ? "Ver todas las ideas" : "Ver sólo las de todos los días"}

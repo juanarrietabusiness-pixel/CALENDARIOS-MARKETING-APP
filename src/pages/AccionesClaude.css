@@ -14,3 +14,4 @@
 .acciones-claude-detalle { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-4); }
 .acciones-claude-detalle .btn { align-self: flex-start; }
 .acciones-claude-mensaje { display: block; margin: var(--sp-2) 0; padding: var(--sp-2); border-radius: var(--radius-sm); background: var(--surface-3); font-size: var(--fs-xs); user-select: all; overflow-wrap: anywhere; }
+.acciones-claude-plegar { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }

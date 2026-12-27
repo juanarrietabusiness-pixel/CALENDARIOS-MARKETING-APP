@@ -51,6 +51,10 @@ export const renovarAlta = (id) => pedir(`/plataforma/altas/${encodeURIComponent
 /** Lo que ven las empresas para pedir ayuda y compartir sus redes: { whatsapp, portafolio }. */
 export const cargarAyuda = () => pedir("/plataforma/ayuda");
 export const guardarAyuda = (datos) => pedir("/plataforma/ayuda", { method: "PUT", body: JSON.stringify(datos) });
+// ---- «¿Qué hay de nuevo?» (0101) ---- → { novedades: [{ id, titulo, texto, fecha }] }
+export const cargarNovedades = () => pedir("/plataforma/novedades");
+export const publicarNovedad = (datos) => pedir("/plataforma/novedades", { method: "POST", body: JSON.stringify(datos) });
+export const quitarNovedad = (id) => pedir(`/plataforma/novedades/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const cancelarAlta = (id) => pedir(`/plataforma/altas/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 // ---- Vender (0098) ----
@@ -121,6 +125,8 @@ const ACCIONES = {
   contrasena: "Creó un enlace de contraseña nueva para",
   "alta-renovada": "Renovó el enlace de",
   ayuda: "Cambió los datos de ayuda:",
+  novedad: "Publicó una novedad:",
+  "novedad-quitada": "Quitó una novedad:",
   suspendida: "Suspendió a",
   activada: "Volvió a activar a",
   borrada: "Borró para siempre a",

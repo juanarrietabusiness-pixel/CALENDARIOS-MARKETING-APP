@@ -230,7 +230,7 @@ export default function FlujoVideoProducto({ client, estudio, inicial = {}, onPo
               </div>
             )}
           </div>
-          {!kit.logo && <p className="hint">El kit de marca no tiene logo: el cierre saldrá sin él. Se pone en Marca → Kit y voz.</p>}
+          {!kit.logo && <p className="hint">El kit de marca no tiene logo: el cierre saldrá sin él. Se pone en Marca → Logo, colores y kit.</p>}
         </div>
       )}
 

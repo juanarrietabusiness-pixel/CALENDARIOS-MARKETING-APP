@@ -293,7 +293,7 @@ function EstiloVisual({
             </span>
           )}
         </span>
-        {!kitListo && <span className="hint">Prepáralo en Marca → Kit y voz: sin kit, la IA no conoce sus colores ni su estilo.</span>}
+        {!kitListo && <span className="hint">Prepáralo en Marca → Logo, colores y kit: sin kit, la IA no conoce sus colores ni su estilo.</span>}
       </div>
       <div className="est-tipos" role="group" aria-labelledby={`${ids}-estilo`}>
         <button type="button" className="filter-chip" aria-pressed={!estilo} onClick={() => onEstilo("")}>

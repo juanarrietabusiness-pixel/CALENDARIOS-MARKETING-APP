@@ -507,7 +507,7 @@ export const DEFINICIONES_VIDEO = Object.freeze([
   },
   {
     name: "guardar_estilo_video",
-    description: "«Guardar como estilo»: las reglas del guion GUARDADO de un video del cliente (cómo se ve y se mueve; no su letra, sus textos ni sus imágenes) pasan a ser un estilo del cliente, para que el siguiente salga igual (estilo_id en video_con_cancion o crear_video). Hasta 8 por cliente; se quitan en Marca → Kit y voz. Hazlo cuando la persona diga que un video quedó como lo quiere y pida repetirlo. No gasta nada.",
+    description: "«Guardar como estilo»: las reglas del guion GUARDADO de un video del cliente (cómo se ve y se mueve; no su letra, sus textos ni sus imágenes) pasan a ser un estilo del cliente, para que el siguiente salga igual (estilo_id en video_con_cancion o crear_video). Hasta 8 por cliente; se quitan en Marca → Estilos. Hazlo cuando la persona diga que un video quedó como lo quiere y pida repetirlo. No gasta nada.",
     input_schema: {
       type: "object",
       properties: {
@@ -1213,7 +1213,7 @@ export function crearHerramientasVideo({ env, acceso, resolverCliente, usuario, 
           return [
             "Marcada para publicarla A MANO con la música de Instagram (el carrusel no se convierte: la API no deja poner su música).",
             r.cancion ? `Canción sugerida: «${textoDeCancion(r.cancion)}» (de la lista de ${c.name}; no repite la última usada).`
-              : r.sinLista ? `${c.name} no tiene lista de canciones de Instagram: la agencia la escribe en Marca → Kit y voz.` : "",
+              : r.sinLista ? `${c.name} no tiene lista de canciones de Instagram: la agencia la escribe en Marca → Voz y música.` : "",
             r.sacadas ? "Estaba programada: se sacó de la cola para que no salga sola sin la música." : "",
             `A su hora (y 10 min antes) llega el aviso a la campana con la pantalla del teléfono: ${r.enlace} (las imágenes en orden para compartir a Instagram, el texto para copiar y la canción).`,
           ].filter(Boolean).join(" ");

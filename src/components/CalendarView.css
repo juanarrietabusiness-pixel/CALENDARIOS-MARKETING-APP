@@ -1,0 +1,9 @@
+/* Lo que sólo usa el mes (CalendarView.jsx, en diferido): fuera de index.css para que no pese en la carga inicial. */
+.semanas-vacio { padding: var(--sp-5); display: grid; gap: var(--sp-3); }
+.semanas-vacio p { margin: 0; color: var(--text-dim); }
+.semanas-vacio-botones { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.toolbar-ancho { display: none; }
+@media (min-width: 1280px) { .toolbar-ancho { display: inline-flex; } }
+/* El aviso con «Deshacer» (borrar o mover una publicación): flota abajo, por encima de la barra del teléfono. */
+.aviso-deshacer { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); position: fixed; bottom: calc(var(--sp-5) + var(--safe-bottom)); left: 50%; transform: translateX(-50%); z-index: var(--z-cabecera); min-width: 280px; max-width: min(420px, calc(100vw - var(--sp-6))); box-shadow: var(--elev-2); background: var(--surface-3); }
+@media (max-width: 1023px) { .aviso-deshacer { bottom: calc(var(--barra-inferior-h) + var(--sp-3) + var(--safe-bottom)); } }

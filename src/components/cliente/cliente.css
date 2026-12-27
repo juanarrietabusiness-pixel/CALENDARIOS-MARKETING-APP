@@ -89,3 +89,6 @@
 .marca-apartado > summary > span { flex: 1; }
 .marca-apartado[open] > summary .plegable-flecha { transform: rotate(180deg); }
 .marca-apartado-cuerpo { padding: 0 var(--sp-4) var(--sp-4); }
+/* Marca de la agencia: los apartados del grupo abierto (Marca.jsx). */
+.marca-apartados { display: flex; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.marca-apartados .filter-chip { flex-shrink: 0; min-height: var(--tap); }

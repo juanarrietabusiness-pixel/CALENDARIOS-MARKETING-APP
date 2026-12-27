@@ -490,7 +490,9 @@ no aquí.
   `crearNegocioDePrueba`, la visita que ahí sí escribe y «Ver en teléfono») y la 3 (0100: el CATÁLOGO de estilos y plantillas
   de plan para las empresas, por plan y por empresa, `src/lib/catalogoPlataforma.js`, `worker/lib/catalogoEstilos.js`, y sus
   herramientas MCP sólo para quien lleva la plataforma), la 4 (el inicio del negocio, de un paso a la vez) y la 5 (cabecera,
-  barra del mes y panel de la agencia, más cortos: `principal` en CalendarView.jsx, la pestaña «Equipo y cliente»); lo hecho, en su §H.
+  barra del mes y panel de la agencia, más cortos: `principal` en CalendarView.jsx, la pestaña «Equipo y cliente»), la 6 (Ajustes y
+  Marca de la agencia por grupos, /plataforma por pestañas) y la 7 (deshacer, novedades 0101, inicio por urgencia, modo claro
+  `src/lib/tema.js`); lo hecho y lo que no, en su §H.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

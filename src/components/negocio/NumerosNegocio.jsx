@@ -168,6 +168,9 @@ const faltanTexto = (lista) => lista.map((id) => NOMBRE_FALTA[id] ?? id).join(",
  */
 export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
   const ids = useId();
+  // C4 (docs/auditoria-interfaz-2026-12.md): arriba el resultado (el número mágico); cada bloque, plegado hasta que se
+  // abre. Eran 12 pantallas abiertas. `null` = todavía no se ha tocado nada: se decide al cargar (ver `plegado`).
+  const [abiertos, setAbiertos] = useState(null);
   const [datos, setDatos] = useState(null); // lo que dio el servidor
   const [form, setForm] = useState(null);
   const [base, setBase] = useState(""); // la huella al abrir o al guardar
@@ -330,6 +333,16 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
   const propuestos = propuesta ? [...Object.keys(propuesta.datos ?? {}), ...(propuesta.costos?.length ? ["costos"] : [])] : [];
 
   const { o, e, magico, ensayo, tabla, reparto, roasEnsayo, palancas } = calculos;
+  // Sin número mágico todavía, «El negocio» y «Los números» van abiertos: es lo que hay que llenar. Con él, todo plegado.
+  const deEntrada = magico.magico == null ? new Set(["perfil", "numeros"]) : new Set();
+  const plegado = (k) => !(abiertos ?? deEntrada).has(k);
+  const alternar = (k) => setAbiertos((a) => { const n = new Set(a ?? deEntrada); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const plegar = (k, titulo) => (
+    <button type="button" className="nn-plegar" aria-expanded={!plegado(k)} onClick={() => alternar(k)}>
+      <Icon name={plegado(k) ? "chevronRight" : "chevronDown"} size={16} /> {titulo}
+    </button>
+  );
+
   // EL número mágico (el mismo de la revisión): con los datos tal como están en el formulario.
   const unico = magico.magico;
   const gastoMeta = datos?.lectura?.gasto > 0 ? datos.lectura.gasto : null;
@@ -392,8 +405,8 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
       </section>
 
       {/* ---- El negocio ---- */}
-      <section className="card" aria-labelledby={`${ids}-perfil`}>
-        <h3 id={`${ids}-perfil`} className="crear-titulo">El negocio</h3>
+      <section className="card nn-bloque" aria-labelledby={`${ids}-perfil`} data-plegado={plegado("perfil") || undefined}>
+        <h3 id={`${ids}-perfil`} className="crear-titulo">{plegar("perfil", "El negocio")}</h3>
         <div className="nn-perfil">
           <div className="field">
             <label className="label" htmlFor={`${ids}-tipo`}>Tipo de negocio</label>
@@ -418,9 +431,9 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
       <DosCanales ids={ids} form={form} negocio={negocio} puede={puede} quien={quien} moneda={moneda} f={f} opciones={opciones} setForm={setForm} datos={datos} />
 
       {/* ---- Los números ---- */}
-      <section className="card" aria-labelledby={`${ids}-numeros`}>
+      <section className="card nn-bloque" aria-labelledby={`${ids}-numeros`} data-plegado={plegado("numeros") || undefined}>
         <div className="nn-cabecera">
-          <h3 id={`${ids}-numeros`} className="crear-titulo">Los números</h3>
+          <h3 id={`${ids}-numeros`} className="crear-titulo">{plegar("numeros", "Los números")}</h3>
           {puede && (
             <button type="button" className="btn btn-ai" onClick={proponer} disabled={estado.proponiendo}>
               <Icon name="sparkles" size={16} /> {estado.proponiendo ? "Pensando…" : "Proponer lo que falta con IA"}
@@ -574,8 +587,8 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
       </Suspense>
 
       {/* ---- Cuánto invertir ---- */}
-      <section className="card" aria-labelledby={`${ids}-objetivo`}>
-        <h3 id={`${ids}-objetivo`} className="crear-titulo">Cuánto invertir</h3>
+      <section className="card nn-bloque" aria-labelledby={`${ids}-objetivo`} data-plegado={plegado("objetivo") || undefined}>
+        <h3 id={`${ids}-objetivo`} className="crear-titulo">{plegar("objetivo", "Cuánto invertir")}</h3>
         <p className="hint" style={{ marginTop: 0 }}>Con la meta de ventas, el ticket y el % de cada venta que se invierte: lo que se está dispuesto a pagar.</p>
         <dl className="nn-cifras">
           <Cifra nombre="Ventas necesarias" valor={o.ventasNecesarias !== null ? f.entero(Math.ceil(o.ventasNecesarias - 1e-9)) : "—"} />
@@ -600,8 +613,8 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
       </section>
 
       {/* ---- El equilibrio ---- */}
-      <section className="card" aria-labelledby={`${ids}-eq`}>
-        <h3 id={`${ids}-eq`} className="crear-titulo">El equilibrio</h3>
+      <section className="card nn-bloque" aria-labelledby={`${ids}-eq`} data-plegado={plegado("eq") || undefined}>
+        <h3 id={`${ids}-eq`} className="crear-titulo">{plegar("eq", "El equilibrio")}</h3>
         <p className="hint" style={{ marginTop: 0 }}>
           A partir de qué número se pierde dinero · {MODOS_EQUILIBRIO.find((m) => m.id === modoUsado)?.nombre}
           {destinoNombre ? ` (${destinoNombre})` : ""}.
@@ -668,9 +681,9 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
       </section>
 
       {/* ---- Simular ---- */}
-      <section className="card" aria-labelledby={`${ids}-sim`}>
+      <section className="card nn-bloque" aria-labelledby={`${ids}-sim`} data-plegado={plegado("sim") || undefined}>
         <div className="nn-cabecera">
-          <h3 id={`${ids}-sim`} className="crear-titulo">Simular</h3>
+          <h3 id={`${ids}-sim`} className="crear-titulo">{plegar("sim", "Simular")}</h3>
           <div className="field nn-campo-corto">
             <label className="label" htmlFor={`${ids}-simm`}>Qué se simula</label>
             <select id={`${ids}-simm`} className="input" value={modoSim} onChange={(ev) => setSimModo(ev.target.value)}>

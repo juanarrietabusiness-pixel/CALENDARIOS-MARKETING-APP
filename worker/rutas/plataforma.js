@@ -38,7 +38,7 @@ import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuest
 import {
   negocioDePrueba, crearNegocioDePrueba, reiniciarNegocioDePrueba,
   listarEspacios, detalleEspacio, listarRegistro, registrar, listarAltas, crearAlta, cancelarAlta,
-  renovarAlta, fijarModo, crearEnlaceContrasena, leerAyuda, fijarAyuda, fijarEstado, borrarEmpresa, fijarCredito, recargar, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA, espacioConPlan,
+  renovarAlta, fijarModo, crearEnlaceContrasena, leerAyuda, fijarAyuda, leerNovedades, publicarNovedad, quitarNovedad, fijarEstado, borrarEmpresa, fijarCredito, recargar, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA, espacioConPlan,
 } from "../lib/plataforma.js";
 import { difundir } from "../lib/vivo.js";
 
@@ -165,6 +165,15 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
       return error(e.message, 400);
     }
   }
+  if (seccion === "novedades" && !id && metodo === "GET") return json({ novedades: await leerNovedades(db) });
+  if (seccion === "novedades" && !id && metodo === "POST") {
+    try {
+      return json({ novedades: await publicarNovedad(db, (await cuerpo(req)) ?? {}, usuario.id) });
+    } catch (e) {
+      return error(e.message, 400);
+    }
+  }
+  if (seccion === "novedades" && id && !sub && metodo === "DELETE") return json({ novedades: await quitarNovedad(db, id, usuario.id) });
   if (seccion === "ayuda" && !id && metodo === "GET") return json(await leerAyuda(db));
   if (seccion === "ayuda" && !id && metodo === "PUT") {
     try {

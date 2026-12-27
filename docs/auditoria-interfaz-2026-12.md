@@ -302,6 +302,27 @@ repite, lo que dice el cliente, hilo, tareas e historial); **la aprobación se q
 no se siguió la propuesta al pie de la letra). D1 y D2: lo de IA ya no lleva fondo rosa, y hay un solo «Escribir con IA
 lo que falta» arriba; el botón de cada campo queda para rehacer ese campo. C5: el arranque de «Crear», una línea.
 
+**Entrega 6 (Marca y Ajustes ordenados).** C1: Ajustes de la agencia, por GRUPOS y uno a la vez (IA · Conexiones · Cómo
+trabajamos · Cuenta y datos); un enlace a una sección (`/ajustes#integraciones`) abre su grupo (`GRUPO_DE`, Ajustes.jsx).
+C2 y C3: Marca de la agencia en tres grupos (Identidad · Negocio · Memoria) con sus apartados debajo; «Logo, colores y
+kit», «Estilos» y «Voz y música» son ya tres pantallas (`/marca/kit`, `/marca/estilos`, `/marca/sonido`), no una de ocho.
+OJO: los estilos de la marca y los de edición se mudaron de `/marca/kit` a `/marca/estilos`. C4: los Números del negocio,
+con cada bloque plegado (abiertos «El negocio» y «Los números» mientras no hay número mágico). C7: `/plataforma` por
+pestañas, con las empresas primero. D7: «Crear con Claude» de la agencia, con los grupos plegados. De paso: el semáforo
+de anuncios deformaba el de Marca (misma clase `.semaforo`). Sin hacer: B6 entero (acortar cada explicación larga, texto
+por texto); lo plegado ya quita la mayor parte de la altura.
+
+**Entrega 7 (lo que se agrega).** B4: en la barra de abajo de la agencia, Producción (con el número de lo que falló) en
+lugar de «Lo mejor», que sigue en «Más». B5: el asistente, un botón en la cabecera; ya no hay burbuja flotante.
+**Deshacer:** borrar una publicación ya no pregunta (salvo que esté programada o publicada): la quita y ofrece
+«Deshacer» 8 segundos; mover de día, igual. **Novedades** (0101): quien lleva la plataforma escribe un aviso en
+/plataforma → Ajustes y cada empresa lo ve en su inicio hasta que lo cierra. **D5:** el inicio de la agencia enseña
+primero lo de hoy y después los clientes por urgencia, con una frase («2 con cambios pedidos», «Falta enviar enero al
+cliente», «Al día»; `fraseDelCliente`). **Modo claro:** en el menú de la cuenta; por persona y por equipo (lo recuerda
+el navegador; `src/lib/tema.js`), sólo cambia tokens. Revisado en las pantallas principales, no en todas. **Ya
+existían** y no se rehicieron: la miniatura de la pieza en el día y «Mover a fecha» en el panel (arrastrar con el dedo
+sigue sin hacerse).
+
 ## G. Preguntas para Juan (contestadas el 2026-12-27)
 
 Estilos: los ven todas; Juan decide cuáles se activan por plan o por empresa, **sin etiquetas de «básico» o «premium»**, y

@@ -43,3 +43,22 @@ export function calendarioPorDefecto(cals = [], hoy) {
   if (actual) return actual;
   return [...cals].sort((a, b) => (Number(b.year) * 12 + Number(b.month)) - (Number(a.year) * 12 + Number(a.month)))[0];
 }
+
+/**
+ * UNA frase por cliente para el inicio de la agencia, y su urgencia (D5 de docs/auditoria-interfaz-2026-12.md): antes
+ * decía «6/12 aprobadas», que no dice qué hacer. `urgencia` ordena (menor = antes); `tono` pinta.
+ *
+ * @param cal      el calendario de ESTE mes, o null
+ * @param r        `resumenCalendario(cal, respuestas)`
+ * @param nombreMes  «enero», en minúsculas
+ * @returns {{ urgencia: number, texto: string, tono: "mal"|"falta"|"espera"|"bien" }}
+ */
+export function fraseDelCliente(cal, r, nombreMes) {
+  const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
+  if (r.conCambios > 0) return { urgencia: 0, tono: "mal", texto: n(r.conCambios, "con cambios pedidos", "con cambios pedidos") };
+  if (!cal || r.publicaciones === 0) return { urgencia: 1, tono: "falta", texto: `Falta preparar ${nombreMes}` };
+  // Sin enlace para el cliente, lo pendiente no lo ha visto nadie: lo que falta es enviarlo.
+  if (r.porAprobar > 0 && !cal.shareToken) return { urgencia: 2, tono: "falta", texto: `Falta enviar ${nombreMes} al cliente` };
+  if (r.porAprobar > 0) return { urgencia: 3, tono: "espera", texto: n(r.porAprobar, "espera a tu cliente", "esperan a tu cliente") };
+  return { urgencia: 9, tono: "bien", texto: "Al día" };
+}

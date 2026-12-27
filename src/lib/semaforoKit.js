@@ -100,7 +100,7 @@ export function semaforoDelKit({ estudio = null, cerebro = null, ahora = Date.no
 
   puntos.push(kit.locucion?.voz
     ? { id: "voz", nombre: "Voz de la marca", estado: "verde", texto: "Fijada: la de sus videos." }
-    : { id: "voz", nombre: "Voz de la marca", estado: "ambar", texto: "Sin voz fijada: cada video sale con la que se escoja.", arreglo: { etiqueta: "Escoger la voz", ir: ["marca", "kit"] } });
+    : { id: "voz", nombre: "Voz de la marca", estado: "ambar", texto: "Sin voz fijada: cada video sale con la que se escoja.", arreglo: { etiqueta: "Escoger la voz", ir: ["marca", "sonido"] } });
 
   return puntos;
 }

@@ -522,6 +522,7 @@ src/
     encajarLienzo.js      Encajar o reducir una imagen en un lienzo que se le da (puro: navegador y Container)
     prepararEnvio.js      Al enviar el mes con «Programar al aprobar»: preparar las piezas (JPEG, 4:5) para que el servidor
                           las programe solo (en diferido: la carga inicial está en su tope)
+    tema.js               El modo claro, por persona y por equipo (localStorage); los colores, en `:root[data-tema="claro"]`
     sesionActual.js       Quién está dentro (papel), para las piezas que no reciben `yo`; `apagada` y `modeloApagadoAqui` (0092);
                           `segun(agencia, negocio)`, `esteCliente()` y `nombreRedes()`: cómo habla la pantalla a cada uno
     preguntar.js          `await preguntar(…)`: el «¿seguro?» de la aplicación, en vez de window.confirm (lo pinta Pregunta.jsx)
@@ -600,6 +601,9 @@ src/
     RedesEmpresa.jsx      Ajustes → Tus redes de una empresa: Meta por el portafolio; TikTok y YouTube, su permiso
     PieFirma.jsx          Quién firma una página pública de una empresa (0098)
     plataforma/Vender.jsx Planes y cobro, el plan y los pagos de una empresa, y el gasto por proveedor (0098)
+    Novedades.jsx         «¿Qué hay de nuevo?»: el aviso de la plataforma en el inicio de una empresa (0101)
+    plataforma/NovedadesPlataforma.jsx   /plataforma → Ajustes: escribir y quitar esos avisos
+    CalendarView.css      Estilos que sólo usa el mes (deshacer, el mes vacío por semanas): fuera de la carga inicial
     MenuMas.jsx           El menú «···» (OverflowMenu): la cabecera del cliente y las barras del calendario
     plataforma/BarraVisita.jsx  «Ves lo de…» y Salir, mientras se mira como una empresa
     plataforma/Catalogo.jsx  /plataforma → Estilos y planes para las empresas: encender, publicar, editar, por plan y por empresa
@@ -843,6 +847,7 @@ src/
     Registro.jsx          /registro (crear la cuenta uno mismo) y /olvide (otra contraseña por correo), sin sesión (0098)
     Invitacion.jsx        Lo que ve quien abre un enlace de invitación
     Plataforma.jsx        /plataforma: todas las empresas, sólo para quien lleva la plataforma (`yo.plataforma`); dar altas,
+    Plataforma.css        Los estilos de /plataforma (también los usan Registro y «Tu plan y ayuda»): fuera de la carga inicial
                           el detalle de sólo lectura (queda en el registro), los créditos, «Redes» (lo que va a cada empresa
                           por el portafolio de la agencia), las altas y el registro. «Mi agencia» vuelve al panel
     Aprobar.jsx           Página pública que ve el cliente final

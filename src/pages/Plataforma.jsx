@@ -1,4 +1,5 @@
 import { PAIS_POR_DEFECTO } from "../lib/paises";
+import "./Plataforma.css";
 import CampoPais from "../components/CampoPais";
 import { lazy, Suspense, useCallback, useEffect, useId, useState } from "react";
 import Icon from "../components/Icon";
@@ -38,6 +39,7 @@ import { MODELOS, costoDePieza, etiquetaDeCosto, NOMBRE_MOTOR } from "../lib/est
 const dia = (iso) => (iso ? fmtDate(new Date(iso)) : "—");
 const usd = (n) => `${(Number(n) || 0).toFixed(2).replace(".", ",")} $`;
 
+const NovedadesPlataforma = lazy(() => import("../components/plataforma/NovedadesPlataforma"));
 const Catalogo = lazy(() => import("../components/plataforma/Catalogo"));
 
 function Detalle({ id }) {
@@ -618,7 +620,12 @@ function DatosDeAyuda() {
   );
 }
 
+const PESTANAS = [["empresas", "Empresas", "building"], ["planes", "Planes y cobro", "calculator"], ["estilos", "Estilos y planes", "palette"], ["ajustes", "Ajustes", "settings"], ["registro", "Registro", "list"]];
+let pestanaRecordada = "empresas";
+
 export default function Plataforma({ yo }) {
+  const [pestana, setPestana] = useState(pestanaRecordada);
+  const elegir = (k) => { pestanaRecordada = k; setPestana(k); };
   const ids = useId();
   const [espacios, setEspacios] = useState(null);
   const [altas, setAltas] = useState([]);
@@ -686,12 +693,19 @@ export default function Plataforma({ yo }) {
 
       {error && <p role="alert" className="notice notice-error" style={{ display: "block" }}>{error}</p>}
 
-      <PlanesYCobro onPlanes={setPlanes} />
-      <Suspense fallback={<p role="status" className="hint">Cargando los estilos…</p>}><Catalogo /></Suspense>
-      <DarAlta onCreada={releer} planes={planes} />
-      <DatosDeAyuda />
-      <ConsumoYSaldos />
+      {/* C7 (docs/auditoria-interfaz-2026-12.md): las empresas, lo primero; lo demás, cada cosa en su pestaña. Planes y
+          cobro se queda montado (oculto): es quien trae los planes que usa «Dar de alta». */}
+      <div className="plataforma-pestanas" role="group" aria-label="Secciones de la plataforma">
+        {PESTANAS.map(([k, nombre, icono]) => (
+          <button key={k} type="button" className="filter-chip" aria-pressed={pestana === k} onClick={() => elegir(k)}><Icon name={icono} size={16} /> {nombre}</button>
+        ))}
+      </div>
 
+      <div className="plataforma plataforma-grupo" hidden={pestana !== "planes"}><PlanesYCobro onPlanes={setPlanes} /></div>
+      {pestana === "estilos" && <Suspense fallback={<p role="status" className="hint">Cargando los estilos…</p>}><Catalogo /></Suspense>}
+      {pestana === "ajustes" && <><Suspense fallback={null}><NovedadesPlataforma /></Suspense><DatosDeAyuda /><ConsumoYSaldos /></>}
+
+      <div className="plataforma plataforma-grupo" hidden={pestana !== "empresas"}>
       <section aria-labelledby={`${ids}-e`} className="plataforma-seccion">
         <h2 className="label" id={`${ids}-e`}>
           Empresas {espacios ? `(${espacios.length}) · ${usd(total)} de IA en 30 días` : ""}
@@ -793,7 +807,10 @@ export default function Plataforma({ yo }) {
         )}
       </section>
 
-      <section aria-labelledby={`${ids}-r`} className="plataforma-seccion">
+      <DarAlta onCreada={releer} planes={planes} />
+      </div>
+
+      <section aria-labelledby={`${ids}-r`} className="plataforma-seccion" hidden={pestana !== "registro"}>
         <h2 className="label" id={`${ids}-r`}>Registro</h2>
         {registro.length === 0 ? <p className="hint">Nada todavía.</p> : (
           <ul className="plataforma-lista">

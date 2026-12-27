@@ -8,14 +8,15 @@ import ContadorFallidas from "./ContadorFallidas";
 // En el teléfono lo que se usa todo el día —Mi día, el calendario del
 // cliente, el asistente— quedaba detrás del menú hamburguesa o en un
 // botón flotante que tapaba la última publicación. Aquí está al alcance
-// del pulgar —también «Lo mejor»: lo que mejor está funcionando para
+// del pulgar —y Producción, con el número rojo de lo que no se pudo publicar («Lo mejor» estuvo aquí: es de consulta
+// y sigue en «Más»)—. Antes: «Lo mejor», lo que mejor está funcionando para
 // recrearlo, con «Pegar un enlace» dentro (era el botón «Enlace»: guardar el
 // enlace de un video bueno en el banco de ideas)—. «Más» abre el cajón con el
 // resto de secciones y los clientes —con el número rojo de lo que no se pudo publicar, que en el teléfono sólo se veía
 // abriéndolo—. Sólo se ve por debajo de 1024 px (index.css).
 // ============================================================
 
-export default function BarraInferior({ ruta, hayCliente, chatAbierto, pulso = 0, onMiDia, onCalendario, onChat, onSubir, onLoMejor = null, onMas, negocio = null }) {
+export default function BarraInferior({ ruta, hayCliente, chatAbierto, pulso = 0, onMiDia, onCalendario, onChat, onSubir, onProduccion = null, onMas, negocio = null }) {
   const item = (props) => (
     <button type="button" className="barra-inferior-item" {...props} />
   );
@@ -33,7 +34,7 @@ export default function BarraInferior({ ruta, hayCliente, chatAbierto, pulso = 0
     );
   }
   return (
-    <nav className="barra-inferior" aria-label="Accesos rápidos" style={{ gridTemplateColumns: `repeat(${onLoMejor ? 6 : 5}, 1fr)` }}>
+    <nav className="barra-inferior" aria-label="Accesos rápidos" style={{ gridTemplateColumns: `repeat(${onProduccion ? 6 : 5}, 1fr)` }}>
       {item({
         onClick: onMiDia,
         "aria-current": ruta.vista === "tareas" ? "page" : undefined,
@@ -48,10 +49,12 @@ export default function BarraInferior({ ruta, hayCliente, chatAbierto, pulso = 0
         onClick: onSubir,
         children: (<><Icon name="upload" size={22} /><span>Subir</span></>),
       })}
-      {onLoMejor && item({
-        onClick: onLoMejor,
-        "aria-current": ruta.vista === "lo-mejor" ? "page" : undefined,
-        children: (<><Icon name="trending" size={22} /><span>Lo mejor</span></>),
+      {/* B4 (docs/auditoria-interfaz-2026-12.md): Producción y no «Lo mejor», que es de consulta y sigue en «Más». Lo que
+          no se pudo publicar se ve aquí mismo, con su número. */}
+      {onProduccion && item({
+        onClick: onProduccion,
+        "aria-current": ruta.vista === "programacion" ? "page" : undefined,
+        children: (<><span className="barra-inferior-icono"><Icon name="clock" size={22} /><ContadorFallidas pulso={pulso} /></span><span>Producción</span></>),
       })}
       {item({
         onClick: onChat,
@@ -60,8 +63,7 @@ export default function BarraInferior({ ruta, hayCliente, chatAbierto, pulso = 0
       })}
       {item({
         onClick: onMas,
-        // Lo que no se pudo publicar vive en Producción, dentro de «Más»: el número rojo va aquí para que se vea.
-        children: (<><span className="barra-inferior-icono"><Icon name="menu" size={22} /><ContadorFallidas pulso={pulso} /></span><span>Más</span></>),
+        children: (<><Icon name="menu" size={22} /><span>Más</span></>),
       })}
     </nav>
   );

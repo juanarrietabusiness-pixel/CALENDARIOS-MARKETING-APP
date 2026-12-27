@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useId, lazy, Suspense } from "react";
+import { guardarTema, temaGuardado } from "../lib/tema";
 import MedidorIA from "./MedidorIA";
 import Icon from "./Icon";
 import { navegar } from "../lib/rutas";
@@ -19,6 +20,7 @@ const Glosario = lazy(() => import("./Glosario"));
 export default function MenuCuenta({ yo, onSalir }) {
   const [abierto, setAbierto] = useState(false);
   const [glosario, setGlosario] = useState(false);
+  const [tema, setTema] = useState(temaGuardado);
   const caja = useRef(null);
   const boton = useRef(null);
   const id = useId();
@@ -86,6 +88,9 @@ export default function MenuCuenta({ yo, onSalir }) {
           )}
           <button type="button" className="menu-cuenta-item" onClick={() => ir("/equipo#contrasena")}>
             <Icon name="lock" size={16} /> Cambiar contraseña
+          </button>
+          <button type="button" className="menu-cuenta-item" aria-pressed={tema === "claro"} onClick={() => setTema(guardarTema(tema === "claro" ? "oscuro" : "claro"))}>
+            <Icon name="sun" size={16} /> {tema === "claro" ? "Volver al modo oscuro" : "Modo claro"}
           </button>
           <button type="button" className="menu-cuenta-item" onClick={() => { setAbierto(false); setGlosario(true); }}>
             <Icon name="info" size={16} /> ¿Qué es cada cosa?

@@ -685,7 +685,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
         `LOS 10 MOTORES DE VIDEO DE PRIORIDAD (la agencia hace los videos de sus clientes con estos, no con el más barato; tras deconstruir_video, usa el que sugiere para el video y cada toma, y un solo motor por video):\n${textoDeLosDiez(motores)}`,
         `VIDEO:\n${conPrioridadPrimero(porTipo("video")).map(linea).join("\n") || "(ninguno)"}`,
         kitVacio(kitDe(c))
-          ? "KIT DE MARCA: no está preparado (se prepara en la pestaña Marca → Kit y voz). Sin él, pon la guía visual en el prompt."
+          ? "KIT DE MARCA: no está preparado (se prepara en la pestaña Marca → Logo, colores y kit). Sin él, pon la guía visual en el prompt."
           : `KIT DE MARCA: preparado${kitDe(c).logo ? ", con logo" : ""}. La paleta, el estilo y el logo los pone el kit en cada pieza. Usa estilo=<tipo de contenido> en crear_en_estudio (${Object.keys(TIPOS_PRESET).join("|")}) y escribe en el prompt sólo la escena.`,
         // El estilo de los videos animados de la marca (kit.estiloVideo): lo sigue todo guion de video animado.
         kitDe(c).estiloVideo ? `ESTILO DE LOS VIDEOS DE LA MARCA (obligatorio en todo video animado: tipografía, fondos, ritmo):\n${kitDe(c).estiloVideo}` : "",

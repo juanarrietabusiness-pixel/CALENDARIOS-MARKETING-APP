@@ -611,3 +611,6 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   empresa se pone al día sola al entrar (`alDiaDelCatalogo`, cada 10 min). Las cinco herramientas MCP del catálogo se
   filtran en `tools/list` y se niegan al llamarlas (`usaCatalogo`): un editor de la agencia tampoco las tiene. No probado
   con un Claude real.
+- **Las novedades de la plataforma (0101) no tienen dueño ni «visto por»:** `plataforma_novedades` es de la plataforma
+  entera; las escribe sólo quien la lleva (`/api/plataforma/novedades`, 404 para los demás) y las lee cualquiera con
+  sesión (`/api/novedades`). Cuál cerró cada persona lo recuerda su navegador: en otro equipo la vuelve a ver una vez.

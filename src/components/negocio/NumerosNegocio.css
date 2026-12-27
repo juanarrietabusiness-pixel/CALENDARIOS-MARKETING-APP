@@ -158,3 +158,8 @@
 /* Los dos canales: la tabla de cada canal se lee de izquierda a derecha y el número mágico puede ser largo. */
 .nn-canales-tabla .nn-tabla td { text-align: left; white-space: normal; }
 .nn-alarma-chica { color: var(--danger); font-weight: 600; }
+/* C4: cada bloque, plegado hasta que se abre; el título es el botón. */
+.nn-plegar { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.nn-bloque[data-plegado] > :not(h3):not(.nn-cabecera) { display: none; }
+.nn-bloque[data-plegado] > .nn-cabecera > :not(h3) { display: none; }
+.nn-bloque[data-plegado] > h3, .nn-bloque[data-plegado] > .nn-cabecera, .nn-bloque[data-plegado] > .nn-cabecera > h3 { margin: 0; }

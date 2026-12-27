@@ -104,7 +104,7 @@ import { encargosDelCron } from "./lib/estudio/bomba.js";
 import { encargosPorTerminar } from "./lib/estudio/encargos.js";
 import { rutasBandeja, rutaWebhookMeta } from "./rutas/bandeja.js";
 import { funcionDeRuta, funcionApagada, textoApagada, TEXTO_SUSPENDIDA } from "../src/lib/funcionesPlataforma.js";
-import { leerAyuda, pedirALaPlataforma, envDeGithub, alDiaDelMetodo } from "./lib/plataforma.js";
+import { leerAyuda, leerNovedades, pedirALaPlataforma, envDeGithub, alDiaDelMetodo } from "./lib/plataforma.js";
 import { alDiaDelCatalogo } from "./lib/catalogoEstilos.js";
 
 // El Durable Object del espacio. Se reexporta desde aquí porque
@@ -574,6 +574,8 @@ const trabajador = {
       if (partes[0] === "equipo") return await rutasEquipo(req, env, { acceso, partes, metodo, usuario });
       // Todas las empresas, para quien lleva la plataforma (404 para los demás). Ver worker/rutas/plataforma.js.
       // El catálogo de estilos y plantillas de plan para las empresas (0100) tiene su archivo: worker/rutas/catalogo.js.
+      // «¿Qué hay de nuevo?» (0101): lo que escribió quien lleva la plataforma, para cualquiera con sesión. Sólo lectura.
+      if (partes[0] === "novedades" && partes.length === 1 && metodo === "GET") return json({ novedades: await leerNovedades(env.DB, 5) });
       if (partes[0] === "plataforma" && partes[1] === "catalogo") return await rutasCatalogo(req, env, { partes, metodo, usuario, acceso });
       if (partes[0] === "plataforma") return await rutasPlataforma(req, env, { partes, metodo, usuario });
       // La imagen de muestra de un estilo del catálogo de la plataforma (0100): la ve cualquier sesión.

@@ -580,6 +580,31 @@ export async function fijarAyuda(db, { whatsapp = "", portafolio = "" } = {}, us
   return { whatsapp: n, portafolio: p };
 }
 
+/**
+ * «¿Qué hay de nuevo?» (0101): avisos cortos de quien lleva la plataforma para todas las empresas. Las últimas primero.
+ * Sin la tabla (migración sin aplicar), ninguna.
+ */
+export async function leerNovedades(db, limite = 20) {
+  const r = await db.prepare("select id, titulo, texto, created_at from plataforma_novedades order by created_at desc limit ?").bind(limite).all().catch(() => ({ results: [] }));
+  return (r.results ?? []).map((f) => ({ id: f.id, titulo: f.titulo, texto: f.texto ?? "", fecha: f.created_at }));
+}
+
+export async function publicarNovedad(db, { titulo = "", texto = "" } = {}, userId) {
+  const t = String(titulo ?? "").trim().slice(0, 80);
+  const x = String(texto ?? "").trim().slice(0, 400);
+  if (!t) throw new Error("Escribe el título de la novedad.");
+  const id = `nov_${crypto.randomUUID()}`;
+  await db.prepare("insert into plataforma_novedades (id, titulo, texto, created_at) values (?, ?, ?, ?)").bind(id, t, x, ahora()).run();
+  await registrar(db, userId, "novedad", null, t);
+  return leerNovedades(db);
+}
+
+export async function quitarNovedad(db, id, userId) {
+  await db.prepare("delete from plataforma_novedades where id = ?").bind(String(id)).run();
+  await registrar(db, userId, "novedad-quitada", null, String(id));
+  return leerNovedades(db);
+}
+
 /** Lo que una empresa le puede pedir a quien lleva la plataforma con un toque. */
 export const PEDIDOS = Object.freeze({
   redes: "ya compartió sus cuentas de Meta con tu portafolio: asígnaselas en Plataforma → Redes.",

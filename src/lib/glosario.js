@@ -45,7 +45,7 @@ export const GLOSARIO = Object.freeze([
   {
     grupo: "La marca",
     terminos: [
-      { termino: "Kit de marca", que: "Paleta, letra, estilo, logo, plantillas, personajes y voz del cliente. Va en cada pieza que se crea.", donde: "Marca → Kit y voz." },
+      { termino: "Kit de marca", que: "Paleta, letra, estilo, logo, plantillas, personajes y voz del cliente. Va en cada pieza que se crea.", donde: "Marca → Identidad." },
       { termino: "Semáforo del kit", que: "Lo que le falta a un cliente para que el diseño salga bien, en verde, ámbar o rojo, cada cosa con su arreglo.", donde: "Arriba de la pestaña Marca." },
       { termino: "Primeros pasos", que: "La lista corta de lo que conviene dejar listo al empezar con un cliente. Desaparece cuando todo está hecho.", donde: "Arriba de la página de cada cliente." },
       { termino: "Cerebro", que: "Todo lo que se sabe de un cliente, en notas: lo que vende, sus precios, cómo habla y lo que no se dice. La IA lo lee antes de escribir.", donde: "Marca → Cerebro." },

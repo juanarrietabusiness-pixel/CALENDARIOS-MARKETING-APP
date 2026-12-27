@@ -183,7 +183,7 @@ export async function musicaALaMarca(env, acceso, cliente, archivoId) {
   }
   const estilo = String(leerJSON(a.ajustes, {})?.pedido?.estilo ?? "").trim();
   if (!estilo) {
-    throw new ErrorDirectorMusical("Esa música se subió a mano: no se sabe qué se le pidió a Suno. Escribe cómo suena en la música de la marca (Marca → Kit y voz).", 409);
+    throw new ErrorDirectorMusical("Esa música se subió a mano: no se sabe qué se le pidió a Suno. Escribe cómo suena en la música de la marca (Marca → Voz y música).", 409);
   }
   const actual = kitDe(cliente);
   const antes = limpiarMusicaDeMarca(actual.musica);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "../pages/Plataforma.css";
 import Icon from "./Icon";
 import { BotonAvisar, BotonAyuda } from "./Ayuda";
 import * as db from "../lib/db";
