@@ -68,7 +68,7 @@ export default function AccionesClaude({ clients = [], clienteInicial = null, pu
       {conexiones && !conectado && (
         <section className="card acciones-claude-conecta" aria-labelledby={`${ids}-c`}>
           <h2 className="label" id={`${ids}-c`}>Primero, conecta tu Claude (una sola vez)</h2>
-          <ConectaClaude conectado={conectado} onReleer={releer} />
+          <ConectaClaude conectado={conectado} onReleer={releer} corto={modoNegocio()} />
         </section>
       )}
 

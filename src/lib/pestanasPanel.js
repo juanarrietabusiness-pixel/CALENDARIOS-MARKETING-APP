@@ -13,14 +13,21 @@
 /** Las pestañas, en su orden: [clave, nombre, icono]. */
 export const PESTANAS_PANEL = Object.freeze([["idea", "Idea", "bulb"], ["pieza", "Pieza", "image"], ["salida", "Publicar", "send"]]);
 
-/** La pestaña que se pide, también con los nombres de antes. → «idea» | «pieza» | «salida» | null. Pura. */
+/**
+ * La cuarta, sólo en la agencia (C6 de docs/auditoria-interfaz-2026-12.md): quién la lleva, la etapa, lo que dice el
+ * cliente, el hilo del equipo, sus tareas y el historial. Un negocio no la tiene: nada de eso es suyo.
+ */
+export const PESTANA_EQUIPO = Object.freeze(["equipo", "Equipo y cliente", "users"]);
+export const pestanasDelPanel = (negocio = false) => (negocio ? PESTANAS_PANEL : [...PESTANAS_PANEL, PESTANA_EQUIPO]);
+
+/** La pestaña que se pide, también con los nombres de antes. → «idea» | «pieza» | «salida» | «equipo» | null. Pura. */
 export function pestanaDelPanel(valor) {
-  return { idea: "idea", contenido: "idea", pieza: "pieza", publicar: "pieza", subir: "pieza", salida: "salida" }[valor] ?? null;
+  return { idea: "idea", contenido: "idea", pieza: "pieza", publicar: "pieza", subir: "pieza", salida: "salida", equipo: "equipo" }[valor] ?? null;
 }
 
 /** La pestaña a la que llevan las flechas, Inicio y Fin (en círculo), o null si la tecla no mueve. Pura. */
-export function pestanaPorTecla(actual, tecla) {
-  const claves = PESTANAS_PANEL.map(([k]) => k);
+export function pestanaPorTecla(actual, tecla, pestanas = PESTANAS_PANEL) {
+  const claves = pestanas.map(([k]) => k);
   const i = Math.max(0, claves.indexOf(actual));
   if (tecla === "ArrowRight") return claves[(i + 1) % claves.length];
   if (tecla === "ArrowLeft") return claves[(i - 1 + claves.length) % claves.length];

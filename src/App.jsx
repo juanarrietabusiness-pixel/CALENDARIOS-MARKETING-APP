@@ -4,6 +4,7 @@ import { MONTHS } from "./constants";
 import { useDialogA11y } from "./hooks/useDialogA11y";
 import { useAnchoAmplio } from "./hooks/useAnchoAmplio";
 import Icon from "./components/Icon";
+import { OverflowMenu } from "./components/MenuMas";
 // Importado (no ruta absoluta) para que Vite le ponga hash y respete la
 // base del despliegue: el sitio también se publica bajo un subdirectorio.
 import logoMark from "./assets/logo-mark.png";
@@ -1748,7 +1749,7 @@ function Workspace({ session, ruta, setSession }) {
                 {/* Un solo encabezado. Antes había cuatro bloques apilados
                     que repetían el nombre del cliente y el del mes. */}
                 <div className="page-header" data-negocio={marcaUnica ? true : undefined}>
-                  <div className="page-header-top">
+                  <div className="page-header-top page-header-cliente">
                     <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-3)", minWidth: 0 }}>
                       <span className="client-avatar" style={{ width: 44, height: 44, borderRadius: "var(--radius)" }}>
                         {client.logo ? <img src={client.logo} alt="" /> : <Icon name="building" size={22} />}
@@ -1766,30 +1767,23 @@ function Workspace({ session, ruta, setSession }) {
                     </div>
 
                     <div className="page-header-actions">
-                      {/* Sus tareas: ya no son una pestaña. Llevan a Mi día, por empresa, con las de este cliente. */}
-                      {!marcaUnica && <button className="btn-icon" aria-label={`Tareas de ${client.name}, en Mi día`} title="Tareas" onClick={irATareasDelCliente}>
-                        <Icon name="clipboardCheck" />
-                      </button>}
-                      {!marcaUnica && <button
-                        className="btn-icon"
-                        aria-label={`Editar cliente ${client.name}`}
-                        onClick={() => {
-                          setEditingClient(client);
-                          setShowClientModal(true);
-                        }}
-                      >
-                        <Icon name="pencil" />
-                      </button>}
-                      {!yo.soloLectura && !marcaUnica && (
-                        <button className="btn btn-secondary" onClick={enviarFormulario} disabled={enviandoFormulario} title="Copia el mensaje con el enlace de su formulario de onboarding, listo para WhatsApp">
-                          <Icon name="send" size={18} /> {enviandoFormulario ? "Copiando…" : "Enviar formulario"}
-                        </button>
+                      {/* B1 (docs/auditoria-interfaz-2026-12.md): tareas, editar y «Enviar formulario» (que sólo sirve el primer
+                          día) van en «···»; a la vista queda el botón principal. */}
+                      {!marcaUnica && (
+                        <OverflowMenu
+                          etiqueta={`Más de ${client.name}`}
+                          items={[
+                            { icon: "clipboardCheck", label: "Sus tareas, en Mi día", onClick: irATareasDelCliente },
+                            { icon: "pencil", label: "Editar el cliente", onClick: () => { setEditingClient(client); setShowClientModal(true); } },
+                            !yo.soloLectura && { icon: "send", label: enviandoFormulario ? "Copiando…" : "Enviar el formulario de inicio", disabled: enviandoFormulario, onClick: enviarFormulario },
+                          ].filter(Boolean)}
+                        />
                       )}
                       {/* «Preparar el mes»: el asistente del mes, el MISMO botón que el de la barra del calendario (por eso
                           en esa pestaña no se repite). Ya no se crea un calendario por mes. */}
                       {pestana !== "calendario" && !marcaUnica && (
-                        <button className="btn btn-primary" onClick={abrirAsistenteDelMes}>
-                          <Icon name="sparkles" size={18} /> Preparar el mes
+                        <button className="btn btn-primary" onClick={abrirAsistenteDelMes} aria-label="Preparar el mes" title="Preparar el mes">
+                          <Icon name="sparkles" size={18} /> <span className="page-header-largo">Preparar el mes</span>
                         </button>
                       )}
                     </div>

@@ -4,6 +4,7 @@ import ElegirDia from "./ElegirDia";
 import { useTareas, hecha, claveTarea, esDe } from "../hooks/useTareas";
 import { clasificar, fechaEnZona, empresaDelPrefijo } from "../lib/agenda";
 import { navegar } from "../lib/rutas";
+import { segun } from "../lib/sesionActual";
 
 // ============================================================
 // «Tus tareas de hoy» en el inicio
@@ -48,7 +49,7 @@ export default function HoyInicio({ clients = [], yo = null, pulso = 0 }) {
         <a href="/tareas" onClick={abrir}>Abrir Mi día</a>
       </div>
       {t.error && <p role="alert" className="notice notice-error">{t.error}</p>}
-      {!t.loading && bloques.hoy.length === 0 && <p className="hint">Nada para hoy.</p>}
+      {!t.loading && bloques.hoy.length === 0 && <p className="hint">{segun("Nada para hoy.", "Nada pendiente para hoy. Apunta abajo lo que no quieras olvidar.")}</p>}
       {bloques.hoy.length > 0 && (
         <ul className="hoy-inicio-lista">
           {bloques.hoy.map(({ tarea }) => (

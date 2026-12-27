@@ -13,6 +13,7 @@ import {
 import { resumenCola, aprobadasSinProgramar } from "../lib/cola";
 import { navegar, analizarRuta, construirRuta } from "../lib/rutas";
 import { agruparPorSemana, semanaInicial, rangoSemana } from "../lib/semanas";
+import { estadoDelMes } from "../lib/asistenteMes";
 import { moverEnCalendario, ponerEnDia, copiaDePublicacion, tieneContenido, rellenarDesdeContenido } from "../lib/subir";
 import { conAprobacion, resumenEnvio, estadoDelEnvio, mensajeDeEnvio } from "../lib/aprobacion";
 import { marcarEnviadas } from "../lib/trabajo";
@@ -35,7 +36,10 @@ import { ContentDisplay, OverflowMenu } from "./calendario/primitivas";
 // El panel de una publicación se carga al abrirlo: medios, publicar,
 // historias y vista previa son mucho código que el mes no necesita.
 // La vista (mes o lista) se recuerda al pasar de un mes a otro.
-let vistaRecordada = "grid";
+let vistaRecordada = null;
+// Siempre el mes (la rejilla) al entrar: se probó abrir a un negocio por semanas en el teléfono y añadir a mano pasaba
+// de un toque a tres (semana → día → añadir). La lista queda a un toque, y lo escogido se recuerda.
+const vistaInicial = () => vistaRecordada ?? "grid";
 
 const PostSidePanel = lazy(() => import("./calendario/PostSidePanel").then((m) => ({ default: m.PostSidePanel })));
 const ProgramarAprobadas = lazy(() => import("./calendario/programarAprobadas"));
@@ -96,7 +100,7 @@ export default function CalendarView({
   // Mes por defecto, también en el móvil: es la vista que se usa. La lista
   // (por semanas) queda a un toque. Se recuerda al pasar de mes: la vista
   // se monta de nuevo en cada uno (App le da `key` por mes).
-  const [viewMode, setViewModeEstado] = useState(() => vistaRecordada);
+  const [viewMode, setViewModeEstado] = useState(vistaInicial);
   const setViewMode = (v) => { vistaRecordada = v; setViewModeEstado(v); };
   // Un mes sin cajón todavía (calendario siempre activo): se ve vacío y se
   // escribe en él; lo que necesita el cajón en la base espera a que exista.
@@ -282,6 +286,14 @@ export default function CalendarView({
   const [pasoAsistente, setPasoAsistente] = useState(null);
   const mesAbierto = useMemo(() => ({ year: cal.year, month: cal.month }), [cal.year, cal.month]);
   const abrirAsistente = useCallback((paso = null) => { setPasoAsistente(paso); setCapa("asistente"); }, []);
+  // El botón PRINCIPAL del mes (B3): preparar mientras falte algo por escribir, aprobar por dentro o diseñar; después
+  // enviar al cliente; con el mes enviado y algo aprobado sin programar, programar. Los otros dos quedan en «···».
+  const principal = useMemo(() => {
+    const e = estadoDelMes(cal);
+    if (!e.publicaciones || e.sinIdea || e.porAprobar || e.porDisenar) return "preparar";
+    if (!e.enviado) return "enviar";
+    return candidatas.length > 0 && redesDelCliente.length > 0 ? "programar" : "preparar";
+  }, [cal, candidatas.length, redesDelCliente.length]);
   useEffect(() => {
     const leer = (abrir) => {
       if (!new URLSearchParams(window.location.search).get("asistente")) return;
@@ -1025,10 +1037,18 @@ export default function CalendarView({
       <div className="toolbar" data-negocio={negocio || undefined}>
         {/* «Preparar el mes»: el ASISTENTE DEL MES (estrategia → plan → ideas → diseñar → revisar y enviar). Se abre en el
             paso que le toca al mes; lo que se hizo queda en el calendario y lo retoma cualquiera del equipo. */}
-        <button className="btn btn-accent" onClick={() => (negocio ? setCapa("planear") : abrirAsistente())} disabled={Boolean(yoActual()?.soloLectura)}>
-          <Icon name="sparkles" size={18} />
-          {genLoading ? genStatus : negocio ? "Planear" : "Preparar el mes"}
-        </button>
+        {(negocio || principal === "preparar") && (
+          <button className={negocio ? "btn btn-accent" : "btn btn-primary"} onClick={() => (negocio ? setCapa("planear") : abrirAsistente())} disabled={Boolean(yoActual()?.soloLectura)}>
+            <Icon name="sparkles" size={18} />
+            {genLoading ? genStatus : negocio ? "Planear" : "Preparar el mes"}
+          </button>
+        )}
+        {!negocio && principal === "enviar" && (
+          <button className="btn btn-primary" onClick={sendToClient}><Icon name="send" size={18} /> Enviar al cliente</button>
+        )}
+        {!negocio && principal === "programar" && (
+          <button className="btn btn-primary" onClick={() => abrirCapa("programarAprobadas")}><Icon name="clock" size={18} /> Programar lo aprobado</button>
+        )}
 
         <div className="segmented" role="group" aria-label="Vista del calendario" style={{ width: "auto", flexShrink: 0 }}>
           <button
@@ -1051,51 +1071,24 @@ export default function CalendarView({
 
         <span className="toolbar-spacer" />
 
-        {/* «Ver el mes como se verá»: revisar mirándolo (perfil, feed, detalles) y programar de una vez lo que está listo. */}
-        {!negocio && <button className="btn btn-secondary" onClick={abrirVistaMes} disabled={virtual} aria-label="Ver el mes como se verá" title="La cuadrícula del perfil, el feed y lo que falta: y programar de una vez lo que está listo">
+        {/* B3: «Ver el mes», «Seleccionar», «Lo mejor», «Ideas» y la acción que no es la principal viven en «···». En
+            pantallas anchas, Ideas y Ver el mes siguen a la vista (caben): son de todos los días. */}
+        {!negocio && <button className="btn btn-secondary toolbar-ancho" onClick={abrirVistaMes} disabled={virtual} aria-label="Ver el mes como se verá" title="La cuadrícula del perfil, el feed y lo que falta: y programar de una vez lo que está listo">
           <Icon name="image" size={18} /> <span>Ver el mes</span>
         </button>}
-
-        {!negocio && <button
-          className={`btn ${selectionMode ? "btn-accent" : "btn-secondary"} btn-sm`}
-          onClick={() => { setSelectionMode((s) => !s); setSelectedPosts(new Set()); }}
-          aria-pressed={selectionMode}
-          aria-label="Seleccionar publicaciones"
-        >
-          <Icon name="checkSquare" size={16} /> <span>Seleccionar</span>
-        </button>}
-
-        {!negocio && <button
-          className="btn btn-secondary"
-          onClick={() => setCapa((c) => (c === "inspiracion" ? null : "inspiracion"))}
-          aria-expanded={capa === "inspiracion"}
-          aria-label={`Lo mejor: lo que mejor les funciona a las cuentas que sigue ${esteCliente()}`}
-          title="Lo mejor: lo que publican su competencia y las cuentas que le inspiran"
-        >
-          <Icon name="eye" size={18} /> <span>Lo mejor</span>
-        </button>}
-
-        {!negocio && <button
-          className="btn btn-secondary"
-          onClick={() => setCapa((c) => (c === "banco" ? null : "banco"))}
-          aria-expanded={capa === "banco"}
-          aria-label={`Ideas: el banco de ideas, ${ideasBank.length} guardadas`}
-          style={{ position: "relative" }}
-        >
-          <Icon name="bulb" size={18} /> <span>Ideas</span>
-          {ideasBank.length > 0 && (
-            <span aria-hidden="true" style={{ position: "absolute", top: -5, right: -5, background: "var(--accent-alt)", color: "#1a1200", borderRadius: "var(--radius-pill)", minWidth: 18, height: 18, fontSize: "var(--fs-3xs)", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 5px" }}>
-              {ideasBank.length}
-            </span>
-          )}
-        </button>}
-
-        {!negocio && <button className="btn btn-primary" onClick={sendToClient} disabled={virtual} title={virtual ? "Añade alguna publicación a este mes primero" : undefined}>
-          <Icon name="send" size={18} /> Enviar al cliente
+        {!negocio && <button className="btn btn-secondary toolbar-ancho" onClick={() => setCapa((c) => (c === "banco" ? null : "banco"))} aria-expanded={capa === "banco"} aria-label={`Ideas: el banco de ideas, ${ideasBank.length} guardadas`}>
+          <Icon name="bulb" size={18} /> <span>Ideas{ideasBank.length ? ` · ${ideasBank.length}` : ""}</span>
         </button>}
 
         <OverflowMenu
           items={[
+            !negocio && principal !== "preparar" && !yoActual()?.soloLectura && { icon: "sparkles", label: "Preparar el mes", onClick: () => abrirAsistente() },
+            !negocio && principal !== "enviar" && !virtual && { icon: "send", label: "Enviar al cliente", onClick: sendToClient },
+            !negocio && !virtual && { icon: "image", label: "Ver el mes como se verá", onClick: abrirVistaMes },
+            !negocio && { icon: "bulb", label: `Ideas${ideasBank.length ? ` (${ideasBank.length})` : ""}`, onClick: () => setCapa((c) => (c === "banco" ? null : "banco")) },
+            !negocio && { icon: "eye", label: "Lo mejor de su competencia", onClick: () => setCapa((c) => (c === "inspiracion" ? null : "inspiracion")) },
+            !negocio && { icon: "checkSquare", label: selectionMode ? "Dejar de seleccionar" : "Seleccionar varias", onClick: () => { setSelectionMode((v) => !v); setSelectedPosts(new Set()); } },
+            !negocio && { sep: true },
             negocio && !virtual && { icon: "image", label: "Ver cómo se verá", onClick: abrirVistaMes },
             negocio && { icon: "bulb", label: `Mis ideas guardadas${ideasBank.length ? ` (${ideasBank.length})` : ""}`, onClick: () => setCapa((c) => (c === "banco" ? null : "banco")) },
             negocio && !virtual && { icon: "send", label: "Que alguien lo revise antes", onClick: sendToClient },
@@ -1580,6 +1573,18 @@ export default function CalendarView({
           };
           return (
             <div className="semanas-lista">
+              {/* Un mes sin nada, por semanas, era una pantalla en blanco (D6): dice qué hacer y lo hace. */}
+              {grupos.length === 0 && (
+                <div className="card semanas-vacio">
+                  <p>{negocio ? "Este mes todavía no tiene publicaciones." : "Este mes no tiene publicaciones con estos filtros."}</p>
+                  {!yoActual()?.soloLectura && (
+                    <div className="semanas-vacio-botones">
+                      <button type="button" className="btn btn-primary" onClick={() => (negocio ? setCapa("planear") : abrirAsistente())}><Icon name="sparkles" size={18} /> {negocio ? "Planear" : "Preparar el mes"}</button>
+                      <button type="button" className="btn btn-secondary" onClick={() => setViewMode("grid")}><Icon name="grid" size={16} /> Ver el mes y añadir a mano</button>
+                    </div>
+                  )}
+                </div>
+              )}
               {grupos.length > 1 && (
                 <div className="semanas-barra">
                   <button

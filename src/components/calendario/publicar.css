@@ -433,3 +433,6 @@
 .config-youtube-miniatura { width: 160px; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; overflow: hidden; text-align: center; }
 .config-youtube-miniatura img { width: 100%; height: 100%; object-fit: cover; }
 .config-youtube-fijo { margin: 0; display: grid; gap: var(--sp-1); }
+/* Con la cuarta pestaña (Equipo y cliente) en el teléfono: una fila que desliza, sin partir el nombre en tres líneas. */
+.panel-pestanas { overflow-x: auto; scrollbar-width: none; }
+.panel-pestanas [role="tab"] { white-space: nowrap; flex-shrink: 0; }

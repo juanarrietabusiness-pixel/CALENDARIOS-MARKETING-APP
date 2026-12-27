@@ -284,6 +284,24 @@ Claude (`catalogo_plataforma`, `publicar_estilo`, `quitar_estilo_publicado`, `ca
 que sólo ve quien lleva la plataforma. «Mensual» es la plantilla semanal repetida: no hay otra forma de plan. Sin hacer:
 subir la imagen de muestra por Claude (va por la pantalla) y probarlo con un Claude de verdad en claude.ai.
 
+**Entrega 4 (el negocio, más simple).** D4 y el recorrido: el inicio de un negocio enseña SÓLO el paso que toca, grande,
+con su barra («2 de 6») y «Lo hago después»; los seis quedan plegados en «Ver los 6 pasos»; las tareas aparecen cuando ya
+planeó o no queda nada por montar. D3: un solo «Planear mis publicaciones» (el diálogo pregunta semana, quincena o mes).
+B7: los pasos de conectar Claude, enteros sólo en Inicio; en Ajustes y en /claude, el botón y «¿Cómo se hace?» plegado.
+La semana en el teléfono: se probó abrir a un negocio por semanas y se dejó el mes (añadir a mano pasaba de un toque a
+tres); la lista sigue a un toque. D6: un mes vacío en
+la vista por semanas ya no es una pantalla en blanco (dice qué hacer y trae el botón). Sin hacer: el glosario
+publicación/diseño repasado texto por texto, y el resto de estados vacíos.
+
+**Entrega 5 (el cliente de la agencia, corto).** B1: la cabecera del cliente queda en el nombre, «···» (sus tareas, editar,
+enviar el formulario) y el botón principal. B2: las cifras dicen «3 esperan a tu cliente · 3 con cambios»; el total sólo
+donde cabe. B3: la barra del mes es Lista/Mes, UN botón principal según el estado del mes (Preparar → Enviar al cliente →
+Programar lo aprobado; `principal` en CalendarView.jsx) y «···» con lo demás; en pantallas de 1280 px o más, «Ver el mes»
+e «Ideas» siguen a la vista. C6: el panel de la publicación gana la pestaña «Equipo y cliente» (quién la lleva, etapa, se
+repite, lo que dice el cliente, hilo, tareas e historial); **la aprobación se queda en Idea** (es de todos los días: aquí
+no se siguió la propuesta al pie de la letra). D1 y D2: lo de IA ya no lleva fondo rosa, y hay un solo «Escribir con IA
+lo que falta» arriba; el botón de cada campo queda para rehacer ese campo. C5: el arranque de «Crear», una línea.
+
 ## G. Preguntas para Juan (contestadas el 2026-12-27)
 
 Estilos: los ven todas; Juan decide cuáles se activan por plan o por empresa, **sin etiquetas de «básico» o «premium»**, y

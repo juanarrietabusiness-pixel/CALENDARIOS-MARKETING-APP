@@ -15,7 +15,7 @@ const HoyInicio = lazy(() => import("./HoyInicio"));
 const PlanearNegocio = lazy(() => import("./PlanearNegocio"));
 
 // ============================================================
-// El inicio en MODO NEGOCIO (0095): una marca, cuatro pasos y lo siguiente que toca
+// El inicio en MODO NEGOCIO (0095): una marca, seis pasos y SÓLO el que toca a la vista (D4 de docs/auditoria-interfaz-2026-12.md)
 //
 // Quien llega nuevo no ve una lista de clientes vacía sino su marca ya creada y qué hacer primero, de uno en uno: el
 // paso que toca va abierto; los demás, en una línea que se abre al tocarla (y «Lo hago después» pasa al siguiente). Con los cuatro hechos quedan los atajos a Claude y el día de hoy.
@@ -99,43 +99,48 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
       {pasos.length === 0 && <p role="status" className="hint">Cargando…</p>}
       {siguiente && (
         <section className="card inicio-negocio-pasos" aria-labelledby="inicio-pasos">
-          <h2 id="inicio-pasos">Para empezar <span className="hint">{hechos} de {pasos.length}</span></h2>
+          <h2 id="inicio-pasos">{hechos === 0 ? "Bienvenido. Empecemos" : "Para empezar"} <span className="hint">{hechos} de {pasos.length}</span></h2>
+          <div className="inicio-negocio-barra" role="progressbar" aria-label="Pasos hechos" aria-valuemin={0} aria-valuemax={pasos.length} aria-valuenow={hechos}>
+            <span style={{ width: `${Math.round((hechos / pasos.length) * 100)}%` }} />
+          </div>
+          {hechos === 0 && <p className="hint inicio-negocio-que">Aquí planeas, creas y publicas el contenido de tu negocio, con tu Claude haciendo el trabajo. Son seis pasos cortos, de uno en uno.</p>}
+          {(() => {
+            const p = pasos.find((x) => x.id === visible) ?? siguiente;
+            return (
+              <div className="inicio-negocio-ahora">
+                <p className="inicio-negocio-n">Paso {pasos.indexOf(p) + 1}{p.hecho ? " · hecho" : ""}</p>
+                <h3>{p.titulo}</h3>
+                <p className="hint">{p.texto}</p>
+                {p.cuerpo}
+                {!p.hecho && p === siguiente && pasos.some((x) => !x.hecho && x !== p) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => saltar(p)}>Lo hago después</button>}
+              </div>
+            );
+          })()}
+          <details className="inicio-negocio-todos">
+            <summary>Ver los {pasos.length} pasos</summary>
           <ol>
             {pasos.map((p, i) => (
               <li key={p.id} data-hecho={p.hecho || undefined} aria-current={p === siguiente ? "step" : undefined}>
                 <span className="inicio-negocio-marca" aria-hidden="true">{p.hecho ? <Icon name="check" size={16} /> : i + 1}</span>
-                <div>
-                  <h3>
-                    <button type="button" className="inicio-negocio-paso" aria-expanded={visible === p.id} aria-controls={`inicio-paso-${p.id}`}
-                      onClick={() => setAbierto(visible === p.id ? "" : p.id)}>
-                      <span>{p.titulo}{p.hecho && <span className="sr-only"> (hecho)</span>}</span>
-                      <Icon name={visible === p.id ? "chevronDown" : "chevronRight"} size={16} />
-                    </button>
-                  </h3>
-                  <div id={`inicio-paso-${p.id}`} className="inicio-negocio-cuerpo" hidden={visible !== p.id}>
-                    {visible === p.id && (
-                      <>
-                        <p className="hint">{p.texto}</p>
-                        {p.cuerpo}
-                        {!p.hecho && p === siguiente && i < pasos.length - 1 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => saltar(p)}>Lo hago después</button>}
-                      </>
-                    )}
-                  </div>
-                </div>
+                <button type="button" className="inicio-negocio-paso" aria-pressed={visible === p.id} onClick={() => setAbierto(p.id)}>
+                  <span>{p.titulo}{p.hecho && <span className="sr-only"> (hecho)</span>}</span>
+                  <Icon name="chevronRight" size={16} />
+                </button>
               </li>
             ))}
           </ol>
+          </details>
         </section>
       )}
 
-      {!yo?.soloLectura && (
-        <div className="inicio-negocio-atajos">
-          <button type="button" className="card" onClick={() => setPlanear("semana")}><Icon name="list" size={20} /> <span>Planear mi semana</span></button>
-          <button type="button" className="card" onClick={() => setPlanear("mes")}><Icon name="calendar" size={20} /> <span>Planear mi mes</span></button>
-        </div>
+      {/* Un solo «Planear»: el diálogo pregunta si la semana, la quincena o el mes (D3). Mientras quedan pasos, es un botón discreto. */}
+      {!yo?.soloLectura && pasos.length > 0 && (
+        <button type="button" className={siguiente ? "btn btn-secondary" : "btn btn-primary inicio-negocio-planear"} onClick={() => setPlanear("semana")}>
+          <Icon name="calendar" size={18} /> Planear mis publicaciones
+        </button>
       )}
 
-      {pasos.length > 0 && conectado && (
+      {pasos.length > 0 && conectado && !siguiente && (
         <section aria-labelledby="inicio-atajos">
           <h2 id="inicio-atajos" className="label">Pídeselo a Claude</h2>
           <div className="inicio-negocio-atajos">
@@ -154,7 +159,8 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
           <PlanearNegocio client={marca} slug={slugsDeClientes(clients).get(id) ?? id} que={planear} onCerrar={() => { setPlanear(null); releerPasos(); }} />
         </Suspense>
       )}
-      <Suspense fallback={null}><HoyInicio clients={clients} yo={yo} pulso={pulso} /></Suspense>
+      {/* Las tareas, cuando ya no queda nada por montar (o ya planeó): antes eran una tercera cosa compitiendo con el paso. */}
+      {pasos.length > 0 && (!siguiente || estado?.mesPlaneado) && <Suspense fallback={null}><HoyInicio clients={clients} yo={yo} pulso={pulso} /></Suspense>}
       <BotonAyuda etiqueta="¿Dudas? Escríbenos" texto={`Hola, soy de ${marca.name}. Tengo una duda con mi calendario.`} />
     </div>
   );

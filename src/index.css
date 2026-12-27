@@ -367,9 +367,10 @@ input[type="radio"] {
 /* Botón "generar con IA" */
 .btn-ai {
   padding: var(--sp-2) var(--sp-3);
-  background: linear-gradient(135deg, #7B1FA2, #E91E63);
-  color: #fff;
-  border: none;
+  /* D1: lo de IA se reconoce por su icono, no por otro color de fondo (antes, un degradado rosa en cada campo). */
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent-line);
   border-radius: var(--radius-xs);
   cursor: pointer;
   font-size: var(--fs-3xs);
@@ -2664,6 +2665,8 @@ a.btn, a.btn-icon { text-decoration: none; }
   /* El sangrado es el padding lateral de `.app-main` en el teléfono (--sp-3): con otro valor la fila se sale de la pantalla. */
   .resumen-cliente { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--sp-3)); padding-inline: var(--sp-3); }
   .resumen-cliente > * { flex-shrink: 0; white-space: nowrap; }
+  /* B2: en el teléfono, sólo lo que pide algo; «6 de 12 aprobadas» lo dicen ya los colores del mes. */
+  .resumen-cliente-total { display: none; }
 }
 
 /* Ajustes → IA: un modelo por función (SeccionIA.jsx). */
@@ -2734,3 +2737,20 @@ a.btn, a.btn-icon { text-decoration: none; }
 .barra-visita { flex-wrap: wrap; }
 /* «Ver en teléfono» sólo tiene sentido desde una pantalla grande. */
 @media (max-width: 719px) { .barra-visita-telefono { display: none; } }
+
+/* La vista por semanas de un mes vacío (CalendarView.jsx). */
+.semanas-vacio { padding: var(--sp-5); display: grid; gap: var(--sp-3); }
+.semanas-vacio p { margin: 0; color: var(--text-dim); }
+.semanas-vacio-botones { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+/* La barra del mes de la agencia (B3): «Ver el mes» e «Ideas» sólo a la vista donde caben; si no, en «···». */
+.toolbar-ancho { display: none; }
+@media (min-width: 1280px) { .toolbar-ancho { display: inline-flex; } }
+/* La cabecera del cliente (B1): el nombre y, a su lado, «···» (y el botón principal cuando lo hay). En el teléfono no
+   baja a otra fila: el nombre se recorta. */
+.page-header-cliente { flex-direction: row; align-items: center; flex-wrap: nowrap; }
+.page-header-cliente > :first-child { flex: 1 1 0; }
+.page-header-cliente > .page-header-actions { flex: 0 0 auto; }
+.page-header-cliente > .page-header-actions > .btn { flex: 0 0 auto; }
+@media (max-width: 599px) { .page-header-cliente > .page-header-actions > .btn { padding-inline: var(--sp-3); font-size: var(--fs-sm); } }
+@media (max-width: 599px) { .page-header-largo { display: none; } .page-header-cliente > .page-header-actions > .btn { min-width: var(--tap); padding-inline: 0; } }
+.escribir-falta { align-self: flex-start; margin-bottom: var(--sp-3); }
