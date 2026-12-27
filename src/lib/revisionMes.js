@@ -53,7 +53,8 @@ export { cantidadesDe };
 
 /** Las cantidades que el catálogo sí dice (precios y ofertas). Pura. */
 export function cantidadesDelCatalogo(catalogo = []) {
-  return new Set((Array.isArray(catalogo) ? catalogo : []).flatMap((p) => cantidadesDe(`${p?.precio ?? ""} ${p?.oferta ?? ""}`)));
+  // Un precio PRIVADO no cuenta como «dicho por el catálogo»: si una pieza lo escribe, la revisión lo señala.
+  return new Set((Array.isArray(catalogo) ? catalogo : []).flatMap((p) => cantidadesDe(`${p?.precioPrivado ? "" : p?.precio ?? ""} ${p?.oferta ?? ""}`)));
 }
 
 /** Cambia el voseo por su forma de tú, respetando la mayúscula inicial. Pura. */

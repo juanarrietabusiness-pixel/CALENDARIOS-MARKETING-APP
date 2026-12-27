@@ -124,7 +124,7 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/cliente/<slug>/<mes>-<año>` | Un mes del calendario de ese cliente (`octubre-2026`), exista o no su cajón. Los enlaces viejos con el nombre o el id del calendario siguen abriendo su mes |
 | `/cliente/<slug>/crear` · `/crear/a-mano` · `/crear/director` · `/crear/galeria` | Crear: «A mano» (el compositor arriba, recordado), el director («¿Qué quieres crear?») y la galería del Estudio |
 | `/cliente/<slug>/referencias` · `/referencias/ideas` · `/inspiracion` · `/competencia` | Referencias: el banco de ideas, «Lo mejor» del cliente (`?pieza=<clave>` la señala) y la competencia del estudio de mercado |
-| `/cliente/<slug>/marca` · `/marca/ficha` · `/esencial` · `/formulario` · `/kit` · `/sonido` · `/estilos` · `/negocio` · `/whatsapp` · `/cerebro` · `/plan` · `/fechas` · `/drive` | Marca: ficha, lo esencial (siete pasos cortos que entran como pauta en todo lo que se crea), el formulario de onboarding (enviarlo y leer lo que contestó), kit y voz, música y efectos (la biblioteca de sonido), números del negocio, el kit de WhatsApp y la voz de los clientes, cerebro (con el estudio de mercado), plan semanal, fechas especiales y la carpeta de Drive, con el semáforo del kit arriba |
+| `/cliente/<slug>/marca` · `/marca/ficha` · `/esencial` · `/productos` · `/formulario` · `/kit` · `/sonido` · `/estilos` · `/negocio` · `/whatsapp` · `/cerebro` · `/plan` · `/fechas` · `/drive` | Marca: ficha, lo esencial (siete pasos cortos que entran como pauta en todo lo que se crea), el formulario de onboarding (enviarlo y leer lo que contestó), kit y voz, música y efectos (la biblioteca de sonido), números del negocio, el kit de WhatsApp y la voz de los clientes, cerebro (con el estudio de mercado), plan semanal, fechas especiales y la carpeta de Drive, con el semáforo del kit arriba |
 | `/cliente/<slug>/resultados` · `/resultados/redes` · `/resultados/anuncios` | Resultados del cliente: redes y la revisión 3Q de sus anuncios |
 | `/cliente/<slug>/anuncios` · `/anuncios/crear` · `/anuncios/numeros` · `/anuncios/informes` | Anuncios del cliente: el árbol de campañas del Ads Manager con el 3Q de cada fila y el interruptor de pausa, crear (borradores, en pausa o lanzar, y los mejores anuncios para recrear), el plan de campañas de ese cliente y sus informes de anuncios |
 | `/cliente/<slug>/tareas` | Todas las tareas del cliente (con las que se repiten). Ya no es pestaña: su cabecera lleva a Mi día por empresa |
@@ -495,8 +495,9 @@ no aquí.
   `src/lib/tema.js`); lo hecho y lo que no, en su §H.
 - `docs/propuesta-empresas-contenido-fiel.md` — los apuntes de Juan (2026-12-27) para que una empresa cree contenido FIEL por su
   cuenta, cruzados con lo que ya había, y el plan en cinco entregas (vale igual para la agencia por cada cliente): 1 lo esencial
-  de la marca (0102, `src/lib/esencialMarca.js`, hecha), 2 mis productos con stock, 3 planear sin repetir preguntas, 4 tendencias
-  del rubro y recrear, 5 contenido para pauta.
+  de la marca (0102, `src/lib/esencialMarca.js`, hecha), 2 productos (`Productos.jsx` sobre el catálogo que ya había: detalle,
+  precio que no se publica, nota privada; hecha), 3 planear sin repetir preguntas (`src/lib/preguntasPlan.js`, `respuestas` en
+  `plan_semanal`; hecha), 4 tendencias del rubro y recrear, 5 contenido para pauta.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

@@ -219,7 +219,7 @@ const PRODUCTO_VACIO = () => ({
  * Las fotos de un producto: el Estudio las pone de referencia cuando crea una pieza de ese producto, para
  * que salga el producto REAL y no uno parecido. Se suben a la galería del Estudio al escogerlas.
  */
-function FotosProducto({ client, producto, lectura, onCambiar }) {
+export function FotosProducto({ client, producto, lectura, onCambiar }) {
   const ids = useId();
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState("");

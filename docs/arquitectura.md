@@ -375,7 +375,8 @@ src/
     whatsappApi.js        Cliente de /api/whatsapp y /api/publico-voz
     formularioCampos.json Los CAMPOS del formulario de onboarding como dato (secciones → campos, los 7 elementos de venta):
                           el JSON de la sesión del formulario nuevo se pone aquí con esta forma
-    esencialMarca.js      «Lo esencial» de una marca (puro): los siete pasos, limpiar, el avance y la PAUTA que sale de ella
+    esencialMarca.js      «Lo esencial» de una marca (puro): los ocho pasos, limpiar, el avance y la PAUTA que sale de ella
+    preguntasPlan.js      Planear sin repetir preguntas (puro): «ya se sabe» y «pregunta sólo esto», con lo esencial, el plan, los estilos y los productos
     formularioCliente.js  El formulario de onboarding (puro): normalizar los campos (también la forma de un formulario HTML:
                           name/label/type/options; la versión lleva la huella de los campos), limpiar lo que manda el cliente,
                           juntar por campo, el avance de los 7 elementos, las respuestas por sección y el texto de ver_formulario
@@ -656,6 +657,7 @@ src/
                           y el día antes de crear (lazy)
     SeccionZona.jsx       Ajustes → Zona horaria del espacio (0093; sólo el administrador; al guardar, recarga)
     EsencialMarca.jsx     «Lo esencial» de un paso a la vez (agencia: Marca → Identidad; negocio: Mi negocio); .css aparte
+    Productos.jsx         «Productos»: el catálogo del estudio de mercado por tarjetas (foto, precio, detalle, público/privado, cuánto hay); .css aparte
     LogoYColores.jsx      «Tu logo y tus colores»: un solo sitio, los colores salen del logo (inicio de una empresa y Marca → Kit)
     EstiloDeFotos.jsx     «Tu estilo» desde su Instagram o de fotos que le gusten (la IA propone; no guarda sola)
     PlanearNegocio.jsx    «Planear mi semana / mi mes» en cuatro pasos (modo negocio)

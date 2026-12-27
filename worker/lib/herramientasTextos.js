@@ -51,12 +51,16 @@ import { nombreDePilar } from "../../src/lib/pilares.js";
 import { fechasDelMes, preferenciasFechas, vendeEnFecha } from "../../src/lib/fechasEspeciales.js";
 import { PASO_MES, limpiarAsistente, conAsistente } from "../../src/lib/asistenteMes.js";
 import { planeador, ponerPlan, mesesDelRango, masDias, esDia } from "./planear.js";
-import { semanaInicial, cambiarSemana } from "../../src/lib/planInicial.js";
+import { semanaSegunEsencial, cambiarSemana } from "../../src/lib/planInicial.js";
 import { semanaDelCliente, planSemanalParaGuardar, notasDelCliente } from "../../src/lib/planSemanal.js";
 import { HORA_PLAN, FORMATOS_PLAN } from "../../src/lib/plantillasPlan.js";
 import { PILARES } from "../../src/lib/pilares.js";
 import { columnasDelPlan, salidaDeCliente } from "./clienteFila.js";
 import { difundir } from "./vivo.js";
+import { textoParaPlanear, piezasDeLaSemana } from "../../src/lib/preguntasPlan.js";
+import { esencialDe, guardarEsencial } from "./esencial.js";
+import { resolverEstilo } from "../../src/lib/estilosMarca.js";
+import { kitDe } from "./estudio/kit.js";
 import { nombreEtapaCiclo } from "../../src/lib/cicloVentas.js";
 
 /** Un error de lo pedido: vuelve a Claude con `isError`, no como fallo del servidor. */
@@ -130,6 +134,15 @@ export const DEFINICIONES_TEXTOS = Object.freeze([
         dias: {
           type: "object", description: "Sólo los días que cambian: { lunes: [{ formato, tipo, hora, video }], domingo: [] }. Un día vacío no publica.",
           additionalProperties: { type: "array", items: { type: "object", properties: { formato: { type: "string", enum: FORMATOS_PLAN }, tipo: { type: "string", enum: PILARES.map((p) => p.id) }, hora: { type: "string" }, video: { type: "string", enum: ["ugc", "codigo", "ia"] } }, required: ["formato"] } },
+        },
+        respuestas: {
+          type: "object", description: "Lo que la persona contestó de su marca, para NO volver a preguntarlo (queda en «Lo esencial» y entra en todo lo que se crea). Sólo lo que dijo.",
+          properties: {
+            objetivo: { type: "string", enum: ["ventas", "seguidores", "ambos"] }, se_graba: { type: "string", enum: ["si", "a-veces", "no"] },
+            trato: { type: "string", enum: ["tu", "usted"] }, ritmo: { type: "string", enum: ["semana", "mes"], description: "Una semana a la vez o el mes completo." },
+            no_decir: { type: "string", description: "Lo que nunca se dice ni se promete." }, material: { type: "string", description: "Fotos y videos reales que tiene." },
+            que_vende: { type: "string" }, whatsapp: { type: "string" }, instagram: { type: "string" }, ubicacion: { type: "string" },
+          },
         },
       },
       required: ["cliente"],
@@ -609,8 +622,24 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
       ].filter(Boolean).join("\n");
     },
 
-    async plan_semanal({ cliente, por_semana: porSemana, video, hora, dias }) {
+    async plan_semanal({ cliente, por_semana: porSemana, video, hora, dias, respuestas }) {
       const c = await resolverCliente(cliente);
+      // Lo que contestó de su marca se guarda ANTES de leer: lo de abajo ya lo cuenta como sabido.
+      let guardadas = "";
+      if (respuestas && typeof respuestas === "object" && !Array.isArray(respuestas)) {
+        const r = respuestas;
+        const cambios = Object.fromEntries(Object.entries({
+          objetivo: r.objetivo, seGraba: r.se_graba, trato: r.trato, ritmo: r.ritmo, noDecir: r.no_decir, material: r.material,
+          queVende: r.que_vende, whatsapp: r.whatsapp, instagram: r.instagram, ubicacion: r.ubicacion,
+        }).filter(([, v]) => typeof v === "string" && v.trim()));
+        if (Object.keys(cambios).length) {
+          await guardarEsencial(env, acceso, c, cambios);
+          const fila = await acceso.leerUno("clients", { id: c.id });
+          Object.assign(c, fila);
+          difundir(env, acceso.ownerId, { tipo: "cliente", cliente: salidaDeCliente(fila), por });
+          guardadas = `Guardado en lo esencial de ${c.name}: ${Object.keys(cambios).length} ${Object.keys(cambios).length === 1 ? "dato" : "datos"}. No se vuelve a preguntar.\n\n`;
+        }
+      }
       const app = clienteDeFila(c);
       const lista = await plantillasDelEspacio(acceso, env);
       const describirSemana = (x) => [1, 2, 3, 4, 5, 6, 0].map((d) => {
@@ -618,8 +647,24 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
         return `· ${NOMBRE_DIA[d]}: ${l.map((h) => [h.format === "reel" ? `reel (${h.rostro ? "lo graba la persona" : h.como === "ia" ? "escenas con IA" : "animado"})` : h.format ?? "post", nombreDePilar(h.pilar), h.hora].filter(Boolean).join(" · ")).join(" | ") || "no se publica"}`;
       }).join("\n");
       const actual = semanaDelCliente(app, lista);
-      const hoyTiene = usuario?.empresa && !actual.conPlan ? semanaInicial() : actual.dias;
-      if (porSemana === undefined && video === undefined && hora === undefined && !dias) return `El plan semanal de ${c.name}${usuario?.empresa && !actual.conPlan ? " (el de inicio: todavía no ha escogido el suyo)" : ""}:\n${describirSemana(hoyTiene)}`;
+      const hoyTiene = usuario?.empresa && !actual.conPlan ? semanaSegunEsencial(esencialDe(c)) : actual.dias;
+      if (porSemana === undefined && video === undefined && hora === undefined && !dias) {
+        const mercado = await leerMercado(acceso, c.id).catch(() => null);
+        const activos = productosParaPlan(mercado?.catalogo ?? [], true);
+        const todos = productosParaPlan(mercado?.catalogo ?? [], false);
+        const kit = kitDe(c);
+        const antes = textoParaPlanear({
+          esencial: esencialDe(c), conPlan: actual.conPlan, porSemana: Object.values(hoyTiene).reduce((n, l) => n + (l?.length ?? 0), 0),
+          estilos: Object.fromEntries(piezasDeLaSemana(hoyTiene).map((p) => [p, resolverEstilo(kit, { pieza: p }).estilo?.nombre ?? ""])),
+          productos: {
+            total: todos.length, conFoto: todos.filter((p) => p.fotos.length).length,
+            pocos: mercado?.inventario ? activos.filter((p) => p.stock === "bajo").map((p) => p.nombre) : [],
+            agotados: mercado?.inventario ? (mercado.catalogo ?? []).filter((p) => p.activo !== false && p.stock === "agotado").map((p) => p.nombre) : [],
+          },
+          drive: Boolean(c.drive_folder),
+        });
+        return `${guardadas}El plan semanal de ${c.name}${usuario?.empresa && !actual.conPlan ? " (el de inicio: todavía no ha escogido el suyo)" : ""}:\n${describirSemana(hoyTiene)}\n\n${antes}`;
+      }
       if (hora && !HORA_PLAN.test(hora)) throw new ErrorTextos("La hora va como HH:MM (24 horas).");
       const nuevos = { ...cambiarSemana(hoyTiene, { porSemana, video, hora }) };
       for (const [k, l] of Object.entries(dias && typeof dias === "object" ? dias : {})) {
@@ -632,7 +677,7 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
       const fila = await acceso.leerUno("clients", { id: c.id });
       Object.assign(c, fila);
       difundir(env, acceso.ownerId, { tipo: "cliente", cliente: salidaDeCliente(fila), por });
-      return `Guardado el plan semanal de ${c.name} (vale para todas las semanas que se preparen desde ahora; lo que ya está en el calendario no cambia):\n${describirSemana(semanaDelCliente(clienteDeFila(fila), lista).dias)}`;
+      return `${guardadas}Guardado el plan semanal de ${c.name} (vale para todas las semanas que se preparen desde ahora; lo que ya está en el calendario no cambia):\n${describirSemana(semanaDelCliente(clienteDeFila(fila), lista).dias)}`;
     },
 
     async fechas_del_negocio({ cliente, mes, guardar, quitar, dias_de_pago: pagos }) {

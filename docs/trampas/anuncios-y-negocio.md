@@ -663,3 +663,7 @@ y la Biblioteca.
   mañana. La revisión del cliente (su pestaña) sí lee Meta en el momento.
   · **El árbol en el teléfono** es una tarjeta por fila: interruptor, nombre y 3Q arriba; las cifras de tres en tres
   (`td[data-col]`, una rejilla de seis columnas en ArbolCampanas.css). Una columna nueva cae sola en la rejilla.
+- **El catálogo tiene dos pantallas y un solo dato.** `Productos.jsx` (Marca → Productos) y el panel «Catálogo» del
+  estudio de mercado guardan lo mismo con `guardarCatalogo`; un campo nuevo del producto se añade a `limpiarProducto`
+  y a las DOS. `notaPrivada` no sale nunca de `lineaDeProducto`; `precioPrivado` sí deja el precio (para que la IA no
+  invente otro) con la orden de no escribirlo, y `cantidadesDelCatalogo` no lo cuenta: por eso la revisión lo señala.

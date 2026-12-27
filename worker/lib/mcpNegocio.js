@@ -77,7 +77,7 @@ const FACHADA = [
     name: "plan", annotations: escribe, usa: ["plan_semanal", "fechas_del_negocio", "estrategia_del_mes", "preparar_mes"],
     description: "Planear: cuánto se publica a la semana, las fechas que importan, la estrategia del mes y PONER las publicaciones en el calendario (vacías, listas para escribir; nunca pisa lo que ya hay). Sin nada más, enseña el plan de hoy. Primero enseña y con su sí, poner.",
     campos: {
-      semana: O("Cambia el plan semanal: { por_semana: 1–7, video: «ugc» (lo graba la persona) | «codigo» (animado) | «ia» (gasta créditos), hora: «HH:MM», dias: { lunes: [{ formato, tipo, hora, video }], domingo: [] } }"),
+      semana: O("Cambia el plan semanal: { por_semana: 1–7, video: «ugc» (lo graba la persona) | «codigo» (animado) | «ia» (gasta créditos), hora: «HH:MM», dias: { lunes: [{ formato, tipo, hora, video }], domingo: [] }, respuestas: { objetivo: ventas|seguidores|ambos, se_graba: si|a-veces|no, trato: tu|usted, ritmo: semana|mes, no_decir, material } (lo que contestó de su marca: se guarda y no se vuelve a preguntar) }"),
       fechas: O("{ guardar: [{ nombre, desde: AAAA-MM-DD, hasta, cada_anio }], quitar: id, dias_de_pago: [15, 30] }"),
       mes: MES,
       estrategia: O("Para guardar la del mes: { objetivo, foco, campana, ofertas, codigo, semanas: [{ concepto, etapa }] }"),
