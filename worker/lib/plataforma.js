@@ -30,6 +30,10 @@ import { FUNCIONES_PLAN, limpiarApagadas, hayApagadas } from "../../src/lib/func
 import { modeloPorId } from "../../src/lib/estudioCatalogo.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { zonaValida, nombreDeZona, ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
+import {
+  catalogoDeEstilos, estilosParaEspacio, limpiarEstiloPlataforma, cambiosDeFabrica, esDePlataforma, esDeFabrica, plantillasOcultas,
+  MAX_ESTILOS_PLATAFORMA,
+} from "../../src/lib/catalogoPlataforma.js";
 
 /** Cuántos días mide el gasto de la lista. */
 export const DIAS_GASTO = 30;
@@ -776,7 +780,10 @@ export async function sincronizarMetodo(db, { agenciaId, espacioId, userId = nul
   // Las recetas cambiadas y las plantillas del plan, por su id (una por espacio: índice único).
   for (const [tabla, clave, tipo, cuenta] of [["recetas", "receta_id", "receta", "recetas"], ["plantillas_plan", "plantilla_id", "plantilla", "plantillas"]]) {
     const propias = new Map((await a.leer(tabla, {})).map((f) => [f[clave], f]));
+    // Una plantilla de plan que la plataforma no le da a esta empresa (0100) no se le copia.
+    const fuera = tabla === "plantillas_plan" ? await plantillasOcultasDe(db, espacioId).catch(() => new Set()) : new Set();
     for (const f of await de.leer(tabla, {})) {
+      if (fuera.has(f[clave])) continue;
       const suya = propias.get(f[clave]) ?? null;
       await pieza(tipo, f[clave], cuenta, f.datos, suya ? suya.datos : null, async (datos, mejora) => {
         if (mejora) await a.actualizar(tabla, { id: suya.id }, { datos, updated_at: t });
@@ -1163,4 +1170,200 @@ export async function asignarPortafolio(env, { agenciaId, espacioId, redes = [],
   await registrar(db, userId, "redes", id,
     `${nombreEmpresa} · ${pedidasRedes.length} ${pedidasRedes.length === 1 ? "página o Instagram" : "páginas o Instagram"}, ${pedidosAnuncios.length} ${pedidosAnuncios.length === 1 ? "cuenta publicitaria" : "cuentas publicitarias"}`);
   return portafolio(env, { agenciaId, espacioId: id });
+}
+
+// ------------------------------------------------------------
+// El CATÁLOGO (0100): los estilos que la plataforma publica para las empresas y a quién se le da cada uno —a todos, a
+// unos planes o a una empresa suelta—, y lo mismo para las plantillas de plan. Lo puro (limpiar, juntar con los de
+// fábrica, decidir quién ve qué), en src/lib/catalogoPlataforma.js. Quien reparte las mejoras y retira lo que se quitó
+// de los kits de las empresas, worker/lib/catalogoEstilos.js. Ninguno lleva etiqueta de «básico» o «premium».
+// ------------------------------------------------------------
+
+const todas = async (consulta) => (await consulta.all().catch(() => ({ results: [] }))).results ?? [];
+
+/** Las filas del catálogo: estilos, reglas de plantillas y las excepciones de todas las empresas. */
+export async function leerCatalogo(db) {
+  const [estilos, plantillas, excepciones] = await Promise.all([
+    todas(db.prepare("select id, datos, activo, planes, updated_at from plataforma_estilos order by created_at asc")),
+    todas(db.prepare("select plantilla_id, activo, planes from plataforma_plantillas")),
+    todas(db.prepare("select espacio_id, tipo, clave, estado from plataforma_excepciones")),
+  ]);
+  return { estilos: catalogoDeEstilos(estilos), plantillas, excepciones };
+}
+
+/** De un espacio: su plan, si lo ve todo (la agencia o un espacio de antes de las altas) y sus excepciones por tipo. */
+async function situacionDeCatalogo(db, ownerId) {
+  const id = String(ownerId ?? "");
+  const [f, ex] = await Promise.all([
+    db.prepare(
+      `select (select catalogo_id from plataforma_planes where owner_id = ?) as plan,
+              exists (select 1 from plataforma_altas where espacio_id = ?) as empresa,
+              exists (select 1 from plataforma_duenos where user_id = ?) as agencia`,
+    ).bind(id, id, id).first().catch(() => null),
+    todas(db.prepare("select tipo, clave, estado from plataforma_excepciones where espacio_id = ?").bind(id)),
+  ]);
+  const de = (tipo) => new Map(ex.filter((x) => x.tipo === tipo).map((x) => [x.clave, x.estado]));
+  return { planId: f?.plan ?? "", todo: !f || !f.empresa || Boolean(f.agencia), estilos: de("estilo"), plantillas: de("plantilla") };
+}
+
+/** Los estilos que ve un espacio (los de fábrica y los publicados que le tocan), con sus reglas. La agencia, todos. */
+export async function estilosDeEspacio(db, ownerId) {
+  const [filas, sit] = await Promise.all([
+    todas(db.prepare("select id, datos, activo, planes, updated_at from plataforma_estilos order by created_at asc")),
+    situacionDeCatalogo(db, ownerId),
+  ]);
+  return estilosParaEspacio(catalogoDeEstilos(filas), { planId: sit.planId, excepciones: sit.estilos, todo: sit.todo });
+}
+
+/** Las plantillas de plan que este espacio NO ve → Set de ids. */
+export async function plantillasOcultasDe(db, ownerId) {
+  const [reglas, sit] = await Promise.all([
+    todas(db.prepare("select plantilla_id, activo, planes from plataforma_plantillas")),
+    situacionDeCatalogo(db, ownerId),
+  ]);
+  return plantillasOcultas(reglas, { planId: sit.planId, excepciones: sit.plantillas, todo: sit.todo });
+}
+
+/** Los planes pedidos (por id o por nombre; «todos» o vacío = todos) → sus ids. Uno que no existe es un error. */
+async function idsDePlanes(db, planes) {
+  if (planes === undefined) return undefined;
+  const pedidos = (Array.isArray(planes) ? planes : [planes]).map((x) => String(x ?? "").trim()).filter(Boolean);
+  if (!pedidos.length || pedidos.some((x) => /^tod[oa]s$/i.test(x))) return [];
+  const hay = await todas(db.prepare("select id, nombre from plataforma_catalogo"));
+  const norm = (x) => String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  return [...new Set(pedidos.map((x) => {
+    const p = hay.find((h) => h.id === x) ?? hay.find((h) => norm(h.nombre) === norm(x));
+    if (!p) throw new Error(`No hay un plan «${x}». Los que hay: ${hay.map((h) => h.nombre).join(", ") || "ninguno todavía (se crean en Plataforma → Cobro)"}.`);
+    return p.id;
+  }))];
+}
+
+/**
+ * Publica un estilo o corrige uno (sólo lo que venga: lo demás se queda). Con un id de fábrica («ef-…») guarda lo
+ * corregido de ése (`restaurar: true` lo devuelve a como venía). `activo` y `planes` dicen a quién se le da.
+ * → { estilo, anterior } (como salen de `leerCatalogo`).
+ */
+export async function guardarEstiloCatalogo(db, entrada = {}, userId = null) {
+  const id = String(entrada.id ?? "");
+  const t = ahora();
+  const fila = id ? await db.prepare("select id, datos, activo, planes from plataforma_estilos where id = ?").bind(id).first() : null;
+  const previos = (() => { try { return JSON.parse(fila?.datos ?? "{}"); } catch { return {}; } })();
+  const anterior = id ? (await leerCatalogo(db)).estilos.find((e) => e.id === id) ?? null : null;
+  const planes = await idsDePlanes(db, entrada.planes);
+  const activo = typeof entrada.activo === "boolean" ? Number(entrada.activo) : fila ? fila.activo : 1;
+  let datos;
+  let idFinal = id;
+  if (esDeFabrica(id)) {
+    datos = entrada.restaurar === true ? {} : cambiosDeFabrica({ ...previos, ...entrada });
+  } else {
+    if (id && (!esDePlataforma(id) || !fila)) throw new Error(`No hay un estilo «${id}» en el catálogo.`);
+    const limpio = limpiarEstiloPlataforma({ ...previos, ...entrada, id: id || undefined, archivos: previos.archivos ?? [], muestra: entrada.muestra ?? previos.muestra ?? "" });
+    if (!limpio) throw new Error("El estilo necesita un nombre y al menos un tipo de pieza.");
+    if (!id) {
+      const n = await db.prepare("select count(*) as n from plataforma_estilos where id like 'pe-%'").first();
+      if (numero(n?.n) >= MAX_ESTILOS_PLATAFORMA) throw new Error(`El catálogo lleva como mucho ${MAX_ESTILOS_PLATAFORMA} estilos: quita uno antes.`);
+    }
+    idFinal = limpio.id;
+    const { id: _id, ...resto } = limpio;
+    datos = resto;
+  }
+  await db
+    .prepare(
+      `insert into plataforma_estilos (id, datos, activo, planes, updated_by, created_at, updated_at) values (?,?,?,?,?,?,?)
+       on conflict(id) do update set datos = excluded.datos, activo = excluded.activo, planes = excluded.planes, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+    )
+    .bind(idFinal, JSON.stringify(datos), activo, JSON.stringify(planes ?? (() => { try { return JSON.parse(fila?.planes ?? "[]"); } catch { return []; } })()), userId, t, t)
+    .run();
+  const estilo = (await leerCatalogo(db)).estilos.find((e) => e.id === idFinal);
+  if (userId) await registrar(db, userId, anterior ? "estilo-cambiado" : "estilo-publicado", null, `«${estilo.nombre}»${estilo.activo ? "" : " · apagado"}${estilo.planes.length ? ` · ${estilo.planes.length} ${estilo.planes.length === 1 ? "plan" : "planes"}` : ""}`);
+  return { estilo, anterior };
+}
+
+/** Pone en un estilo publicado sus archivos o su muestra (lo demás no se toca). → el estilo. */
+export async function ponerArchivosDeEstilo(db, id, { archivos, muestra } = {}) {
+  const fila = esDePlataforma(id) ? await db.prepare("select datos from plataforma_estilos where id = ?").bind(id).first() : null;
+  if (!fila && !esDeFabrica(id)) throw new Error("Ese estilo no está en el catálogo.");
+  let datos = {};
+  if (fila) { try { datos = JSON.parse(fila.datos); } catch { datos = {}; } } else {
+    const f = await db.prepare("select datos from plataforma_estilos where id = ?").bind(id).first();
+    try { datos = JSON.parse(f?.datos ?? "{}"); } catch { datos = {}; }
+  }
+  if (archivos !== undefined && esDePlataforma(id)) datos.archivos = archivos;
+  if (muestra !== undefined) datos.muestra = String(muestra ?? "");
+  const t = ahora();
+  await db
+    .prepare("insert into plataforma_estilos (id, datos, created_at, updated_at) values (?,?,?,?) on conflict(id) do update set datos = excluded.datos, updated_at = excluded.updated_at")
+    .bind(id, JSON.stringify(datos), t, t)
+    .run();
+  return (await leerCatalogo(db)).estilos.find((e) => e.id === id);
+}
+
+/** Quita del catálogo un estilo publicado (uno de fábrica no se quita: se apaga). → el que había. */
+export async function quitarEstiloCatalogo(db, id, userId = null) {
+  if (esDeFabrica(id)) throw new Error("Los de fábrica no se quitan: apágalo (activo: false) y dejan de verlo.");
+  const anterior = (await leerCatalogo(db)).estilos.find((e) => e.id === id);
+  if (!anterior) throw new Error(`No hay un estilo «${id}» en el catálogo.`);
+  await db.batch([
+    db.prepare("delete from plataforma_estilos where id = ?").bind(id),
+    db.prepare("delete from plataforma_excepciones where tipo = 'estilo' and clave = ?").bind(id),
+  ]);
+  if (userId) await registrar(db, userId, "estilo-quitado", null, `«${anterior.nombre}»`);
+  return anterior;
+}
+
+/**
+ * Lo de UNA empresa: `poner` (se le da aunque su plan no lo traiga), `quitar` (no se le da) y `normal` (vuelve a lo
+ * que diga su plan). `tipo`: "estilo" o "plantilla". → sus excepciones de ese tipo { si: [], no: [] }.
+ */
+export async function fijarExcepciones(db, espacioId, tipo, { poner = [], quitar = [], normal = [] } = {}, userId = null) {
+  if (!["estilo", "plantilla"].includes(tipo)) throw new Error("Tipo desconocido.");
+  const nombre = await espacioDeEmpresa(db, espacioId, "Tu agencia lo ve todo: esto es para las empresas.");
+  const id = String(espacioId);
+  const t = ahora();
+  const claves = (v) => [...new Set((Array.isArray(v) ? v : []).map((x) => String(x ?? "").trim()).filter((x) => x && x.length <= 60))].slice(0, 120);
+  const pasos = [
+    ...claves(poner).map((c) => [c, "si"]), ...claves(quitar).map((c) => [c, "no"]),
+  ].map(([c, estado]) => db
+    .prepare(
+      `insert into plataforma_excepciones (espacio_id, tipo, clave, estado, updated_by, updated_at) values (?,?,?,?,?,?)
+       on conflict(espacio_id, tipo, clave) do update set estado = excluded.estado, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+    ).bind(id, tipo, c, estado, userId, t));
+  for (const c of claves(normal)) pasos.push(db.prepare("delete from plataforma_excepciones where espacio_id = ? and tipo = ? and clave = ?").bind(id, tipo, c));
+  if (pasos.length) await db.batch(pasos);
+  const filas = await todas(db.prepare("select clave, estado from plataforma_excepciones where espacio_id = ? and tipo = ?").bind(id, tipo));
+  const hecho = { si: filas.filter((f) => f.estado === "si").map((f) => f.clave), no: filas.filter((f) => f.estado === "no").map((f) => f.clave) };
+  if (userId && pasos.length) await registrar(db, userId, tipo === "estilo" ? "estilos-de-empresa" : "planes-de-empresa", id, `${nombre} · ${hecho.si.length} de más, ${hecho.no.length} de menos`);
+  return hecho;
+}
+
+/** A quién se le da una plantilla de plan (por su id): encendida o no, y para qué planes (vacío = todos). */
+export async function fijarReglaPlantilla(db, plantillaId, { activo, planes } = {}, userId = null) {
+  const id = String(plantillaId ?? "").trim();
+  if (!id || id.length > 60) throw new Error("Falta la plantilla.");
+  const fila = await db.prepare("select activo, planes from plataforma_plantillas where plantilla_id = ?").bind(id).first();
+  const ids = await idsDePlanes(db, planes);
+  const a = typeof activo === "boolean" ? Number(activo) : fila ? fila.activo : 1;
+  const p = ids ?? (() => { try { return JSON.parse(fila?.planes ?? "[]"); } catch { return []; } })();
+  if (a === 1 && !p.length) await db.prepare("delete from plataforma_plantillas where plantilla_id = ?").bind(id).run();
+  else {
+    await db
+      .prepare(
+        `insert into plataforma_plantillas (plantilla_id, activo, planes, updated_by, updated_at) values (?,?,?,?,?)
+         on conflict(plantilla_id) do update set activo = excluded.activo, planes = excluded.planes, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+      ).bind(id, a, JSON.stringify(p), userId, ahora()).run();
+  }
+  if (userId) await registrar(db, userId, "plan-de-contenido", null, `«${id}» · ${a ? (p.length ? `${p.length} ${p.length === 1 ? "plan" : "planes"}` : "para todos") : "apagada"}`);
+  return { id, activo: a === 1, planes: p };
+}
+
+/** Las empresas (no la agencia), con su plan: para repartir y para la pantalla. → [{ id, nombre, planId, prueba }] */
+export async function empresasDelCatalogo(db) {
+  const filas = await todas(db.prepare(
+    `select a.espacio_id as id, a.empresa as nombre, (select catalogo_id from plataforma_planes where owner_id = a.espacio_id) as plan,
+            exists (select 1 from plataforma_pruebas pr where pr.espacio_id = a.espacio_id) as prueba
+       from plataforma_altas a
+      where a.espacio_id is not null and not exists (select 1 from plataforma_duenos d where d.user_id = a.espacio_id)
+      group by a.espacio_id order by min(a.created_at) asc`,
+  ));
+  return filas.map((f) => ({ id: f.id, nombre: f.nombre || "", planId: f.plan ?? "", prueba: Boolean(f.prueba) }));
 }

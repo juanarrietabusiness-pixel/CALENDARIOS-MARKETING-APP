@@ -70,6 +70,20 @@ export const cargarConsumo = (otraVez = false) => pedir(`/plataforma/consumo${ot
 export const visitar = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/visitar`, { method: "POST", body: "{}" });
 export const salirDeVisita = () => pedir("/visita", { method: "DELETE" });
 /** El negocio de prueba (0099): entrar (lo crea si no existe) y empezar de cero (se llama ya fuera de la visita). */
+// El CATÁLOGO (0100): los estilos y las plantillas de plan que ven las empresas, y a quién se le da cada cosa.
+const cat = (ruta = "", opciones) => pedir(`/plataforma/catalogo${ruta}`, opciones);
+export const cargarCatalogo = () => cat();
+export const guardarEstiloCatalogo = (e) => cat(e.id ? `/estilos/${encodeURIComponent(e.id)}` : "/estilos", { method: e.id ? "PUT" : "POST", body: JSON.stringify(e) });
+export const quitarEstiloCatalogo = (id) => cat(`/estilos/${encodeURIComponent(id)}`, { method: "DELETE" });
+export function subirMuestraDeEstilo(id, archivo) {
+  const form = new FormData();
+  form.append("imagen", archivo);
+  return cat(`/estilos/${encodeURIComponent(id)}/muestra`, { method: "POST", body: form });
+}
+export const quitarMuestraDeEstilo = (id) => cat(`/estilos/${encodeURIComponent(id)}/muestra`, { method: "DELETE" });
+export const fijarPlantillaCatalogo = (id, regla) => cat(`/plantillas/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(regla) });
+export const fijarCatalogoDeEmpresa = (id, cambios) => cat(`/empresas/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(cambios) });
+
 export const entrarAPrueba = () => pedir("/plataforma/prueba", { method: "POST", body: "{}" });
 export const reiniciarPrueba = () => pedir("/plataforma/prueba", { method: "DELETE" });
 
@@ -118,6 +132,12 @@ const ACCIONES = {
   pago: "Apuntó un pago de",
   visita: "Entró a mirar como",
   "prueba-creada": "Creó su negocio de prueba",
+  "estilo-publicado": "Publicó el estilo",
+  "estilo-cambiado": "Cambió el estilo",
+  "estilo-quitado": "Quitó el estilo",
+  "estilos-de-empresa": "Cambió los estilos de",
+  "planes-de-empresa": "Cambió las plantillas de plan de",
+  "plan-de-contenido": "Cambió a quién se le da la plantilla",
 };
 // Las que llevan la cifra en el detalle («Floristería · 10 $ al mes»): se cuenta el detalle, no sólo el nombre.
 const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes", "funciones", "metodo", "modo", "contrasena", "alta-renovada", "ayuda", "suspendida", "activada", "borrada", "alta-pedida", "plan", "plan-quitado", "venta", "suscripcion", "pago"]);

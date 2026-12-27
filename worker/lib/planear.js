@@ -26,6 +26,7 @@ import { limpiarEstrategia } from "../../src/lib/estrategiaMes.js";
 import { semanaInicial } from "../../src/lib/planInicial.js";
 import { resolverEstilo } from "../../src/lib/estilosMarca.js";
 import { estiloDeRespaldo } from "../../src/lib/estilosFabrica.js";
+import { estilosDeEspacio } from "./plataforma.js";
 
 const FECHA = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export const esDia = (f) => FECHA.test(String(f ?? "")) && new Date(`${f}T12:00:00Z`).toISOString().slice(0, 10) === f;
@@ -65,10 +66,12 @@ async function puedePautar(acceso, usuario, clientId) {
  * Lo que hace falta para planear un cliente, leído UNA vez. `cliente`: su fila; `app`: con la forma de la aplicación
  * (`clienteDeFila`). → `delMes(mes, { desde, hasta })`: el plan sobre ese mes COMO ESTÉ ahora.
  */
-export async function planeador({ acceso, cliente, app, usuario, llenar = false, temporada = true, semana = null, quitar = [], foco = "" }) {
-  const [hoy, local, lista, mercado, negocio, pautar] = await Promise.all([
-    hoyDe(acceso), localDe(acceso), plantillasDelEspacio(acceso), leerMercado(acceso, cliente.id).catch(() => null),
+export async function planeador({ env = null, acceso, cliente, app, usuario, llenar = false, temporada = true, semana = null, quitar = [], foco = "" }) {
+  const [hoy, local, lista, mercado, negocio, pautar, fabrica] = await Promise.all([
+    hoyDe(acceso), localDe(acceso), plantillasDelEspacio(acceso, env), leerMercado(acceso, cliente.id).catch(() => null),
     leerNegocio(acceso, cliente.id).catch(() => null), puedePautar(acceso, usuario, cliente.id),
+    // Los estilos que ve este espacio (los de fábrica y los que la plataforma le publicó, 0100).
+    usuario?.empresa && env?.DB ? estilosDeEspacio(env.DB, acceso.ownerId).catch(() => undefined) : undefined,
   ]);
   const deEmpresa = Boolean(usuario?.empresa);
   const kit = kitDe(cliente);
@@ -76,7 +79,7 @@ export async function planeador({ acceso, cliente, app, usuario, llenar = false,
   const estiloDe = (pieza, post) => {
     if (!pieza) return "";
     const { estilo } = resolverEstilo(kit, { pieza, pauta: Boolean(post.pauta), producto: post.producto ?? "", tema: post.category ?? "" });
-    return estilo?.id ?? (deEmpresa ? estiloDeRespaldo(kit, pieza)?.estilo.id ?? "" : "");
+    return estilo?.id ?? (deEmpresa ? estiloDeRespaldo(kit, pieza, fabrica)?.estilo.id ?? "" : "");
   };
   const delMes = (m, { desde = "", hasta = "" } = {}) => {
     const base = {

@@ -56,6 +56,7 @@ import { DEFINICIONES_ANUNCIOS, crearHerramientasAnuncios, ErrorAnunciosMCP } fr
 import { DEFINICIONES_TEXTOS, crearHerramientasTextos, ErrorTextos, avisosAlGuardar } from "./herramientasTextos.js";
 import { DEFINICIONES_EQUIPO, crearHerramientasEquipo, ErrorEquipo } from "./herramientasEquipo.js";
 import { DEFINICIONES_MARCA, crearHerramientasMarca, ErrorManual } from "./marca/manual.js";
+import { DEFINICIONES_CATALOGO, crearHerramientasCatalogo, ErrorCatalogo } from "./herramientasCatalogo.js";
 
 const FORMATOS = ["post", "reel", "carrusel", "historia", "live"];
 const REDES = ["instagram", "facebook", "tiktok", "youtube"];
@@ -241,6 +242,9 @@ export const HERRAMIENTAS_MCP = Object.freeze([
   // La MARCA (worker/lib/marca/manual.js): el manual de la pieza (con el código que piden las que escriben), el catálogo
   // de estilos y las temporadas. Los cambios del catálogo, con candado (worker/lib/marca/candado.js).
   ...DEFINICIONES_MARCA,
+  // El CATÁLOGO de la plataforma (worker/lib/herramientasCatalogo.js): estilos y plantillas de plan para las empresas.
+  // Sólo las ve quien lleva la plataforma (worker/rutas/mcp.js las quita de la lista de los demás).
+  ...DEFINICIONES_CATALOGO,
   // Las que sólo llama la VISTA PREVIA del chat (MCP Apps: `visibility: ["app"]`, ver rutas/mcp.js).
   ...DEFINICIONES_VISTA,
 ]);
@@ -688,7 +692,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
       return { content: [{ type: "text", text: `Herramienta desconocida: ${nombre}` }], isError: true };
     } catch (e) {
       const delPedido = e instanceof ConflictoMes || e instanceof ErrorHerramienta || e instanceof ErrorHerramientaEstudio || e instanceof ErrorDiseno || e instanceof ErrorReceta || e instanceof ErrorVista || e instanceof ErrorHerramientaLoMejor || e instanceof ErrorExportar || e instanceof ErrorSubida
-        || e instanceof ErrorCerebro || e instanceof ErrorCampanas || e instanceof ErrorAnunciosMCP || e instanceof ErrorTextos || e instanceof ErrorEquipo || e instanceof ErrorEdicion || e instanceof ErrorEstudio || e instanceof ErrorManual;
+        || e instanceof ErrorCerebro || e instanceof ErrorCampanas || e instanceof ErrorAnunciosMCP || e instanceof ErrorTextos || e instanceof ErrorEquipo || e instanceof ErrorEdicion || e instanceof ErrorEstudio || e instanceof ErrorManual || e instanceof ErrorCatalogo;
       if (!delPedido) console.error("mcp:", nombre, e);
       return { content: [{ type: "text", text: delPedido ? e.message : `No se pudo: ${e?.message ?? e}` }], isError: true };
     }
@@ -713,6 +717,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
   Object.assign(acciones, crearHerramientasTextos({ env, acceso, resolverCliente, usuario, por, buscarPublicacion: buscar }));
   Object.assign(acciones, crearHerramientasEquipo({ env, acceso, resolverCliente, usuario, origen }));
   Object.assign(acciones, crearHerramientasMarca({ env, acceso, resolverCliente, usuario }));
+  Object.assign(acciones, crearHerramientasCatalogo({ env, acceso, resolverCliente, usuario }));
 
   /**
    * De qué cliente es una llamada, si se sabe por sus datos (para la puerta del manual y el candado): por «cliente» o por

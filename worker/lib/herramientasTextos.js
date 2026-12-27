@@ -568,7 +568,7 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
       if (desde && (fin < desde || masDias(desde, 62) < fin)) throw new ErrorTextos("«hasta» va después de «desde», y como mucho dos meses más tarde.");
       const trozos = desde ? mesesDelRango(desde, fin) : [mesDe(mes)];
       const llenarOcupados = llenar === true;
-      const p = await planeador({ acceso, cliente: c, app: clienteDeFila(c), usuario, llenar: llenarOcupados, temporada });
+      const p = await planeador({ env, acceso, cliente: c, app: clienteDeFila(c), usuario, llenar: llenarOcupados, temporada });
       const lineas = [];
       const todas = [];
       const ajustes = [];
@@ -612,7 +612,7 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
     async plan_semanal({ cliente, por_semana: porSemana, video, hora, dias }) {
       const c = await resolverCliente(cliente);
       const app = clienteDeFila(c);
-      const lista = await plantillasDelEspacio(acceso);
+      const lista = await plantillasDelEspacio(acceso, env);
       const describirSemana = (x) => [1, 2, 3, 4, 5, 6, 0].map((d) => {
         const l = x[d] ?? [];
         return `· ${NOMBRE_DIA[d]}: ${l.map((h) => [h.format === "reel" ? `reel (${h.rostro ? "lo graba la persona" : h.como === "ia" ? "escenas con IA" : "animado"})` : h.format ?? "post", nombreDePilar(h.pilar), h.hora].filter(Boolean).join(" · ")).join(" | ") || "no se publica"}`;

@@ -19,6 +19,8 @@
 // esté) y el ZIP se arma por flujo desde R2. Nada se guarda. No gasta IA.
 // ============================================================
 
+import { origenDe } from "../../src/lib/catalogoPlataforma.js";
+import { fabricaDe } from "./catalogoEstilos.js";
 import { crearAcceso, NULO } from "./acceso.js";
 import { firmarCon, leerFirmado } from "./firmas.js";
 import { secretoDeVista } from "./medioVista.js";
@@ -60,7 +62,7 @@ export const DEFINICION_KIT = Object.freeze({
  * Lo que lleva el ZIP de un cliente: { archivos: [{ ruta, clave }], textos: [{ ruta, texto }], omitidos }. Lee el kit y
  * el catálogo GUARDADOS (por la capa de acceso). Sólo claves de ESE cliente (la música de la agencia, de ESTE espacio).
  */
-export async function planDelKit(acceso, cliente) {
+export async function planDelKit(acceso, cliente, fabrica = []) {
   const kit = limpiarKit(leerJSON(cliente.kit_marca, {}));
   const crudo = leerJSON(cliente.kit_marca, {}) ?? {};
   const fila = await acceso.leerUno("mercado_clientes", { client_id: cliente.id }).catch(() => null);
@@ -113,6 +115,10 @@ export async function planDelKit(acceso, cliente) {
   for (const e of estilosMarca) {
     const carpeta = nombreSeguro(e.nombre, 40) || e.id;
     for (const a of e.archivos ?? []) poner(`estilos/${carpeta}/${nombreSeguro(a.nombre.replace(/\.[a-z0-9]{1,5}$/i, ""), 60) || "archivo"}.${extension(a.nombre || a.clave, "bin")}`, a.clave);
+    // Si lo tomó del catálogo de la plataforma (0100), el motor es el del catálogo: siempre el último que se publicó.
+    for (const a of origenDe(e, fabrica)?.archivos ?? []) {
+      if (String(a.clave).startsWith("plataforma/estilos/")) poner(`estilos/${carpeta}/${nombreSeguro(a.nombre.replace(/\.[a-z0-9]{1,5}$/i, ""), 60) || "archivo"}.${extension(a.nombre || a.clave, "bin")}`, a.clave, false);
+    }
   }
 
   // Las fotos de los productos, al final: si no caben en el tope de archivos, se quedan fuera (y se dice).
@@ -191,7 +197,7 @@ export function crearHerramientaKit({ env, acceso, resolverCliente, usuario }) {
   return {
     async kit_descargable({ cliente }) {
       const c = await resolverCliente(cliente);
-      const plan = await planDelKit(acceso, c);
+      const plan = await planDelKit(acceso, c, await fabricaDe(env, acceso));
       let bytes = plan.textos.reduce((s, t) => s + t.texto.length, 0);
       const faltan = [];
       for (const a of plan.archivos) {
@@ -233,7 +239,7 @@ export async function rutaKit(req, env, partes) {
   const acceso = crearAcceso(env.DB, d.o, Array.isArray(d.cl) ? { clientes: d.cl } : {});
   const cliente = await acceso.leerUno("clients", { id: d.c }).catch(() => null);
   if (!cliente) return noHay();
-  const plan = await planDelKit(acceso, cliente);
+  const plan = await planDelKit(acceso, cliente, await fabricaDe(env, acceso));
   const enc = new TextEncoder();
   const entradas = [
     ...plan.textos.map((t) => ({ ruta: t.ruta, abrir: async () => new Response(enc.encode(t.texto)).body })),

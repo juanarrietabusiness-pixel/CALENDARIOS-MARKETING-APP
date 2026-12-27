@@ -17,6 +17,7 @@
 // ============================================================
 
 import { bloqueDelEstilo } from "../../../src/lib/estilosFabrica.js";
+import { fabricaDe } from "../catalogoEstilos.js";
 import { llamarIA } from "../cerebro/ia.js";
 import { contexto as contextoCerebro } from "../cerebro/cerebro.js";
 import { kitDe } from "./kit.js";
@@ -152,7 +153,9 @@ export async function fichasDeDiseno(env, acceso, cliente, { piezas = [], concep
   const aprendido = lista.some(aPauta) ? (await preferenciasDelCliente(acceso, cliente.id))?.linea ?? "" : "";
 
   // El estilo del catálogo que le toca a cada pieza (o el que ya lleva escrito desde el plan).
+  const fabrica = await fabricaDe(env, acceso);
   const estiloDe = (p) => bloqueDelEstilo(kit, {
+    fabrica,
     pieza: aPauta(p) ? "anuncio" : ["carrusel", "historia"].includes(p?.formato) ? p.formato : "post", pauta: aPauta(p),
     producto: activos.find((x) => x.id === idsDeProductos(p)[0])?.nombre ?? "", tema: String(p?.idea ?? "").slice(0, 200), estiloId: p?.estiloId ?? "",
   });

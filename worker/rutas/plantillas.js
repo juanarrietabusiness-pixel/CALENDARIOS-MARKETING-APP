@@ -20,7 +20,7 @@ const ID = /^[\w-]{1,60}$/;
 
 export async function rutasPlantillas(req, env, { acceso, usuario, partes, metodo }) {
   const [, id] = partes;
-  if (!id && metodo === "GET") return json({ plantillas: await lista(acceso) });
+  if (!id && metodo === "GET") return json({ plantillas: await lista(acceso, env) });
   if (!ID.test(String(id ?? ""))) return noEncontrado("Plantilla");
   // Un colaborador es un editor con `clientes` (sólo lleva algunos): ése no cambia lo de toda la agencia.
   const puede = usuario?.rol === "admin" || (usuario?.rol === "editor" && !Array.isArray(usuario?.clientes));
@@ -38,13 +38,13 @@ export async function rutasPlantillas(req, env, { acceso, usuario, partes, metod
       if (guardadas.length >= MAX_PLANTILLAS) return error(`Como mucho ${MAX_PLANTILLAS} plantillas guardadas.`);
       await acceso.insertar("plantillas_plan", { id: uuid(), plantilla_id: id, datos: JSON.stringify(datos), creado_por: usuario.id, created_at: momento, updated_at: momento });
     }
-    return json({ plantillas: await lista(acceso) });
+    return json({ plantillas: await lista(acceso, env) });
   }
 
   if (metodo === "DELETE") {
     const n = await acceso.borrar("plantillas_plan", { plantilla_id: id });
     if (!n && !esDeArranque(id)) return noEncontrado("Plantilla");
-    return json({ plantillas: await lista(acceso) });
+    return json({ plantillas: await lista(acceso, env) });
   }
   return noEncontrado("Ruta");
 }
