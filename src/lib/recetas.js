@@ -490,7 +490,7 @@ export function textoDeReceta(r) {
     r.descripcion,
     "",
     "MÉTODO (síguelo en orden, con las herramientas del calendario):",
-    PRODUCE_CON_CODIGO[r.salida] ?? "",
+    r.id === "crear-con-claude" ? "" : PRODUCE_CON_CODIGO[r.salida] ?? "",
     r.instrucciones,
     r.preguntas?.length ? `\nSI FALTA ALGO, pregúntalo TODO en un solo mensaje (como mucho ${MAX_PREGUNTAS} preguntas): ${r.preguntas.join(" · ")}` : "",
     r.controles?.length ? `\nANTES DE ENTREGAR, comprueba: ${r.controles.join(" · ")}.` : "",

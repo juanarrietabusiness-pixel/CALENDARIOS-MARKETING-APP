@@ -233,7 +233,7 @@ export default function PlanearNegocio({ client, slug, que = "semana", mes = nul
               <span className="planear-hecho-si" aria-hidden="true"><Icon name="check" size={28} /></span>
               <p><strong>{hecho.puestas === 1 ? "1 publicación puesta" : `${hecho.puestas} publicaciones puestas`} en tu calendario.</strong></p>
               <p className="hint">Ahora faltan sus textos. ¿Quién los escribe?</p>
-              <button type="button" className="btn btn-primary" onClick={() => { onCerrar(); navegar(`/claude?accion=${largo > 10 ? "plan-del-mes" : "contenido-de-la-semana"}`); }}><Icon name="sparkles" size={18} /> Mi Claude</button>
+              <button type="button" className="btn btn-primary" onClick={() => { onCerrar(); navegar(`/claude?accion=${largo > 10 ? "mi-mes-completo" : "mi-primera-semana"}`); }}><Icon name="sparkles" size={18} /> Mi Claude</button>
               <button type="button" className="btn btn-secondary" onClick={() => irAlMes("?asistente=1")}>La IA del calendario <span className="hint">(gasta créditos)</span></button>
               <button type="button" className="btn btn-ghost" onClick={() => irAlMes()}>Ver mi calendario</button>
             </div>

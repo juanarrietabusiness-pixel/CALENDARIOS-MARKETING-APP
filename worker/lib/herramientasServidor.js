@@ -34,6 +34,7 @@
 // consultas del MCP— no puede gastar.
 // ============================================================
 
+import { mediosDe } from "../../src/lib/publicacion.js";
 import { produccionDe } from "../../src/lib/comoSeHace.js";
 import { nombreDeZona } from "../../src/lib/zona.js";
 import { hoyDe, zonaDe } from "./configIA.js";
@@ -230,10 +231,20 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
   };
 
   const acciones = {
-    async ver_calendario({ cliente, mes }) {
+    async ver_calendario({ cliente, mes, desde = "", hasta = "" }) {
       const c = await resolverCliente(cliente);
       const cals = await acceso.leer("calendars", { client_id: c.id }, "year desc, month desc");
       if (!cals.length) return `${c.name} no tiene calendarios.`;
+      // Unos DÍAS (una semana puede partir dos meses): lo mismo, mes a mes, y sólo esos días.
+      if (/^\d{4}-\d{2}-\d{2}$/.test(desde) && !mes) {
+        const fin = /^\d{4}-\d{2}-\d{2}$/.test(hasta) && hasta >= desde ? hasta : desde;
+        const partes = [];
+        for (const k of [...cals].reverse()) {
+          const m = `${k.year}-${String(k.month + 1).padStart(2, "0")}`;
+          if (m >= desde.slice(0, 7) && m <= fin.slice(0, 7)) partes.push(await acciones.ver_calendario({ cliente: c.id, mes: m, desde, hasta: fin }));
+        }
+        return partes.join("\n\n") || `${c.name} no tiene nada del ${desde} al ${fin}.`;
+      }
       let cal = cals[0];
       if (mes) {
         const [a, m] = String(mes).split("-").map(Number);
@@ -255,10 +266,19 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
         return e ? ` · ${e.activo ? "EN PAUTA" : "YA NO ESTÁ EN PAUTA"} (${lineaEnPauta(e, pauta.moneda)}${pauta.leidoAt ? `; leído del Ads Manager el ${String(pauta.leidoAt).slice(0, 10)}` : ""})` : "";
       };
       const lineas = [];
+      const conCola = new Set((await acceso.leerColumnas("publicaciones_programadas", ["post_id", "estado"], { calendar_id: cal.id }).catch(() => [])).filter((f) => ["programada", "procesando", "publicada"].includes(f.estado)).map((f) => f.post_id));
+      // Lo que le falta a cada una (M4): sin esto Claude no podía decir qué queda por hacer.
+      const faltaDe = (p) => {
+        const falta = [
+          p.format !== "historia" && !String(p.descripcion || p.script || "").trim() ? "el texto" : "", mediosDe(p).length ? "" : p.format === "reel" ? "el video" : "la imagen", conCola.has(p.id) ? "" : "programarla",
+        ].filter(Boolean);
+        return falta.length ? ` · LE FALTA: ${falta.join(", ")}` : " · lista y en la cola";
+      };
       for (const d of dias) {
+        if (desde && (d.date < desde || d.date > hasta)) continue;
         for (const p of d.posts ?? []) {
           lineas.push([
-            `${d.date} · ID ${p.id} · ${p.format}${p.category ? ` · ${p.category}` : ""}${p.publishTime ? ` · ${p.publishTime}` : ""}${comoEnTexto(p)} · ${estadoDe(p)}${vaAPauta(p) ? ` · VA A PAUTA (${describirPauta(p.pauta)}; su descripción ES el texto del anuncio${limpiarAnuncio(p.anuncio)?.textos.length ? `, con ${limpiarAnuncio(p.anuncio).textos.length} textos de anuncio aparte` : ", sin sus textos de anuncio aparte"})` : ""}${enPautaDe(p)}`,
+            `${d.date} · ID ${p.id} · ${p.format}${p.category ? ` · ${p.category}` : ""}${p.publishTime ? ` · ${p.publishTime}` : ""}${comoEnTexto(p)} · ${estadoDe(p)}${p.status === "published" ? "" : faltaDe(p)}${vaAPauta(p) ? ` · VA A PAUTA (${describirPauta(p.pauta)}; su descripción ES el texto del anuncio${limpiarAnuncio(p.anuncio)?.textos.length ? `, con ${limpiarAnuncio(p.anuncio).textos.length} textos de anuncio aparte` : ", sin sus textos de anuncio aparte"})` : ""}${enPautaDe(p)}`,
             // La corrección que dejó la agencia en su revisión (Ver el mes → Feed) va igual que la del cliente: Claude la corrige.
             p.cambiosPedidos ? `  ${p.correccionInterna ? "La agencia pidió corregir" : "El cliente pidió"}: «${recorta(p.cambiosPedidos, 300)}»` : "",
             p.idea ? `  Idea: ${recorta(p.idea, 300)}` : "",

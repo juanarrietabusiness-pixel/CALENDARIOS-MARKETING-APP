@@ -44,7 +44,7 @@ export function mesDeFecha(fecha) {
   return Number.isInteger(a) && Number.isInteger(m) ? { year: a, month: m - 1 } : null;
 }
 
-const NOMBRES_DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+export const NOMBRES_DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
 /**
  * Qué días del mes cae cada día de la semana, para el asistente: «lunes: 5,

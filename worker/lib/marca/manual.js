@@ -99,7 +99,7 @@ export async function codigoDelManual(env, acceso, cliente) {
  * cliente. `clienteId` (si se sabe de qué cliente es la llamada) tiene que ser el del código.
  * → { ok: true, clientId } | { ok: false, motivo }.
  */
-export async function comprobarCodigo(env, acceso, codigo, { clienteId = null } = {}) {
+export async function comprobarCodigo(env, acceso, codigo, { clienteId = null, tolerante = false } = {}) {
   if (!codigo) return { ok: false, motivo: "falta" };
   const secreto = await secretoDeVista(env).catch(() => null);
   if (!secreto) return { ok: false, motivo: "sin-secreto" };
@@ -108,7 +108,9 @@ export async function comprobarCodigo(env, acceso, codigo, { clienteId = null } 
   if (clienteId && d.c !== clienteId) return { ok: false, motivo: "otro-cliente" };
   const c = await acceso.leerUno("clients", { id: d.c });
   if (!c) return { ok: false, motivo: "invalido" };
-  if ((await versionDelManual(acceso, c)) !== d.v) return { ok: false, motivo: "caducado", cliente: c };
+  // `tolerante` (el conector corto de un negocio, M9): quien trabaja es quien cambia su marca, y que un retoque a mitad
+  // de una tanda la obligue a releerlo todo sólo la frena. El código sigue caducando por tiempo.
+  if (!tolerante && (await versionDelManual(acceso, c)) !== d.v) return { ok: false, motivo: "caducado", cliente: c };
   return { ok: true, clientId: c.id };
 }
 

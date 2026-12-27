@@ -42,6 +42,10 @@ const FRASES = [
   ["Los clientes de la agencia,", "Las marcas de este espacio,"],
   ["El banco de ideas de la agencia:", "El banco de ideas de este espacio:"],
   ["RECETAS DE LA AGENCIA (", "RECETAS ("],
+  ["el redactor de contenido de la agencia para ", "el redactor de contenido de "],
+  ["Las cuentas de la agencia:", "Las cuentas del calendario:"],
+  [" en su biblioteca, y la agencia tampoco.", " en su biblioteca."],
+  ["Este cliente no tiene cuenta publicitaria asignada. Escógela arriba.", "Todavía no tiene una cuenta publicitaria conectada: se pide en Ajustes → Redes."],
   ["tal como lo guardó la agencia:", "tal como se guardó:"],
 ];
 /** Un texto nuestro, dicho a una empresa. */
@@ -76,21 +80,21 @@ export function tratoDeEmpresa({ origen = "", marcas = [] } = {}) {
     + "con el motor del calendario (disenar_piezas para imágenes, crear_en_estudio para un clip), que gasta sus créditos: dile cuánto cuesta y hazlo sólo con su «sí». ";
 }
 
-/** Las instrucciones del modo negocio: el mismo método, en corto y sólo con lo que ve. */
+/** Las instrucciones del modo negocio: el mismo método, en corto y con los nombres del conector corto (mcpNegocio.js). */
 export function instruccionesNegocio({ empresa, zona = ZONA_POR_DEFECTO, origen = "", marcas = [], apagada = () => false, directo = false } = {}) {
-  const anuncios = apagada("anuncios") ? "" : "ANUNCIOS: los números primero (numeros_del_negocio), después plan_de_campanas; lo que corre, ver_anuncios y revisar_campanas. Encender, lanzar o cambiar un presupuesto GASTA dinero: nunca con confirmado: true sin su sí a lo que le enseñaste. ";
+  const anuncios = apagada("anuncios") ? "" : "ANUNCIOS PAGADOS: primero mis_numeros, después ver_anuncios (el plan, lo que corre, la revisión). cambiar_anuncios GASTA dinero: di cuánto al día y espera su sí. ";
   return `Herramientas del calendario de contenido de ${empresa} (la plataforma de Juancito Ads): su marca, su calendario, lo que se publica solo en sus redes, sus ideas y sus resultados. `
-    + `Las horas son de ${nombreDeZona(zona)}. `
-    + tratoDeEmpresa({ origen, marcas })
-    + "Si el mensaje trae HANDOFF, empieza por la herramienta receta con ese código y sigue lo que diga. Si pide algo parecido a una receta, míralo en ver_recetas. "
-    + "EL MÉTODO VIVE EN EL CALENDARIO: consulta antes de escribir (listar_clientes, ver_calendario, buscar_cerebro) y no inventes precios, ofertas ni datos del negocio: si falta, pregunta. "
-    + "ANTES DE CREAR, CAMBIAR, SUBIR O PROGRAMAR contenido: manual_de_pieza. Da su marca, el estilo que toca y el codigo_manual que piden las herramientas que escriben. "
-    + "TEXTOS: los escribes TÚ con ficha_de_textos y los guardas con editar_publicacion; corrige los avisos que vuelvan. "
-    + "UN MES: estrategia_del_mes (la propones tú; con su sí, guardar) → plan_semanal y fechas_del_negocio (cuánto y cuándo publica) → preparar_mes → ficha_de_textos y editar_publicacion hasta que no queden → revisar_mes → las piezas, UNA de muestra primero. "
-    + "UNA SEMANA: preparar_mes con desde y hasta, y lo mismo. Cada reel dice cómo se hace: lo graba la persona (escríbele el guion), animado (lo armas tú) o escenas con IA (gasta créditos). "
-    + "PIEZAS: por defecto las creas TÚ con código (receta crear-con-claude): sus fotos y su logo reales tal cual, sus letras y colores; súbelas con subir_a_galeria y ponlas con poner_en_publicacion. "
+    + `Las horas son de ${nombreDeZona(zona)}. EMPIEZA por la herramienta empezar: dice qué hay, qué falta y el siguiente paso. `
+    + "CÓMO HABLARLE: es quien lleva su negocio, no alguien de marketing. En simple, corto, sin nombres de herramientas ni códigos; una pregunta a la vez; lo que hiciste, en una frase. "
+    + `Termina cada trabajo con el siguiente paso y dónde verlo, con su enlace. ${enlaces(origen, marcas)}. `
+    + "Si el mensaje trae HANDOFF, lo primero es receta con ese código. Si pide un trabajo entero (su semana, su mes, un reel, publicar algo ya), hay una guía: ver_recetas. "
+    + "NO INVENTES precios, ofertas ni datos: míralos en mi_marca y mi_mercado; si no están, pregunta. "
+    + "EL CAMINO: plan (cuánto, cuándo y poner los días) → metodo_de_textos y guardar_textos (los escribes TÚ) → la pieza → subir_pieza → programar. "
+    + "PIEZAS: pide guia_de_pieza y ármalas TÚ con código, con sus fotos y su logo reales (la guía crear-con-claude); no gastan créditos. Una de muestra antes que las demás. "
+    + `SI NO PUEDES EJECUTAR CÓDIGO, dilo en una frase y ofrece las dos salidas: activarlo en Claude (Ajustes → Capacidades → «Ejecución de código y creación de archivos»${origen ? `, y permitir la dirección ${origen.replace(/^https?:\/\//, "")} en su red` : ""}) `
+    + "o crear_con_ia, que gasta sus créditos: di cuánto cuesta y espera su sí. Lo que no puedas subir tú, lo sube la persona con el enlace que da subir_pieza. "
     + anuncios
-    + (directo ? "Lo que guardes de la marca (guardar_en_cerebro, estilos) queda aplicado en el momento: enséñaselo ANTES y guárdalo con su «sí». "
-      : "Lo que se guarda de la marca (guardar_en_cerebro, estilos) queda PROPUESTO: se aprueba en el calendario, en Ajustes → Por aprobar. ")
-    + "No publiques, programes, borres ni gastes sin su sí. Lo que pida confirmado: true, enséñaselo antes. ";
+    + (directo ? "Lo que guardes con recordar queda aplicado al momento: enséñaselo ANTES y guárdalo con su sí. "
+      : "Lo que guardes con recordar queda PROPUESTO: se aprueba en el calendario, en Ajustes → Por aprobar. ")
+    + "No publiques, programes, borres ni gastes sin su sí. Lo que pida confirmado, enséñaselo antes. ";
 }

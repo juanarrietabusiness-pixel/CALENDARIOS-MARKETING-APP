@@ -16,6 +16,7 @@
 // ni leer el estudio de mercado, que es de donde el motor saca precios, maletas y ángulos.
 // ============================================================
 
+import { difundir } from "../vivo.js";
 import { leerNotasLigeras } from "./cerebro.js";
 import { prepararNota, guardarNota, ErrorNota } from "./guardar.js";
 import { fold } from "./conocimiento.js";
@@ -316,6 +317,8 @@ export function crearHerramientasCerebro({ env, acceso, resolverCliente }) {
         if (e instanceof ErrorNota) throw new ErrorCerebro(e.message);
         throw e;
       }
+      // La pantalla abierta en su marca se entera (M13).
+      difundir(env, acceso.ownerId, { tipo: "estudio", clientId: c.id });
       const g = r.guardada;
       // La ficha técnica y las cifras las escribe la IA a partir de las notas: si este dato va ahí, quedaron atrás.
       const vieja = !g.interna && ["marca", "decision", "nota"].includes(g.tipo) ? fichaDesactualizada(await leerNotasLigeras(acceso, c.id)) : null;

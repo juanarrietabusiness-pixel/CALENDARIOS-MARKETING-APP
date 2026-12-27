@@ -20,6 +20,7 @@ import { conComo, limpiarProduccion } from "../../src/lib/comoSeHace.js";
 import { textoFormularioDeCliente } from "./formulario.js";
 import { crearEjecutor } from "./herramientasServidor.js";
 import { difundir } from "./vivo.js";
+import { despertar } from "./despertar.js";
 import { uuid, ahora } from "./ids.js";
 import { NULO } from "./acceso.js";
 import { programarLote, cancelarPendientes, resincronizarCalendario, filaPublica, filaConResumen, ErrorPublicar, esDePostPeer } from "./publicador.js";
@@ -71,6 +72,9 @@ const leerJSON = (t, d) => {
 };
 const normalizar = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+/** Tocar uno de estos campos hace que el calendario revise el texto. */
+const TOCA_TEXTO = ["title", "idea", "descripcion", "guion", "textoPieza", "hashtagsFinales", "pauta", "anuncio"];
+export const MAX_TEXTOS = 12;
 const idPublicacion = () => `p${uuid().replace(/-/g, "").slice(0, 12)}`;
 
 const clienteParam = { cliente: { type: "string", description: "Nombre del cliente (o su id). Basta con parte del nombre." } };
@@ -90,7 +94,7 @@ const SIN_CLIENTE = new Set(["estado_trabajo", "formato_video", "ver_estructuras
 
 export const HERRAMIENTAS_MCP = Object.freeze([
   { name: "listar_clientes", description: "Los clientes de la agencia, con su rubro, su Instagram, sus calendarios (mes y nombre) y sus días fijos de la semana (los de Mi día). Empieza por aquí si no sabes el nombre exacto.", inputSchema: { type: "object", properties: {} }, annotations: soloLectura },
-  { name: "ver_calendario", description: "Las publicaciones de un calendario de un cliente: fecha, ID, formato, hora, estado de aprobación, idea, descripción y guion, y si están EN PAUTA de verdad en su Ads Manager (etapa y costo por resultado, de la última revisión de campañas).", inputSchema: { type: "object", properties: { ...clienteParam, mes: { type: "string", description: "AAAA-MM. Si se omite, el más reciente." } }, required: ["cliente"] }, annotations: soloLectura },
+  { name: "ver_calendario", description: "Las publicaciones de un calendario de un cliente: fecha, ID, formato, hora, estado de aprobación, idea, descripción y guion, qué le falta a cada una (el texto, la imagen o el video, programarla), y si están EN PAUTA de verdad en su Ads Manager (etapa y costo por resultado, de la última revisión de campañas).", inputSchema: { type: "object", properties: { ...clienteParam, mes: { type: "string", description: "AAAA-MM. Si se omite, el más reciente." }, desde: { type: "string", description: "AAAA-MM-DD: sólo unos días (una semana), aunque partan dos meses." }, hasta: { type: "string", description: "AAAA-MM-DD." } }, required: ["cliente"] }, annotations: soloLectura },
   { name: "ver_cola", description: "La cola de publicación: qué sale en los próximos días, qué falló (con el motivo) y qué salió. De todos los clientes o de uno.", inputSchema: { type: "object", properties: { ...clienteParam, dias: { type: "integer", description: "Días hacia delante. Por defecto 7." } } }, annotations: soloLectura },
   { name: "ver_tareas", description: "Las tareas de un cliente, o todas si no se indica cliente.", inputSchema: { type: "object", properties: { ...clienteParam, estado: { type: "string", enum: ["pendientes", "terminadas", "todas"] } } }, annotations: soloLectura },
   { name: "ver_banco_ideas", description: "El banco de ideas de la agencia: ideas y referencias (enlaces a videos). Con cliente, las suyas y las generales (sin empresa); sin cliente, todas.", inputSchema: { type: "object", properties: { ...clienteParam } }, annotations: soloLectura },
@@ -160,9 +164,34 @@ export const HERRAMIENTAS_MCP = Object.freeze([
     },
     annotations: escribe(),
   },
+  {
+    name: "guardar_textos",
+    description: `Guarda de UNA vez los textos de varias publicaciones (hasta ${MAX_TEXTOS}): lo mismo que editar_publicacion para cada una, en una sola llamada. Úsala siempre que escribas más de una (una tanda de ficha_de_textos). Vuelven los avisos del calendario por publicación: corrige y guarda sólo ésas.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        textos: {
+          type: "array", maxItems: MAX_TEXTOS,
+          items: {
+            type: "object",
+            properties: {
+              publicacion_id: { type: "string" }, titulo: { type: "string" }, idea: { type: "string" }, escena: { type: "string", description: "Qué se ve." },
+              texto_pieza: { type: "string", description: "Lo escrito encima del diseño: titular, apoyo y precio, una línea cada uno." },
+              descripcion: { type: "string", description: "El texto que acompaña la publicación." }, guion: { type: "string" }, hashtags: { type: "string" }, hora: { type: "string" },
+              forma_gancho: { type: "string", description: "El id que dio ficha_de_textos." }, angulo: { type: "string", description: "El id que dio ficha_de_textos." },
+              anuncio: { type: "object", description: "Sólo si va a pauta: { textos, titulos, descripcion, boton }." },
+            },
+            required: ["publicacion_id"],
+          },
+        },
+      },
+      required: ["textos"],
+    },
+    annotations: escribe(),
+  },
   { name: "mover_publicacion", description: "Cambia una publicación de día, también a otro mes. Si estaba programada, la cola se mueve con ella; lo publicado no se mueve.", inputSchema: { type: "object", properties: { ...pubParam, fecha: { type: "string", description: "AAAA-MM-DD" } }, required: ["publicacion_id", "fecha"] }, annotations: escribe() },
   { name: "eliminar_publicacion", description: "Borra una publicación del calendario. No se puede deshacer.", inputSchema: { type: "object", properties: { ...pubParam }, required: ["publicacion_id"] }, annotations: escribe(true) },
-  { name: "programar_publicacion", description: "Pone una publicación en la cola para que salga sola a su día y hora en sus redes (y su historia, si la tiene). Antes prepara sus imágenes en el servidor como la aplicación (JPEG, las copias 4:5 / 9:16 y la de TikTok): las piezas del Estudio también salen.", inputSchema: { type: "object", properties: { ...pubParam, redes: redesParam }, required: ["publicacion_id"] }, annotations: escribe() },
+  { name: "programar_publicacion", description: "Pone una publicación en la cola para que salga sola a su día y hora en sus redes (y su historia, si la tiene). Antes prepara sus imágenes en el servidor como la aplicación (JPEG, las copias 4:5 / 9:16 y la de TikTok): las piezas del Estudio también salen.", inputSchema: { type: "object", properties: { ...pubParam, redes: redesParam, ahora: { type: "boolean", description: "true = PUBLICAR YA, sin esperar a su hora (sólo quien administra). Primero sin confirmado: dice qué saldría." }, confirmado: { type: "boolean", description: "Sólo con «ahora» y el sí de la persona." } }, required: ["publicacion_id"] }, annotations: escribe() },
   { name: "programar_lo_aprobado", description: "Programa de una vez todo lo que el cliente aprobó en un mes y aún no está en la cola (con lo que respondió de verdad por su enlace; si el cliente no aprueba antes de publicar, lo que ya tiene su pieza). Prepara las imágenes en el servidor como la aplicación; lo que no quepa en esta respuesta sigue solo. Devuelve lo que no se pudo y por qué.", inputSchema: { type: "object", properties: { ...clienteParam, mes: { type: "string", description: "AAAA-MM. Si se omite, el más reciente." } }, required: ["cliente"] }, annotations: escribe() },
   { name: "cancelar_programacion", description: "Saca de la cola lo que aún no salió de una publicación.", inputSchema: { type: "object", properties: { ...pubParam }, required: ["publicacion_id"] }, annotations: escribe(true) },
   { name: "crear_tarea", description: "Crea una tarea para un cliente (o una tarea rápida sin cliente).", inputSchema: { type: "object", properties: { ...clienteParam, titulo: { type: "string" }, fecha_limite: { type: "string", description: "AAAA-MM-DD" }, para_hoy: { type: "boolean" } }, required: ["titulo"] }, annotations: escribe() },
@@ -244,10 +273,17 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
   let clientes = null;
 
   async function resolverCliente(nombre) {
-    if (!nombre) throw new ErrorHerramienta("Indica de qué cliente.");
     clientes ??= await acceso.leer("clients", {}, "created_at asc");
+    // Con UNA sola marca no hace falta decir cuál (el Claude de un negocio); con varias, sí.
+    if (!nombre && clientes.length === 1) return clientes[0];
+    if (!nombre) throw new ErrorHerramienta(clientes.length ? `Indica de qué cliente: ${clientes.slice(0, 20).map((x) => x.name).join(", ")}.` : "Todavía no hay ninguna marca en el calendario: se crea en la pantalla.");
     const n = normalizar(nombre);
-    const c = clientes.find((x) => x.id === nombre) ?? clientes.find((x) => normalizar(x.name) === n) ?? clientes.find((x) => normalizar(x.name).includes(n));
+    const parecidos = clientes.filter((x) => normalizar(x.name).includes(n));
+    const c = clientes.find((x) => x.id === nombre) ?? clientes.find((x) => normalizar(x.name) === n) ?? parecidos[0];
+    // Un trozo de nombre que vale para dos clientes NO se adivina: se escribía en el primero que saliera (M10).
+    if (c && c === parecidos[0] && parecidos.length > 1 && c.id !== nombre && normalizar(c.name) !== n) {
+      throw new ErrorHerramienta(`«${nombre}» puede ser ${parecidos.map((x) => `«${x.name}»`).join(" o ")}: dime cuál, con su nombre completo.`);
+    }
     if (!c) throw new ErrorHerramienta(`No encontré el cliente «${nombre}». Usa listar_clientes.`);
     return c;
   }
@@ -264,13 +300,20 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
 
   /** Busca una publicación por su id en todos los calendarios del espacio. */
   async function buscar(postId) {
-    const cals = await acceso.leer("calendars", {}, "year desc, month desc");
-    for (const cal of cals) {
-      const days = leerJSON(cal.days, []);
+    // Sólo el mes que la tiene (antes se traían todos los del espacio en cada llamada, M12).
+    const enEl = (cal) => {
+      const days = leerJSON(cal?.days, []);
       for (const d of days) {
         const i = (d.posts ?? []).findIndex((p) => p?.id === postId);
         if (i >= 0) return { cal, days, dia: d, indice: i, post: d.posts[i] };
       }
+      return null;
+    };
+    if (postId) {
+      const hallada = enEl(await acceso.leerQueContenga("calendars", "days", JSON.stringify(String(postId)), "year desc, month desc"));
+      if (hallada) return hallada;
+      // El mismo texto puede salir en otro mes sin ser su id (una referencia): entonces, uno a uno.
+      for (const cal of await acceso.leer("calendars", {}, "year desc, month desc")) { const h = enEl(cal); if (h) return h; }
     }
     throw new ErrorHerramienta(`No encontré la publicación «${postId}». Usa ver_calendario para ver los IDs.`);
   }
@@ -318,6 +361,39 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
     return f;
   };
   const describir = (p, fecha) => `${fecha} · ${p.format} · «${p.title || p.idea || "sin título"}»${p.publishTime ? ` a las ${p.publishTime}` : ""}${vaAPauta(p) ? ` · va a pauta (${describirPauta(p.pauta)})` : ""} (ID ${p.id})`;
+
+  /** Los campos que cambian de una publicación con lo que mandó Claude: lo mismo para una (editar_publicacion) y para varias (guardar_textos). */
+  function cambiosDePublicacion(post, {
+    titulo, idea, descripcion, guion, texto_pieza: textoPieza, hashtags, hora: h, formato, redes, nota_interna: nota, pauta: p,
+    escena, forma_gancho: formaGancho, angulo, anuncio: a, referencia, youtube: yt, produccion, estilo,
+  }) {
+    if (formato !== undefined && !FORMATOS.includes(formato)) throw new ErrorHerramienta(`Formato no válido: ${formato}.`);
+    // La forma del gancho y el ángulo que dio ficha_de_textos: con ellos el calendario aprende qué forma le rinde.
+    if (formaGancho !== undefined && formaGancho !== "" && !formaDe(formaGancho)) throw new ErrorHerramienta(`No existe la forma de gancho «${formaGancho}»: usa el id que dio ficha_de_textos.`);
+    if (angulo !== undefined && angulo !== "" && !/^[\w-]{1,60}$/.test(String(angulo))) throw new ErrorHerramienta("El ángulo es su id (el que dio ficha_de_textos): letras, números y guiones.");
+    // El enlace de la referencia (lo pide «falta para enviar» de lo que va al cliente sin contenido): limpio como el banco.
+    const referenceLink = referencia === undefined ? undefined : referencia === "" ? "" : enlaceLimpio(referencia);
+    if (referencia && !referenceLink) throw new ErrorHerramienta("La referencia tiene que ser un enlace que empiece por https://.");
+    const anuncio = a === undefined ? undefined : limpiarAnuncio(a);
+    if (a !== undefined && !anuncio) throw new ErrorHerramienta("«anuncio» lleva al menos un texto: { textos: [..], titulos: [..], descripcion, boton }.");
+    // «Va a pauta» (src/lib/pauta.js): { etapa, como } limpio, o false para quitarla (y que no se vuelva a proponer).
+    const pauta = p === undefined ? undefined : p === false ? false : limpiarPauta(p);
+    if (pauta === null) throw new ErrorHerramienta("«pauta» es { etapa, como } (etapa: presentacion, evaluacion, conversion o ascension) o false para quitarla.");
+    const cambios = Object.fromEntries(Object.entries({
+      title: titulo, idea, descripcion, guion, textoPieza, hashtagsFinales: hashtags, publishTime: hora(h), format: formato,
+      redes: Array.isArray(redes) ? redes.filter((r) => REDES.includes(r)) : undefined, comment: nota, pauta,
+      escena, formaGancho, angulo: angulo === undefined ? undefined : String(angulo), anuncio, referenceLink,
+      // La configuración de YouTube: se fusiona con la que tenga (null la quita).
+      youtube: yt === undefined ? undefined : yt === null ? null : limpiarYouTube({ ...(post.youtube ?? {}), ...yt }) ?? null,
+    }).filter(([, v]) => v !== undefined));
+    if (produccion !== undefined) {
+      if ((formato ?? post.format) !== "reel") throw new ErrorHerramienta("«produccion» es sólo de un reel.");
+      Object.assign(cambios, conComo(post, produccion));
+    }
+    if (estilo !== undefined) cambios.produccion = limpiarProduccion({ ...post.produccion, ...cambios.produccion, estiloId: estilo }) ?? undefined;
+    if (!Object.keys(cambios).length) throw new ErrorHerramienta("No indicaste nada que cambiar.");
+    return cambios;
+  }
 
   const acciones = {
     async ver_formulario({ cliente } = {}) {
@@ -395,43 +471,41 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
       return [`Creada: ${describir(post, fecha)} en el calendario de ${c.name}.`, await avisoRedesFuera(c.id, post), avisos].filter(Boolean).join("\n\n");
     },
 
-    async editar_publicacion({
-      publicacion_id: id, titulo, idea, descripcion, guion, texto_pieza: textoPieza, hashtags, hora: h, formato, redes, nota_interna: nota, pauta: p,
-      escena, forma_gancho: formaGancho, angulo, anuncio: a, referencia, youtube: yt, produccion, estilo,
-    }) {
+    async editar_publicacion(entrada) {
+      const { publicacion_id: id } = entrada;
       const { cal, days, dia, indice, post } = await buscar(id);
-      if (formato !== undefined && !FORMATOS.includes(formato)) throw new ErrorHerramienta(`Formato no válido: ${formato}.`);
-      // La forma del gancho y el ángulo que dio ficha_de_textos: con ellos el calendario aprende qué forma le rinde.
-      if (formaGancho !== undefined && formaGancho !== "" && !formaDe(formaGancho)) throw new ErrorHerramienta(`No existe la forma de gancho «${formaGancho}»: usa el id que dio ficha_de_textos.`);
-      if (angulo !== undefined && angulo !== "" && !/^[\w-]{1,60}$/.test(String(angulo))) throw new ErrorHerramienta("El ángulo es su id (el que dio ficha_de_textos): letras, números y guiones.");
-      // El enlace de la referencia (lo pide «falta para enviar» de lo que va al cliente sin contenido): limpio como el banco.
-      const referenceLink = referencia === undefined ? undefined : referencia === "" ? "" : enlaceLimpio(referencia);
-      if (referencia && !referenceLink) throw new ErrorHerramienta("La referencia tiene que ser un enlace que empiece por https://.");
-      const anuncio = a === undefined ? undefined : limpiarAnuncio(a);
-      if (a !== undefined && !anuncio) throw new ErrorHerramienta("«anuncio» lleva al menos un texto: { textos: [..], titulos: [..], descripcion, boton }.");
-      // «Va a pauta» (src/lib/pauta.js): { etapa, como } limpio, o false para quitarla (y que no se vuelva a proponer).
-      const pauta = p === undefined ? undefined : p === false ? false : limpiarPauta(p);
-      if (pauta === null) throw new ErrorHerramienta("«pauta» es { etapa, como } (etapa: presentacion, evaluacion, conversion o ascension) o false para quitarla.");
-      const cambios = Object.fromEntries(Object.entries({
-        title: titulo, idea, descripcion, guion, textoPieza, hashtagsFinales: hashtags, publishTime: hora(h), format: formato,
-        redes: Array.isArray(redes) ? redes.filter((r) => REDES.includes(r)) : undefined, comment: nota, pauta,
-        escena, formaGancho, angulo: angulo === undefined ? undefined : String(angulo), anuncio, referenceLink,
-        // La configuración de YouTube: se fusiona con la que tenga (null la quita).
-        youtube: yt === undefined ? undefined : yt === null ? null : limpiarYouTube({ ...(post.youtube ?? {}), ...yt }) ?? null,
-      }).filter(([, v]) => v !== undefined));
-      if (produccion !== undefined) {
-        if ((formato ?? post.format) !== "reel") throw new ErrorHerramienta("«produccion» es sólo de un reel.");
-        Object.assign(cambios, conComo(post, produccion));
-      }
-      if (estilo !== undefined) cambios.produccion = limpiarProduccion({ ...post.produccion, ...cambios.produccion, estiloId: estilo }) ?? undefined;
-      if (!Object.keys(cambios).length) throw new ErrorHerramienta("No indicaste nada que cambiar.");
+      const cambios = cambiosDePublicacion(post, entrada);
       dia.posts[indice] = { ...post, ...cambios };
       await guardarDias(cal, days);
-      // Si cambió algún texto, se revisa con las reglas de «Revisar el mes» (las mismas de revisar_mes).
-      const conTexto = ["title", "idea", "descripcion", "guion", "textoPieza", "hashtagsFinales", "pauta", "anuncio"].some((k) => Object.hasOwn(cambios, k));
-      const avisos = conTexto ? await avisosAlGuardar({ acceso, cal, days, postId: id }) : "";
+      const avisos = TOCA_TEXTO.some((k) => Object.hasOwn(cambios, k)) ? await avisosAlGuardar({ acceso, cal, days, postId: id }) : "";
       const fueraRedes = Object.hasOwn(cambios, "redes") ? await avisoRedesFuera(cal.client_id, dia.posts[indice]) : "";
       return [`Actualizada: ${describir(dia.posts[indice], dia.date)}. Cambió: ${Object.keys(cambios).join(", ")}.`, fueraRedes, avisos].filter(Boolean).join("\n\n");
+    },
+
+    // Los textos de VARIAS publicaciones en una llamada (M11): se lee y se guarda cada mes una vez, y vuelven juntos los
+    // avisos. Todo o nada: con un dato malo no se guarda ninguna, así que se corrige y se repite entera.
+    async guardar_textos({ textos }) {
+      if (!Array.isArray(textos) || !textos.length) throw new ErrorHerramienta("«textos» es una lista: [{ publicacion_id, titulo, idea, descripcion, … }].");
+      if (textos.length > MAX_TEXTOS) throw new ErrorHerramienta(`Como mucho ${MAX_TEXTOS} publicaciones por llamada.`);
+      const meses = new Map();
+      const puestas = [];
+      for (const t of textos) {
+        const id = String(t?.publicacion_id ?? "");
+        let h = null;
+        for (const m of meses.values()) {
+          for (const d of m.days) { const i = (d.posts ?? []).findIndex((p) => p?.id === id); if (i >= 0) h = { ...m, dia: d, indice: i, post: d.posts[i] }; }
+        }
+        if (!h) { h = await buscar(id); meses.set(h.cal.id, { cal: h.cal, days: h.days }); }
+        try { h.dia.posts[h.indice] = { ...h.post, ...cambiosDePublicacion(h.post, t) }; } catch (e) { throw new ErrorHerramienta(`${id}: ${e.message} (no se guardó ninguna)`); }
+        puestas.push({ id, dia: h.dia, indice: h.indice, ...meses.get(h.cal.id) });
+      }
+      for (const m of meses.values()) await guardarDias(m.cal, m.days);
+      const lineas = [];
+      for (const x of puestas) {
+        const avisos = await avisosAlGuardar({ acceso, cal: x.cal, days: x.days, postId: x.id });
+        lineas.push(`· ${describir(x.dia.posts[x.indice], x.dia.date)}${/sin avisos/.test(avisos) ? "" : `\n${avisos}`}`);
+      }
+      return `Guardadas ${puestas.length}:\n${lineas.join("\n")}\n${lineas.some((l) => l.includes("AVISOS")) ? "Corrige lo que dicen los avisos y guarda sólo ésas." : "Revisadas: sin avisos."}`;
     },
 
     async mover_publicacion({ publicacion_id: id, fecha }) {
@@ -468,16 +542,21 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
       return `Borrada: ${describir(post, dia.date)}.`;
     },
 
-    async programar_publicacion({ publicacion_id: id, redes }) {
+    async programar_publicacion({ publicacion_id: id, redes, ahora: ya = false, confirmado = false }) {
       const { cal, post, dia } = await buscar(id);
+      if (ya && usuario.rol !== "admin") throw new ErrorHerramienta("Publicar al momento sólo puede hacerlo quien administra. Prográmala y sale a su hora.");
+      if (ya && confirmado !== true) {
+        return `NO SE PUBLICÓ. ${describir(post, dia.date)} saldría AHORA en ${Array.isArray(redes) && redes.length ? redes.join(", ") : "todas sus redes conectadas"} y no se puede deshacer. Enséñasela a la persona y, sólo con su sí, vuelve a llamar con confirmado: true.`;
+      }
       try {
         // Como la aplicación: el Container la prepara antes (JPEG, las copias 4:5 / 9:16 y la de TikTok). Sin él, las
         // piezas del Estudio (PNG) no podían salir en Instagram y había que ir al panel.
-        const r = await prepararYProgramar(env, acceso, { calendarId: cal.id, postId: id, redes: Array.isArray(redes) ? redes : null, usuarioId: usuario.id });
+        const r = await prepararYProgramar(env, acceso, { calendarId: cal.id, postId: id, redes: Array.isArray(redes) ? redes : null, usuarioId: usuario.id, ahoraMismo: Boolean(ya) });
+        if (ya) await despertar(env, acceso.ownerId);
         difundir(env, acceso.ownerId, { tipo: "publicacion", calId: cal.id, postId: id, por });
         const zona = await zonaDe(acceso);
         return [
-          `Programada ${describir(post, dia.date)}:`,
+          ya ? `Saliendo ahora (tarda un par de minutos; ver_cola dice cómo quedó): ${describir(post, dia.date)}:` : `Programada ${describir(post, dia.date)}:`,
           ...r.filas.map(filaPublica).map((f) => `· ${f.red}${f.variante === "historia" ? " (historia)" : ""}: ${fechaHora(f.programadaPara, zona)}`),
           ...(r.avisos ?? []),
           r.preparada ? "Sus imágenes se prepararon para las redes (JPEG y las copias que hacían falta)." : "",
@@ -618,7 +697,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
   const estudio = crearHerramientasEstudio({ env, acceso, resolverCliente, usuario, por, origen: "claude" });
   Object.assign(acciones, estudio);
   Object.assign(acciones, crearHerramientasDiseno({ env, acceso, resolverCliente, usuario, por, buscarPublicacion: buscar, guardarDias }));
-  Object.assign(acciones, crearHerramientasRecetas({ env, acceso, buscarPublicacion: buscar, visible: (id) => recetaVisible(usuario, id) }));
+  Object.assign(acciones, crearHerramientasRecetas({ env, acceso, usuario, buscarPublicacion: buscar, visible: (id) => recetaVisible(usuario, id) }));
   Object.assign(acciones, crearHerramientasReel({ env, acceso, resolverCliente, usuario, buscarPublicacion: buscar }));
   Object.assign(acciones, crearHerramientasVista({ env, acceso, por }));
   Object.assign(acciones, crearHerramientasLoMejor({ env, acceso, resolverCliente, usuario }));
@@ -642,7 +721,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
   async function clienteDe(entrada = {}) {
     try {
       if (entrada?.cliente) return await resolverCliente(entrada.cliente);
-      const postId = entrada?.publicacion_id ?? entrada?.post_id;
+      const postId = entrada?.publicacion_id ?? entrada?.post_id ?? entrada?.textos?.[0]?.publicacion_id;
       if (postId) {
         const { cal } = await buscar(String(postId));
         clientes ??= await acceso.leer("clients", {}, "created_at asc");
@@ -652,5 +731,10 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
     return null;
   }
 
-  return { llamar, clienteDe };
+  /** El calendario y el cliente de una publicación (para su enlace en la aplicación), o null. */
+  async function dondeEsta(postId) {
+    try { const { cal } = await buscar(String(postId)); return { calendarId: cal.id, clientId: cal.client_id }; } catch { return null; }
+  }
+
+  return { llamar, clienteDe, dondeEsta };
 }

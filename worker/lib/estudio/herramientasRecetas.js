@@ -41,9 +41,9 @@ export const DEFINICIONES_RECETAS = Object.freeze([
 ]);
 
 /** Las herramientas. `buscarPublicacion(postId)` → { cal, dia, post } (la del MCP). */
-export function crearHerramientasRecetas({ env, acceso, buscarPublicacion = null, visible = () => true }) {
+export function crearHerramientasRecetas({ env, acceso, usuario = null, buscarPublicacion = null, visible = () => true }) {
   async function laReceta(id) {
-    const recetas = await recetasDelEspacio(acceso);
+    const recetas = await recetasDelEspacio(acceso, usuario);
     const r = recetas.find((x) => x.id === String(id ?? "").trim().toLowerCase());
     if (!r) throw new ErrorReceta(`No existe la receta «${id}». Las que hay: ${recetas.map((x) => x.id).join(", ")}.`);
     return r;
@@ -51,7 +51,7 @@ export function crearHerramientasRecetas({ env, acceso, buscarPublicacion = null
 
   return {
     async ver_recetas() {
-      const recetas = (await recetasDelEspacio(acceso)).filter((r) => visible(r.id));
+      const recetas = (await recetasDelEspacio(acceso, usuario)).filter((r) => visible(r.id));
       return [
         `RECETAS DE LA AGENCIA (${recetas.length}). Cada una se lee con receta y su id; lo que crea cuesta y se confirma como siempre.`,
         ...Object.keys(SALIDAS_RECETA).flatMap((s) => recetas.filter((r) => r.salida === s).map(lineaDeReceta)),

@@ -929,6 +929,9 @@ worker/
     anuncios.js           Meta Ads: cuentas publicitarias, campañas e /insights, subir el medio
                           (/adimages, /advideos por file_url), crear en pausa, activar y pausar
     mcp.js                Las herramientas de Claude por MCP (consulta + escritura)
+    primerosPasos.js      Lo que tiene listo un cliente, leído de D1 (la pantalla y `empezar`)
+    mcpNegocio.js         El conector CORTO de una empresa en modo negocio: ~30 herramientas que llaman a las de siempre
+    recetasNegocio.js     Las guías paso a paso del modo negocio (la semana, el mes, publicar ya, los tres reels)
     mcpEmpresa.js         El Claude de una empresa (0095): lo que no ve en modo negocio, sus instrucciones y sus textos
     mcpVista/             La VISTA PREVIA en el chat de Claude (MCP Apps): modelo.js (qué herramientas la llevan, el
                           `structuredContent`, cómo la página lee un resultado; puro), navegador.js (la página del iframe),

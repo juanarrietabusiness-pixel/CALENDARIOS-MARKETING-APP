@@ -4,6 +4,7 @@
 // Lo puro está en src/lib/recetas.js; aquí, lo que lee y escribe en D1 por la capa de acceso.
 // ============================================================
 
+import { recetasDeNegocio } from "./recetasNegocio.js";
 import { uuid } from "./ids.js";
 import { recetasDisponibles, limpiarHandoff, mensajeParaClaude, enlaceDeClaude, HORAS_HANDOFF } from "../../src/lib/recetas.js";
 
@@ -13,9 +14,10 @@ const deFila = (f) => {
   return { ...d, id: f.receta_id };
 };
 
-/** Las recetas que valen en este espacio. */
-export async function recetasDelEspacio(acceso) {
-  return recetasDisponibles((await acceso.leer("recetas", {})).map(deFila));
+/** Las recetas que valen en este espacio. Con `usuario` de una empresa en modo negocio, las suyas (recetasNegocio.js). */
+export async function recetasDelEspacio(acceso, usuario = null) {
+  const recetas = recetasDisponibles((await acceso.leer("recetas", {})).map(deFila));
+  return usuario?.empresa?.modo === "negocio" ? recetasDeNegocio(recetas) : recetas;
 }
 
 /**

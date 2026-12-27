@@ -20,8 +20,11 @@ export const GRUPOS_CLAUDE = Object.freeze([
   { id: "medir", nombre: "Ver cómo vas", detalle: "Lo que funcionó y qué repetir." },
 ]);
 
-/** Las que piden montar un video escena a escena o el kit de edición: no salen en modo negocio (worker/lib/mcpEmpresa.js). */
-export const RECETAS_AVANZADAS = Object.freeze(["video-animado", "video-con-cancion", "montaje-ugc", "editar-video-grabado"]);
+/**
+ * Las que no salen en modo negocio (worker/lib/mcpEmpresa.js): las que piden montar un video escena a escena o el kit de
+ * edición, y las que ahí tienen su versión para empezar de cero (worker/lib/recetasNegocio.js).
+ */
+export const RECETAS_AVANZADAS = Object.freeze(["video-animado", "video-con-cancion", "montaje-ugc", "editar-video-grabado", "plan-del-mes", "contenido-de-la-semana", "guion-ugc", "pieza-del-post"]);
 
 const SIN_PERMISO = "No publiques, no programes ni gastes nada sin el «sí» de la persona a lo que le enseñaste.";
 const EN_SIMPLE = "Háblale en simple: sin nombres de herramientas ni palabras de marketing sin explicar.";

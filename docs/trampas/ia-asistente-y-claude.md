@@ -416,3 +416,13 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **El candado de la marca tiene una excepción** (`aplicaDirecto`): una empresa de UNA persona aplica en el momento lo que
   guarda su Claude. Al entrar un segundo miembro vuelve a proponer. La agencia, siempre con candado; sus propuestas salen
   también en el inicio de quien aprueba. Las instrucciones del conector dicen lo que toca (`directo`).
+- **Un negocio ve OTRO conector** (`worker/lib/mcpNegocio.js`, entrega 5): unas 30 herramientas cortas que llaman por dentro a
+  las de siempre con `ej`, el MISMO despacho (`ejecutarHerramienta`, worker/rutas/mcp.js) con sus permisos, candado y puerta. Un
+  permiso nuevo va ahí, nunca en la fachada. Una herramienta nueva NO le sale sola a un negocio: se le da sitio en una corta
+  (`usa`) o en `EN_PALABRAS`, o la prueba falla si una guía visible la nombra. La agencia y «Completa» ven las de siempre.
+- **Los nombres se traducen a la salida** (`enCorto`): lo que devuelven las de siempre nombra a las de siempre. «temporada» y
+  «recrear» no se traducen, porque son palabras del español y podrían ser del contenido.
+- **El código del manual, en el conector corto**, sólo lo piden las piezas (subir y crear), no los textos ni programar
+  (`SIN_CODIGO`), y no caduca por un retoque de la marca (`tolerante`), sólo por tiempo. En la agencia sigue como estaba.
+- **`buscar(postId)` lee UN mes** (`acceso.leerQueContenga`) y un trozo de nombre que vale para dos clientes pregunta cuál: antes
+  escribía en el primero que saliera.

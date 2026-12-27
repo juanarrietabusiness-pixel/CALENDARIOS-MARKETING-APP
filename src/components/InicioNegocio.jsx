@@ -23,7 +23,7 @@ const PlanearNegocio = lazy(() => import("./PlanearNegocio"));
 // ============================================================
 
 const ATAJOS = [
-  { id: "contenido-de-la-semana", icono: "list", titulo: "Lo de esta semana" },
+  { id: "mi-primera-semana", icono: "list", titulo: "Lo de esta semana" },
   { id: "ideas-de-contenido", icono: "bulb", titulo: "Ideas de contenido" },
 ];
 

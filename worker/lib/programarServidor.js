@@ -47,7 +47,7 @@ const tituloDe = (post) => String(post?.title || post?.idea || "una publicación
  * Prepara (Container) y programa UNA publicación. `redes`: las pedidas (null: las suyas). → { filas, preparada,
  * problema }. Lanza `ErrorPublicar` con el motivo de `programar` y, si lo hubo, lo que no se pudo preparar.
  */
-export async function prepararYProgramar(env, acceso, { calendarId, postId, redes = null, usuarioId = null, soloPosibles = false }) {
+export async function prepararYProgramar(env, acceso, { calendarId, postId, redes = null, usuarioId = null, soloPosibles = false, ahoraMismo = false }) {
   const cal = await acceso.leerUno("calendars", { id: calendarId });
   if (!cal) throw new ErrorPublicar("Ese calendario no existe.");
   const hallada = buscarPublicacion(leerJSON(cal.days, []), postId);
@@ -67,7 +67,7 @@ export async function prepararYProgramar(env, acceso, { calendarId, postId, rede
     }
   }
   try {
-    const filas = await programar(env, acceso, { calendarId, postId, redes: Array.isArray(redes) && redes.length ? redes : null, usuarioId, soloPosibles });
+    const filas = await programar(env, acceso, { calendarId, postId, redes: Array.isArray(redes) && redes.length ? redes : null, usuarioId, soloPosibles, ahoraMismo });
     return { filas, ...prep };
   } catch (e) {
     if (e instanceof ErrorPublicar && prep.problema) {
