@@ -261,4 +261,37 @@ describe("vender (0098)", () => {
     expect(visita.headers.get("set-cookie")).toMatch(/__Host-visita=.*HttpOnly/);
     expect(await foto()).toEqual(antes);
   }, 60_000);
+  it("el negocio de prueba: ahí sí escribe, una empresa de verdad sólo se mira, y la agencia no cambia (0099)", async () => {
+    const antes = await foto();
+    const entra = await espacio.api(ANA, "/api/plataforma/prueba", { method: "POST", body: "{}" });
+    expect(entra.status).toBe(200);
+    const { prueba } = await entra.json();
+    const visita = entra.headers.get("set-cookie").split(";")[0];
+    // Pedirlo dos veces da el mismo: no se crea uno por clic.
+    expect((await (await espacio.api(ANA, "/api/plataforma/prueba", { method: "POST", body: "{}" })).json()).prueba.id).toBe(prueba.id);
+    // Con la visita puesta es SU espacio, de negocio, y deja escribir.
+    const dentro = (ruta, opciones = {}) => espacio.conCookie(ANA, visita, ruta, opciones);
+    const yo = (await (await dentro("/api/yo")).json()).usuario;
+    expect(yo).toMatchObject({ ownerId: prueba.id, rol: "admin", soloLectura: false, plataforma: false, visita: { prueba: true } });
+    const marca = (await (await dentro("/api/espacio")).json()).clients;
+    expect(marca.map((c) => c.name)).toEqual(["Negocio de prueba"]);
+    const tarea = await dentro(`/api/clientes/${marca[0].id}/tareas`, { method: "POST", body: JSON.stringify({ id: crypto.randomUUID(), client_id: marca[0].id, title: "Probar como un cliente" }) });
+    expect(tarea.status).toBeLessThan(300);
+    // Conectar redes, no: de aquí no sale nada real.
+    expect((await dentro("/api/redes/meta/conectar")).status).toBe(403);
+    // Una empresa de verdad sigue siendo de sólo lectura.
+    const { espacios } = await (await espacio.api(ANA, "/api/plataforma/espacios")).json();
+    expect(espacios.find((e) => e.id === prueba.id).prueba).toBe(true);
+    const real = espacios.find((e) => !e.agencia && !e.prueba && e.empresa);
+    const mira = await espacio.api(ANA, `/api/plataforma/espacios/${real.id}/visitar`, { method: "POST", body: "{}" });
+    const enReal = (ruta, opciones = {}) => espacio.conCookie(ANA, mira.headers.get("set-cookie").split(";")[0], ruta, opciones);
+    expect((await enReal("/api/ajustes", { method: "PUT", body: "{}" })).status).toBe(403);
+    // Bruno (de la agencia, sin plataforma) con esa misma galleta no entra a ningún lado: sigue en su espacio.
+    expect((await (await espacio.conCookie(BRUNO, visita, "/api/yo")).json()).usuario.visita).toBeUndefined();
+    // Empezar de cero: nace otro, y la agencia sigue igual.
+    const nuevo = await (await espacio.api(ANA, "/api/plataforma/prueba", { method: "DELETE" })).json();
+    expect(nuevo.hecho).toBe(true);
+    expect(nuevo.id).not.toBe(prueba.id);
+    expect(await foto()).toEqual(antes);
+  }, 90_000);
 });

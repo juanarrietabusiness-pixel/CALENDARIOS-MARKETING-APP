@@ -5,6 +5,7 @@ import { Avatar } from "../components/Presencia";
 import CargaEquipo from "../components/CargaEquipo";
 import { Interruptor } from "../components/Interruptor";
 import { navegar } from "../lib/rutas";
+import { modoNegocio } from "../lib/sesionActual";
 import { fmtDate } from "../utils";
 import { misSesiones, cerrarMiSesion, nombreDeEquipo } from "../lib/sesiones";
 import {
@@ -285,6 +286,8 @@ export default function Equipo({ presentes = [], yo, pulso = 0, onVolver, client
     }
   };
 
+  // Un negocio de una sola persona no tiene «equipo»: es su cuenta (A8 de la auditoría de interfaz).
+  const sola = modoNegocio() && (datos?.miembros?.length ?? 1) <= 1;
   return (
     <div>
       <div className="page-header">
@@ -294,9 +297,9 @@ export default function Equipo({ presentes = [], yo, pulso = 0, onVolver, client
               <Icon name="chevronLeft" />
             </button>
             <div style={{ minWidth: 0 }}>
-              <h1 className="page-title">Equipo</h1>
+              <h1 className="page-title">{sola ? "Mi cuenta" : "Equipo"}</h1>
               <p className="page-meta">
-                Quién entra en este espacio y cómo os veis mientras trabajáis.
+                {sola ? "Tu contraseña, dónde tienes abierta tu cuenta y, si quieres, invitar a alguien." : "Quién entra en este espacio y cómo os veis mientras trabajáis."}
               </p>
             </div>
           </div>
@@ -505,7 +508,7 @@ export default function Equipo({ presentes = [], yo, pulso = 0, onVolver, client
           )}
 
           {/* ---- Carga ---- */}
-          <CargaEquipo clients={clients} miembros={datos.miembros} pulso={pulso} />
+          {!sola && <CargaEquipo clients={clients} miembros={datos.miembros} pulso={pulso} />}
 
           {/* La IA y su gasto se mudaron a Ajustes: aquí nadie los
               encontró el día que se acabó el saldo. */}
@@ -521,7 +524,7 @@ export default function Equipo({ presentes = [], yo, pulso = 0, onVolver, client
 
           {/* ---- Cómo te ven ---- */}
           <section>
-            <h2 className="label">Cómo te ve el equipo</h2>
+            <h2 className="label">{sola ? "Tu nombre y tu color" : "Cómo te ve el equipo"}</h2>
             <form onSubmit={guardarPerfil} style={{ display: "flex", gap: "var(--sp-3)", alignItems: "flex-end", flexWrap: "wrap" }}>
               <div className="field" style={{ flex: "1 1 240px", marginBottom: 0 }}>
                 <label className="label" htmlFor={`${ids}-mi-nombre`}>Tu nombre</label>

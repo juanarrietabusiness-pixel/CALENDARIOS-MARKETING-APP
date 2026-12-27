@@ -592,3 +592,11 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **Las páginas públicas pasan por el Worker** (`run_worker_first`) para que la vista previa lleve la marca de la empresa: quien la hace no
   ejecuta JavaScript. El HTML retocado va sin `ETag` y con `no-store`; la agencia recibe el archivo sin cambiar un byte.
 - **La respuesta de /registro y /olvide es siempre la misma** exista o no la cuenta. El correo sin probar contra Resend ni Brevo reales.
+
+- **La visita escribe sólo en el negocio de prueba (0099).** `perfilDeVisita` (worker/lib/sesion.js) devuelve un perfil de
+  sólo lectura para cualquier empresa y uno de administrador sólo si el espacio está en `plataforma_pruebas` A NOMBRE de
+  quien mira. El cierre de worker/index.js («en una visita no se cambia nada») mira `usuario.visita.prueba`: quien añada
+  otra forma de visita tiene que pasar por ahí, o una empresa real quedaría escribible. Dentro de la visita
+  `usuario.plataforma` es false, así que «Empezar de cero» SALE primero y luego llama a `/api/plataforma/prueba`.
+  El negocio de prueba se crea con `crearAlta` + `aceptarAlta` (correo `@prueba.invalid`, contraseña al azar): lo que
+  cambie en el alta de una empresa, él lo hereda. No se probó con R2 lleno (el borrado va por tandas).

@@ -436,7 +436,9 @@ const trabajador = {
       // cambia NADA (ni sus avisos ni su cuenta: está en casa de otro).
       if (partes[0] === "visita" && metodo === "DELETE") return json({ ok: true }, 200, { "Set-Cookie": cookieVisita("", 0) });
       // «conectar» se pide con GET y abre el permiso de Meta, Google o YouTube: guardaría SU cuenta en ese espacio.
-      if (usuario.visita && (!metodoDeLeer(req) || partes.includes("conectar"))) return json({ error: "Estás mirando el espacio de otra empresa: aquí no se cambia nada.", codigo: "visita" }, 403);
+      // En su negocio de prueba (0099) sí se escribe; lo único cerrado es conectar redes (ahí no se publica nada real).
+      if (usuario.visita?.prueba && partes.includes("conectar")) return json({ error: "En el negocio de prueba no se conectan redes: nada de aquí se publica de verdad.", codigo: "prueba" }, 403);
+      if (usuario.visita && !usuario.visita.prueba && (!metodoDeLeer(req) || partes.includes("conectar"))) return json({ error: "Estás mirando el espacio de otra empresa: aquí no se cambia nada.", codigo: "visita" }, 403);
 
       // Sólo lectura: mira todo lo suyo, no cambia nada. Se corta aquí,
       // antes de cualquier ruta, para que una ruta nueva no se cuele por

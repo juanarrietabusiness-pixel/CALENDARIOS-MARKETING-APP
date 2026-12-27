@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useId, lazy, Suspense } from "react";
+import MedidorIA from "./MedidorIA";
 import Icon from "./Icon";
 import { navegar } from "../lib/rutas";
 import { iniciales } from "../utils";
@@ -35,6 +36,12 @@ export default function MenuCuenta({ yo, onSalir }) {
   }, [abierto]);
 
   const ir = (ruta) => { setAbierto(false); navegar(ruta); };
+  // El negocio de prueba (0099): se crea la primera vez y se entra; recarga entera, como toda visita.
+  const [entrando, setEntrando] = useState(false);
+  const aPrueba = async () => {
+    setEntrando(true);
+    try { await (await import("../lib/plataformaApi")).entrarAPrueba(); window.location.assign("/"); } catch { setEntrando(false); }
+  };
 
   return (
     <div className="menu-cuenta" ref={caja}>
@@ -59,6 +66,8 @@ export default function MenuCuenta({ yo, onSalir }) {
             <span>{yo.email}</span>
             <span>{yo.rol === "admin" ? "Administra el espacio" : "Edita calendarios"}</span>
           </p>
+          {/* En el teléfono el medidor de la cabecera era una pastilla sin texto: aquí dice cuánto va (A9). */}
+          <div className="menu-cuenta-medidor"><MedidorIA /></div>
           <button type="button" className="menu-cuenta-item" onClick={() => ir("/ajustes")}>
             <Icon name="settings" size={16} /> Ajustes
           </button>
@@ -68,6 +77,11 @@ export default function MenuCuenta({ yo, onSalir }) {
           {yo.plataforma && (
             <button type="button" className="menu-cuenta-item" onClick={() => ir("/plataforma")}>
               <Icon name="building" size={16} /> Plataforma (todas las empresas)
+            </button>
+          )}
+          {yo.plataforma && (
+            <button type="button" className="menu-cuenta-item" disabled={entrando} onClick={aPrueba}>
+              <Icon name="flask" size={16} /> {entrando ? "Abriendo…" : "Verlo como un cliente (negocio de prueba)"}
             </button>
           )}
           <button type="button" className="menu-cuenta-item" onClick={() => ir("/equipo#contrasena")}>

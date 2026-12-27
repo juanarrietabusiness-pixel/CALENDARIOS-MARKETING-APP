@@ -102,7 +102,7 @@ export default function Crear({ client, seccion = null, pulso = 0, asistente, on
 
       {!modoNegocio() && <AvisoDelKit puntos={semaforoDelKit({ estudio })} onIr={onIr} />}
 
-      <section ref={director} id="crear-director" className={`crear-director${aMano ? " crear-director-plegado" : ""}`} aria-labelledby={`${ids}-d`}>
+      <section ref={director} id="crear-director" hidden={actual === "galeria"} className={`crear-director${aMano ? " crear-director-plegado" : ""}`} aria-labelledby={`${ids}-d`}>
         {aMano ? (
           <button type="button" id={`${ids}-d`} className="btn btn-ghost crear-director-boton" aria-expanded={verDirector} aria-controls={`${ids}-dc`} onClick={plegarDirector}>
             <Icon name={verDirector ? "chevronDown" : "chevronRight"} size={16} /> {segun("¿Prefieres pedírselo al director?", "¿Prefieres que lo diseñemos por ti?")}
@@ -119,7 +119,7 @@ export default function Crear({ client, seccion = null, pulso = 0, asistente, on
         </div>
       </section>
 
-      <section ref={zonaEstudio} id="crear-galeria" className="crear-galeria" aria-label={aMano ? `Crear a mano para ${client.name}` : `Galería de ${client.name}`}>
+      <section ref={zonaEstudio} id="crear-galeria" hidden={actual === "director"} className="crear-galeria" aria-label={aMano ? `Crear a mano para ${client.name}` : `Galería de ${client.name}`}>
         <Suspense fallback={<p role="status" className="hint">{aMano ? "Abriendo el compositor…" : "Cargando la galería…"}</p>}>
           <Estudio
             client={client} pulso={pulso} onLlevarAlCalendario={onLlevarAlCalendario} onDatos={alLeer} onIrAlKit={() => onIr("marca", "kit")}

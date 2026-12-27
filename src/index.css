@@ -1325,7 +1325,7 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
   color: var(--text-dim);
   cursor: pointer;
   font-size: var(--fs-2xs);
-  min-height: 28px;
+  min-height: var(--tap-sm);
   border-radius: var(--radius-xs);
   transition: background .2s, color .2s;
 }
@@ -2354,6 +2354,12 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
 @media (max-width: 719px) {
   .pestana-cliente { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: var(--sp-1) 2px; font-size: var(--fs-3xs); }
 }
+/* Con SEIS (la agencia: con Anuncios) no caben a partes iguales en 390 px: «Calendario» salía cortado. Cada una mide lo
+   suyo, la barra desliza y el borde derecho se desvanece para que se note (A3 de la auditoría de interfaz). */
+@media (max-width: 719px) {
+  .pestanas-cliente:has(> :nth-child(6)) .pestana-cliente { flex: 0 0 auto; padding: var(--sp-1) var(--sp-3); }
+  .pestanas-cliente:has(> :nth-child(6)) { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
+}
 .pestana-cliente {
   scroll-snap-align: center;
   display: inline-flex;
@@ -2707,3 +2713,24 @@ a.btn, a.btn-icon { text-decoration: none; }
 .barra-visita { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: calc(var(--sp-2) + var(--safe-top)) var(--sp-4) var(--sp-2); background: var(--surface-3); border-bottom: 2px solid var(--accent); font-size: var(--fs-sm); }
 
 .plataforma-resumen { min-height: var(--tap); display: list-item; align-content: center; cursor: pointer; font-weight: 600; }
+
+/* Lo que va plegado bajo el mes de un negocio (A7 de la auditoría de interfaz): el tema y las fechas, a un toque. */
+.plegado-mes { margin-top: var(--sp-3); }
+.plegado-mes > summary { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); padding: 0 var(--sp-3); cursor: pointer; color: var(--text-dim); font-size: var(--fs-sm); font-weight: 600; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); list-style: none; }
+.plegado-mes > summary::-webkit-details-marker { display: none; }
+.plegado-mes[open] > summary { margin-bottom: var(--sp-3); color: var(--text); }
+@media (min-width: 600px) { button.cal-header-label { min-height: var(--tap-sm); } }
+
+/* El gasto de IA en el teléfono: fuera de la cabecera mientras todo va bien (era una pastilla que no decía nada) y, con
+   su texto, dentro del menú de la cuenta. Si avisa o se agotó, sigue arriba (A9 de la auditoría de interfaz). */
+.menu-cuenta-medidor { display: none; padding: var(--sp-1) var(--sp-2) var(--sp-2); }
+@media (max-width: 599px) {
+  .app-header .medidor-ia:not([data-estado="aviso"]):not([data-estado="agotado"]) { display: none; }
+  .menu-cuenta-medidor { display: block; }
+  .menu-cuenta-medidor .medidor-ia { display: inline-flex; width: 100%; }
+  .menu-cuenta-medidor .medidor-ia-texto { display: inline; }
+}
+
+.barra-visita { flex-wrap: wrap; }
+/* «Ver en teléfono» sólo tiene sentido desde una pantalla grande. */
+@media (max-width: 719px) { .barra-visita-telefono { display: none; } }

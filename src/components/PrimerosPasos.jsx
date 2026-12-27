@@ -52,8 +52,9 @@ export default function PrimerosPasos({ client, pulso = 0, onIr, onPrepararMes =
   useEffect(() => { if (r.completo && clienteId) escribir(CLAVE(clienteId), "listo"); }, [r.completo, clienteId]);
 
   if (cerrado || !estado || r.completo || soloLectura()) return null;
-  // Sin preferencia guardada, abierta mientras falte más de la mitad (un cliente nuevo); si no, plegada.
-  const desplegada = abierto === null ? r.hechos < r.total / 2 : abierto === "1";
+  // Sin preferencia guardada, abierta sólo mientras no haya NADA hecho (el primer día del cliente): con ocho pasos
+  // abiertos el mes empezaba a 930 px en el teléfono (A4 de docs/auditoria-interfaz-2026-12.md).
+  const desplegada = abierto === null ? r.hechos === 0 : abierto === "1";
   const alternar = () => { const v = desplegada ? "0" : "1"; setAbierto(v); escribir(CLAVE_ABIERTO(clienteId), v); };
 
   const arreglar = (a) => {

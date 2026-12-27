@@ -1,6 +1,7 @@
 # Auditoría de interfaz y experiencia — diciembre de 2026
 
-Fecha: 2026-12-27. Estado: **PROPUESTA. Nada de esto está implementado.**
+Fecha: 2026-12-27. Estado: **APROBADA entera por la agencia (2026-12-27).** Hechas: la entrega 1 (lo que está mal) y la 2
+(probar como un cliente, 0099). Las demás, en curso; lo que se va haciendo se apunta en §H.
 
 Sigue a `docs/auditoria-plataforma-2026-12.md` (el paso a plataforma, ya hecho). Aquí sólo se mira **la pantalla**: qué
 sobra, qué falta, qué está mal puesto y qué se puede simplificar; más dos cosas que pidió la agencia: **dar estilos
@@ -255,7 +256,32 @@ Cada entrega se prueba como las anteriores: abierta en Chromium en teléfono y c
 prueba viva, y no se da por hecha hasta estar desplegada. En todas, **la regla de siempre: a la agencia no se le pierde
 nada**; lo que se quita de una pantalla queda a un toque en «···» o plegado.
 
-## G. Preguntas para Juan (no bloquean el plan)
+## H. Lo hecho
+
+**Entrega 1 (lo que está mal).** A3: con seis pestañas la barra desliza y el borde se desvanece. A4: «Primeros pasos» abre
+plegada salvo que no haya nada hecho. A5: la barra de abajo del negocio marca «Calendario» sólo en el calendario. A6:
+cada sub-pestaña de Crear enseña lo suyo (la otra queda montada y oculta: no se pierde lo escrito); con eso desaparece
+A10, que era el mismo aviso visto dos veces. A7: en un negocio, el tema y las fechas del mes van plegados bajo el mes.
+A8: un negocio de una persona ve «Mi cuenta» (sin carga del equipo) y Mi día sin «Por empresa». A9: en el teléfono el
+gasto de IA sale de la cabecera mientras va bien y aparece, con su texto, en el menú de la cuenta. A11 y el «+» en
+computadora: 36 px.
+**Corrección de la auditoría:** A1 y la parte de teléfono de A2 eran una lectura mala de la medición. En el teléfono el
+«+» es a propósito invisible (letra de tamaño 0) y es el hueco libre del día entero: no hay texto pequeño ni botón corto.
+
+**Entrega 2 (probar como un cliente, 0099).** «Verlo como un cliente (negocio de prueba)» en el menú de la cuenta de quien
+lleva la plataforma: crea (la primera vez) una empresa de práctica por el mismo camino que una de verdad y entra. Ahí
+escribe como el dueño; no se conectan redes. La franja de arriba lleva «Ver en teléfono» (abre la misma pantalla en una
+ventana de 390 px), «Empezar de cero» y «Volver a mi agencia». «Ver como ella» (empresas reales) sigue siendo de sólo
+lectura y gana «Ver en teléfono». Sin hacer: sembrarle un mes de ejemplo, y conectar un Claude al negocio de prueba (la
+conexión de Claude va con la cuenta, que es la de la agencia).
+
+## G. Preguntas para Juan (contestadas el 2026-12-27)
+
+Estilos: los ven todas; Juan decide cuáles se activan por plan o por empresa, **sin etiquetas de «básico» o «premium»**, y
+los agrega y edita por MCP (todos los formatos), igual que los planes semanales o mensuales. Barra de abajo: Producción
+en lugar de Lo mejor. Modo claro: sí.
+
+### Las preguntas, como se hicieron
 
 1. **Estilos:** ¿por defecto los ve **toda** empresa o sólo las de ciertos planes? (Propuesta: todos ven los básicos y
    los «premium» van por plan.)

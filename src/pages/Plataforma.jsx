@@ -699,7 +699,7 @@ export default function Plataforma({ yo }) {
               <li key={e.id} className="card">
                 <div className="plataforma-fila">
                   <div style={{ minWidth: 0 }}>
-                    <p className="plataforma-nombre">{nombreDeEspacio(e)}{e.suspendida ? " · suspendida" : ""}</p>
+                    <p className="plataforma-nombre">{nombreDeEspacio(e)}{e.prueba ? " · tuyo, para probar" : ""}{e.suspendida ? " · suspendida" : ""}</p>
                     <p className="hint">
                       {e.fundador || e.correo} · desde {dia(e.desde)} · {e.personas} {e.personas === 1 ? "persona" : "personas"} ·{" "}
                       {e.clientes} {e.clientes === 1 ? "cliente" : "clientes"} · {usd(e.gasto)} en 30 días · último mes guardado {dia(e.actividad)}
@@ -717,7 +717,7 @@ export default function Plataforma({ yo }) {
                     )}
                     {!e.agencia && e.empresa && (
                       <button type="button" className="btn btn-secondary btn-sm" aria-label={`Ver la aplicación como ${nombreDeEspacio(e)}`} onClick={() => mirarComo(e)}>
-                        <Icon name="eye" size={16} /> Ver como ella
+                        <Icon name={e.prueba ? "flask" : "eye"} size={16} /> {e.prueba ? "Entrar a probar" : "Ver como ella"}
                       </button>
                     )}
                     {!e.agencia && (

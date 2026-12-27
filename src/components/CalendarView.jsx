@@ -1759,13 +1759,14 @@ export default function CalendarView({
 
       {/* En un negocio, el mes va primero (en el teléfono la rejilla empezaba a dos pantallas) y esto, debajo. */}
       {negocio && (
-        <>
+        <details className="plegado-mes">
+          <summary><Icon name="megaphone" size={16} /> El tema y las fechas de este mes</summary>
           <CampanaMes
             cal={cal} conceptos={conceptos} fechas={fechasMes} hoy={fechaEnZona()} soloLectura={Boolean(yoActual()?.soloLectura)}
             sugiriendo={nombrando} error={errorNombres} onEditar={(tab) => abrirMeta(tab)} onSugerir={sugerirNombres} onFechas={() => abrirCapa("fechas")}
           />
           <Suspense fallback={null}><AvisoTemporada key={client?.id} client={client} /></Suspense>
-        </>
+        </details>
       )}
 
       {/* Side panel */}
