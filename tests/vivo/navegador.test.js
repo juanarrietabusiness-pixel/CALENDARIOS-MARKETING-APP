@@ -227,7 +227,9 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       // El botón de la cabecera del cliente copia el mensaje con el enlace.
       await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/marca/ficha`);
       await pagina.getByRole("heading", { name: CLIENTE.nombre }).waitFor({ timeout: 20_000 });
-      await pagina.getByRole("button", { name: "Enviar formulario" }).first().click();
+      // Desde la entrega 5 de interfaz vive en el «···» de la cabecera del cliente.
+      await pagina.getByRole("button", { name: `Más de ${CLIENTE.nombre}` }).click();
+      await pagina.getByRole("menuitem", { name: "Enviar el formulario de inicio" }).click();
       await pagina.getByText(/Mensaje del formulario copiado/).waitFor({ timeout: 20_000 });
       const copiado = await pagina.evaluate(() => navigator.clipboard.readText());
       const enlace = /https?:\/\/\S+\/formulario\?t=[0-9a-f]{48}/.exec(copiado)?.[0];
@@ -326,7 +328,13 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       try {
         await pagina.goto(`${espacio.base}/cliente/cliente-feed/${slugDeMes(ano, mes - 1)}`);
         await pagina.locator("button.cal-post").first().waitFor({ timeout: 20_000 });
-        await pagina.getByRole("button", { name: "Ver el mes como se verá" }).click();
+        // En pantallas anchas está a la vista; en las demás, dentro de «···» (entrega 5 de interfaz).
+        const verMes = pagina.getByRole("button", { name: "Ver el mes como se verá" });
+        if (await verMes.isVisible()) await verMes.click();
+        else {
+          await pagina.getByRole("button", { name: "Más acciones" }).click();
+          await pagina.getByRole("menuitem", { name: "Ver el mes como se verá" }).click();
+        }
         await pagina.getByRole("tab", { name: "Feed" }).click();
         await pagina.locator(".vista-red-medio img").first().waitFor({ timeout: 20_000 });
         await pagina.waitForTimeout(500);

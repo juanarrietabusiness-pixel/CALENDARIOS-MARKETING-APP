@@ -288,7 +288,8 @@ subir la imagen de muestra por Claude (va por la pantalla) y probarlo con un Cla
 con su barra («2 de 6») y «Lo hago después»; los seis quedan plegados en «Ver los 6 pasos»; las tareas aparecen cuando ya
 planeó o no queda nada por montar. D3: un solo «Planear mis publicaciones» (el diálogo pregunta semana, quincena o mes).
 B7: los pasos de conectar Claude, enteros sólo en Inicio; en Ajustes y en /claude, el botón y «¿Cómo se hace?» plegado.
-La semana en el teléfono: un negocio abre su mes por semanas (la vista Lista) si no ha escogido otra. D6: un mes vacío en
+La semana en el teléfono: se probó abrir a un negocio por semanas y se dejó el mes (añadir a mano pasaba de un toque a
+tres); la lista sigue a un toque. D6: un mes vacío en
 la vista por semanas ya no es una pantalla en blanco (dice qué hacer y trae el botón). Sin hacer: el glosario
 publicación/diseño repasado texto por texto, y el resto de estados vacíos.
 

@@ -37,8 +37,9 @@ import { ContentDisplay, OverflowMenu } from "./calendario/primitivas";
 // historias y vista previa son mucho código que el mes no necesita.
 // La vista (mes o lista) se recuerda al pasar de un mes a otro.
 let vistaRecordada = null;
-// Sin haber escogido: el mes; un negocio en el teléfono, por semanas (en 390 px el mes enseña fichas donde no cabe el título).
-const vistaInicial = () => vistaRecordada ?? (modoNegocio() && typeof window !== "undefined" && window.matchMedia?.("(max-width: 599px)").matches ? "list" : "grid");
+// Siempre el mes (la rejilla) al entrar: se probó abrir a un negocio por semanas en el teléfono y añadir a mano pasaba
+// de un toque a tres (semana → día → añadir). La lista queda a un toque, y lo escogido se recuerda.
+const vistaInicial = () => vistaRecordada ?? "grid";
 
 const PostSidePanel = lazy(() => import("./calendario/PostSidePanel").then((m) => ({ default: m.PostSidePanel })));
 const ProgramarAprobadas = lazy(() => import("./calendario/programarAprobadas"));
