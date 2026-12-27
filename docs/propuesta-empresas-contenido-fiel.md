@@ -19,7 +19,7 @@ Apuntes de Juan cruzados con el código. Decisiones suyas:
 | Tema | Antes |
 |---|---|
 | Formulario de inicio | Uno de 60 preguntas para clientes de agencia, que sólo lee Claude (`ver_formulario`); no entra en lo que se crea |
-| Productos | Dentro del estudio de mercado; fotos en la galería. Sin lista simple, sin público/privado, sin stock |
+| Productos | Un catálogo completo (fotos, precio, oferta, disponibilidad) pero escondido en el estudio de mercado; sin público/privado ni detalle |
 | Tú o usted, objetivo, si se graba, qué no decir | Preguntas del formulario largo; ningún motor las leía |
 | Estilos, voz, Drive, fechas especiales | Ya estaban, también para el negocio |
 | Planear | Dice cuánto, pregunta lo especial, enseña el plan y una muestra (en el mes). Repite preguntas; no propone formatos por resultados; no pregunta estilo ni material extra |
@@ -35,7 +35,13 @@ Apuntes de Juan cruzados con el código. Decisiones suyas:
    pieza y la IA ya cumplen siempre. Al terminar ofrece el estudio de mercado (no lo lanza solo: gasta créditos).
    Sin hacer aquí: que Claude la llene por herramienta (va con la entrega 3) y que las cuentas pasen solas a
    «competencia» (va con la 4).
-2. **Mis productos** — lista con foto, precio, detalle, público/privado y stock.
+2. **Productos** — HECHA. OJO: el catálogo YA existía (dentro de Cerebro → Estudio de mercado), con fotos, precio,
+   oferta y disponibilidad en cuatro niveles (mucho, normal, poco, agotado: lo agotado no sale en el plan y lo que hay
+   poco va en la primera mitad del mes). Lo nuevo: una pantalla propia y por tarjetas (`Productos.jsx`: Marca →
+   Negocio → Productos; en un negocio, «Mis productos y servicios»), el **detalle** de cada producto, el **precio que
+   no se publica** (la IA lo sabe y no lo escribe; la revisión del mes señala la pieza que lo escriba) y la **nota
+   privada** (nunca llega a la IA). «¿Cuánto hay?» está siempre a la vista y enciende el inventario solo. Sigue el tope
+   de 30 productos: la lista entera la lee la IA cada vez que escribe.
 3. **Planear sin repetir preguntas.**
 4. **Tendencias del rubro y recrear.**
 5. **Contenido para pauta.**

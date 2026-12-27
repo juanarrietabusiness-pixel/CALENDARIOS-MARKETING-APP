@@ -1,0 +1,25 @@
+/* «Productos»: el catálogo por tarjetas (Productos.jsx). */
+.productos { display: grid; gap: var(--sp-3); max-width: 860px; }
+.productos-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-3); flex-wrap: wrap; }
+.productos-titulo { margin: 0 0 var(--sp-1); font-size: var(--fs-lg); }
+.productos-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.productos-item { padding: 0; overflow: hidden; }
+.productos-item[data-inactivo] .productos-fila { opacity: .7; }
+.productos-fila { width: 100%; min-height: calc(var(--tap) + var(--sp-3)); display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); background: none; border: 0; color: var(--text); text-align: left; cursor: pointer; }
+.productos-mini { flex: none; width: 48px; height: 48px; border-radius: var(--radius-sm); background: var(--surface-3); display: grid; place-items: center; overflow: hidden; color: var(--text-muted); }
+.productos-mini img { width: 100%; height: 100%; object-fit: cover; }
+.productos-texto { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.productos-nombre { font-weight: 600; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.productos-meta { font-size: var(--fs-xs); color: var(--text-dim); overflow-wrap: anywhere; }
+.productos-fila .chip[data-stock="bajo"] { color: var(--accent-alt); }
+.productos-fila .chip[data-stock="agotado"] { color: var(--danger); }
+.productos-fila[aria-expanded="true"] .plegable-flecha { transform: rotate(180deg); }
+.productos-cuerpo { display: grid; gap: var(--sp-3); padding: var(--sp-3); border-top: 1px solid var(--border); }
+.productos-cuerpo .field { margin: 0; }
+.productos-casilla { margin-top: var(--sp-1); min-height: var(--tap-sm); }
+.productos-ayuda { margin: 0; }
+.productos-privado .label { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.productos-guardar { position: sticky; bottom: var(--sp-3); display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-3); border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--accent-line); box-shadow: var(--elev-2); z-index: var(--z-desplegable); }
+@media (max-width: 1023px) { .productos-guardar { bottom: calc(var(--sp-3) + var(--barra-inferior-h) + var(--safe-bottom)); } }
+.productos .cerebro-casilla { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); cursor: pointer; }
+.productos .cerebro-casilla input { width: 20px; height: 20px; flex: none; }

@@ -162,9 +162,15 @@ export function limpiarProducto(p) {
     // La marca del producto si NO es del cliente (lo revende): la imagen respeta su empaque y no le pone el logo propio.
     marca: corto(p?.marca, 60),
     precio: corto(p?.precio, 60),
+    // El precio se guarda pero NO se publica (se da por mensaje): la IA lo sabe para no inventar otro y no lo escribe.
+    precioPrivado: p?.precioPrivado === true,
     oferta: corto(p?.oferta, 160),
     paraQuien: corto(p?.paraQuien, 240),
     beneficios: largo(p?.beneficios, 700),
+    // Lo que hace falta para hablar de él sin inventar: medidas, materiales, tallas, sabores, qué incluye.
+    detalle: largo(p?.detalle, 1200),
+    // Sólo para quien lleva la marca (costo, proveedor, margen): NUNCA llega a la IA ni a una pieza.
+    notaPrivada: corto(p?.notaPrivada, 300),
     activo: p?.activo !== false,
     stock: STOCK_IDS.includes(p?.stock) ? p.stock : "",
     stockNota: corto(p?.stockNota, 120),
@@ -202,6 +208,9 @@ export function limpiarCatalogo(entrada) {
   return salida;
 }
 
+/** ¿Algún producto lleva lo del inventario (disponibilidad, fin de oferta o diferenciador)? Con eso se enciende solo. */
+export const usaInventario = (catalogo) => limpiarCatalogo(catalogo).some((p) => p.stock || p.ofertaHasta || p.diferenciador);
+
 export const productosActivos = (catalogo) => limpiarCatalogo(catalogo).filter((p) => p.activo);
 
 /** Los productos activos que tienen fotos → [{ id, nombre, marca, fotos }] (lo que el Estudio pone de referencia). Pura. */
@@ -230,13 +239,15 @@ export function fechaLarga(iso) {
 /** Una línea por producto, como la lee la IA. `inventario`: con disponibilidad, vigencia de la oferta y diferenciador. */
 export function lineaDeProducto(p, { inventario = false } = {}) {
   const partes = [`${p.nombre} (${p.tipo}${p.marca ? `, de la marca ${p.marca}` : ""})`];
-  partes.push(p.precio ? `precio: ${p.precio}` : "precio: sin definir");
+  if (p.precio && p.precioPrivado) partes.push(`precio: ${p.precio} — PRIVADO: NO se escribe en ninguna pieza; se dice «escríbenos y te pasamos el precio»`);
+  else partes.push(p.precio ? `precio: ${p.precio}` : "precio: sin definir");
   if (p.oferta) {
     const hasta = inventario && fechaLarga(p.ofertaHasta);
     partes.push(hasta ? `oferta: ${p.oferta} (válida hasta el ${hasta}; en publicaciones posteriores NO se menciona)` : `oferta: ${p.oferta}`);
   }
   if (p.paraQuien) partes.push(`para: ${p.paraQuien}`);
   if (p.beneficios) partes.push(`beneficios: ${p.beneficios.replace(/\n+/g, "; ")}`);
+  if (p.detalle) partes.push(`detalle: ${p.detalle.replace(/\n+/g, "; ")}`);
   if (inventario && p.diferenciador) partes.push(`lo que lo hace distinto: ${p.diferenciador}`);
   // Sólo la escasez se le dice a la IA, y sin cifras: la nota del stock es de la agencia.
   if (inventario && p.stock === "bajo") partes.push("disponibilidad: poca (se puede decir «últimas unidades» o «cupos limitados», sin inventar cantidades)");

@@ -32,6 +32,7 @@ import "./cliente.css";
 
 const FichaCliente = lazy(() => import("../FichaCliente"));
 const EsencialMarca = lazy(() => import("../EsencialMarca"));
+const Productos = lazy(() => import("../Productos"));
 // Un solo sitio para el logo y los colores, y el estilo sacado de sus fotos (entrega 3).
 const LogoYColores = lazy(() => import("../LogoYColores"));
 const EstiloDeFotos = lazy(() => import("../EstiloDeFotos"));
@@ -68,7 +69,7 @@ const FormularioOnboarding = lazy(() => import("../negocio/FormularioOnboarding"
 // Las direcciones son las de siempre (`/marca/kit`, `/marca/estilos`, `/marca/sonido`…): sólo cambia cómo se agrupan.
 const GRUPOS_MARCA = Object.freeze([
   ["identidad", "Identidad", "palette", [["ficha", "Ficha", "building"], ["esencial", "Lo esencial", "list"], ["kit", "Logo, colores y kit", "palette"], ["estilos", "Estilos", "wand"], ["sonido", "Voz y música", "music"]]],
-  ["del-negocio", "Negocio", "calculator", [["negocio", "Números", "calculator"], ["whatsapp", "WhatsApp", "messageCircle"], ["fechas", "Fechas", "calendar"], ["formulario", "Formulario", "clipboardCheck"]]],
+  ["del-negocio", "Negocio", "calculator", [["productos", "Productos", "photo"], ["negocio", "Números", "calculator"], ["whatsapp", "WhatsApp", "messageCircle"], ["fechas", "Fechas", "calendar"], ["formulario", "Formulario", "clipboardCheck"]]],
   ["memoria", "Memoria", "brain", [["cerebro", "Cerebro", "brain"], ["plan", "Plan semanal", "grid"], ["drive", "Drive", "cloud"]]],
 ]);
 const grupoDe = (seccion) => GRUPOS_MARCA.find(([, , , hijos]) => hijos.some(([id]) => id === seccion)) ?? GRUPOS_MARCA[0];
@@ -88,7 +89,8 @@ const SUBPESTANAS_NEGOCIO = Object.freeze([
 const EN_MI_NEGOCIO = Object.freeze([
   ["esencial", "Lo esencial de mi negocio", "list"],
   ["ficha", "Quién soy y qué vendo", "building"],
-  ["cerebro", "Mis productos y lo que sé de tu negocio", "photo"],
+  ["productos", "Mis productos y servicios", "photo"],
+  ["cerebro", "Lo que el calendario sabe de mi negocio", "brain"],
   ["negocio", "Mis números", "calculator"],
   ["plan", "Los días que publico", "grid"],
   ["fechas", "Las fechas que me importan", "calendar"],
@@ -373,6 +375,7 @@ export default function Marca({ client, seccion = null, pulso = 0, lectura = fal
         <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
           {actual === "ficha" && <FichaCliente client={client} onEditar={onEditar} />}
           {!negocio && actual === "esencial" && <EsencialMarca key={client.id} client={client} lectura={lectura} onGuardar={(c) => onGuardarEsencial(client.id, c)} onEstudio={() => irDesdeSemaforo("marca", "cerebro", { mercado: "estudio" })} />}
+          {!negocio && actual === "productos" && <Productos key={client.id} client={client} lectura={lectura} onCambio={cargar} />}
           {actual === "formulario" && <FormularioOnboarding key={client.id} client={client} lectura={lectura} />}
           {actual === "kit" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte={negocio ? "logo" : "todo"} />}
           {actual === "estilos" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte={negocio ? "estilos" : "agencia-estilos"} />}
@@ -383,6 +386,7 @@ export default function Marca({ client, seccion = null, pulso = 0, lectura = fal
             <Apartado key={id} titulo={titulo} icono={icono} abierto={abrirMercado ? id === "cerebro" : pedida === "negocio" ? id === "esencial" : id === pedida}>
               {() => ({
                 esencial: () => <EsencialMarca key={client.id} client={client} lectura={lectura} propia onGuardar={(c) => onGuardarEsencial(client.id, c)} onEstudio={() => irDesdeSemaforo("marca", "cerebro", { mercado: "estudio" })} />,
+                productos: () => <Productos key={client.id} client={client} lectura={lectura} propia onCambio={cargar} />,
                 ficha: () => <FichaCliente client={client} onEditar={onEditar} />,
                 cerebro: () => <Cerebro client={client} abrirMercado={abrirMercado} />,
                 negocio: () => <NumerosNegocio key={client.id} client={client} lectura={lectura} pulso={pulso} />,

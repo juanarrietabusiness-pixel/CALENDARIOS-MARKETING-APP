@@ -656,6 +656,7 @@ src/
                           y el día antes de crear (lazy)
     SeccionZona.jsx       Ajustes → Zona horaria del espacio (0093; sólo el administrador; al guardar, recarga)
     EsencialMarca.jsx     «Lo esencial» de un paso a la vez (agencia: Marca → Identidad; negocio: Mi negocio); .css aparte
+    Productos.jsx         «Productos»: el catálogo del estudio de mercado por tarjetas (foto, precio, detalle, público/privado, cuánto hay); .css aparte
     LogoYColores.jsx      «Tu logo y tus colores»: un solo sitio, los colores salen del logo (inicio de una empresa y Marca → Kit)
     EstiloDeFotos.jsx     «Tu estilo» desde su Instagram o de fotos que le gusten (la IA propone; no guarda sola)
     PlanearNegocio.jsx    «Planear mi semana / mi mes» en cuatro pasos (modo negocio)

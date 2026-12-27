@@ -70,9 +70,9 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
       cuerpo: <LogoYColores client={marca} titulo={false} lectura={Boolean(yo?.soloLectura)} onCambio={releerPasos} />,
     },
     {
-      id: "fotos", titulo: "Las fotos de lo que vendes", hecho: estado.conFotos > 0,
-      texto: "Con tus fotos reales, las piezas muestran lo que de verdad vendes.",
-      cuerpo: <button type="button" className="btn btn-primary" onClick={() => onIr("marca", "cerebro", "mercado=catalogo")}><Icon name="photo" size={18} /> Mis productos y fotos</button>,
+      id: "fotos", titulo: "Lo que vendes, con sus fotos", hecho: estado.conFotos > 0,
+      texto: "Cada producto con su precio y sus fotos reales: así las piezas muestran lo que de verdad vendes y a cuánto.",
+      cuerpo: <button type="button" className="btn btn-primary" onClick={() => onIr("marca", "productos")}><Icon name="photo" size={18} /> Mis productos</button>,
     },
     {
       id: "redes", titulo: "Conecta tus redes", hecho: (estado.redes ?? []).length > 0,
