@@ -352,3 +352,7 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   pantalla: va en TODO pedido (la ficha de textos, el director, los guiones, el chat) hasta `MAX_PAUTAS` (8.000
   caracteres entre todas). Que sean cortas: lo que pase de ahí se corta. Ojo con las palabras de `SECCION_INTERNA` en sus
   títulos («interno», «márgenes»…): marcarían la sección como interna y no llegaría a lo que se publica.
+- **«Lo esencial de la marca» es una pauta DERIVADA** (0102, worker/lib/esencial.js): se reescribe entera cada vez que
+  se guarda la ficha corta (`clients.esencial`). Editarla a mano en el cerebro no dura: se cambia en Marca → Lo esencial.
+  Se la reconoce por `fuente = 'esencial'`, no por el título. Como toda pauta, entra sola en el manual de pieza y en el
+  contexto de la IA: para que algo de la ficha llegue a lo que se crea, se añade a `pautaEsencial`, no a cada motor.

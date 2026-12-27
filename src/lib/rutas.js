@@ -115,7 +115,7 @@ export const PESTANAS_DE_NEGOCIO = Object.freeze([
 export const SECCIONES_DEL_CLIENTE = Object.freeze({
   crear: ["director", "a-mano", "galeria"],
   referencias: ["ideas", "inspiracion", "competencia"],
-  marca: ["ficha", "formulario", "kit", "estilos", "sonido", "negocio", "whatsapp", "cerebro", "plan", "fechas", "drive"],
+  marca: ["ficha", "esencial", "formulario", "kit", "estilos", "sonido", "negocio", "whatsapp", "cerebro", "plan", "fechas", "drive"],
   resultados: ["redes", "anuncios"],
   anuncios: ["campanas", "crear", "numeros", "informes"],
 });

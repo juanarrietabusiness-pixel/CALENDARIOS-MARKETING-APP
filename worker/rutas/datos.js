@@ -22,6 +22,7 @@
 // se escribe en la misma línea que la escritura o no se escribe nunca.
 // ============================================================
 
+import { guardarEsencial } from "../lib/esencial.js";
 import { sinCupo } from "../lib/suscripciones.js";
 import { logoParaGuardar, olvidarLogo } from "../lib/marca/logo.js";
 import { paisValido, zonasDe, PAIS_POR_DEFECTO } from "../../src/lib/paises.js";
@@ -384,6 +385,19 @@ export async function rutasDatos(req, env, ctx) {
       const limpios = limpiarDias(dias);
       const n = await acceso.actualizar("clients", { id }, { dias_trabajo: limpios.length ? JSON.stringify(limpios) : null, updated_at: ahora() });
       if (!n) return noEncontrado("Cliente");
+      const guardado = salidaCliente(await acceso.leerUno("clients", { id }));
+      difundir(env, acceso.ownerId, { tipo: "cliente", cliente: guardado, por: firma(ctx.usuario, req) });
+      return json(guardado);
+    }
+
+    // ---- /api/clientes/<id>/esencial: lo esencial de la marca (0102), un paso o varios ----
+    // Su propia ruta, como el plan: `clientToRow` no la lleva, y de ella sale una pauta del cerebro (worker/lib/esencial.js).
+    if (sub === "esencial" && metodo === "PUT") {
+      const { esencial } = (await cuerpo(req)) ?? {};
+      if (!esencial || typeof esencial !== "object" || Array.isArray(esencial)) return error("Faltan los datos");
+      const cliente = await acceso.leerUno("clients", { id });
+      if (!cliente) return noEncontrado("Cliente");
+      await guardarEsencial(env, acceso, cliente, esencial);
       const guardado = salidaCliente(await acceso.leerUno("clients", { id }));
       difundir(env, acceso.ownerId, { tipo: "cliente", cliente: guardado, por: firma(ctx.usuario, req) });
       return json(guardado);

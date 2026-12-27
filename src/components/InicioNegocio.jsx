@@ -55,12 +55,12 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
       cuerpo: <ConectaClaude conectado={conectado} onReleer={releer} />,
     },
     {
-      id: "marca", titulo: "Cuéntale de tu negocio", hecho: Boolean(estado.ficha || estado.fichaTecnica || estado.notas),
-      texto: "Qué vendes, a quién y cómo hablas. Claude te pregunta y lo guarda, o lo escribes tú.",
+      id: "marca", titulo: "Cuéntale de tu negocio", hecho: Boolean(marca?.esencial && Object.keys(marca.esencial).length >= 3) || Boolean(estado.ficha || estado.fichaTecnica || estado.notas),
+      texto: "Siete preguntas cortas: cómo te encuentran, qué vendes, qué buscas y cómo hablas. Con eso, nada de lo que se crea se inventa.",
       cuerpo: (
         <div className="inicio-negocio-botones">
-          <button type="button" className="btn btn-primary" onClick={() => navegar("/claude")}><Icon name="sparkles" size={18} /> Que Claude me pregunte</button>
-          <button type="button" className="btn btn-secondary" onClick={() => onIr("marca", "ficha")}>Escribirlo yo</button>
+          <button type="button" className="btn btn-primary" onClick={() => onIr("marca", "esencial")}><Icon name="list" size={18} /> Llenar lo esencial</button>
+          <button type="button" className="btn btn-secondary" onClick={() => navegar("/claude")}><Icon name="sparkles" size={18} /> Que Claude me pregunte</button>
         </div>
       ),
     },

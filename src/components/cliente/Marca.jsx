@@ -31,6 +31,7 @@ import "./cliente.css";
 // ============================================================
 
 const FichaCliente = lazy(() => import("../FichaCliente"));
+const EsencialMarca = lazy(() => import("../EsencialMarca"));
 // Un solo sitio para el logo y los colores, y el estilo sacado de sus fotos (entrega 3).
 const LogoYColores = lazy(() => import("../LogoYColores"));
 const EstiloDeFotos = lazy(() => import("../EstiloDeFotos"));
@@ -66,7 +67,7 @@ const FormularioOnboarding = lazy(() => import("../negocio/FormularioOnboarding"
 // sub-pestañas en una fila que se deslizaba, y «Kit y voz» y «Estilos» abrían la misma pantalla de 8 pantallas de alto.
 // Las direcciones son las de siempre (`/marca/kit`, `/marca/estilos`, `/marca/sonido`…): sólo cambia cómo se agrupan.
 const GRUPOS_MARCA = Object.freeze([
-  ["identidad", "Identidad", "palette", [["ficha", "Ficha", "building"], ["kit", "Logo, colores y kit", "palette"], ["estilos", "Estilos", "wand"], ["sonido", "Voz y música", "music"]]],
+  ["identidad", "Identidad", "palette", [["ficha", "Ficha", "building"], ["esencial", "Lo esencial", "list"], ["kit", "Logo, colores y kit", "palette"], ["estilos", "Estilos", "wand"], ["sonido", "Voz y música", "music"]]],
   ["del-negocio", "Negocio", "calculator", [["negocio", "Números", "calculator"], ["whatsapp", "WhatsApp", "messageCircle"], ["fechas", "Fechas", "calendar"], ["formulario", "Formulario", "clipboardCheck"]]],
   ["memoria", "Memoria", "brain", [["cerebro", "Cerebro", "brain"], ["plan", "Plan semanal", "grid"], ["drive", "Drive", "cloud"]]],
 ]);
@@ -85,6 +86,7 @@ const SUBPESTANAS_NEGOCIO = Object.freeze([
   ["negocio", "Mi negocio", "building"],
 ]);
 const EN_MI_NEGOCIO = Object.freeze([
+  ["esencial", "Lo esencial de mi negocio", "list"],
   ["ficha", "Quién soy y qué vendo", "building"],
   ["cerebro", "Mis productos y lo que sé de tu negocio", "photo"],
   ["negocio", "Mis números", "calculator"],
@@ -303,7 +305,7 @@ function FechasDelCliente({ client, lectura, onGuardarFechas }) {
  * @param seccion  la sub-sección (`SUBPESTANAS_MARCA`), o null: la ficha
  * @param onIr     (pestaña, sub-sección) → navega
  */
-export default function Marca({ client, seccion = null, pulso = 0, lectura = false, onIr, onEditar, onPersistClient, onGuardarPlan, onGuardarFechas }) {
+export default function Marca({ client, seccion = null, pulso = 0, lectura = false, onIr, onEditar, onPersistClient, onGuardarPlan, onGuardarFechas, onGuardarEsencial }) {
   const ids = useId();
   const negocio = modoNegocio();
   const pedida = seccion ?? (negocio ? "kit" : "ficha");
@@ -370,6 +372,7 @@ export default function Marca({ client, seccion = null, pulso = 0, lectura = fal
       <div role="tabpanel" id={idDelPanel(ids)} aria-labelledby={idDePestana(ids, negocio ? actual : grupo[0])} className="subseccion-panel">
         <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
           {actual === "ficha" && <FichaCliente client={client} onEditar={onEditar} />}
+          {!negocio && actual === "esencial" && <EsencialMarca key={client.id} client={client} lectura={lectura} onGuardar={(c) => onGuardarEsencial(client.id, c)} onEstudio={() => irDesdeSemaforo("marca", "cerebro", { mercado: "estudio" })} />}
           {actual === "formulario" && <FormularioOnboarding key={client.id} client={client} lectura={lectura} />}
           {actual === "kit" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte={negocio ? "logo" : "todo"} />}
           {actual === "estilos" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte={negocio ? "estilos" : "agencia-estilos"} />}
@@ -377,8 +380,9 @@ export default function Marca({ client, seccion = null, pulso = 0, lectura = fal
           {negocio && actual === "sonido" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte="voz" />}
           {negocio && actual === "negocio" && EN_MI_NEGOCIO.filter(([id]) => !(id === "negocio" && apagada("anuncios"))).map(([id, titulo, icono]) => (
             // Sin sección en la dirección o en «Mi negocio» a secas, la ficha; si no, la que se pidió.
-            <Apartado key={id} titulo={titulo} icono={icono} abierto={abrirMercado ? id === "cerebro" : pedida === "negocio" ? id === "ficha" : id === pedida}>
+            <Apartado key={id} titulo={titulo} icono={icono} abierto={abrirMercado ? id === "cerebro" : pedida === "negocio" ? id === "esencial" : id === pedida}>
               {() => ({
+                esencial: () => <EsencialMarca key={client.id} client={client} lectura={lectura} propia onGuardar={(c) => onGuardarEsencial(client.id, c)} onEstudio={() => irDesdeSemaforo("marca", "cerebro", { mercado: "estudio" })} />,
                 ficha: () => <FichaCliente client={client} onEditar={onEditar} />,
                 cerebro: () => <Cerebro client={client} abrirMercado={abrirMercado} />,
                 negocio: () => <NumerosNegocio key={client.id} client={client} lectura={lectura} pulso={pulso} />,

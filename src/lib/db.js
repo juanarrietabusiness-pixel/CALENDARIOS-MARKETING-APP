@@ -297,6 +297,11 @@ export async function guardarDiasTrabajo(clientId, dias) {
   return pedir(`/clientes/${encodeURIComponent(clientId)}/dias`, conCuerpo("PUT", { dias }));
 }
 
+/** Lo esencial de la marca (lib/esencialMarca.js): un paso o varios; lo demás se conserva. Devuelve el cliente. */
+export async function guardarEsencial(clientId, esencial) {
+  return pedir(`/clientes/${encodeURIComponent(clientId)}/esencial`, conCuerpo("PUT", { esencial }));
+}
+
 /** El plan semanal ÚNICO de una empresa (lib/planSemanal.js): el formato nuevo y las columnas de antes derivadas. */
 export async function guardarPlanSemanal(clientId, cambio) {
   return pedir(`/clientes/${encodeURIComponent(clientId)}/plan-semanal`, conCuerpo("PUT", cambio));
