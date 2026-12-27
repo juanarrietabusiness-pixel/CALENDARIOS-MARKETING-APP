@@ -50,7 +50,8 @@ import { avisoDeLoQueFalta } from "../../src/lib/materialTipo.js";
 import { nombreDePilar } from "../../src/lib/pilares.js";
 import { fechasDelMes, preferenciasFechas, vendeEnFecha } from "../../src/lib/fechasEspeciales.js";
 import { PASO_MES, limpiarAsistente, conAsistente } from "../../src/lib/asistenteMes.js";
-import { planeador, ponerPlan, mesesDelRango, masDias, esDia } from "./planear.js";
+import { planeador, ponerPlan, ponerCampana, mesesDelRango, masDias, esDia } from "./planear.js";
+import { guiaEnTexto } from "../../src/lib/campanaProducto.js";
 import { semanaSegunEsencial, cambiarSemana } from "../../src/lib/planInicial.js";
 import { semanaDelCliente, planSemanalParaGuardar, notasDelCliente } from "../../src/lib/planSemanal.js";
 import { HORA_PLAN, FORMATOS_PLAN } from "../../src/lib/plantillasPlan.js";
@@ -121,6 +122,22 @@ export const DEFINICIONES_TEXTOS = Object.freeze([
     },
   },
   {
+    name: "campana_de_producto",
+    description: "CONTENIDO PARA PAUTA de un producto: pone en el calendario tres publicaciones marcadas «Va a pauta», una por etapa (gente nueva: reel · quien compara: carrusel · quien decide: post), en los próximos días libres, vacías y listas para escribir, y devuelve la guía para montarlas en el Administrador de anuncios. Sin poner: true sólo enseña cómo quedaría. No gasta nada ni toca Meta. Después: ficha_de_textos y editar_publicacion (con anuncio) para sus textos.",
+    annotations: escribe,
+    inputSchema: {
+      type: "object",
+      properties: {
+        cliente: clienteP,
+        producto: { type: "string", description: "El nombre o el id del producto o servicio (de ver_estudio_mercado), o escrito tal cual si no está en el catálogo." },
+        video: { type: "string", enum: ["ugc", "codigo", "ia"], description: "Cómo se hace el reel: ugc (lo graba la persona), codigo (animado) o ia (gasta créditos). Por defecto, según lo esencial de la marca." },
+        oferta: { type: "string", description: "La oferta de la campaña, si la hay: la pieza de quien decide sale como promoción." },
+        poner: { type: "boolean", description: "true: las pone en el calendario. Sin él, sólo enseña cómo quedaría." },
+      },
+      required: ["cliente", "producto"],
+    },
+  },
+  {
     name: "plan_semanal",
     description: "El PLAN SEMANAL de un cliente: qué se publica cada día (formato, tipo, hora y cómo se hacen sus videos), igual todas las semanas. De él salen las publicaciones de preparar_mes. Sin más, lo lee. Con por_semana y video se arma uno equilibrado; con video u hora solos, cambia eso en el que tiene; con dias, escribe los días que se pasen. Enséñaselo a la persona y guárdalo con su sí.",
     annotations: escribe,
@@ -142,6 +159,7 @@ export const DEFINICIONES_TEXTOS = Object.freeze([
             trato: { type: "string", enum: ["tu", "usted"] }, ritmo: { type: "string", enum: ["semana", "mes"], description: "Una semana a la vez o el mes completo." },
             no_decir: { type: "string", description: "Lo que nunca se dice ni se promete." }, material: { type: "string", description: "Fotos y videos reales que tiene." },
             que_vende: { type: "string" }, whatsapp: { type: "string" }, instagram: { type: "string" }, ubicacion: { type: "string" },
+            pauta: { type: "string", enum: ["si", "no"], description: "¿Paga anuncios en Meta? Con sí, lo de venta sale marcado «Va a pauta»." },
           },
         },
       },
@@ -622,6 +640,20 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
       ].filter(Boolean).join("\n");
     },
 
+    async campana_de_producto({ cliente, producto, video, oferta, poner }) {
+      const c = await resolverCliente(cliente);
+      const r = await delMotor(ponerCampana({ env, acceso, cliente: c, usuario, producto, video, oferta, simular: poner !== true, por }));
+      if (r.aviso) throw new ErrorTextos(r.aviso);
+      const lineas = r.piezas.map((p) => `· ${p.fecha} · ${p.format} · ${p.etapaNombre} (${p.para.toLowerCase()}): ${p.que}`);
+      return [
+        r.piezas.length ? `Campaña de ${r.producto}: ${r.puestas ? `${r.puestas} publicaciones puestas en el calendario, marcadas «Va a pauta»` : "así quedaría (aún no se ha puesto nada; con poner: true se ponen)"}.` : "No hay días libres cerca para ponerla.",
+        ...lineas,
+        r.puestas ? "\nAhora sus textos: ficha_de_textos y editar_publicacion, cada una con su caption escrito como anuncio y sus textos de anuncio aparte." : "",
+        "\nPARA MONTARLA EN META (dáselo en simple, paso a paso; el calendario no la monta desde aquí):",
+        guiaEnTexto(r.guia),
+      ].filter(Boolean).join("\n");
+    },
+
     async plan_semanal({ cliente, por_semana: porSemana, video, hora, dias, respuestas }) {
       const c = await resolverCliente(cliente);
       // Lo que contestó de su marca se guarda ANTES de leer: lo de abajo ya lo cuenta como sabido.
@@ -630,7 +662,7 @@ export function crearHerramientasTextos({ env, acceso, resolverCliente, usuario,
         const r = respuestas;
         const cambios = Object.fromEntries(Object.entries({
           objetivo: r.objetivo, seGraba: r.se_graba, trato: r.trato, ritmo: r.ritmo, noDecir: r.no_decir, material: r.material,
-          queVende: r.que_vende, whatsapp: r.whatsapp, instagram: r.instagram, ubicacion: r.ubicacion,
+          queVende: r.que_vende, whatsapp: r.whatsapp, instagram: r.instagram, ubicacion: r.ubicacion, pauta: r.pauta,
         }).filter(([, v]) => typeof v === "string" && v.trim()));
         if (Object.keys(cambios).length) {
           await guardarEsencial(env, acceso, c, cambios);

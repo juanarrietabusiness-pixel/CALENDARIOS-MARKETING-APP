@@ -376,6 +376,8 @@ src/
     formularioCampos.json Los CAMPOS del formulario de onboarding como dato (secciones → campos, los 7 elementos de venta):
                           el JSON de la sesión del formulario nuevo se pone aquí con esta forma
     esencialMarca.js      «Lo esencial» de una marca (puro): los ocho pasos, limpiar, el avance y la PAUTA que sale de ella
+    campanaProducto.js    La campaña de un producto (puro): tres piezas «Va a pauta», una por etapa, y sus días libres
+    guiaMontaje.js        La guía para montar en Meta lo que va a pauta (puro, ligero: lo carga el panel de una publicación)
     preguntasPlan.js      Planear sin repetir preguntas (puro): «ya se sabe» y «pregunta sólo esto», con lo esencial, el plan, los estilos y los productos
     formularioCliente.js  El formulario de onboarding (puro): normalizar los campos (también la forma de un formulario HTML:
                           name/label/type/options; la versión lleva la huella de los campos), limpiar lo que manda el cliente,
@@ -660,6 +662,7 @@ src/
     Productos.jsx         «Productos»: el catálogo del estudio de mercado por tarjetas (foto, precio, detalle, público/privado, cuánto hay); .css aparte
     LogoYColores.jsx      «Tu logo y tus colores»: un solo sitio, los colores salen del logo (inicio de una empresa y Marca → Kit)
     EstiloDeFotos.jsx     «Tu estilo» desde su Instagram o de fotos que le gusten (la IA propone; no guarda sola)
+    CampanaProducto.jsx   «Campaña de un producto»: escoger el producto, ver las tres piezas, ponerlas y la guía de montaje
     PlanearNegocio.jsx    «Planear mi semana / mi mes» en cuatro pasos (modo negocio)
     EstilosFabrica.jsx    Escoger los estilos de fábrica viéndolos con los colores de la marca
     VistaEstilo.jsx       El dibujo (SVG) de un estilo de fábrica

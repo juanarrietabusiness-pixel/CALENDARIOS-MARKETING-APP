@@ -74,13 +74,14 @@ const FACHADA = [
     hacer: (a, { ej }) => ej("ver_calendario", a),
   },
   {
-    name: "plan", annotations: escribe, usa: ["plan_semanal", "fechas_del_negocio", "estrategia_del_mes", "preparar_mes"],
+    name: "plan", annotations: escribe, usa: ["plan_semanal", "fechas_del_negocio", "estrategia_del_mes", "preparar_mes", "campana_de_producto"],
     description: "Planear: cuánto se publica a la semana, las fechas que importan, la estrategia del mes y PONER las publicaciones en el calendario (vacías, listas para escribir; nunca pisa lo que ya hay). Sin nada más, enseña el plan de hoy. Primero enseña y con su sí, poner.",
     campos: {
-      semana: O("Cambia el plan semanal: { por_semana: 1–7, video: «ugc» (lo graba la persona) | «codigo» (animado) | «ia» (gasta créditos), hora: «HH:MM», dias: { lunes: [{ formato, tipo, hora, video }], domingo: [] }, respuestas: { objetivo: ventas|seguidores|ambos, se_graba: si|a-veces|no, trato: tu|usted, ritmo: semana|mes, no_decir, material } (lo que contestó de su marca: se guarda y no se vuelve a preguntar) }"),
+      semana: O("Cambia el plan semanal: { por_semana: 1–7, video: «ugc» (lo graba la persona) | «codigo» (animado) | «ia» (gasta créditos), hora: «HH:MM», dias: { lunes: [{ formato, tipo, hora, video }], domingo: [] }, respuestas: { objetivo: ventas|seguidores|ambos, se_graba: si|a-veces|no, trato: tu|usted, ritmo: semana|mes, pauta: si|no (¿paga anuncios?), no_decir, material } (lo que contestó de su marca: se guarda y no se vuelve a preguntar) }"),
       fechas: O("{ guardar: [{ nombre, desde: AAAA-MM-DD, hasta, cada_anio }], quitar: id, dias_de_pago: [15, 30] }"),
       mes: MES,
       estrategia: O("Para guardar la del mes: { objetivo, foco, campana, ofertas, codigo, semanas: [{ concepto, etapa }] }"),
+      campana: O("Contenido para ANUNCIOS de un producto: { producto, video: ugc|codigo|ia, oferta }. Tres publicaciones «para pauta» (gente nueva, quien compara, quien decide) en los próximos días libres, con la guía para montarlas en Meta. Sin poner sólo enseña."),
       poner: SI("true: pone las publicaciones del mes, o sólo de desde a hasta."),
       desde: T("AAAA-MM-DD"), hasta: T("AAAA-MM-DD"), confirmado: CONFIRMADO,
     },
@@ -93,6 +94,7 @@ const FACHADA = [
         if (!a.mes) return falta("Dime de qué mes es la estrategia (mes: AAAA-MM).");
         pasos.push(() => ej("estrategia_del_mes", { ...c, mes: a.mes, guardar: a.estrategia, confirmado: a.confirmado }));
       }
+      if (a.campana) return ej("campana_de_producto", { ...a.campana, ...c, poner: a.poner === true });
       if (a.poner) {
         if (!a.mes && !a.desde) return falta("Dime qué se pone: mes (AAAA-MM) o desde y hasta.");
         pasos.push(() => ej("preparar_mes", { ...c, ...(a.desde ? { desde: a.desde, hasta: a.hasta } : { mes: a.mes }) }));
@@ -421,7 +423,7 @@ export function herramientasNegocio(usuario, todas) {
 const NOMBRE_CORTO = Object.freeze({
   ...Object.fromEntries(FACHADA.flatMap((h) => h.usa.map((n) => [n, h.name]))),
   listar_clientes: "empezar", manual_de_pieza: "guia_de_pieza", guia_de_diseno: "guia_de_pieza (con diseno)", editar_publicacion: "guardar_textos",
-  preparar_mes: "plan (con poner)", estrategia_del_mes: "plan (con estrategia)", plan_semanal: "plan (con semana)", fechas_del_negocio: "plan (con fechas)",
+  preparar_mes: "plan (con poner)", estrategia_del_mes: "plan (con estrategia)", plan_semanal: "plan (con semana)", campana_de_producto: "plan (con campana)", fechas_del_negocio: "plan (con fechas)",
   poner_en_publicacion: "subir_pieza (con archivo_ids)", confirmar_subida: "subir_pieza (con subida_id)", exportar_piezas: "fotos (con originales)",
   disenar_piezas: "crear_con_ia (piezas)", crear_en_estudio: "crear_con_ia (imagen o video)", corregir_pieza: "crear_con_ia (corregir)", recrear: "crear_con_ia (recrear)", escribir_textos: "crear_con_ia (textos)",
   generar_locucion: "voz (leer)", previsualizar_voz: "voz (probar)", voz_de_marca: "voz (fijar)", listar_voces: "voz (ver)",

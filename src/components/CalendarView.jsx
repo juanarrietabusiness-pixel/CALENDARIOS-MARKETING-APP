@@ -22,7 +22,7 @@ import { sinLoNecesario } from "../lib/completitud";
 import { useEquipo } from "../hooks/useEquipo";
 import { useBancoIdeas } from "../hooks/useBancoIdeas";
 import { filtrarBanco } from "../lib/bancoIdeas";
-import { yoActual, esAdmin, modoNegocio, esteCliente, EsteCliente } from "../lib/sesionActual";
+import { yoActual, esAdmin, modoNegocio, esteCliente, EsteCliente, apagada } from "../lib/sesionActual";
 import { fechaEnZona } from "../lib/agenda";
 import { fechasDelMes, fechasPorDia } from "../lib/fechasEspeciales";
 import { semanasDelMes, conceptosDelMes, pedidoDeNombres, leerNombres } from "../lib/campanas";
@@ -56,6 +56,7 @@ import { repeticionesPendientes, copiaRepetida, conRegla } from "../lib/repetir"
 // ideas», «Diseñar las aprobadas» (también los reels), «Guiones para grabar», «Completar los textos» y «Revisar el mes»,
 // que antes eran cinco entradas del menú «⋯». Se carga al abrirlo.
 const PlanearNegocio = lazy(() => import("./PlanearNegocio"));
+const CampanaProducto = lazy(() => import("./CampanaProducto"));
 const AsistenteMes = lazy(() => import("./calendario/AsistenteMes"));
 const GuardarMesDrive = lazy(() => import("./calendario/GuardarMesDrive"));
 const PlanSemanal = lazy(() => import("./calendario/PlanSemanal"));
@@ -1111,6 +1112,8 @@ export default function CalendarView({
             negocio && { icon: "bulb", label: `Mis ideas guardadas${ideasBank.length ? ` (${ideasBank.length})` : ""}`, onClick: () => setCapa((c) => (c === "banco" ? null : "banco")) },
             negocio && !virtual && { icon: "send", label: "Que alguien lo revise antes", onClick: sendToClient },
             negocio && { icon: "checkSquare", label: selectionMode ? "Dejar de escoger" : "Escoger varias", onClick: () => { setSelectionMode((s) => !s); setSelectedPosts(new Set()); } },
+            // La segunda entrada al contenido para pauta (CampanaProducto.jsx): tres piezas de un producto, listas para anunciar.
+            !apagada("anuncios") && !yoActual()?.soloLectura && { icon: "megaphone", label: "Campaña de un producto", onClick: () => setCapa("campana") },
             { icon: "pencil", label: negocio ? "Tema y ofertas del mes" : "Editar el mes", onClick: () => abrirMeta("general") },
             // El plan semanal y las fechas especiales son de la MARCA (fase 7): viven en Marca. Aquí quedan sus accesos
             // directos de siempre: la barra de los días (el plan) y la tarjeta de la campaña (las fechas del mes).
@@ -1739,6 +1742,11 @@ export default function CalendarView({
       {capa === "planear" && (
         <Suspense fallback={null}>
           <PlanearNegocio client={client} slug={decodeURIComponent(window.location.pathname.split("/")[2] ?? client.id)} que="mes" mes={mesAbierto} onCerrar={cerrarCapa} />
+        </Suspense>
+      )}
+      {capa === "campana" && (
+        <Suspense fallback={null}>
+          <CampanaProducto client={client} slug={decodeURIComponent(window.location.pathname.split("/")[2] ?? client.id)} onCerrar={cerrarCapa} />
         </Suspense>
       )}
       {/* El asistente del mes (fase 6): «Preparar el mes». Escribe por `escribirMes`, que parte del calendario más nuevo. */}

@@ -28,6 +28,10 @@ export const GRABACION = Object.freeze([
   ["a-veces", "A veces", "Uno de vez en cuando; lo demás, sin salir nadie."],
   ["no", "No, prefiero no salir", "Todo con fotos, animación o video hecho con IA."],
 ]);
+export const PAUTAS = Object.freeze([
+  ["si", "Sí, o quiero empezar", "Lo que vende sale escrito como anuncio y marcado para pauta."],
+  ["no", "No por ahora", "Todo se piensa para tus redes, sin anuncios."],
+]);
 export const RITMOS = Object.freeze([
   ["semana", "Una semana a la vez", "Se planea y se produce semana por semana: se ajusta sobre la marcha."],
   ["mes", "El mes completo", "Todo el mes de una vez; después sólo se revisa."],
@@ -53,6 +57,7 @@ export const PASOS_ESENCIAL = Object.freeze([
   ] },
   { id: "objetivo", titulo: "Qué buscas", texto: "De esto sale cuánto se vende y cuánto se conecta en tu calendario.", campos: [
     ["objetivo", "Con tus redes quieres…", OBJETIVOS, ""],
+    ["pauta", "¿Pagas anuncios en Facebook o Instagram?", PAUTAS, ""],
   ] },
   { id: "voz", titulo: "Cómo hablas", texto: "Siempre en español neutro, sin modismos de otro país.", campos: [
     ["trato", "¿Cómo tratas a tus clientes?", TRATOS, ""],
@@ -120,6 +125,8 @@ export function pautaEsencial(e = {}, { nombre = "la marca" } = {}) {
   if (e.objetivo === "ventas") l.push("OBJETIVO: vender. Cada pieza vende o prepara la venta, con una llamada a la acción clara.");
   if (e.objetivo === "seguidores") l.push("OBJETIVO: ganar seguidores. Contenido que se guarda y se comparte; la venta va poco y suave, nunca en todas las piezas.");
   if (e.objetivo === "ambos") l.push("OBJETIVO: vender y ganar seguidores. Las piezas de contenido humano no venden; las demás sí.");
+  if (e.pauta === "si") l.push("ANUNCIOS: paga (o va a pagar) anuncios en Meta. Lo que vende nace escrito como anuncio y marcado «Va a pauta»; para una campaña de un producto, sus tres piezas (gente nueva, quien compara, quien decide).");
+  if (e.pauta === "no") l.push("ANUNCIOS: no paga anuncios por ahora. No marques nada «Va a pauta» ni propongas campañas sin que lo pida.");
   if (e.trato === "usted") l.push("TRATO: de USTED siempre («escríbanos», «mire»). Nunca de tú.");
   if (e.trato === "tu") l.push("TRATO: de TÚ siempre («escríbenos», «mira»). Nunca de usted.");
   if (e.noDecir) l.push(`NUNCA se dice ni se promete: ${e.noDecir}`);

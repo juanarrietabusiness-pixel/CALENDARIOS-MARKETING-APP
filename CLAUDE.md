@@ -498,7 +498,7 @@ no aquí.
   de la marca (0102, `src/lib/esencialMarca.js`, hecha), 2 productos (`Productos.jsx` sobre el catálogo que ya había: detalle,
   precio que no se publica, nota privada; hecha), 3 planear sin repetir preguntas (`src/lib/preguntasPlan.js`, `respuestas` en
   `plan_semanal`; hecha), 4 tendencias del rubro y recrear (la pestaña «Ideas» del negocio, la función `tendencias`; hecha),
-  5 contenido para pauta.
+  5 contenido para pauta (`esencial.pauta`, «Campaña de un producto»: `src/lib/campanaProducto.js`, `guiaMontaje.js`; hecha).
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

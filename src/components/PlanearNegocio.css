@@ -34,3 +34,6 @@
 .planear-hecho .btn { width: 100%; max-width: 340px; }
 .planear-hecho-si { width: 56px; height: 56px; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
 @media (max-width: 480px) { .planear-opciones { grid-template-columns: 1fr; } .planear-opciones label > span { flex-direction: row; justify-content: space-between; flex: 1; gap: var(--sp-2); flex-wrap: wrap; } }
+/* «Campaña de un producto» (CampanaProducto.jsx) y la guía de montaje. */
+.campana-pieza { padding-right: var(--sp-3); }
+.campana-guia { margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); }

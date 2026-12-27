@@ -12,7 +12,7 @@ describe("planear sin repetir preguntas", () => {
     expect(vacio.sabido).toEqual([]);
     expect(vacio.preguntar.length).toBeGreaterThanOrEqual(7);
     const lleno = loQueSeSabe({
-      esencial: { objetivo: "ventas", seGraba: "no", trato: "usted", ritmo: "semana", material: "Fotos de todo." }, conPlan: true, porSemana: 4,
+      esencial: { objetivo: "ventas", seGraba: "no", trato: "usted", ritmo: "semana", pauta: "si", material: "Fotos de todo." }, conPlan: true, porSemana: 4,
       estilos: { post: "Editorial", carrusel: "Siete láminas" }, productos: { total: 3, conFoto: 2, pocos: ["Sofá Roma"], agotados: ["Mesa Lima"] }, drive: true,
     });
     expect(lleno.preguntar).toHaveLength(2);

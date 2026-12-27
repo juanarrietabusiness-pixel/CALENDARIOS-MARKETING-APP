@@ -41,6 +41,7 @@ export const HERRAMIENTAS_DE_FUNCION = Object.freeze({
   anuncios: Object.freeze([
     "plan_de_campanas", "revisar_campanas", "escribir_textos_anuncios", "ajustar_plan_campanas", "ver_anuncios",
     "pausar_anuncios", "activar_anuncios", "cambiar_presupuesto_anuncios", "borradores_de_anuncios", "crear_campana_anuncios",
+    "campana_de_producto",
   ]),
 });
 

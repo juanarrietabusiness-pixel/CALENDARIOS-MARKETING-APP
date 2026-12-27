@@ -59,4 +59,22 @@ Apuntes de Juan cruzados con el código. Decisiones suyas:
    una empresa «Actualizar» también respeta su tope semanal (10 por defecto) y hay una función nueva en /plataforma →
    Funciones, **«Tendencias de su rubro»**, que al apagarse esconde los temas, niega guardarlos y los saca de la cola.
    Nace ENCENDIDA (como toda función nueva). Sin probar contra Scrape Creators ni Instagram reales.
-5. **Contenido para pauta.**
+5. **Contenido para pauta.** *Hecha.* Decisión de Juan (2026-12-27): **las dos entradas, un solo mecanismo**
+   (`post.pauta`, que ya existía: el caption se escribe como anuncio y lleva sus textos de anuncio aparte).
+   - **Al planear** la semana o el mes, lo de venta sale marcado solo (`pautaDelPlan`, de antes). Lo nuevo: una
+     empresa ya no necesita cuenta publicitaria conectada para que salga. Manda lo que dijo en «Lo esencial» → «Qué
+     buscas» → **«¿Pagas anuncios en Facebook o Instagram?»** (`esencial.pauta`: sí / no); sin respuesta, lo de antes
+     (sólo con cuenta). Con los anuncios apagados en /plataforma, nunca. Claude lo pregunta una vez
+     (`respuestas.pauta`).
+   - **Campaña de un producto** (`CampanaProducto.jsx`, en el menú del mes —agencia y negocio— y en el inicio del
+     negocio; `src/lib/campanaProducto.js`, `ponerCampana` en `worker/lib/planear.js`, `POST /api/planear/<c>` con
+     `campana`): se escoge el producto (del catálogo o escrito), cómo se hace el video y la oferta, y quedan TRES
+     publicaciones «Va a pauta», una por etapa (gente nueva: reel · quien compara: carrusel · quien decide: post), en
+     los próximos días libres, vacías y con su producto. Por Claude: `campana_de_producto` (en el conector corto,
+     `plan` con `campana`), que sin `poner` sólo enseña.
+   - **La guía de montaje** (`src/lib/guiaMontaje.js`): los pasos para montarla en el Administrador de anuncios, en
+     simple y con palabras propias, según el destino (WhatsApp o web). Sale al terminar la campaña, la devuelve la
+     herramienta y está en cada publicación que va a pauta («Se va a pautar» → «Cómo montarlo en Meta»).
+   - **Lo que NO hace:** montar nada en Meta. Que un negocio lo monte desde el calendario depende de la aprobación de
+     la app en Meta (Fase 4 de `propuesta-calendario-para-empresas.md`); la agencia sigue con Anuncios → Crear. No
+     dice cuánto gastar: eso sale de los números del negocio. Sin probar con un Claude real ni contra Meta.

@@ -171,6 +171,76 @@ describe("una empresa planea", () => {
   });
 });
 
+// ---- Contenido para pauta (entrega 5 de docs/propuesta-empresas-contenido-fiel.md) ----
+describe("la campaña de un producto", () => {
+  const campana = (token, c) => planear(token, { campana: c });
+
+  it("una empresa: tres piezas «Va a pauta» en días libres, con su guía; simular no escribe y otra vez no pisa", async () => {
+    const { cookie: token } = await empresaNueva("Tacos El Güero", "memo@prueba.local");
+    await pedir(`/api/clientes/${CLIENTE}`, { token, metodo: "PUT", cuerpo: { id: CLIENTE, name: "Tacos" } });
+    expect((await (await pedir(`/api/planear/${CLIENTE}`, { token })).json()).anuncios).toBe(true);
+    expect((await campana(token, { producto: "  " })).status).toBe(409);
+
+    const s = await (await campana(token, { producto: "Taco de birria", video: "codigo", simular: true })).json();
+    expect(s.piezas.map((p) => [p.format, p.etapa, p.como])).toEqual([["reel", "presentacion", "codigo"], ["carrusel", "evaluacion", ""], ["post", "conversion", ""]]);
+    expect(s.guia.length).toBeGreaterThan(5);
+    expect(calendarios()).toEqual([]);
+
+    const r = await (await campana(token, { producto: "Taco de birria", video: "codigo", oferta: "2x1 los martes" })).json();
+    expect(r).toMatchObject({ puestas: 3, producto: "Taco de birria", primero: s.piezas[0].fecha });
+    const posts = calendarios().flatMap((c) => c.posts);
+    expect(posts.map((p) => p.pauta?.etapa)).toEqual(["presentacion", "evaluacion", "conversion"]);
+    expect(posts.every((p) => p.campana === "Taco de birria" && p.status === "pending" && p.idea === "" && !p.delPlan)).toBe(true);
+    expect(posts[2].pilar).toBe("beneficios");
+    expect(calendarios()[0].offers).toContain("2x1 los martes");
+    // Pidió una campaña: queda dicho que paga anuncios, y desde ahí lo de venta del plan sale marcado.
+    expect(JSON.parse(db.sqlite.prepare("select esencial from clients where id = ?").get(CLIENTE).esencial).pauta).toBe("si");
+
+    // Otra campaña va en OTROS días libres: no pisa la primera.
+    await campana(token, { producto: "Agua de horchata" });
+    const todas = calendarios().flatMap((c) => c.posts);
+    expect(todas).toHaveLength(6);
+    expect(new Set(todas.map((p) => p.fecha)).size).toBe(6);
+  });
+
+  it("con los anuncios apagados no se ofrece ni se pone; otra empresa no llega", async () => {
+    const { cookie: token, id } = await empresaNueva("Tacos El Güero", "memo@prueba.local");
+    await pedir(`/api/clientes/${CLIENTE}`, { token, metodo: "PUT", cuerpo: { id: CLIENTE, name: "Tacos" } });
+    const otra = await empresaNueva("Otra", "otra@prueba.local");
+    expect((await campana(otra.cookie, { producto: "Taco" })).status).toBe(404);
+    expect((await pedir(`/api/plataforma/espacios/${id}/funciones`, { metodo: "PUT", cuerpo: { funciones: ["anuncios"], modelos: [] } })).status).toBe(200);
+    expect((await (await pedir(`/api/planear/${CLIENTE}`, { token })).json()).anuncios).toBe(false);
+    expect((await campana(token, { producto: "Taco" })).status).toBe(409);
+    expect(calendarios()).toEqual([]);
+  });
+
+  it("quien dijo que NO paga anuncios no recibe nada marcado al planear; quien dijo que sí, sin cuenta conectada, sí", async () => {
+    const { cookie: token } = await empresaNueva("Tacos El Güero", "memo@prueba.local");
+    await pedir(`/api/clientes/${CLIENTE}`, { token, metodo: "PUT", cuerpo: { id: CLIENTE, name: "Tacos" } });
+    const cuerpo = { desde: "2031-03-01", hasta: "2031-03-31", porSemana: 7, video: "codigo", oferta: "2x1 los martes", simular: true };
+    const esencial = (e) => pedir(`/api/clientes/${CLIENTE}/esencial`, { token, metodo: "PUT", cuerpo: { esencial: e } });
+    await esencial({ pauta: "no" });
+    expect((await (await planear(token, cuerpo)).json()).piezas.some((p) => p.pauta)).toBe(false);
+    await esencial({ pauta: "si" });
+    expect((await (await planear(token, cuerpo)).json()).piezas.some((p) => p.pauta)).toBe(true);
+  });
+
+  it("la agencia y su Claude: enseña sin poner, pone con poner: true y da la guía", async () => {
+    await pedir(`/api/clientes/${CLIENTE}`, { metodo: "PUT", cuerpo: { id: CLIENTE, name: "Tacos" } });
+    const h = mcpDe(JUAN);
+    const antes = texto(await h.llamar("campana_de_producto", { cliente: "Tacos", producto: "Taco de birria" }));
+    expect(antes).toContain("así quedaría");
+    expect(antes).toContain("PARA MONTARLA EN META");
+    expect(calendarios()).toEqual([]);
+    expect(texto(await h.llamar("campana_de_producto", { cliente: "Tacos", producto: "Taco de birria", poner: true }))).toContain("3 publicaciones puestas");
+    expect(calendarios().flatMap((c) => c.posts).filter((p) => p.pauta)).toHaveLength(3);
+    // La agencia no lleva «pauta» en lo esencial por pedir una campaña: siempre pudo pautar.
+    expect(db.sqlite.prepare("select esencial from clients where id = ?").get(CLIENTE).esencial ?? "{}").not.toContain("pauta");
+    // Y por la pantalla, igual.
+    expect((await (await campana("t-juan", { producto: "Agua de horchata", simular: true })).json()).piezas).toHaveLength(3);
+  });
+});
+
 it("la agencia: sin plan guardado sigue con su ritmo de siempre, sin estilos puestos de más", async () => {
   await pedir(`/api/clientes/${CLIENTE}`, { metodo: "PUT", cuerpo: { id: CLIENTE, name: "Tacos" } });
   const h = mcpDe(JUAN);
