@@ -32,7 +32,7 @@ import { HERRAMIENTAS_MCP, crearHerramientasMCP } from "../lib/mcp.js";
 import { REGLA_RECETAS } from "../../src/lib/recetas.js";
 import { URI_VISTA, MIME_VISTA, conMetaDeVista, conEnlace, metaDeVista } from "../lib/mcpVista/modelo.js";
 import { PAGINA_VISTA } from "../lib/mcpVista/pagina.generada.js";
-import { pideCandado, proponer } from "../lib/marca/candado.js";
+import { pideCandado, proponer, aplicaDirecto } from "../lib/marca/candado.js";
 import { pidePuerta, conCodigoManual, comprobarCodigo, textoDePuerta } from "../lib/marca/manual.js";
 import { herramientaApagada, funcionApagada, funcionDeHerramienta, textoApagada, TEXTO_SUSPENDIDA } from "../../src/lib/funcionesPlataforma.js";
 import { empresaDelEspacio, alDiaDelMetodo } from "../lib/plataforma.js";
@@ -62,18 +62,19 @@ const INSTRUCCIONES = `Herramientas de la agencia Juancito Ads: sus clientes, su
  * Las instrucciones para el Claude de una EMPRESA de la plataforma (0089): el mismo método, palabra por palabra, pero
  * sin decirle que trabaja para la agencia Juancito Ads. Quien aprueba la marca es quien fundó su espacio. Pura.
  */
-export function instruccionesPara(empresa, zona = ZONA_POR_DEFECTO, { modo = "completo", origen = "", marcas = [], apagada } = {}) {
+export function instruccionesPara(empresa, zona = ZONA_POR_DEFECTO, { modo = "completo", origen = "", marcas = [], apagada, directo = false } = {}) {
   // La zona horaria del espacio (0093): Panamá —la agencia y lo de siempre— deja el texto tal cual.
   const base = zona && zona !== ZONA_POR_DEFECTO
     ? INSTRUCCIONES.replace("Las horas son de Panamá.", `Las horas son de ${nombreDeZona(zona)} (zona ${zona}): las del calendario, la programación y las tareas.`)
     : INSTRUCCIONES;
   if (!empresa) return base;
-  if (modo === "negocio") return instruccionesNegocio({ empresa, zona, origen, marcas, apagada });
+  if (modo === "negocio") return instruccionesNegocio({ empresa, zona, origen, marcas, apagada, directo });
   return base
     .replace("Herramientas de la agencia Juancito Ads: sus clientes,", `Herramientas del calendario de contenido de ${empresa} (la plataforma de Juancito Ads): sus clientes (sus marcas),`)
     .replace("EL MÉTODO DE LA AGENCIA VIVE EN EL CALENDARIO", "EL MÉTODO DE JUANCITO ADS VIVE EN EL CALENDARIO")
     .replace("para que los apruebe quien lleva la agencia", "para que los apruebe quien administra este espacio")
     .replace("la agencia trabaja contigo por su membresía de Claude", "la empresa trabaja contigo por su membresía de Claude")
+    + (directo ? " En esta cuenta trabaja una sola persona: lo que guardas de la marca queda aplicado, sin otra aprobación. " : "")
     + (origen ? ` ${tratoDeEmpresa({ origen, marcas })}` : "");
 }
 
@@ -224,7 +225,7 @@ async function servidorMCP(req, env) {
           // Una empresa de la plataforma: el mismo método, con su nombre (la agencia, las de siempre).
           instructions: instruccionesPara(await empresaDelEspacio(env.DB, usuario.ownerId), await zonaDe(acceso), usuario.empresa ? {
             modo: usuario.empresa.modo, origen: origenDe(req), marcas: await acceso.leerColumnas("clients", ["id", "name"], {}, "created_at asc", 20),
-            apagada: (f) => funcionApagada(usuario.apagadas, f),
+            apagada: (f) => funcionApagada(usuario.apagadas, f), directo: await aplicaDirecto(acceso, usuario),
           } : {}),
         }));
         break;
@@ -272,7 +273,7 @@ async function servidorMCP(req, env) {
         const args = m.params?.arguments ?? {};
         // El CANDADO de la marca (worker/lib/marca/candado.js): lo que cambiaría la marca no se hace, se PROPONE, y lo
         // aprueba quien lleva la agencia en la pantalla. Vale para todo Claude, también el de quien aprueba.
-        if (pideCandado(nombre, args)) {
+        if (pideCandado(nombre, args) && !(await aplicaDirecto(acceso, usuario))) {
           const cliente = await herramientas.clienteDe(args);
           const texto = await proponer(env, acceso, usuario, { nombre, argumentos: args, cliente });
           respuestas.push(rpc(m.id, { content: [{ type: "text", text: texto }] }));

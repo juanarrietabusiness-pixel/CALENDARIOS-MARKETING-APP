@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import Icon from "./Icon";
 import ConectaClaude from "./ConectaClaude";
+import LogoYColores from "./LogoYColores";
 import { useConexionClaude } from "../lib/conexionClaude";
 import { BotonAyuda } from "./Ayuda";
 import { pedir } from "../lib/db";
@@ -16,7 +17,7 @@ const HoyInicio = lazy(() => import("./HoyInicio"));
 // El inicio en MODO NEGOCIO (0095): una marca, cuatro pasos y lo siguiente que toca
 //
 // Quien llega nuevo no ve una lista de clientes vacía sino su marca ya creada y qué hacer primero, de uno en uno: el
-// paso que toca va abierto; los demás, en una línea. Con los cuatro hechos quedan los atajos a Claude y el día de hoy.
+// paso que toca va abierto; los demás, en una línea que se abre al tocarla (y «Lo hago después» pasa al siguiente). Con los cuatro hechos quedan los atajos a Claude y el día de hoy.
 // Lo que está hecho lo dice el servidor con lo que ya tiene (GET /api/primeros-pasos/<marca>), no un «marcar como hecho».
 // ============================================================
 
@@ -31,11 +32,15 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
   const id = marca.dbId || marca.id;
   const { lista: conexiones, conectado, releer } = useConexionClaude(pulso);
   const [estado, setEstado] = useState(null);
+  const [vuelta, setVuelta] = useState(0);
+  const [abierto, setAbierto] = useState(null); // el paso que la persona abrió; null: el que toca
+  const [saltados, setSaltados] = useState([]); // «Lo hago después», mientras dure la visita
+  const releerPasos = () => { setAbierto(null); setVuelta((n) => n + 1); };
   useEffect(() => {
     let vivo = true;
-    pedir(`/primeros-pasos/${encodeURIComponent(id)}`).then((r) => vivo && setEstado(r.estado ?? r), () => vivo && setEstado({}));
+    pedir(`/primeros-pasos/${encodeURIComponent(id)}`).then((r) => vivo && setEstado({ ...(r.estado ?? {}), notas: r.notas, mesPlaneado: r.mesPlaneado }), () => vivo && setEstado({}));
     return () => { vivo = false; };
-  }, [id, pulso]);
+  }, [id, pulso, vuelta]);
 
   const h = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: zonaDelEspacio() }).format(new Date()));
   const saludo = h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
@@ -48,7 +53,7 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
       cuerpo: <ConectaClaude conectado={conectado} onReleer={releer} />,
     },
     {
-      id: "marca", titulo: "Cuéntale de tu negocio", hecho: Boolean(estado.ficha || estado.fichaTecnica),
+      id: "marca", titulo: "Cuéntale de tu negocio", hecho: Boolean(estado.ficha || estado.fichaTecnica || estado.notas),
       texto: "Qué vendes, a quién y cómo hablas. Claude te pregunta y lo guarda, o lo escribes tú.",
       cuerpo: (
         <div className="inicio-negocio-botones">
@@ -58,14 +63,14 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
       ),
     },
     {
-      id: "logo", titulo: "Sube tu logo y tus fotos", hecho: Boolean(estado.logo && estado.conFotos > 0),
+      id: "logo", titulo: "Tu logo y tus colores", hecho: Boolean(estado.logo),
+      texto: "Sube tu logo: los colores salen solos y quedan en todas tus piezas.",
+      cuerpo: <LogoYColores client={marca} titulo={false} lectura={Boolean(yo?.soloLectura)} onCambio={releerPasos} />,
+    },
+    {
+      id: "fotos", titulo: "Las fotos de lo que vendes", hecho: estado.conFotos > 0,
       texto: "Con tus fotos reales, las piezas muestran lo que de verdad vendes.",
-      cuerpo: (
-        <div className="inicio-negocio-botones">
-          {!estado.logo && <button type="button" className="btn btn-primary" onClick={() => onIr("marca", "kit")}><Icon name="image" size={18} /> Subir mi logo</button>}
-          {!(estado.conFotos > 0) && <button type="button" className={estado.logo ? "btn btn-primary" : "btn btn-secondary"} onClick={() => onIr("marca", "cerebro")}><Icon name="photo" size={18} /> Mis productos y fotos</button>}
-        </div>
-      ),
+      cuerpo: <button type="button" className="btn btn-primary" onClick={() => onIr("marca", "cerebro", "mercado=catalogo")}><Icon name="photo" size={18} /> Mis productos y fotos</button>,
     },
     {
       id: "redes", titulo: "Conecta tus redes", hecho: (estado.redes ?? []).length > 0,
@@ -73,12 +78,14 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
       cuerpo: <button type="button" className="btn btn-primary" onClick={() => navegar("/ajustes#redes")}><Icon name="link" size={18} /> Conectar mis redes</button>,
     },
     {
-      id: "mes", titulo: "Planea tu primer mes", hecho: Boolean(estado.mes),
+      id: "mes", titulo: "Planea tu primer mes", hecho: Boolean(estado.mesPlaneado),
       texto: "Claude te propone el mes entero y tú decides qué se queda.",
       cuerpo: <button type="button" className="btn btn-primary" onClick={() => navegar("/claude")}><Icon name="calendar" size={18} /> Planearlo con Claude</button>,
     },
   ];
-  const siguiente = pasos.find((p) => !p.hecho);
+  const siguiente = pasos.find((p) => !p.hecho && !saltados.includes(p.id)) ?? pasos.find((p) => !p.hecho);
+  const visible = abierto ?? siguiente?.id;
+  const saltar = (p) => { setSaltados((s) => [...s, p.id]); setAbierto(null); };
   const hechos = pasos.filter((p) => p.hecho).length;
 
   return (
@@ -97,8 +104,22 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
               <li key={p.id} data-hecho={p.hecho || undefined} aria-current={p === siguiente ? "step" : undefined}>
                 <span className="inicio-negocio-marca" aria-hidden="true">{p.hecho ? <Icon name="check" size={16} /> : i + 1}</span>
                 <div>
-                  <h3>{p.titulo}{p.hecho && <span className="sr-only"> (hecho)</span>}</h3>
-                  {p === siguiente && <><p className="hint">{p.texto}</p>{p.cuerpo}</>}
+                  <h3>
+                    <button type="button" className="inicio-negocio-paso" aria-expanded={visible === p.id} aria-controls={`inicio-paso-${p.id}`}
+                      onClick={() => setAbierto(visible === p.id ? "" : p.id)}>
+                      <span>{p.titulo}{p.hecho && <span className="sr-only"> (hecho)</span>}</span>
+                      <Icon name={visible === p.id ? "chevronDown" : "chevronRight"} size={16} />
+                    </button>
+                  </h3>
+                  <div id={`inicio-paso-${p.id}`} className="inicio-negocio-cuerpo" hidden={visible !== p.id}>
+                    {visible === p.id && (
+                      <>
+                        <p className="hint">{p.texto}</p>
+                        {p.cuerpo}
+                        {!p.hecho && p === siguiente && i < pasos.length - 1 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => saltar(p)}>Lo hago después</button>}
+                      </>
+                    )}
+                  </div>
                 </div>
               </li>
             ))}

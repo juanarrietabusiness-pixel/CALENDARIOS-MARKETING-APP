@@ -196,6 +196,35 @@ export async function prepararKitDesdeImagenes(env, acceso, cliente, archivoIds)
   if (bloques.length < MIN_MOODBOARD) {
     throw new ErrorEstudio(`No se pudieron preparar las imágenes para mirarlas (salieron ${bloques.length} de ${validas.length}). Prueba otra vez en un momento, o con imágenes más ligeras.`, 503);
   }
+  return proponerDesdeBloques(env, acceso, cliente, bloques);
+}
+
+/** Cuántas publicaciones de un Instagram se miran, y lo que pesa cada una como mucho. */
+const FOTOS_INSTAGRAM = 8;
+const MAX_BYTES_FOTO = 1_500_000;
+
+/**
+ * El mismo moodboard, con lo último de un INSTAGRAM (el de la marca): se leen sus publicaciones con la cuenta conectada
+ * (`contenidoDe`), se miran las que mejor funcionaron y no se guarda nada en la galería. Sin probar contra Meta real.
+ */
+export async function prepararKitDesdeInstagram(env, acceso, cliente, usuario) {
+  const { contenidoDe } = await import("../competencia.js");
+  const { publicaciones } = await contenidoDe(env, acceso, cliente, usuario);
+  const bloques = (await Promise.all(publicaciones.slice(0, FOTOS_INSTAGRAM + 2).map(async (p) => {
+    const u = new URL(p.miniatura || "/", "https://x.invalid").searchParams.get("u");
+    if (!u || !/^https:\/\/[^/]+\.(cdninstagram\.com|fbcdn\.net)\//.test(u)) return null;
+    const res = await fetch(u).catch(() => null);
+    const tipo = (res?.headers.get("content-type") ?? "").split(";")[0];
+    if (!res?.ok || !/^image\/(jpeg|png|webp)$/.test(tipo)) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return bytes.byteLength && bytes.byteLength <= MAX_BYTES_FOTO ? { type: "image", source: { type: "base64", media_type: tipo, data: aBase64(bytes) } } : null;
+  }))).filter(Boolean).slice(0, FOTOS_INSTAGRAM);
+  if (bloques.length < MIN_MOODBOARD) throw new ErrorEstudio("Ese Instagram tiene muy pocas fotos que mirar. Sube entre 3 y 10 imágenes que te gusten.", 409);
+  return proponerDesdeBloques(env, acceso, cliente, bloques);
+}
+
+/** La IA mira las imágenes y propone lo visual del kit. No guarda. */
+async function proponerDesdeBloques(env, acceso, cliente, bloques) {
   const r = await llamarIA(env, acceso, cliente, {
     prompt: [...bloques, { type: "text", text: pedidoDeKitDesdeImagenes({ marca: cliente.name, rubro: cliente.industry ?? "", n: bloques.length, actual: kitDe(cliente), ficha: fichaDelCliente(cliente) }) }],
     salida: 1600,

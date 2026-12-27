@@ -77,7 +77,7 @@ export function tratoDeEmpresa({ origen = "", marcas = [] } = {}) {
 }
 
 /** Las instrucciones del modo negocio: el mismo método, en corto y sólo con lo que ve. */
-export function instruccionesNegocio({ empresa, zona = ZONA_POR_DEFECTO, origen = "", marcas = [], apagada = () => false } = {}) {
+export function instruccionesNegocio({ empresa, zona = ZONA_POR_DEFECTO, origen = "", marcas = [], apagada = () => false, directo = false } = {}) {
   const anuncios = apagada("anuncios") ? "" : "ANUNCIOS: los números primero (numeros_del_negocio), después plan_de_campanas; lo que corre, ver_anuncios y revisar_campanas. Encender, lanzar o cambiar un presupuesto GASTA dinero: nunca con confirmado: true sin su sí a lo que le enseñaste. ";
   return `Herramientas del calendario de contenido de ${empresa} (la plataforma de Juancito Ads): su marca, su calendario, lo que se publica solo en sus redes, sus ideas y sus resultados. `
     + `Las horas son de ${nombreDeZona(zona)}. `
@@ -89,6 +89,7 @@ export function instruccionesNegocio({ empresa, zona = ZONA_POR_DEFECTO, origen 
     + "UN MES: estrategia_del_mes (la propones tú; con su sí, guardar) → preparar_mes → ficha_de_textos y editar_publicacion hasta que no queden → revisar_mes → las piezas, UNA de muestra primero. "
     + "PIEZAS: por defecto las creas TÚ con código (receta crear-con-claude): sus fotos y su logo reales tal cual, sus letras y colores; súbelas con subir_a_galeria y ponlas con poner_en_publicacion. "
     + anuncios
-    + "Lo que se guarda de la marca (guardar_en_cerebro, estilos) queda PROPUESTO: se aprueba en el calendario, en Ajustes → Por aprobar. "
+    + (directo ? "Lo que guardes de la marca (guardar_en_cerebro, estilos) queda aplicado en el momento: enséñaselo ANTES y guárdalo con su «sí». "
+      : "Lo que se guarda de la marca (guardar_en_cerebro, estilos) queda PROPUESTO: se aprueba en el calendario, en Ajustes → Por aprobar. ")
     + "No publiques, programes, borres ni gastes sin su sí. Lo que pida confirmado: true, enséñaselo antes. ";
 }

@@ -22,6 +22,7 @@
 // se escribe en la misma línea que la escritura o no se escribe nunca.
 // ============================================================
 
+import { logoParaGuardar, olvidarLogo } from "../lib/marca/logo.js";
 import { paisValido, zonasDe, PAIS_POR_DEFECTO } from "../../src/lib/paises.js";
 import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import { uuid, testigo, ahora } from "../lib/ids.js";
@@ -102,7 +103,7 @@ function parsear(fila, columnas, booleanos = []) {
   return salida;
 }
 
-const salidaCliente = (f) => parsear(f, JSON_CLIENTES);
+export const salidaCliente = (f) => parsear(f, JSON_CLIENTES);
 const salidaCalendario = (f) => parsear(f, JSON_CALENDARIOS, BOOL_CALENDARIOS);
 
 /** Lo contrario: el jsonb del front vuelve a texto antes de entrar en D1. */
@@ -354,8 +355,12 @@ export async function rutasDatos(req, env, ctx) {
       fila.id = id && id !== "nuevo" ? id : (fila.id || uuid());
       fila.created_at ??= ahora();
       fila.updated_at = ahora();
+      // El logo, a R2 (worker/lib/marca/logo.js): nada de `data:` dentro de la fila.
+      const anterior = fila.logo === undefined ? null : await acceso.leerUno("clients", { id: fila.id });
+      if (fila.logo) fila.logo = anterior?.logo === fila.logo && !fila.logo.startsWith("data:") ? fila.logo : await logoParaGuardar(env, fila.id, fila.logo);
       await acceso.guardar("clients", fila);
       const leido = await acceso.leerUno("clients", { id: fila.id });
+      if (anterior && leido) await olvidarLogo(env, fila.id, anterior.logo, leido.logo);
       // El id es de otro espacio: el upsert no tocó nada (lo acota la capa), así que no hay nada que contestar ni que
       // avisar (tests/vivo/aislamiento.test.js).
       if (!leido) return noEncontrado("Cliente");

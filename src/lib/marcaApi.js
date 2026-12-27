@@ -20,3 +20,8 @@ export const quitarArchivoEstilo = (clientId, estiloId, clave) =>
 
 export const leerPropuestasMarca = (clientId) => pedir(`/marca/propuestas${clientId ? `?cliente=${encodeURIComponent(clientId)}` : ""}`);
 export const decidirPropuestaMarca = (id, accion) => pedir(`/marca/propuestas/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ accion }) });
+
+/** «Tu logo y tus colores»: { logo?, miniatura?, colores? } → el kit, la ficha y la firma de una vez. */
+export const guardarIdentidad = (clientId, datos) => pedir(`/marca/${encodeURIComponent(clientId)}/identidad`, { method: "POST", body: JSON.stringify(datos) });
+/** La IA mira su Instagram y PROPONE su estilo: `{ kit, dudas, vistas }`. No guarda. */
+export const estiloDesdeInstagram = (clientId, usuario = "") => pedir(`/marca/${encodeURIComponent(clientId)}/instagram`, { method: "POST", body: JSON.stringify(usuario ? { usuario } : {}) });

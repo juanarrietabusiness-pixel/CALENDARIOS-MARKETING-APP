@@ -1,3 +1,4 @@
+import { modoNegocio } from "../../lib/sesionActual";
 import { nombrePais } from "../../lib/local";
 import { lazy, Suspense, useCallback, useEffect, useId, useState } from "react";
 import Icon from "../Icon";
@@ -30,6 +31,9 @@ import "./cliente.css";
 // ============================================================
 
 const FichaCliente = lazy(() => import("../FichaCliente"));
+// Un solo sitio para el logo y los colores, y el estilo sacado de sus fotos (entrega 3).
+const LogoYColores = lazy(() => import("../LogoYColores"));
+const EstiloDeFotos = lazy(() => import("../EstiloDeFotos"));
 const EstudioKit = lazy(() => import("../EstudioKit"));
 const VozDeMarca = lazy(() => import("../VozDeMarca"));
 const MusicaDeMarca = lazy(() => import("../MusicaDeMarca"));
@@ -81,6 +85,14 @@ function KitYVoz({ client, estudio, lectura, onCambio, onError }) {
   if (!estudio) return <p role="status" className="hint">Cargando el kit…</p>;
   return (
     <div className="marca-kit">
+      <section className="card" aria-label="Tu logo y tus colores">
+        <LogoYColores key={client.id} client={client} lectura={lectura} onCambio={onCambio} />
+      </section>
+      {modoNegocio() && (
+        <section className="card" aria-label="Tu estilo">
+          <EstiloDeFotos key={client.id} client={client} kit={estudio.kit} lectura={lectura} onCambio={onCambio} />
+        </section>
+      )}
       <section className="card" aria-label="Estilos de la marca">
         <EstilosMarca key={client.id} client={client} lectura={lectura} />
       </section>

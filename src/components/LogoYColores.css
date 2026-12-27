@@ -1,0 +1,17 @@
+/* «Tu logo y tus colores» y «Tu estilo» (LogoYColores.jsx, EstiloDeFotos.jsx). */
+.logo-colores { display: flex; flex-direction: column; gap: var(--sp-4); }
+.logo-colores > .crear-titulo { margin: 0; }
+.logo-colores-logo { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.logo-colores-vista { width: 88px; height: 88px; flex-shrink: 0; display: grid; place-items: center; overflow: hidden; border-radius: var(--radius); background: #fff; color: #5b6472; border: 1px solid var(--border-strong); }
+.logo-colores-vista img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+.logo-colores-tres { border: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); max-width: 420px; }
+.logo-colores-tres label { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); padding: var(--sp-2); font-size: var(--fs-xs); border-radius: var(--radius); border: 1px solid transparent; cursor: pointer; }
+.logo-colores-tres label[data-activo] { border-color: var(--accent-line); }
+.logo-colores-tres input { width: 100%; height: var(--tap); padding: 2px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: none; cursor: pointer; }
+.logo-colores-del-logo { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.logo-colores-del-logo button { width: var(--tap); height: var(--tap); border-radius: var(--radius-pill); border: 2px solid var(--border-strong); cursor: pointer; }
+.logo-colores-del-logo button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.logo-colores-guardar { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.estilo-fotos-propuesta { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--radius); background: var(--surface-2); }
+.estilo-fotos-propuesta p { margin: 0; }
+@media (max-width: 480px) { .logo-colores .btn { flex: 1 1 auto; } }

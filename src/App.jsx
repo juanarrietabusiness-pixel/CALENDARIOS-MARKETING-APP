@@ -50,6 +50,7 @@ const PanelTareas = lazy(() => import("./components/PanelTareas"));
 // «Tus tareas de hoy» del inicio: la lista de clientes se pinta sin esperarla (las tareas y su selector de fecha pesan).
 const HoyInicio = lazy(() => import("./components/HoyInicio"));
 // Modo negocio (una empresa de la plataforma) y la galería de Claude: cada uno su chunk.
+const PropuestasMarca = lazy(() => import("./components/PropuestasMarca"));
 const InicioNegocio = lazy(() => import("./components/InicioNegocio"));
 const AccionesClaude = lazy(() => import("./pages/AccionesClaude"));
 // «Mi día» es una página aparte: no tiene por qué venir en la primera descarga.
@@ -364,7 +365,10 @@ function Inicio({ yo, clients, pulso, presentes, onAbrir, onNuevo }) {
         })}
       </ul>
 
-      <Suspense fallback={null}><HoyInicio clients={clients} yo={yo} pulso={pulso} /></Suspense>
+      <Suspense fallback={null}>
+        <PropuestasMarca clients={clients} pulso={pulso} />
+        <HoyInicio clients={clients} yo={yo} pulso={pulso} />
+      </Suspense>
     </div>
   );
 }
@@ -1907,7 +1911,7 @@ function Workspace({ session, ruta, setSession }) {
             ) : marcaUnica ? (
               <Suspense fallback={<Cargando />}>
                 <InicioNegocio yo={yo} clients={clients} pulso={pulso}
-                  onIr={(p, seccion) => navegar(construirRuta({ cliente: marcaUnica, pestana: p, seccion }))} />
+                  onIr={(p, seccion, consulta) => navegar(construirRuta({ cliente: marcaUnica, pestana: p, seccion }) + (consulta ? `?${consulta}` : ""))} />
               </Suspense>
             ) : (
               <Inicio

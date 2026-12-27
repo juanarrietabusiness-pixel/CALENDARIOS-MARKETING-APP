@@ -47,6 +47,16 @@ export function pideCandado(nombre, argumentos = {}) {
 /** Quien aprueba los cambios de marca: quien fundó el espacio (su id ES el del espacio). Pura. */
 export const apruebaMarca = (usuario) => Boolean(usuario?.id) && usuario.id === usuario.ownerId && !usuario.soloLectura;
 
+/**
+ * ¿Lo que guarda su Claude queda APLICADO sin otra aprobación? En una EMPRESA de una sola persona, sí: quien se lo pide
+ * es quien lo aprobaría, y tener que ir a otra pantalla dejaba su marca a medias. Con equipo, y en la agencia (que no
+ * lleva `empresa`), el candado sigue igual.
+ */
+export async function aplicaDirecto(acceso, usuario) {
+  if (!usuario?.empresa || !apruebaMarca(usuario)) return false;
+  return (await acceso.leerColumnas("memberships", ["user_id"], {}, "created_at asc", 2)).length === 1;
+}
+
 const QUE = Object.freeze({
   voz_de_marca: "cambiar la voz de la marca",
   lexico_de_marca: "cambiar el léxico de la marca",

@@ -28,7 +28,7 @@ import { json, error, noAutenticado, noEncontrado, cuerpo, CABECERAS_API, rangoS
 import { crearAcceso } from "./lib/acceso.js";
 import { usuarioDeLaPeticion, entrar, purgarSesiones, TEXTO_INTENTOS, cerrarSesion, cookieSesion, cookieBorrada } from "./lib/sesion.js";
 import { registrarRespuesta, registrarComentario } from "./lib/cerebro/aprender.js";
-import { calendarioPorTestigo, enviarAprobacion, actualizarContenido, mediaPermitida, comentarCliente, enviarRevision, informePorTestigo, informeAnunciosPorTestigo, auditoriaPorTestigo, firmaLogoPermitido } from "./lib/publico.js";
+import { logoMarcaPermitido, calendarioPorTestigo, enviarAprobacion, actualizarContenido, mediaPermitida, comentarCliente, enviarRevision, informePorTestigo, informeAnunciosPorTestigo, auditoriaPorTestigo, firmaLogoPermitido } from "./lib/publico.js";
 import { difundir } from "./lib/vivo.js";
 import { rutasDatos } from "./rutas/datos.js";
 import { rutasAvisos } from "./rutas/avisos.js";
@@ -323,6 +323,12 @@ const trabajador = {
         return clave ? sirveMedia(env, clave, true, req) : noEncontrado("Archivo");
       }
 
+      // El logo de una marca (worker/lib/marca/logo.js): lo pintan las páginas de su cliente final, sin sesión. Sólo el puesto.
+      if (partes[0] === "logo-marca" && partes.length === 3 && (metodo === "GET" || metodo === "HEAD")) {
+        const clave = await logoMarcaPermitido(env.DB, partes[1], partes[2]);
+        return clave ? sirveMedia(env, clave, true, req) : noEncontrado("Archivo");
+      }
+
       // La auditoría de perfil que se le manda a un cliente o a un
       // prospecto: igual que el informe, sin sesión y sólo si se compartió.
       if (partes[0] === "publico-auditoria" && partes.length === 2 && metodo === "GET") {
@@ -587,7 +593,7 @@ const trabajador = {
       if (partes[0] === "whatsapp") return await rutasWhatsApp(req, env, { acceso, usuario, partes, metodo });
       if (partes[0] === "formulario") return await rutasFormulario(req, env, { acceso, usuario, partes, metodo });
       // «Primeros pasos» de un cliente: lo que le falta para arrancar, en una lectura ligera (worker/rutas/primerosPasos.js).
-      if (partes[0] === "primeros-pasos") return await rutaPrimerosPasos(req, env, { acceso, partes, metodo });
+      if (partes[0] === "primeros-pasos") return await rutaPrimerosPasos(req, env, { acceso, usuario, partes, metodo });
 
       // ---------- Medios ----------
       //
