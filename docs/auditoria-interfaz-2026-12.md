@@ -1,0 +1,265 @@
+# Auditoría de interfaz y experiencia — diciembre de 2026
+
+Fecha: 2026-12-27. Estado: **PROPUESTA. Nada de esto está implementado.**
+
+Sigue a `docs/auditoria-plataforma-2026-12.md` (el paso a plataforma, ya hecho). Aquí sólo se mira **la pantalla**: qué
+sobra, qué falta, qué está mal puesto y qué se puede simplificar; más dos cosas que pidió la agencia: **dar estilos
+hechos con código a las empresas** y **probar la aplicación como la ve un cliente**.
+
+## Cómo se hizo
+
+La aplicación abierta de verdad en Chromium, sobre el Worker local con D1, con dos cuentas: la **agencia** (dos clientes,
+uno con un mes de 12 publicaciones) y un **negocio** recién dado de alta por `/plataforma`. Cada pantalla, en teléfono
+(390 px) y en computadora (1366 px): 126 capturas y, de cada una, cuántas pantallas mide de alto, cuántos controles
+tiene, cuántas palabras, qué controles son pequeños y qué texto baja de 11 px.
+
+Lo que NO se probó: con datos reales de producción (la base local está casi vacía: una pantalla con 40 piezas en la
+galería o 10 clientes se ve más cargada que aquí), con lector de pantalla, ni en un teléfono físico.
+
+## Lo que está bien (y no se toca)
+
+- **Ningún desborde horizontal** en ninguna de las 126 capturas y **ningún error de página**.
+- El negocio ya tiene su versión corta: cuatro pestañas, el mes arriba, el panel de la publicación en tres pestañas.
+- La barra de abajo en el teléfono, la búsqueda (Ctrl+K), el estado «en vivo» y los avisos funcionan igual en todo.
+- Los estilos de fábrica dibujados con los colores de la marca se entienden sin leer.
+
+## Los números que mandan
+
+| Pantalla (teléfono) | Agencia | Negocio |
+|---|---|---|
+| Un cliente (el mes) | 3,3 pantallas · 100 controles · el mes empieza a **930 px** | 1,9 · 76 · el mes arriba |
+| Crear → A mano | 4,3 pantallas · 82 controles | 2,7 · 41 |
+| Marca → Kit y voz (con Estilos) | **8,6 pantallas · 5.169 palabras** | 2,5 · 206 palabras |
+| Marca → Números del negocio | **12,3 pantallas** | 1,1 |
+| Ajustes | **16,8 pantallas · 180 controles · 2.670 palabras** | 3,3 · 38 |
+| Crear con Claude (`/claude`) | 6,4 pantallas | 2,6 |
+| Panel de una publicación | 149 controles en pantalla | 110 |
+
+La lectura es simple: **al negocio se le hizo la versión corta; a la agencia no**. Y la agencia es quien pasa el día dentro.
+
+---
+
+## A. Lo que está MAL (se arregla, no se discute)
+
+**A1 · El texto del calendario baja de 11 px en el teléfono.** 31 textos en la rejilla del mes (los «+» de cada día y
+marcas de las fichas) miden menos de `--fs-3xs`, que es la regla de la casa. *Arreglo:* subirlos al mínimo o cambiarlos
+por un icono.
+
+**A2 · El «+» de cada día mide 51×33 px en el teléfono** (lo mínimo es 36; lo cómodo, 44) y en computadora 137×28.
+Es el botón más usado del calendario. *Arreglo:* que toda la celda vacía sea el botón.
+
+**A3 · La fila de pestañas del cliente se corta en el teléfono de la agencia.** Seis pestañas no caben: se lee
+«:alendario» y «Anuncios» queda a medias, sin señal de que se desliza. *Arreglo:* cinco visibles y «Más», o iconos con
+el nombre sólo en la activa.
+
+**A4 · «Primeros pasos» tapa el mes en la agencia.** Ocho pasos abiertos empujan el calendario a 930 px en el teléfono
+y a media pantalla en computadora. Al negocio ya se le arregló (su lista vive en Inicio). *Arreglo:* cerrada por
+defecto, en una línea («1 de 8 · Ver»), y abierta sólo el primer día del cliente.
+
+**A5 · La barra de abajo marca «Calendario» cuando el negocio está en Crear, Mi marca o Resultados.** Dice dónde no
+está. *Arreglo:* que marque lo que toca, o que la barra del negocio sea Inicio · Calendario · Crear · Mi marca · Más.
+
+**A6 · «Diséñalo por mí» y «Mis diseños» enseñan lo mismo.** En Crear, las dos sub-pestañas pintan el chat del
+diseñador y debajo «Mis diseños» y la galería: cambiar de pestaña sólo mueve la pantalla. *Arreglo:* cada pestaña, lo
+suyo (la primera sólo el diseñador; la tercera sólo la galería).
+
+**A7 · Al negocio le aparecen cosas de agencia debajo del mes:** «El tema de diciembre» con cinco semanas «Sin nombre»,
+«Sugerir con IA», «Elegir fechas» y el consejo de «Fin de año» que habla de «¿Qué quieres?» y «Otra versión». Son 500 px
+que no pidió. *Arreglo:* en un negocio, el tema del mes va dentro de «Planear» y las fechas, como marcas en el calendario.
+
+**A8 · En Equipo, un negocio de una persona ve «Carga de los próximos 7 días», «Cómo te ve el equipo» e «Invitar».**
+Y en `/tareas` ve «Por empresa» y «Sólo las mías». *Arreglo:* con una sola persona, «Equipo» se llama «Mi cuenta» y
+enseña contraseña, dónde está abierta y, al final, «Invitar a alguien».
+
+**A9 · Los cinco botones de arriba, en el teléfono, no dicen qué son.** Buscar, el medidor de IA (una pastilla vacía),
+avisos, el punto verde y la cuenta. El medidor de IA no se entiende sin tocarlo. *Arreglo:* en el teléfono, arriba sólo
+buscar, avisos y cuenta; el gasto de IA, dentro de la cuenta.
+
+**A10 · Avisos de «todavía no está encendido» repetidos.** En Crear aparece dos veces el mismo aviso ámbar (arriba y
+dentro de «Mis diseños»). *Arreglo:* una vez, y con el botón que lo resuelve.
+
+**A11 · En el panel de la publicación (agencia, computadora), 18 controles de «Plan de los lunes…» miden 18 px de
+alto.** Se pulsan con ratón, pero están por debajo de `--tap-sm`.
+
+---
+
+## B. Lo que QUITARÍA
+
+**B1 · La cabecera del cliente, de cuatro botones a uno.** Hoy: tareas, editar, «Enviar formulario» y «Preparar el mes»,
+en dos filas en el teléfono. «Enviar formulario» sólo sirve el primer día. *Queda:* el nombre, un botón principal
+(«Preparar el mes») y «···» con lo demás.
+
+**B2 · La fila de contadores bajo el nombre** («6 de 12 aprobadas», «3 por aprobar», «3 con cambios», «12 a medias»).
+Repite lo que dicen los colores del mes y se corta en el teléfono. *Queda:* una sola frase que es un botón: «3 esperan a
+tu cliente · 3 con cambios».
+
+**B3 · Dos barras de herramientas del mes.** Encima de la rejilla hay: Preparar el mes, Lista/Mes, Ver el mes, Seleccionar,
+Lo mejor, Ideas, Enviar al cliente, «···» y Filtros. Nueve cosas antes de ver un día. *Queda:* Lista/Mes, un botón
+principal según el estado del mes (Preparar → Enviar al cliente → Programar) y «···».
+
+**B4 · «Lo mejor» de la barra de abajo de la agencia.** Es una pantalla de consulta, no de todos los días; ocupa uno de
+los seis sitios. *Queda:* Mi día · Clientes · Subir · Producción · Más.
+
+**B5 · La burbuja flotante del asistente en computadora** tapa la esquina del mes y del panel. Ya hay «Asistente» en el
+panel y en la barra. *Queda:* un botón en la cabecera.
+
+**B6 · Las explicaciones largas de cada sección.** Kit y voz tiene 5.169 palabras; Ajustes, 2.670. Cada bloque abre
+con un párrafo de cómo funciona por dentro («el director musical lo respeta por encima de todo…»). *Queda:* una línea, y
+«¿Cómo funciona?» que abre el resto.
+
+**B7 · En el alta del negocio, «Vuelve a salir este calendario / No te deja, o no se abrió escrito»** está repetido en
+Inicio, en Ajustes y en `/claude`. *Queda:* en un sitio (Inicio, mientras no esté conectado) y un enlace en los otros dos.
+
+---
+
+## C. Lo que REUBICARÍA
+
+**C1 · Ajustes de la agencia, de una página de 17 pantallas a secciones.** Hoy son 13 bloques uno debajo de otro, con
+una fila de pastillas que sólo baja la pantalla. *Propuesta:* un menú a la izquierda (arriba en el teléfono) y **una
+sección por vez**, en cuatro grupos:
+- **IA** — modelo, razonamiento, presupuesto y consumo.
+- **Conexiones** — Drive, Instagram y Facebook, TikTok, YouTube, Claude.
+- **Cómo trabajamos** — plantillas de plan, manuales, editor de video, tareas, zona horaria.
+- **Cuenta y datos** — avisos, copia de seguridad, salud.
+
+**C2 · Marca, de 11 sub-pestañas en una fila a tres grupos.** Hoy: Ficha, Formulario, Kit y voz, Música y efectos,
+Números, WhatsApp, Cerebro, Plan semanal, Fechas, Drive, Estilos (la fila se desliza y la mitad no se ve).
+*Propuesta:* **Identidad** (ficha, logo y colores, estilos, voz y música) · **Negocio** (números, WhatsApp, fechas,
+formulario) · **Memoria** (cerebro, plan semanal, Drive). Tres pestañas, y dentro cada cosa en su tarjeta plegada.
+
+**C3 · «Kit y voz» y «Estilos» son la misma pantalla** (las dos direcciones abren las mismas 8,6 pantallas).
+*Propuesta:* separarlas de verdad: Estilos sólo estilos; la voz y la música, en «Voz y música» (como ya ve el negocio).
+
+**C4 · Los Números del negocio (12 pantallas) en pasos.** Número mágico, el negocio, por dónde vende, los números,
+ventas de la semana, cuánto invertir, el equilibrio y simular, todo abierto. *Propuesta:* arriba el resultado (el
+número mágico y si falta algo) y cada bloque plegado con su resumen en una línea.
+
+**C5 · «Crear» de la agencia abre con un aviso ámbar y dos párrafos antes del primer campo.** *Propuesta:* el campo
+«¿Qué quieres crear?» lo primero; el aviso del kit, una línea con su botón.
+
+**C6 · El panel de la publicación de la agencia en computadora** reparte la aprobación, la etapa, quién la lleva, si se
+repite, las imágenes y la conversación en una columna derecha larga. *Propuesta:* las mismas tres pestañas del negocio
+(Idea · Pieza · Publicar) y una cuarta, **Equipo y cliente**, con etapa, responsable, aprobación y conversación.
+
+**C7 · `/plataforma`: las empresas primero.** Hoy, antes de la lista de empresas hay Planes y cobro, Dar de alta, Para
+que te encuentren y Gasto de IA (3,9 pantallas). *Propuesta:* pestañas **Empresas** (lo primero) · **Planes y cobro** ·
+**Estilos y método** (lo nuevo, §E) · **Ajustes de la plataforma** · **Registro**.
+
+---
+
+## D. Lo que SIMPLIFICARÍA
+
+**D1 · Un botón principal por pantalla.** Hoy conviven el azul («Enviar al cliente»), el degradado rosa («Preparar el
+mes», «Planear», «IA») y el azul claro. Regla: un solo botón relleno por pantalla; lo de IA, con su icono, no con otro
+color de fondo.
+
+**D2 · Tres «IA» rosas en el panel** (idea, texto en la pieza, texto de la publicación) → un solo «Escribir con IA» que
+rellena lo que esté vacío, y el de cada campo como icono pequeño.
+
+**D3 · Las palabras.** Para un negocio: «publicación» y «pieza» se usan para lo mismo; «Mis diseños» y «Galería»
+también; «Planear» abre tres caminos. Un glosario corto y fijo: **publicación** (lo que sale), **diseño** (la imagen o
+el video), **Planear** (un solo botón que pregunta «¿la semana o el mes?»).
+
+**D4 · Inicio del negocio: una cosa a la vez.** «Para empezar» enseña seis pasos, dos botones de planear y las tareas.
+*Propuesta:* mientras falte algo, **sólo el paso que toca**, grande, con «2 de 6»; lo demás aparece al terminar.
+
+**D5 · Inicio de la agencia: que sirva para decidir.** Hoy es una lista de clientes con «6/12 aprobadas». *Propuesta:*
+ordenada por urgencia y con una sola frase por cliente («Falta enviar enero», «3 con cambios pedidos», «Al día»), y
+arriba «Lo de hoy»: lo que sale, lo que falló y lo que espera respuesta.
+
+**D6 · Estados vacíos que enseñan el siguiente paso.** «Nada para hoy», «Todavía no hay nada de…», «Sin estilos
+todavía» → cada uno con **un** botón que lo llena.
+
+**D7 · «Crear con Claude» de la agencia (6,4 pantallas):** las acciones agrupadas y plegadas como en el negocio, con
+las tres que más usa arriba.
+
+---
+
+## E. Lo que AGREGARÍA
+
+### E1 · Estilos de la agencia para las empresas (lo que pidió Juan)
+
+**Cómo está hoy.** Hay 18 estilos «de fábrica» escritos dentro del código de la aplicación (`src/lib/estilosFabrica.js`):
+para añadir uno hay que programar y desplegar. Los estilos que Juan crea para sus clientes (con su código, sus ejemplos
+y sus reglas) se quedan en ese cliente: **no hay forma de pasárselos a las empresas**. Lo que sí se hereda solo hoy es
+el método (estructuras de guion, recetas, plantillas y manuales).
+
+**Propuesta: «Catálogo de la plataforma».** Una pantalla en `/plataforma → Estilos y método` donde Juan:
+
+1. **Publica un estilo** desde cero o desde uno que ya tiene en un cliente («Publicar para las empresas»). Lleva: nombre,
+   para qué pieza (post, carrusel, historia, reel animado, video grabado, anuncio), una frase, cuándo usarlo, las
+   reglas, **los ejemplos** (imágenes o un video corto) y, si lo tiene, **su código** (los archivos del motor, los que
+   hoy viajan en `kit_descargable`).
+2. **Se guarda sin la marca del cliente de origen**: sin su logo, sus colores ni sus letras. La empresa lo ve teñido con
+   los suyos, igual que los de fábrica.
+3. **Decide quién lo ve**: todas las empresas, las de un plan, o empresas sueltas. Y si viene escogido por defecto.
+4. **Lo mejora y les llega**, como el método: lo que la empresa no cambió se actualiza; lo que cambió, se respeta.
+
+**Cómo lo ve la empresa.** En Mi marca → Estilos, junto a los de fábrica, con una etiqueta «De Juancito Ads», su
+ejemplo real (no un dibujo) y un toque para escogerlo. Su Claude lo recibe en `manual_de_pieza` con el código, igual que
+hoy recibe los de la agencia.
+
+**Lo que cuida.** Un estilo publicado nunca lleva fotos, precios ni textos del cliente de origen; los ejemplos se suben
+aparte y Juan los ve antes de publicar. Se puede retirar: a quien ya lo escogió le queda su copia.
+
+### E2 · Probar como un cliente (lo que pidió Juan)
+
+**Cómo está hoy.** En `/plataforma` hay «Ver la aplicación como…», pero es **sólo para mirar**: no deja crear, guardar
+ni probar un flujo, y sólo existe para empresas ya dadas de alta.
+
+**Propuesta, en dos piezas:**
+
+1. **«Mi negocio de prueba».** Un espacio de práctica que es de Juan, creado con un botón, con una marca de ejemplo y un
+   mes sembrado. Se entra con **un interruptor en el menú de la cuenta: «Mi agencia ⇄ Negocio de prueba»**, sin cerrar
+   sesión, y ahí **todo funciona de verdad** (crear, planear, escoger estilos, el Claude corto). Una franja arriba dice
+   «Estás en tu negocio de prueba» con «Volver a mi agencia». Lleva «Empezar de cero» para repetir el primer día cuantas
+   veces haga falta, y se le puede poner cualquier plan para ver sus límites. No gasta de la IA de ninguna empresa real
+   y no puede publicar en redes.
+2. **«Ver como ella» mejorado** (el de hoy, para empresas reales): sigue siendo sólo de lectura, pero con dos botones
+   en la franja: **Teléfono / Computadora** (la pantalla se encoge al ancho de un teléfono, sin abrir otra cosa) y
+   «Empezar por su primer día» (enseña su Inicio como lo vio al entrar).
+
+Por qué dos: probar a fondo en una empresa real sería tocar sus datos; mirar la de verdad sigue haciendo falta para dar
+soporte.
+
+### E3 · Otras cosas que faltan
+
+- **Un recorrido de primer día para el negocio** (cuatro pantallas: qué es esto, conecta tu Claude, tu marca, tu primera
+  semana) en lugar de la lista de seis pasos.
+- **Deshacer** tras borrar una publicación o moverla (un aviso de 8 segundos con «Deshacer»), en vez de preguntar antes.
+- **Arrastrar una publicación a otro día** también en el teléfono (mantener pulsado), o «Mover a…» en el panel.
+- **Vista de semana** en el teléfono: el mes en 390 px enseña fichas de 40 px donde no cabe el título.
+- **Ver la pieza en la rejilla**: miniatura de la imagen en el día cuando ya existe (hoy sólo el título).
+- **Un «¿Qué hay de nuevo?»** para las empresas, que Juan escribe en `/plataforma` (avisar de un estilo nuevo, por ejemplo).
+- **Modo claro.** Toda la aplicación es oscura; a pleno sol en un teléfono se lee peor. Opcional, por persona.
+
+---
+
+## F. Plan por entregas
+
+| # | Entrega | Qué incluye | A quién le cambia |
+|---|---|---|---|
+| 1 | **Lo que está mal** | A1–A11 | Los dos |
+| 2 | **Probar como un cliente** | E2: negocio de prueba con interruptor y «Ver como ella» con teléfono/computadora | Sólo Juan |
+| 3 | **Estilos para las empresas** | E1: catálogo de la plataforma, publicar con código y ejemplos, por plan o por empresa, herencia | Juan publica; las empresas escogen |
+| 4 | **El negocio, más simple** | A5–A8, B7, D3, D4, D6, recorrido del primer día, vista de semana | Empresas |
+| 5 | **El cliente de la agencia, corto** | A3, A4, B1–B3, C5, C6, D1, D2 | Agencia |
+| 6 | **Marca y Ajustes ordenados** | C1–C4, B6, C7, D7 | Agencia |
+| 7 | **Lo que se agrega** | Deshacer, mover en el teléfono, miniaturas, «¿Qué hay de nuevo?», D5, B4, B5; modo claro al final | Los dos |
+
+Orden pensado así: primero lo roto; después lo que Juan necesita para **probar** todo lo demás (2) y para **vender
+mejor** (3); luego la experiencia de las empresas, que es lo que se cobra; y al final el orden de la agencia, que es
+comodidad.
+
+Cada entrega se prueba como las anteriores: abierta en Chromium en teléfono y computadora, con `npm run verificar` y la
+prueba viva, y no se da por hecha hasta estar desplegada. En todas, **la regla de siempre: a la agencia no se le pierde
+nada**; lo que se quita de una pantalla queda a un toque en «···» o plegado.
+
+## G. Preguntas para Juan (no bloquean el plan)
+
+1. **Estilos:** ¿por defecto los ve **toda** empresa o sólo las de ciertos planes? (Propuesta: todos ven los básicos y
+   los «premium» van por plan.)
+2. **Negocio de prueba:** ¿uno solo o varios (por ejemplo, uno por rubro: comida, ropa, servicios)? (Propuesta: uno, con
+   «Empezar de cero» que deja escoger el rubro.)
+3. **Barra de abajo de la agencia:** ¿quitar «Lo mejor» y poner «Producción»?
+4. **Modo claro:** ¿lo quieres o se queda fuera?
