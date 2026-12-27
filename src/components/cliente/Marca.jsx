@@ -1,3 +1,4 @@
+import { nombrePais } from "../../lib/local";
 import { lazy, Suspense, useCallback, useEffect, useId, useState } from "react";
 import Icon from "../Icon";
 import BarraPestanas from "../BarraPestanas";
@@ -161,7 +162,7 @@ function FechasDelCliente({ client, lectura, onGuardarFechas }) {
     <section className="card marca-fechas" aria-labelledby={`${ids}-t`}>
       <h3 id={`${ids}-t`} className="crear-titulo">Fechas especiales de {client.name}</h3>
       <p className="hint" style={{ marginTop: 0 }}>
-        Los feriados de Panamá y las fechas comerciales salen solos en el calendario. Aquí se marca cuáles le importan (se
+        Los feriados de {nombrePais()} y las fechas comerciales salen solos en el calendario. Aquí se marca cuáles le importan (se
         destacan y la IA las usa al planificar), cuáles ocultar y las suyas. Es del cliente: vale todos los años.
       </p>
       <p className="hint">

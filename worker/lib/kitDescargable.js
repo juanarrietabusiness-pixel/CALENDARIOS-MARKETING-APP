@@ -169,7 +169,7 @@ export async function planDelKit(acceso, cliente) {
 
 function leeme(nombre, { logo, letra, musica, productos, personajes, omitidos, musicasIdentidad = [], estilosEdicion = [], estilosMarca = [] }) {
   return [
-    `Kit de marca de ${nombre} (Juancito Ads).`,
+    `Kit de marca de ${nombre}.`,
     "",
     `Logo: ${logo || "el kit no tiene logo."}`,
     `Letra: ${letra || "el kit no tiene archivo de letra (usa la tipografía que dice kit.json)."}`,

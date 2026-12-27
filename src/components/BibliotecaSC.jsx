@@ -1,3 +1,4 @@
+import { localActual, nombrePais } from "../lib/local";
 import { useId, useState } from "react";
 import Icon from "./Icon";
 import * as api from "../lib/bibliotecaApi";
@@ -26,7 +27,7 @@ import { cifraDe, diasDeAnuncio } from "../lib/loMejor";
 // miniaturas: la CSP sólo deja `img-src 'self'`.
 // ============================================================
 
-const VACIA = { modo: "empresa", pageId: "", empresa: "", q: "", exacta: false, pais: "PA", idioma: "", estado: "ACTIVE", medio: "ALL", orden: "total_impressions" };
+const VACIA = { modo: "empresa", pageId: "", empresa: "", q: "", exacta: false, pais: localActual()?.id ?? "PA", idioma: "", estado: "ACTIVE", medio: "ALL", orden: "total_impressions" };
 const proxy = (u) => (u && esDelCdnDeMeta(u) ? `/api/metricas/miniatura?u=${encodeURIComponent(u)}` : "");
 const fechaCorta = (f) => (f ? new Date(`${f}T12:00:00`).toLocaleDateString("es-PA", { day: "numeric", month: "short", year: "numeric" }) : "");
 const PLATAFORMA = { facebook: "Facebook", instagram: "Instagram", messenger: "Messenger", audience_network: "Audience Network", threads: "Threads" };
@@ -205,7 +206,7 @@ export default function BibliotecaSC({ clients = [], filtros = [], lectura = fal
         </div>
         <div role="status" aria-live="polite">{aviso.texto && !aviso.error && <p className="notice notice-ok">{aviso.texto}</p>}</div>
         <div role="alert">{aviso.error && <p className="notice notice-error">{aviso.texto}</p>}</div>
-        {!resultado && <p className="hint">Busca una empresa (por su nombre) o una palabra clave. Salen TODOS los anuncios de la Biblioteca, también los comerciales de Panamá.</p>}
+        {!resultado && <p className="hint">Busca una empresa (por su nombre) o una palabra clave. Salen TODOS los anuncios de la Biblioteca, también los comerciales de {nombrePais()}.</p>}
         {resultado?.anuncios.length > 0 && (
           <ul className="bib-tarjetas">
             {resultado.anuncios.map((a) => (

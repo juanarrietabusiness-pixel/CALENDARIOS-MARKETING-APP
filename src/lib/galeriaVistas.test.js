@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  coincideConBusqueda, formaDe, enFecha, esDelProducto, esCarpetaAutomatica, esCarpetaCompetencia, porSemanas, tituloDeSemana, lunesDe, diaDePanama,
+  coincideConBusqueda, formaDe, enFecha, esDelProducto, esCarpetaAutomatica, esCarpetaCompetencia, porSemanas, tituloDeSemana, lunesDe, diaEnSuZona,
 } from "./galeriaVistas.js";
 import {
   filtrarArchivos, contarVistas, idsDeLaSeleccion, insigniasDe, conPagina, fechaDeTarjeta, agruparGaleria, apilarVersiones,
@@ -46,7 +46,7 @@ describe("los filtros", () => {
   });
   it("la fecha, en semanas de lunes a domingo y meses de Panamá", () => {
     const ahora = Date.parse("2026-11-15T03:00:00.000Z"); // sábado 14 de noviembre por la noche, en Panamá
-    expect(diaDePanama("2026-11-15T03:00:00.000Z")).toBe("2026-11-14");
+    expect(diaEnSuZona("2026-11-15T03:00:00.000Z")).toBe("2026-11-14");
     expect(lunesDe("2026-11-15T03:00:00.000Z")).toBe("2026-11-09");
     expect(enFecha(A("a", { creado: "2026-11-09T06:00:00.000Z" }), "semana", ahora)).toBe(true);
     expect(enFecha(A("a", { creado: "2026-11-09T04:00:00.000Z" }), "semana", ahora)).toBe(false); // domingo 8 en Panamá

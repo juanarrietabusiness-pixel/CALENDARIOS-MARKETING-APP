@@ -1,3 +1,4 @@
+import { enSuPais } from "../../lib/local";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "../Icon";
 import { TIPOS_NEGOCIO, DESTINOS_NEGOCIO, CUENTA_NEGOCIO } from "../../lib/cicloVentas";
@@ -132,8 +133,8 @@ function Ayuda({ campo }) {
   return (
     <details className="nn-ayuda">
       <summary>¿Qué es?</summary>
-      <p>{campo.ayuda}</p>
-      {campo.como && <p><strong>Cómo sacarlo:</strong> {campo.como}</p>}
+      <p>{enSuPais(campo.ayuda)}</p>
+      {campo.como && <p><strong>Cómo sacarlo:</strong> {enSuPais(campo.como)}</p>}
     </details>
   );
 }
@@ -443,7 +444,7 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
                 const c = CAMPOS_NEGOCIO.find((x) => x.id === id);
                 return (
                   <li key={id}>
-                    <span><strong>{c?.nombre}:</strong> {c?.unidad === "%" ? f.pct(d.valor) : f.dinero(d.valor)}{d.nota && <span className="hint"> · {d.nota}</span>}</span>
+                    <span><strong>{enSuPais(c?.nombre)}:</strong> {c?.unidad === "%" ? f.pct(d.valor) : f.dinero(d.valor)}{d.nota && <span className="hint"> · {d.nota}</span>}</span>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => usar([id])}>Usar</button>
                   </li>
                 );
@@ -475,7 +476,7 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
             const id = `${ids}-${c.id}`;
             return (
               <div key={c.id} className="nn-campo">
-                <label className="label" htmlFor={id}>{c.nombre}</label>
+                <label className="label" htmlFor={id}>{enSuPais(c.nombre)}</label>
                 <div className="nn-entrada">
                   {c.unidad === "dinero" && <span className="nn-unidad" aria-hidden="true">{moneda}</span>}
                   <input id={id} className="input" type="text" inputMode="decimal" autoComplete="off" value={v.texto} readOnly={!puede}
@@ -509,7 +510,7 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
 
         <fieldset className="nn-costos" disabled={!puede}>
           <legend className="label">Costos variables (% de la venta neta)</legend>
-          <p className="hint" style={{ marginTop: 0 }}>De cada 100 de venta, ya sin ITBMS ni devoluciones, lo que se va en producir, enviar y cobrar. Lo que queda es el margen bruto.</p>
+          <p className="hint" style={{ marginTop: 0 }}>De cada 100 de venta, ya sin {enSuPais("ITBMS")} ni devoluciones, lo que se va en producir, enviar y cobrar. Lo que queda es el margen bruto.</p>
           <ul className="nn-costos-lista">
             {form.costos.map((c, i) => (
               <li key={i} className="nn-costo">
@@ -605,7 +606,7 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
           {destinoNombre ? ` (${destinoNombre})` : ""}.
         </p>
         <dl className="nn-cifras">
-          <Cifra nombre="Margen efectivo" valor={f.pct(e.margenEfectivo)} nota="después de ITBMS y devoluciones" />
+          <Cifra nombre="Margen efectivo" valor={f.pct(e.margenEfectivo)} nota={enSuPais("después de ITBMS y devoluciones")} />
           <Cifra nombre="Piso" valor={f.veces(e.piso)} nota="sin contar los fijos: por debajo, cada dólar de pauta pierde" />
           <Cifra nombre="ROAS de equilibrio" valor={f.veces(e.roas)} fuerte />
           <Cifra nombre="CAC de equilibrio" valor={f.dinero(e.cac)} nota="lo máximo por cliente" />
@@ -615,7 +616,7 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
         </dl>
         {e.faltan.length > 0 && <p className="hint">Para calcularlo falta: {faltanTexto(e.faltan)}.</p>}
         {e.sinCostos && <p className="notice notice-warn">Sin los costos variables no hay equilibrio: con un margen inventado del 100 % todo parecería rentable. Escribe al menos el costo del producto.</p>}
-        <p className="hint">{NOTA_BRUTO}</p>
+        <p className="hint">{enSuPais(NOTA_BRUTO)}</p>
         <QueEs termino="margen" />
         <QueEs termino="roasEquilibrio" />
         {e.pisoManda && <p className="hint">Las ventas de otros canales ya pagan los costos fijos: a la pauta sólo se le pide pagarse sola (el piso).</p>}
@@ -684,7 +685,7 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
             const editado = simTextos[modoSim]?.[c] !== undefined;
             return (
               <div key={c} className="field">
-                <label className="label" htmlFor={id}>{def.nombre}{def.unidad === "%" ? " (%)" : def.unidad === "dinero" ? ` (${moneda})` : ""}</label>
+                <label className="label" htmlFor={id}>{enSuPais(def.nombre)}{def.unidad === "%" ? " (%)" : def.unidad === "dinero" ? ` (${moneda})` : ""}</label>
                 <input id={id} className="input" type="text" inputMode="decimal" autoComplete="off" value={textoSim(c)}
                   onChange={(ev) => setSimTextos((s) => ({ ...s, [modoSim]: { ...(s[modoSim] ?? {}), [c]: ev.target.value } }))} />
                 {!editado && prellenado.origen[c] === "meta" && <Origen origen="meta" />}

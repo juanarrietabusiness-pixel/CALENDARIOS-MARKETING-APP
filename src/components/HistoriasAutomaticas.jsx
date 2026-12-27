@@ -8,6 +8,7 @@
 // se preparan solas al abrir la aplicación y aquí con «Preparar ahora».
 // ============================================================
 
+import { horaDe } from "../lib/local";
 import { useCallback, useEffect, useId, useState } from "react";
 import Icon from "./Icon";
 import { TimePicker } from "./calendario/primitivas";
@@ -138,7 +139,7 @@ export default function HistoriasAutomaticas({ clients = [], onCambio }) {
             <>
               <div className="historias-auto-fila">
                 <div className="field" style={{ margin: 0 }}>
-                  <label className="label" htmlFor={`${ids}-h`}>A qué hora (Panamá)</label>
+                  <label className="label" htmlFor={`${ids}-h`}>A qué hora ({horaDe()})</label>
                   <TimePicker id={`${ids}-h`} value={datos.hora} atajos={false} onChange={(h) => h && cambiar({ hora: h })} />
                 </div>
                 <div className="field" style={{ margin: 0 }}>

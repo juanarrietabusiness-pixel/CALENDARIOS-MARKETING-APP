@@ -81,7 +81,7 @@ export function mentions(notas) {
 // Resúmenes: unas líneas que dicen qué guarda una nota
 // ------------------------------------------------------------
 
-const CIFRA = /(US\$|\$|€|B\/\.|\d+\s?%|\b\d{1,3}(?:[.,]\d{3})+\b|\b\d+(?:[.,]\d+)?\s?(?:dólares|usd|balboas)\b)/i;
+const CIFRA = /(US\$|\$|€|B\/\.|S\/|₡|₲|\d+\s?%|\b\d{1,3}(?:[.,]\d{3})+\b|\b\d+(?:[.,]\d+)?\s?(?:dólares|usd|balboas)\b)/i;
 
 /** Su título, una línea `resumen:`, la primera frase bajo cada encabezado y las líneas con cifras, hasta `max`. */
 export function summary(texto, max = 320) {

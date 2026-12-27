@@ -12,8 +12,8 @@ export const cargarEspacios = () => pedir("/plataforma/espacios");
 export const cargarEspacio = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}`);
 export const cargarRegistro = () => pedir("/plataforma/registro");
 export const cargarAltas = () => pedir("/plataforma/altas");
-export const crearAlta = ({ empresa, email = "", credito, zona = null }) =>
-  pedir("/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa, email, credito, zona }) });
+export const crearAlta = ({ empresa, email = "", credito, pais = null, zona = null }) =>
+  pedir("/plataforma/altas", { method: "POST", body: JSON.stringify({ empresa, email, credito, pais, zona }) });
 /** Los créditos de IA al mes de una empresa (Fase 2). → { plan } */
 export const fijarCredito = (id, credito) =>
   pedir(`/plataforma/espacios/${encodeURIComponent(id)}/creditos`, { method: "PUT", body: JSON.stringify({ credito }) });

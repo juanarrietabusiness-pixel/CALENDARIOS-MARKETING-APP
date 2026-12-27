@@ -21,6 +21,8 @@
 // y que el catálogo no tiene, no cuadra: lo más probable es que sea viejo.
 // ============================================================
 
+import { dineroEn } from "./dinero.js";
+
 /** Las fuentes que van siempre a la IA, o que lee el asistente: ahí un dato viejo hace daño. */
 export const FUENTES_SIEMPRE = Object.freeze(["ficha", "cifras", "catalogo", "cliente", "memoria"]);
 
@@ -42,8 +44,6 @@ export function normalizarTelefono(t) {
 /** Para enseñar: «6086-6581». */
 export const verTelefono = (d) => (d.length === 8 ? `${d.slice(0, 4)}-${d.slice(4)}` : `${d.slice(0, 3)}-${d.slice(3)}`);
 
-/** Un importe de dinero: «$50», «$ 1,250.00», «B/. 25», «25,50 USD», «30 dólares». */
-const DINERO = /(?:US\$|\$|B\/\.?|USD)\s?(\d[\d.,]*\d|\d)|(\d[\d.,]*\d|\d)\s?(?:USD|d[oó]lares|balboas)\b/gi;
 
 const ANTES = /\b(antes|era)\s*:?\s*$/i;
 
@@ -70,12 +70,11 @@ export const verPrecio = (c) => `$${c % 100 ? (c / 100).toFixed(2).replace(".", 
 export function preciosDeLinea(linea) {
   const corte = String(linea ?? "").search(OBSOLETO);
   const salida = [];
-  for (const m of String(linea ?? "").matchAll(DINERO)) {
-    if (corte >= 0 && m.index > corte) continue;
+  for (const m of dineroEn(linea)) {
+    if (corte >= 0 && m.inicio > corte) continue;
     // «antes $50, ahora $45»: el que va pegado a «antes» es el precio viejo (y el de después sí vale).
-    if (ANTES.test(String(linea).slice(Math.max(0, m.index - 14), m.index))) continue;
-    const c = centimos(m[1] ?? m[2]);
-    if (c !== null) salida.push(c);
+    if (ANTES.test(String(linea).slice(Math.max(0, m.inicio - 14), m.inicio))) continue;
+    salida.push(Math.round(m.valor * 100));
   }
   return salida;
 }

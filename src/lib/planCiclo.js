@@ -26,6 +26,7 @@
 // cliente.
 // ============================================================
 
+import { localActual } from "./local.js";
 import { ETAPAS_CICLO, etapaCiclo, idEtapaCiclo, nombreEtapaCiclo, tipoNegocioDe, destinoNegocioDe } from "./cicloVentas.js";
 import { cicloDe } from "./cicloNegocio.js";
 import { tipoArteDe, limpiarTiposArte, tipoArteDePost } from "./tiposArte.js";
@@ -324,10 +325,10 @@ const vende = (f) => !f.delicada && (f.tipo === "comercial" || f.tipo === "propi
  * de hoy. Null si el mes no trae nada (o ya pasó). → { nombre, motivo, fechas: [{ fecha, nombre }], inicio, fin, dias,
  * ofertas, codigo }. Pura.
  */
-export function temporadaDelMes({ mes, calendario = null, fechasEspeciales = null, hoy = "" } = {}) {
+export function temporadaDelMes({ mes, calendario = null, fechasEspeciales = null, hoy = "", local = localActual() } = {}) {
   const m = mesDelPlan(mes);
   if (!m) return null;
-  const fechas = fechasDelMes(m.year, m.month, fechasEspeciales).filter(vende);
+  const fechas = fechasDelMes(m.year, m.month, fechasEspeciales, local).filter(vende);
   const ofertas = corto(calendario?.offers, 400);
   const codigo = corto(calendario?.promoCode, 40);
   const campana = corto(calendario?.campaign, 120);

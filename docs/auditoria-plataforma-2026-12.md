@@ -328,7 +328,7 @@ Ajustes: IA, integraciones, manuales, copia de seguridad, editor de video; Audit
 | # | Entrega | Tamaño | Contiene |
 |---|---|---|---|
 | 1 | Puerta cerrada | Mediana | S1–S10, con sus casos en la prueba de dos espacios |
-| 2 | País y zona | Mediana | P1, P2, P5, P11, P12 y los textos cableados; el país en el alta |
+| 2 | País y zona (**implementada**, 0097; tasas y fechas sin contrastar) | Mediana | P1, P2, P5, P11, P12 y los textos cableados; el país en el alta |
 | 3 | Tu marca en un paso | Mediana | D2, D3, D4, C10, C11 |
 | 4 | El método dentro | Grande | P3, P4, P6–P9, P13, C1–C3; estilos de fábrica; mes y semana en cuatro pasos |
 | 5 | Un Claude corto | Mediana | M1–M14 y las recetas nuevas |

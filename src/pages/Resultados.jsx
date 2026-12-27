@@ -1,3 +1,4 @@
+import { horaDe } from "../lib/local";
 import "./Resultados.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Icon from "../components/Icon";
@@ -266,7 +267,7 @@ export default function Resultados({ client, pulso = 0, onPersistClient }) {
               {momentos.mejores.length === 0 ? <p className="hint">Sin publicaciones en este periodo.</p> : (
                 <>
                   <p className="hint">
-                    Mejor: {momentos.mejores.map((m) => `${DIAS_SEMANA[m.dia].toLowerCase()} de ${BLOQUES_HORA[m.bloque]} h`).join(", ")} (hora de Panamá).
+                    Mejor: {momentos.mejores.map((m) => `${DIAS_SEMANA[m.dia].toLowerCase()} de ${BLOQUES_HORA[m.bloque]} h`).join(", ")} (hora de {horaDe()}).
                   </p>
                   <table className="mapa-horas">
                     <caption className="sr-only">Interacción media por día y franja horaria</caption>

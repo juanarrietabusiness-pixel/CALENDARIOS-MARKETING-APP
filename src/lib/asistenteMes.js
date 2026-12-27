@@ -26,6 +26,7 @@
 // publicaciones entra en el paso que le toca (`pasoQueToca`), sin pisar nada.
 // ============================================================
 
+import { localActual } from "./local.js";
 import { mediosDe } from "./publicacion.js";
 import { porRevisar, aprobadaPorDentro } from "./revisionIdeas.js";
 import { limpiarEstrategia } from "./embudo.js";
@@ -155,11 +156,11 @@ export function casillasDelMes({ year, month, semana, ritmoMes = {}, ocupados = 
  * que se aceptaron; `hoy`: AAAA-MM-DD (en el mes en curso, sólo desde hoy). → { semana, ritmo, notas, todasLasFechas,
  * fechas (las que se enseñan), sugerencias (de temporada), ocupados, casillas, pasado }. Pura.
  */
-export function planDelAsistente({ cliente, cal, lista = [], aceptadas = [], llenarOcupados = false, hoy = "" }) {
+export function planDelAsistente({ cliente, cal, lista = [], aceptadas = [], llenarOcupados = false, hoy = "", local = localActual() }) {
   const { year, month } = cal;
   const mes = `${year}-${dos(month + 1)}`;
   const semana = semanaDelCliente(cliente, lista);
-  const todasLasFechas = fechasDelMes(year, month, cliente?.fechasEspeciales);
+  const todasLasFechas = fechasDelMes(year, month, cliente?.fechasEspeciales, local);
   const fechas = todasLasFechas.filter((f) => f.destacada || f.tipo !== "internacional");
   const ritmo = ritmoDelCliente(cliente);
   const sugerencias = sugerenciasDeTemporada({ year, month, ritmo, fechas: todasLasFechas });

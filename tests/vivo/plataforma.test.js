@@ -186,3 +186,33 @@ describe("la plataforma, aparte de la agencia", () => {
     expect(await foto()).toEqual(antes);
   });
 });
+
+describe("el país de cada empresa (0097)", () => {
+  it("se escoge en el alta, se corrige al aceptar y trae sus fechas, su moneda y su hora; la agencia no lo lleva", async () => {
+    const { testigo } = await (await espacio.api(ANA, "/api/plataforma/altas", {
+      method: "POST", body: JSON.stringify({ empresa: "Tacos El Güero", credito: 5, pais: "CO" }),
+    })).json();
+    const vista = await (await fetch(`${espacio.base}/api/invitacion/${testigo}`)).json();
+    expect(vista).toMatchObject({ pais: "CO", zona: "America/Bogota" });
+
+    const r = await fetch(`${espacio.base}/api/invitacion/${testigo}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "guero@prueba.local", password: "una-clave-larga-9", nombre: "Memo", pais: "MX", zona: "America/Tijuana" }),
+    });
+    expect(r.status).toBe(201);
+    const galleta = r.headers.get("set-cookie").split(";")[0];
+    const suyo = (ruta, opciones = {}) => fetch(`${espacio.base}${ruta}`, { ...opciones, headers: { "content-type": "application/json", cookie: galleta } });
+    const yo = (await (await suyo("/api/yo")).json()).usuario;
+    expect(yo.zona).toBe("America/Tijuana");
+    expect(yo.local).toMatchObject({ id: "MX", moneda: { codigo: "MXN" }, impuesto: { nombre: "IVA", tasa: 16 } });
+    expect(yo.local.fechas.some((f) => f.nombre === "Día de Muertos")).toBe(true);
+    expect((await (await espacio.api(ANA, "/api/yo")).json()).usuario.local).toBeUndefined();
+
+    // En sus Ajustes: otro país, y la hora pasa a la de allí. Uno que no existe, no.
+    expect((await suyo("/api/ajustes", { method: "PUT", body: JSON.stringify({ pais: "ES" }) })).status).toBe(200);
+    expect((await (await suyo("/api/yo")).json()).usuario).toMatchObject({ zona: "Europe/Madrid", local: { id: "ES", trato: "vosotros" } });
+    expect((await suyo("/api/ajustes", { method: "PUT", body: JSON.stringify({ pais: "XX" }) })).status).toBe(400);
+    // La agencia no tiene país que cambiar.
+    expect((await espacio.api(ANA, "/api/ajustes", { method: "PUT", body: JSON.stringify({ pais: "MX" }) })).status).toBe(400);
+  }, 60_000);
+});

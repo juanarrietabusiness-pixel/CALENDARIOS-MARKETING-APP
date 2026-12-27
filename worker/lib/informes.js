@@ -25,14 +25,14 @@ import { crearAcceso, clientesSinInforme } from "./acceso.js";
 import { abrirFlujo, leerFlujo, textoDe, esRechazoDeModelo, mensajeDeRechazo } from "./anthropic.js";
 import { limpiarSeleccion, entraRed } from "../../src/lib/informeRedes.js";
 import { diasConRespuestas } from "../../src/lib/aprobacion.js";
-import { prepararIA, registrarConsumo, MARGEN_RAZONAMIENTO, MODELO_SONNET, sinIADeTexto } from "./configIA.js";
+import { prepararIA, registrarConsumo, MARGEN_RAZONAMIENTO, MODELO_SONNET, sinIADeTexto, localDe, zonaDe } from "./configIA.js";
 import { difundir } from "./vivo.js";
 import { firmaPublica } from "./publico.js";
 import { fechaEnZona, sumarDias } from "../../src/lib/agenda.js";
 import { conexionMeta, estadisticasCuenta, listarCampanas, mensajeAnuncios } from "./anuncios.js";
 import { rangoInsights, resumenAnunciosDelMes } from "../../src/lib/anuncios.js";
 import {
-  kpis, serieDiaria, porFormato, mejoresMomentos, mejoresPublicaciones, resumenCompetencia, DIAS_SEMANA, BLOQUES_HORA,
+  kpis, serieDiaria, porFormato, mejoresMomentos, mejoresPublicaciones, resumenCompetencia, DIAS_SEMANA, BLOQUES_HORA, enSuZona,
 } from "../../src/lib/resultados.js";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -88,7 +88,8 @@ export async function cifrasDelMes(acceso, clientId, mes, seleccion = null) {
   const publicaciones = pubsBrutas.filter((p) => entraRed(sel, p.red)).map((p) => ({
     ...salidaPublicacion(p), publicadaAt: p.publicada_at,
   })).filter((p) => p.publicadaAt && p.publicadaAt >= `${sumarDias(desde, -31)}T00:00:00`);
-  const delMes = publicaciones.filter((p) => p.publicadaAt >= `${desde}T05:00:00` && p.publicadaAt < `${sumarDias(hasta, 1)}T05:00:00`);
+  const zona = await zonaDe(acceso);
+  const delMes = publicaciones.filter((p) => { const f = enSuZona(p.publicadaAt, zona).fecha; return f >= desde && f <= hasta; });
 
   // Lo planificado: los calendarios de ese mes y lo que salió desde la app.
   const [a, m] = mes.split("-").map(Number);
@@ -106,7 +107,7 @@ export async function cifrasDelMes(acceso, clientId, mes, seleccion = null) {
     if (au && Object.keys(au).length) audiencia = au;
   }
 
-  const momentos = mejoresMomentos(delMes);
+  const momentos = mejoresMomentos(delMes, zona);
   return {
     mes,
     nombreMes: nombreMes(mes),
@@ -114,7 +115,7 @@ export async function cifrasDelMes(acceso, clientId, mes, seleccion = null) {
     hasta,
     cliente: { nombre: cliente.name, industria: cliente.industry ?? "" },
     redes: cuentasDentro.map((c) => ({ red: c.red, usuario: c.usuario, nombre: c.nombre })),
-    kpis: kpis({ serie, publicaciones }, { desde, hasta }),
+    kpis: kpis({ serie, publicaciones }, { desde, hasta, zona }),
     seguidores: serieDiaria(serie).filter((d) => d.fecha >= desde).map((d) => ({ fecha: d.fecha, valor: d.seguidores })),
     alcance: serieDiaria(serie).filter((d) => d.fecha >= desde).map((d) => ({ fecha: d.fecha, valor: d.alcance })),
     formatos: porFormato(delMes),
@@ -244,7 +245,7 @@ export async function generarInforme(env, acceso, { clientId, mes, usuarioId = n
           thinking: { type: "adaptive" },
           output_config: { effort: ia.esfuerzo },
           messages: [{ role: "user", content: pedido(cifras, cliente, firma) }],
-        });
+        }, { local: await localDe(acceso) });
         m = await leerFlujo(res);
         break;
       } catch (e) {

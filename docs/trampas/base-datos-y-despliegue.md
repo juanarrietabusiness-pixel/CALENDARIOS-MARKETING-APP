@@ -573,3 +573,8 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   `sinSitio`; el cron la salta con `ACTIVO()` en `acceso.js`: una consulta global nueva del cron lleva esa condición.
 - **Cambiar la contraseña desconecta los Claudes** (0096, `sinClaude`), también el de la agencia: se vuelven a conectar.
 - **Los intentos se cuentan ANTES de comprobar** (`contarIntentos`): contando sólo los fallos, mil peticiones a la vez pasan.
+- **El país de una empresa** (0097, `ajustes_espacio.pais`): viaja con la sesión como `usuario.local` SÓLO si es una empresa;
+  la agencia no lo lleva y todo contesta lo de Panamá. En el Worker no hay país «actual»: `localDe(acceso)` (null en la
+  agencia), y el «hoy» es `hoyDe(acceso)`: `fechaEnZona()` a secas es el de Panamá y una empresa de España perdía el día.
+- **El mes no va en la carga inicial**: `CalendarView` e `Invitacion` son lazy (de 180 a 128 kB); `Workspace` pide el
+  calendario nada más entrar. Lo que App.jsx importe de `components/calendario/` vuelve a meterlo entero.

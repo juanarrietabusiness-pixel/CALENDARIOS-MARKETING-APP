@@ -10,6 +10,7 @@
 // y no guarda nada: propone, y una persona decide en la pantalla.
 // ============================================================
 
+import { localDe } from "../configIA.js";
 import { llamarIA } from "../cerebro/ia.js";
 import { contexto as contextoCerebro, textoParaEscribir } from "../cerebro/cerebro.js";
 import { leerMercado } from "../mercado.js";
@@ -61,7 +62,7 @@ export async function estrategiaDelMes(env, acceso, cliente, datos = {}) {
     .filter((x) => FECHA.test(x?.desde ?? "") && FECHA.test(x?.hasta ?? "") && x.desde.startsWith(prefijo) && x.hasta >= x.desde)
     .map((x, i) => ({ n: i + 1, desde: x.desde, hasta: x.hasta }));
   const semanas = propias.length ? propias : semanasDelMes(year, month).map((x) => ({ n: x.numero, desde: x.desde, hasta: x.hasta }));
-  const fechas = fechasDelMes(year, month, leerJSON(cliente.fechas_especiales, {}));
+  const fechas = fechasDelMes(year, month, leerJSON(cliente.fechas_especiales, {}), await localDe(acceso));
   const r = await llamarIA(env, acceso, cliente, {
     prompt: pedidoDeEstrategia({
       marca: cliente.name, rubro: cliente.industry ?? "", mes: `${MONTHS[month]} ${year}`,

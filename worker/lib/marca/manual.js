@@ -13,6 +13,7 @@
 //   temporada         Los ajustes de temporada: LIBRES, como la estrategia del mes (no cambian la base de la marca).
 // ============================================================
 
+import { hoyDe } from "../configIA.js";
 import { firmarCon, leerFirmado } from "../firmas.js";
 import { secretoDeVista } from "../medioVista.js";
 import { sha256, ahora } from "../ids.js";
@@ -23,7 +24,7 @@ import { kitDe, guardarKit } from "../estudio/kit.js";
 import { miniaturaDe } from "../estudio/miniaturas.js";
 import { pautasDe } from "../cerebro/cerebro.js";
 import { correccionesDelCliente } from "../estudio/fichas.js";
-import { fechaEnZona, sumarDias } from "../../../src/lib/agenda.js";
+import { sumarDias } from "../../../src/lib/agenda.js";
 import { bloqueDeMarca } from "../../../src/lib/kitMarca.js";
 import {
   PIEZAS_ESTILO, IDS_PIEZA, IDS_METODO, METODOS_ESTILO, catalogoCompleto, resolverEstilo, textoDelEstilo, temporadasActivas,
@@ -81,7 +82,7 @@ export function conCodigoManual(h) {
 /** La versión del manual de un cliente: cambia si cambia su kit o sus pautas (o empieza o acaba una temporada). */
 export async function versionDelManual(acceso, cliente) {
   const notas = await acceso.leerColumnas("cerebro_notas", ["id", "updated_at"], { client_id: cliente.id, tipo: "pautas" }, "updated_at desc", 50).catch(() => []);
-  const temporadas = temporadasActivas(kitDe(cliente), fechaEnZona()).map((t) => t.id).join(",");
+  const temporadas = temporadasActivas(kitDe(cliente), await hoyDe(acceso)).map((t) => t.id).join(",");
   const huella = await sha256(`${cliente.kit_marca ?? ""}|${notas.map((n) => `${n.id}:${n.updated_at}`).join(",")}|${temporadas}`);
   return huella.slice(0, 16);
 }
@@ -299,7 +300,7 @@ export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }
       const c = await resolverCliente(cliente);
       if (!IDS_PIEZA.includes(pieza)) throw new ErrorManual(`«pieza» es una de: ${IDS_PIEZA.join(", ")}.`);
       const kit = kitDe(c);
-      const hoy = fechaEnZona();
+      const hoy = await hoyDe(acceso);
       const { estilo, otros, motivo } = resolverEstilo(kit, { pieza, pauta: typeof pauta === "boolean" ? pauta : null, producto, tema, estiloId: estiloPedido });
       const [pautas, publicado, funciono, codigo, ejemplos] = await Promise.all([
         pautasDe(env, acceso, c.id),

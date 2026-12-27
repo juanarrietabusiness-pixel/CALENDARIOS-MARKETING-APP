@@ -23,11 +23,11 @@
 // `fetch` de mentira que contesta como su documentación.
 // ============================================================
 
+import { hoyDe } from "./configIA.js";
 import { seguido } from "./salud.js";
 import { sha256, uuid, ahora } from "./ids.js";
 import { bajarALaGaleria, yaBajado } from "./competencia.js";
 import { semanaDe } from "../../src/lib/loMejor.js";
-import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
   SC_BASE, consultaSC, pedidoDeAnuncios, anuncioSC, empresaSC, mensajeErrorSC, claveDeCache, esDelCdnDeMeta,
   RUTAS_TIKTOK, HOSTS_TIKTOK, esDeTikTok, pedidoPerfilTikTok, pedidoDeTendencia, pedidoDeVideoTikTok, videosDeRespuesta,
@@ -184,7 +184,8 @@ export async function cambiarAjustesSC(acceso, cambios) {
  * El tope y lo gastado esta semana (lunes a domingo, Panamá): { semana, tope, manual, auto, total, libres, releidoAt,
  * tendencias, lleno }. `libres`: lo que aún puede gastar lo automático (lo de a mano nunca se bloquea).
  */
-export async function creditosDeLaSemana(acceso, hoy = fechaEnZona()) {
+export async function creditosDeLaSemana(acceso, hoy = "") {
+  hoy ||= await hoyDe(acceso);
   const semana = semanaDe(hoy);
   const [ajustes, manual, auto] = await Promise.all([
     ajustesSC(acceso),

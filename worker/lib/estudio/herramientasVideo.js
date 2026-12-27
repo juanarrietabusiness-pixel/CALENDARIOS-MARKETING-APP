@@ -474,7 +474,7 @@ export const DEFINICIONES_VIDEO = Object.freeze([
         titulo: { type: "string", description: "Opcional: el título en YouTube (≤ 100). Sin él, el del video." },
         intro: { type: "string", description: "Opcional: un párrafo de presentación al principio de la descripción (≤ 600)." },
         etiquetas: { type: "array", items: { type: "string" }, description: "Opcional: las etiquetas (sin #)." },
-        publicar_el: { type: "string", description: "Opcional: «AAAA-MM-DDTHH:mm» en hora de Panamá: YouTube lo publica a esa hora (sólo con la conexión de Google; por PostPeer la hora la pone la cola)." },
+        publicar_el: { type: "string", description: "Opcional: «AAAA-MM-DDTHH:mm» en la hora del espacio: YouTube lo publica a esa hora (sólo con la conexión de Google; por PostPeer la hora la pone la cola)." },
         descripcion: { type: "string", description: "Opcional: una descripción PROPIA (la que escribiste tú), en vez de la armada con la letra y los capítulos." },
         conservar_descripcion: { type: "boolean", description: "true: deja la descripción que ya tiene la publicación (su texto) y sólo pone lo demás." },
         privacidad: { type: "string", enum: ["public", "unlisted", "private"], description: "Opcional: la privacidad de ESTA publicación (si no, la del canal)." },

@@ -21,6 +21,7 @@
 // Nada de esto se ha probado contra Meta ni contra la IA reales: los tests usan un `fetch` de mentira.
 // ============================================================
 
+import { localDe } from "./configIA.js";
 import { json, error, cuerpo, noEncontrado } from "./respuesta.js";
 import { difundir, firma } from "./vivo.js";
 import { ahora, uuid } from "./ids.js";
@@ -48,7 +49,10 @@ const r2 = (n) => Math.round(n * 100) / 100;
 /** Los números guardados del cliente, limpios (vacíos si no hay fila). */
 export async function leerNegocio(acceso, clientId) {
   const f = await acceso.leerUno("anuncios_clientes", { client_id: clientId });
-  return limpiarNegocio(leerJSON(f?.negocio, {}));
+  const n = limpiarNegocio(leerJSON(f?.negocio, {}));
+  // Sin impuesto escrito, el de su país como estimado; en la agencia, el 7 % de siempre (`ITBMS_DEFECTO`).
+  const local = n.itbms ? null : await localDe(acceso);
+  return local && local.id !== "PA" ? { ...n, itbms: { valor: local.impuesto.tasa, origen: "estimado" } } : n;
 }
 
 /** El Manual de campañas del espacio, limpio. */

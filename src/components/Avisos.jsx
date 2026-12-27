@@ -1,3 +1,4 @@
+import { empresaActual } from "../lib/sesionActual";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
 import { pedir } from "../lib/db";
@@ -43,7 +44,7 @@ export default function Avisos({ pulso = 0, onAbrirPublicacion }) {
       // Lo nuevo desde la última lectura, al sistema (si se dio permiso).
       if (vistos.current && puedeNotificar() && Notification.permission === "granted") {
         for (const a of r.avisos.filter((x) => !x.leido && !vistos.current.has(x.id)).slice(0, 3)) {
-          try { new Notification("Juancito Ads", { body: a.texto, tag: a.id }); } catch { /* sin soporte */ }
+          try { new Notification(empresaActual() || "Juancito Ads", { body: a.texto, tag: a.id }); } catch { /* sin soporte */ }
         }
       }
       vistos.current = new Set(r.avisos.map((a) => a.id));

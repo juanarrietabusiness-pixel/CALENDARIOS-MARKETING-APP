@@ -26,6 +26,7 @@
 // saldo de Anthropic se acabó una vez sin que nadie lo viera venir.
 // ============================================================
 
+import { localDelPais } from "./pais.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { limpiarSinPreguntar } from "../../src/lib/sinPreguntar.js";
 import { limpiarApagadas, hayApagadas, funcionApagada, modeloApagado, textoApagada } from "../../src/lib/funcionesPlataforma.js";
@@ -207,6 +208,7 @@ export async function leerConfigIA(acceso) {
   const razonamiento = fila?.ia_razonamiento in RAZONAMIENTOS ? fila.ia_razonamiento : POR_DEFECTO.ia_razonamiento;
   const presupuesto = Number(fila?.presupuesto_usd);
   const plan = await planDePlataforma(acceso);
+  recordarLocal(acceso, plan, fila);
   return {
     ia_modelo: modelo,
     ia_razonamiento: razonamiento,
@@ -279,6 +281,28 @@ export async function zonaDe(acceso) {
   const zona = zonaOPorDefecto(f && f.id === acceso.ownerId ? f.zona_horaria : null);
   zonaPorAcceso.set(acceso, { zona, hasta: Date.now() + 60_000 });
   return zona;
+}
+
+/** El «hoy» de ese espacio, AAAA-MM-DD: en el Worker, `fechaEnZona()` a secas es el de Panamá. */
+export const hoyDe = async (acceso, momento = new Date()) => fechaEnZona(momento, await zonaDe(acceso));
+
+const localPorAcceso = new WeakMap();
+/**
+ * Lo LOCAL de una empresa (su país, worker/lib/pais.js), o null en la agencia, que no tiene plan de la plataforma. Se
+ * recuerda un minuto por capa de acceso; `leerConfigIA` lo deja puesto, así una llamada de IA no hace más consultas.
+ */
+export async function localDe(acceso) {
+  if (!acceso?.leerUno || !acceso.ownerId) return null;
+  const guardado = localPorAcceso.get(acceso);
+  if (guardado && guardado.hasta > Date.now()) return guardado.local;
+  const plan = await planDePlataforma(acceso);
+  const f = plan ? await acceso.leerUno("ajustes_espacio", { id: acceso.ownerId }).catch(() => null) : null;
+  return recordarLocal(acceso, plan, f);
+}
+function recordarLocal(acceso, plan, fila) {
+  const local = plan ? localDelPais(fila?.pais) : null;
+  if (acceso && typeof acceso === "object") localPorAcceso.set(acceso, { local, hasta: Date.now() + 60_000 });
+  return local;
 }
 
 /**
@@ -356,7 +380,7 @@ export function motorDeVideo(config, env = {}) {
   return { motor: null, llave: "", aviso: "" };
 }
 
-/** El mes en curso en Panamá, AAAA-MM: es el mes de las facturas de la agencia. */
+/** El mes en curso en Panamá, AAAA-MM: es el mes de las facturas de la agencia, y el de los créditos de todas. */
 export const mesActual = () => fechaEnZona().slice(0, 7);
 
 /** Lo gastado este mes en US$, sumando todos los apuntes. */

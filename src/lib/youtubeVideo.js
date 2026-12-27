@@ -11,6 +11,7 @@
 //     admite YouTube; se recorta la letra si hace falta).
 // ============================================================
 
+import { desfaseZona, zonaDelEspacio } from "./zona.js";
 import { palabrasDe } from "./videoEscenas.js";
 import { bytesDe } from "./publicacion.js";
 
@@ -154,11 +155,16 @@ export function lineasDePortada(titulo, max = 18) {
   return lineas.slice(0, 2);
 }
 
-/** «AAAA-MM-DDTHH:mm» en hora de Panamá (UTC−5, sin horario de verano) → ISO en UTC, o null si no vale. Pura. */
-export function publicarElDesdePanama(local) {
+const minutosDeDesfase = (zona, fecha) => {
+  const d = desfaseZona(zona, fecha);
+  return (d[0] === "-" ? -1 : 1) * (Number(d.slice(1, 3)) * 60 + Number(d.slice(4, 6)));
+};
+
+/** «AAAA-MM-DDTHH:mm» en la hora del espacio → ISO en UTC, o null si no vale. Pura. */
+export function publicarElLocal(local, zona = zonaDelEspacio()) {
   const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$/.exec(String(local ?? "").trim());
   if (!m) return null;
-  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]) + 5, Number(m[5]));
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) - minutosDeDesfase(zona, `${m[1]}-${m[2]}-${m[3]}`) * 60_000;
   if (!Number.isFinite(ms)) return null;
   // Un INSTANTE para la API (no un día del calendario): compuesto a mano en UTC.
   const d = new Date(ms);

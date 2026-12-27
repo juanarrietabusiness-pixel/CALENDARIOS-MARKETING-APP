@@ -35,6 +35,7 @@
 //     sitio donde ya se decide quién es quién.
 // ============================================================
 
+import { localDelPais } from "./pais.js";
 import { sha256, testigo, uuid, ahora, enHoras } from "./ids.js";
 import { zonaValida, ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
 import { limpiarApagadas, hayApagadas } from "../../src/lib/funcionesPlataforma.js";
@@ -132,6 +133,7 @@ export async function usuarioDeLaPeticion(db, req) {
               (select f.apagadas from plataforma_funciones f where f.id = m.owner_id) as fun_apagadas,
               (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos,
               (select z.zona_horaria from ajustes_espacio z where z.id = m.owner_id) as zona_horaria,
+              (select z.pais from ajustes_espacio z where z.id = m.owner_id) as pais,
               (select pl.estado from plataforma_planes pl where pl.owner_id = m.owner_id) as estado_plan,
               ${EMPRESA_DE('m.owner_id')} as empresa
          from sessions s
@@ -185,7 +187,8 @@ function comoPerfil(id, email, m) {
     ...(hayApagadas(apagadas) ? { apagadas } : {}),
     // Una EMPRESA de la plataforma: su nombre y cómo ve la aplicación («negocio», una marca y el menú corto, o
     // «completo»). La agencia no la lleva: /api/yo le contesta lo mismo de siempre.
-    ...(empresa ? { empresa } : {}),
+    // Con ella, lo de su país (0097): fechas, moneda, impuesto y español.
+    ...(empresa ? { empresa, local: localDelPais(m.pais) } : {}),
     // Suspendida por la plataforma (0096): mira lo suyo y no cambia nada.
     ...(m.estado_plan === "suspendida" ? { suspendida: true } : {}),
     // La zona horaria del espacio (0093), sólo si no es la de por defecto: la agencia en Panamá contesta lo de siempre.
@@ -234,6 +237,7 @@ export async function perfilDeUsuario(db, id, email) {
               (select f.apagadas from plataforma_funciones f where f.id = memberships.owner_id) as fun_apagadas,
               (select f.modelos from plataforma_funciones f where f.id = memberships.owner_id) as fun_modelos,
               (select z.zona_horaria from ajustes_espacio z where z.id = memberships.owner_id) as zona_horaria,
+              (select z.pais from ajustes_espacio z where z.id = memberships.owner_id) as pais,
               (select pl.estado from plataforma_planes pl where pl.owner_id = memberships.owner_id) as estado_plan,
               ${EMPRESA_DE('memberships.owner_id')} as empresa
          from memberships where user_id = ?`,
@@ -747,6 +751,7 @@ export async function usuarioDeTokenMCP(db, bruto) {
               (select f.apagadas from plataforma_funciones f where f.id = m.owner_id) as fun_apagadas,
               (select f.modelos from plataforma_funciones f where f.id = m.owner_id) as fun_modelos,
               (select z.zona_horaria from ajustes_espacio z where z.id = m.owner_id) as zona_horaria,
+              (select z.pais from ajustes_espacio z where z.id = m.owner_id) as pais,
               (select pl.estado from plataforma_planes pl where pl.owner_id = m.owner_id) as estado_plan,
               ${EMPRESA_DE('m.owner_id')} as empresa
          from mcp_tokens t

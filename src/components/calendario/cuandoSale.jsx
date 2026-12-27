@@ -16,6 +16,7 @@
 // Cancelar»—: así no quedan botones que inviten a programar dos veces.
 // ============================================================
 
+import { horaDe } from "../../lib/local";
 import { useEffect, useId, useState } from "react";
 import Icon from "../Icon";
 import SelectorFecha from "../SelectorFecha";
@@ -184,7 +185,7 @@ export default function CuandoSale({
             <p className="hint">Al programarla se mueve al {Number(fecha.slice(8))} en el calendario.</p>
           )}
           {modo === "programar" && yaPaso && <p className="hint">Esa hora ya pasó: cámbiala o elige «Ahora».</p>}
-          {modo === "programar" && !post.publishTime && <p className="hint">Sin hora, sale a las 9:00 (Panamá).</p>}
+          {modo === "programar" && !post.publishTime && <p className="hint">Sin hora, sale a las 9:00 ({horaDe()}).</p>}
           {modo === "mano" && (
             <>
               <p className="hint" style={{ margin: 0 }}>

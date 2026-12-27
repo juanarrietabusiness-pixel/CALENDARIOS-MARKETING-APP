@@ -24,7 +24,7 @@
 // ============================================================
 
 import { abrirFlujo, leerFlujo, textoDe, esRechazoDeModelo, mensajeDeRechazo } from "./anthropic.js";
-import { prepararIA, registrarConsumo, MARGEN_RAZONAMIENTO, MODELO_SONNET, sinIADeTexto } from "./configIA.js";
+import { prepararIA, registrarConsumo, MARGEN_RAZONAMIENTO, MODELO_SONNET, sinIADeTexto, localDe } from "./configIA.js";
 import { graph, descifrarMeta, mensajeMeta, ErrorMeta } from "./meta.js";
 import { difundir } from "./vivo.js";
 import { uuid, ahora } from "./ids.js";
@@ -258,7 +258,7 @@ export async function generarAuditoria(env, acceso, { clientId = null, usuario =
           thinking: { type: "adaptive" },
           output_config: { effort: ia.esfuerzo },
           messages: [{ role: "user", content: contenido }],
-        });
+        }, { local: await localDe(acceso) });
         m = await leerFlujo(res);
         break;
       } catch (e) {

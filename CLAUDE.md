@@ -474,7 +474,8 @@ no aquí.
 - `docs/auditoria-plataforma-2026-12.md` — auditoría profunda (2026-12-27) del paso de calendario de la agencia a
   plataforma: los datos de producción (Claude produce, el método no está guardado, qué no se usa), las fugas entre
   empresas confirmadas (S1–S10), el primer día de una empresa en navegador, planear la semana y el mes, estilos de
-  fábrica, el MCP para un novato, qué quitar y el plan en siete entregas. Sólo auditoría; nada implementado.
+  fábrica, el MCP para un novato, qué quitar y el plan en siete entregas, APROBADO entero. Hechas: 1 (la puerta cerrada, 0096) y
+  2 (el país de cada empresa, 0097: `worker/lib/pais.js`, `usuario.local`, `localDe(acceso)` y `hoyDe(acceso)`).
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

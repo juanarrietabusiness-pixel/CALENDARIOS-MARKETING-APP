@@ -19,6 +19,8 @@
 // otra pantalla aparte (/plataforma) que no mezcla nada con su panel.
 // ============================================================
 
+import { paisValido, zonasDe } from "../../src/lib/paises.js";
+import { localDelPais } from "./pais.js";
 import { sha256, testigo, uuid, ahora, enHoras } from "./ids.js";
 import { crearCuentaConEspacio, ponerContrasena, HORAS_INVITACION } from "./sesion.js";
 import { mesActual } from "./configIA.js";
@@ -186,10 +188,12 @@ export async function detalleEspacio(db, espacioId) {
 const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Una alta nueva. → { id, testigo, expira }. El testigo sólo sale aquí: en D1 queda su huella. */
-export async function crearAlta(db, { empresa, email = "", credito = CREDITO_POR_DEFECTO, zona = null, creadaPor }) {
+export async function crearAlta(db, { empresa, email = "", credito = CREDITO_POR_DEFECTO, pais = null, zona = null, creadaPor }) {
   const nombre = String(empresa ?? "").trim().slice(0, 80);
   if (!nombre) throw new Error("Falta el nombre de la empresa.");
+  if (pais && !paisValido(pais)) throw new Error("Ese país no está en la lista.");
   if (zona && !zonaValida(zona)) throw new Error("Esa zona horaria no existe.");
+  zona ||= zonasDe(pais)[0] ?? null;
   // Panamá (la de por defecto) no se guarda: su espacio nace como todos.
   const suZona = zona && zona !== ZONA_POR_DEFECTO ? String(zona) : null;
   const correo = String(email ?? "").trim().toLowerCase();
@@ -203,8 +207,8 @@ export async function crearAlta(db, { empresa, email = "", credito = CREDITO_POR
   const bruto = testigo(24);
   const expira = enHoras(HORAS_INVITACION);
   await db
-    .prepare("insert into plataforma_altas (id, token_hash, empresa, email, credito_usd, zona_horaria, creada_por, expires_at, created_at) values (?,?,?,?,?,?,?,?,?)")
-    .bind(id, await sha256(bruto), nombre, correo, creditos, suZona, creadaPor, expira, ahora())
+    .prepare("insert into plataforma_altas (id, token_hash, empresa, email, credito_usd, zona_horaria, pais, creada_por, expires_at, created_at) values (?,?,?,?,?,?,?,?,?,?)")
+    .bind(id, await sha256(bruto), nombre, correo, creditos, suZona, pais || null, creadaPor, expira, ahora())
     .run();
   await registrar(db, creadaPor, "alta-creada", null, `${nombre} · ${creditos} $ al mes${suZona ? ` · ${nombreDeZona(suZona)}` : ""}`);
   return { id, testigo: bruto, expira };
@@ -252,7 +256,7 @@ export async function altaPorTestigo(db, bruto) {
   if (!bruto) return null;
   const f = await db
     .prepare(
-      `select a.id, a.empresa, a.email, a.credito_usd, a.zona_horaria, a.creada_por, a.expires_at, a.aceptada_at, m.nombre as invita
+      `select a.id, a.empresa, a.email, a.credito_usd, a.zona_horaria, a.pais, a.creada_por, a.expires_at, a.aceptada_at, m.nombre as invita
          from plataforma_altas a left join memberships m on m.user_id = a.creada_por
         where a.token_hash = ?`,
     )
@@ -260,7 +264,7 @@ export async function altaPorTestigo(db, bruto) {
     .first();
   if (!f) return null;
   return {
-    id: f.id, empresa: f.empresa, email: f.email, credito: numero(f.credito_usd), zona: zonaValida(f.zona_horaria) ? f.zona_horaria : null,
+    id: f.id, empresa: f.empresa, email: f.email, credito: numero(f.credito_usd), zona: zonaValida(f.zona_horaria) ? f.zona_horaria : null, pais: paisValido(f.pais) ? f.pais : null,
     creadaPor: f.creada_por, invita: f.invita || "Juancito Ads",
     caducada: f.expires_at <= ahora(), aceptada: Boolean(f.aceptada_at),
   };
@@ -271,7 +275,7 @@ export async function altaPorTestigo(db, bruto) {
  * `aceptada_at is null` como condición): dos pestañas con el mismo enlace no fundan dos espacios. Si crear la cuenta
  * falla (correo repetido, contraseña corta), el alta vuelve a quedar libre.
  */
-export async function aceptarAlta(db, bruto, { email, contrasena, nombre, userAgent = "" }) {
+export async function aceptarAlta(db, bruto, { email, contrasena, nombre, pais = null, zona = null, userAgent = "" }) {
   const alta = await altaPorTestigo(db, bruto);
   if (!alta) throw new Error("Ese enlace no existe.");
   if (alta.aceptada) throw new Error("Ese enlace ya se usó. Pide uno nuevo.");
@@ -303,11 +307,15 @@ export async function aceptarAlta(db, bruto, { email, contrasena, nombre, userAg
     .insertar("clients", { id: uuid(), name: alta.empresa, aprueba_antes: 0, created_at: t, updated_at: t })
     .catch((e) => console.error("plataforma: no se creó la marca del alta", e));
   sesion.usuario = { ...sesion.usuario, empresa: { nombre: alta.empresa, modo: "negocio" } };
-  // La zona horaria con la que se dio el alta (0093), en sus Ajustes: su sesión ya la trae al entrar.
-  if (alta.zona) {
-    await crearAcceso(db, sesion.usuario.ownerId).guardar("ajustes_espacio", { id: sesion.usuario.ownerId, zona_horaria: alta.zona, created_at: t, updated_at: t })
-      .catch((e) => console.error("plataforma: no se guardó la zona del alta", e));
-    sesion.usuario = { ...sesion.usuario, zona: alta.zona };
+  // Su país y su hora: lo que dijo la persona al aceptar y, si no, lo que puso quien dio el alta. Su sesión ya los trae.
+  const suPais = paisValido(pais) ? pais : alta.pais;
+  const suZona = paisValido(pais) ? (zonasDe(pais).includes(zona) ? zona : pais === alta.pais && alta.zona ? alta.zona : zonasDe(pais)[0]) : alta.zona;
+  sesion.usuario = { ...sesion.usuario, local: localDelPais(suPais) };
+  if (suPais || suZona) {
+    const guardar = suZona && suZona !== ZONA_POR_DEFECTO ? suZona : null;
+    await crearAcceso(db, sesion.usuario.ownerId).guardar("ajustes_espacio", { id: sesion.usuario.ownerId, zona_horaria: guardar, pais: suPais, created_at: t, updated_at: t })
+      .catch((e) => console.error("plataforma: no se guardó el país del alta", e));
+    if (guardar) sesion.usuario = { ...sesion.usuario, zona: guardar };
   }
   // Nace con el MÉTODO de la agencia: lo que Juan guardó aparte del código (estructuras de guion, reglas de campañas…).
   // Si falla, el alta sigue: se repite desde /plataforma («Copiar mi método»).

@@ -51,6 +51,7 @@
 // después de que una persona revisa las ideas y ve el costo.
 // ============================================================
 
+import { hoyDe, localDe } from "../configIA.js";
 import { llamarIA } from "../cerebro/ia.js";
 import { partesDeCampos, crudasDeCampos, leerCamposDe, pideCampo, FORMATOS_CAMPOS, ORDEN_CAMPOS, MAX_ESCRITO, MAX_PUBLICACIONES_CAMPOS } from "../../../src/lib/camposTexto.js";
 import { limpiarPauta, bloqueDeAnuncio, lineaDePauta, anunciosDeRespuesta, recortarHashtags } from "../../../src/lib/pauta.js";
@@ -85,7 +86,7 @@ import {
 import { asignarMatriz, pilarDe, idDePilar } from "../../../src/lib/pilares.js";
 import { diasDelLote, planDelMes, mesDe, textoMes } from "../../../src/lib/loteMes.js";
 import { fechasDelMes } from "../../../src/lib/fechasEspeciales.js";
-import { fechaEnZona, sumarDias } from "../../../src/lib/agenda.js";
+import { sumarDias } from "../../../src/lib/agenda.js";
 import { conNotasDelDia, notaDelDia, productoDeNota } from "../../../src/lib/notasSemana.js";
 import { planSemanalDeFila } from "../../../src/lib/planSemanal.js";
 import { CLAVES_NIVEL } from "../../../src/lib/consciencia.js";
@@ -237,7 +238,8 @@ export async function estructurasRecientes(acceso, clientId) {
  * `rindesDePropias`, corregida por la muestra). Dos lecturas, y sólo si hay al menos MIN_SENALES_FORMA publicaciones con
  * forma: hasta entonces (las de antes no la tienen), nada. Null si no hay con qué o falla.
  */
-export async function formasQueRinden(acceso, clientId, calendarios = [], hoy = fechaEnZona()) {
+export async function formasQueRinden(acceso, clientId, calendarios = [], hoy = "") {
+  hoy ||= await hoyDe(acceso);
   const hasta = sumarDias(hoy, -DIAS_MADURAR);
   const piezas = piezasConForma(calendarios, { hasta });
   if (piezas.length < MIN_SENALES_FORMA) return null;
@@ -296,7 +298,8 @@ export async function pedidoDelLote(env, acceso, cliente, datos = {}) {
   if (modo === "plan" && !(Array.isArray(datos.casillas) && datos.casillas.length)) throw fallo("El plan no trae publicaciones.");
   if (modo === "campos" && !(Array.isArray(datos.publicaciones) && datos.publicaciones.length)) throw fallo("No hay publicaciones que escribir.");
   const mes = modo === "mes" ? mesDe(datos.mes) : null;
-  const hoy = fechaEnZona();
+  const hoy = await hoyDe(acceso);
+  const local = await localDe(acceso);
   if (modo === "mes") {
     if (!mes) throw fallo("Escoge el mes.");
     if (textoMes(mes.year, mes.month) < hoy.slice(0, 7)) throw fallo("Ese mes ya pasó.");
@@ -333,7 +336,7 @@ export async function pedidoDelLote(env, acceso, cliente, datos = {}) {
   let plan;
   let fechas = [];
   if (modo === "mes") {
-    fechas = fechasDelMes(mes.year, mes.month, leerJSON(cliente.fechas_especiales));
+    fechas = fechasDelMes(mes.year, mes.month, leerJSON(cliente.fechas_especiales), local);
     // Los días que ya tienen publicación no se vuelven a llenar (los manda la pantalla, que mira el calendario).
     const omitir = new Set((Array.isArray(datos.omitir) ? datos.omitir : []).map(String).filter((f) => FECHA.test(f)));
     const dias = diasDelLote({
@@ -355,7 +358,7 @@ export async function pedidoDelLote(env, acceso, cliente, datos = {}) {
     const meses = [...new Set(celdas.map((c) => c.fecha?.slice(0, 7)).filter(Boolean))];
     for (const m of meses) {
       const [y, mm] = m.split("-").map(Number);
-      fechas.push(...fechasDelMes(y, mm - 1, leerJSON(cliente.fechas_especiales)));
+      fechas.push(...fechasDelMes(y, mm - 1, leerJSON(cliente.fechas_especiales), local));
     }
     // Lo que el plan no trae (producto, nivel, deseo, perfil, la maleta) lo pone la matriz, sobre el plan ENTERO: así
     // la rotación es la misma en cada tanda. Lo que ya trae (lo decidió «Planificar mes» o una persona) se respeta.
@@ -371,7 +374,7 @@ export async function pedidoDelLote(env, acceso, cliente, datos = {}) {
     const meses = [...new Set(celdas.map((c) => c.fecha?.slice(0, 7)).filter(Boolean))];
     for (const m of meses) {
       const [y, mm] = m.split("-").map(Number);
-      fechas.push(...fechasDelMes(y, mm - 1, leerJSON(cliente.fechas_especiales)));
+      fechas.push(...fechasDelMes(y, mm - 1, leerJSON(cliente.fechas_especiales), local));
     }
     const foco = typeof datos.estrategia?.focoId === "string" ? datos.estrategia.focoId : "";
     const conMatriz = asignarMatriz(celdas, { productos: rotan, deseos, perfiles, foco }).map((c) => (c.pilar ? { ...c, tipo: c.pilar } : c));
@@ -415,7 +418,7 @@ export async function pedidoDelLote(env, acceso, cliente, datos = {}) {
     if (delPost) celda.productoId = delPost.id;
     if (fecha) {
       const [y, m] = fecha.split("-").map(Number);
-      fechas = fechasDelMes(y, m - 1, leerJSON(cliente.fechas_especiales)).filter((f) => f.fecha === fecha);
+      fechas = fechasDelMes(y, m - 1, leerJSON(cliente.fechas_especiales), local).filter((f) => f.fecha === fecha);
     }
     const nota = fecha ? notaDelDia(notas, fecha) : "";
     if (nota) {
@@ -676,7 +679,8 @@ async function planificarMes(env, acceso, cliente, pedido) {
 }
 
 /** Las aprobaciones de sus últimos meses y sus métricas → los ejemplos (lib/motorTextos.js). Vacío si falla o no hay. */
-async function ejemplosDe(acceso, clientId, calendarios = [], hoy = fechaEnZona()) {
+async function ejemplosDe(acceso, clientId, calendarios = [], hoy = "") {
+  hoy ||= await hoyDe(acceso);
   try {
     const ids = calendarios.map((c) => c.id).filter(Boolean);
     const [aprobadas, metricas] = await Promise.all([

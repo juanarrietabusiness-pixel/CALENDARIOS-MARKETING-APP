@@ -9,6 +9,7 @@
 // (worker/lib/historiasAuto.js), que es quien la pone en la cola cada día.
 // ============================================================
 
+import { zonaDelEspacio } from "./zona.js";
 import { fechaEnZona } from "./agenda.js";
 import { mediosDe } from "./publicacion.js";
 
@@ -151,17 +152,20 @@ const sumarDias = (fecha, n) => {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 };
 
-/** Minutos desde la medianoche de Panamá (UTC−5 todo el año). */
-const minutosPanama = (momento) => ((momento.getUTCHours() + 19) % 24) * 60 + momento.getUTCMinutes();
+/** Minutos desde la medianoche en esa zona. */
+const minutosEn = (momento, zona) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zona, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(momento).map((x) => [x.type, x.value]));
+  return Number(p.hour) * 60 + Number(p.minute);
+};
 const minutosDe = (hora) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
 
 /**
  * El día de la próxima historia: hoy si a su hora le quedan al menos diez
  * minutos (lo que tarda el cron en verlo y la cola en sacarla), si no, mañana.
  */
-export function proximaFecha(hora, momento = new Date()) {
-  const hoy = fechaEnZona(momento);
-  return minutosPanama(momento) <= minutosDe(HORA.test(String(hora)) ? hora : HORA_HISTORIAS) - 10 ? hoy : sumarDias(hoy, 1);
+export function proximaFecha(hora, momento = new Date(), zona = zonaDelEspacio()) {
+  const hoy = fechaEnZona(momento, zona);
+  return minutosEn(momento, zona) <= minutosDe(HORA.test(String(hora)) ? hora : HORA_HISTORIAS) - 10 ? hoy : sumarDias(hoy, 1);
 }
 
 const comoHora = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;

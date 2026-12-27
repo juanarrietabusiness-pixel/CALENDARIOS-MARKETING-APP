@@ -22,6 +22,7 @@
 //      segundo plano y aquí un fallo se apunta, no se lanza hacia arriba.
 // ============================================================
 
+import { zonaDe } from "../configIA.js";
 import { uuid } from "../ids.js";
 import { reinforce, emptyMemory } from "./memoria.js";
 import {
@@ -382,7 +383,8 @@ export async function aprenderDeLasMetricas(acceso, cliente, { ahora = Date.now(
     if (!postId) { salida.sinPublicacion++; continue; }
     porPost.set(postId, [...(porPost.get(postId) ?? []), f]);
   }
-  const senales = [...porPost].slice(0, MAX_SENALES_DE_METRICAS).map(([postId, lista]) => senalDeMetricas(postId, lista));
+  const zona = await zonaDe(acceso);
+  const senales = [...porPost].slice(0, MAX_SENALES_DE_METRICAS).map(([postId, lista]) => senalDeMetricas(postId, lista, zona));
   if (!senales.length) return salida;
 
   const guardadas = await guardarSenales(acceso, cliente.id, senales);

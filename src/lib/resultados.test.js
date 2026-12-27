@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  variacion, enPanama, serieDiaria, kpis, porFormato, mejoresMomentos, mejoresPublicaciones, resumenCompetencia, numeroCorto,
+  variacion, enSuZona, serieDiaria, kpis, porFormato, mejoresMomentos, mejoresPublicaciones, resumenCompetencia, numeroCorto,
   horaSugerida,
 } from "./resultados.js";
 
@@ -15,7 +15,7 @@ describe("resultados", () => {
   });
 
   it("la hora es la de Panamá: las 2:00 UTC del martes son el lunes a las 21:00", () => {
-    expect(enPanama("2026-10-06T02:00:00.000Z")).toEqual({ dia: 1, hora: 21, fecha: "2026-10-05" });
+    expect(enSuZona("2026-10-06T02:00:00.000Z")).toEqual({ dia: 1, hora: 21, fecha: "2026-10-05" });
   });
 
   it("la serie suma las cuentas por día y salta las fotos que fallaron", () => {

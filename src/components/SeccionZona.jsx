@@ -1,3 +1,5 @@
+import { localActual } from "../lib/local";
+import CampoPais from "./CampoPais";
 import { useEffect, useId, useState } from "react";
 import Icon from "./Icon";
 import * as db from "../lib/db";
@@ -22,14 +24,16 @@ export default function SeccionZona({ esAdmin, pulso = 0 }) {
     return () => { vivo = false; };
   }, [pulso]);
 
-  const guardar = async (nueva) => {
+  // Una empresa escoge su país y de él sale la hora; la agencia, sólo la zona.
+  const local = localActual();
+  const guardar = async (nueva, pais = null) => {
     const antes = zona;
     setZona(nueva);
     setGuardando(true);
     setAviso(null);
     try {
-      await db.saveAjustes({ zona_horaria: nueva });
-      setAviso({ tipo: "ok", texto: `Guardado: ${nombreDeZona(nueva)}. Recargando para poner las horas en esa zona…` });
+      await db.saveAjustes({ zona_horaria: nueva, ...(pais ? { pais } : {}) });
+      setAviso({ tipo: "ok", texto: pais ? "Guardado. Recargando para poner tus fechas y tus horas…" : `Guardado: ${nombreDeZona(nueva)}. Recargando para poner las horas en esa zona…` });
       setTimeout(() => window.location.reload(), 900);
     } catch (e) {
       setZona(antes);
@@ -44,15 +48,21 @@ export default function SeccionZona({ esAdmin, pulso = 0 }) {
   return (
     <section id="zona" className="ajustes-seccion" aria-labelledby={`${ids}-t`}>
       <h2 className="ajustes-titulo" id={`${ids}-t`}>
-        <Icon name="clock" size={18} /> Zona horaria
+        <Icon name="clock" size={18} /> {local ? "País y hora" : "Zona horaria"}
       </h2>
       <p className="ajustes-intro">
+        {local && "Tu país decide las fechas especiales que ves, tu moneda, tu impuesto y el español de tus textos. "}
         La hora de tu espacio: el «hoy» del calendario y de Mi día, la hora a la que sale cada publicación programada y las
         horas que ves aquí y en tu Claude. Lo que ya estaba programado pasa a la hora de la zona nueva la próxima vez que se
         guarde su mes.
       </p>
       {zona === null ? (
         <p className="hint" style={{ margin: 0 }}>Cargando…</p>
+      ) : local ? (
+        <div style={{ maxWidth: 360 }}>
+          <CampoPais pais={local.id} zona={zona} disabled={!esAdmin || guardando} onChange={(s) => guardar(s.zona, s.pais)}
+            pista={esAdmin ? "" : "Sólo el administrador lo cambia."} />
+        </div>
       ) : (
         <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)", flexWrap: "wrap" }}>
           <label htmlFor={`${ids}-z`} style={{ fontSize: "var(--fs-sm)" }}>Zona</label>

@@ -674,3 +674,7 @@ barra y la X son celdas de `.vista-mes`. Quien añada algo a la cabecera del di�
 
 La lista va agrupada por tipo (`GRUPOS_REVISION`: posts y carruseles, reels, historias) y en dos columnas, pero las
 flechas y «saltar a la siguiente por revisar» siguen el orden del MES, no el de la lista.
+- **Las fechas de otro país** (0097) son `local.fechas`, un formato corto («n5.0.2|Día de la Madre|c»; worker/lib/pais.js).
+  Las funciones de `fechasEspeciales.js` leen el `localActual()` de la pantalla; en el Worker `local` se PASA. Las de
+  comercio con fecha variable (Hot Sale, CyberDay) dicen «fecha por confirmar». Escritas de memoria: sin contrastar.
+- **El dinero se lee con `src/lib/dinero.js`** (€, S/, ₡, «pesos», miles con punto): no escribir otro patrón de «$».

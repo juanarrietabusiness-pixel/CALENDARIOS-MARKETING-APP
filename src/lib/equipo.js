@@ -84,9 +84,9 @@ export async function leerInvitacion(testigo) {
   return pedir(`/invitacion/${encodeURIComponent(testigo)}`);
 }
 
-export async function aceptarInvitacion(testigo, { email, password, nombre }) {
+export async function aceptarInvitacion(testigo, { email, password, nombre, pais, zona }) {
   return pedir(`/invitacion/${encodeURIComponent(testigo)}`, {
     method: "POST",
-    body: JSON.stringify({ email, password, nombre }),
+    body: JSON.stringify({ email, password, nombre, pais, zona }),
   });
 }

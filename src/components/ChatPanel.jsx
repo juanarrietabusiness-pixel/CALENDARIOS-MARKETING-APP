@@ -1,3 +1,4 @@
+import { empresaActual } from "../lib/sesionActual";
 import { useState, useEffect, useRef, useId, useCallback, useMemo, lazy, Suspense } from "react";
 import Icon from "./Icon";
 import BancoSelector from "./BancoSelector";
@@ -2096,7 +2097,7 @@ function GlobalEmptyState({ clientCount }) {
         <Icon name="globe" size={36} />
       </span>
       <p style={{ fontSize: "var(--fs-xs)", maxWidth: 300 }}>
-        Soy el agente general de <strong style={{ color: "var(--text)" }}>Juancito Ads</strong>.
+        Soy el agente general de <strong style={{ color: "var(--text)" }}>{empresaActual() || "Juancito Ads"}</strong>.
         Conozco a tus <strong style={{ color: "var(--text)" }}>{clientCount}</strong> cliente{clientCount === 1 ? "" : "s"} y
         puedo ayudarte con estrategia, ideas y análisis.
       </p>

@@ -26,6 +26,7 @@
 
 import { faltaParaEnviar } from "./completitud";
 import { cantidadesDe } from "./fidelidad.js";
+import { tratoDe } from "./local.js";
 import { vaAPauta, revisarPauta, resumenPauta, aplicarArregloPauta } from "./pauta.js";
 import { problemasDelGancho, numerosDe } from "./formasGancho.js";
 import { separarHashtags } from "./reglasFormato.js";
@@ -69,7 +70,7 @@ const textoDe = (p) => [p?.descripcion || p?.script || "", p?.guion || "", p?.ha
  * Lo que las reglas ven en una publicación → [{ codigo, texto, arreglo? }]. Pura.
  * @param ctx  { precios: Set (cantidadesDelCatalogo), competidores: [nombre], delicada: nombre de la fecha o null }
  */
-export function problemasDeTexto(post, { precios = new Set(), competidores = [], delicada = null } = {}) {
+export function problemasDeTexto(post, { precios = new Set(), competidores = [], delicada = null, trato = tratoDe() } = {}) {
   const salida = [];
   const texto = textoDe(post);
   if (!texto.trim()) return salida;
@@ -83,7 +84,7 @@ export function problemasDeTexto(post, { precios = new Set(), competidores = [],
   if (nombrados.length) salida.push({ codigo: "competencia", texto: `Nombra a la competencia (${nombrados.join(", ")}).` });
   if (delicada && PROMO.test(texto)) salida.push({ codigo: "delicada", texto: `Es ${delicada} (fecha delicada) y el texto habla de promociones.` });
   const voseo = [...new Set([...texto.matchAll(PALABRA_VOSEO)].map((m) => m[2].toLowerCase()))];
-  if (voseo.length) salida.push({ codigo: "voseo", texto: `Voseo: ${voseo.map((v) => `«${v}» → «${VOSEO[v]}»`).join(", ")}.`, arreglo: "Pasar a tú" });
+  if (voseo.length && trato !== "vos") salida.push({ codigo: "voseo", texto: `Voseo: ${voseo.map((v) => `«${v}» → «${VOSEO[v]}»`).join(", ")}.`, arreglo: "Pasar a tú" });
   if (descripcion.trim() && post?.format !== "historia" && !CTA.test(descripcion)) salida.push({ codigo: "cta", texto: "La descripción no dice qué hacer (escribir, agendar, comprar…)." });
   const hashtags = (texto.match(/#[\p{L}\p{N}_]+/gu) ?? []).length;
   if (hashtags > MAX_HASHTAGS) salida.push({ codigo: "hashtags", texto: `Lleva ${hashtags} hashtags; Instagram admite ${MAX_HASHTAGS}.` });
@@ -123,14 +124,14 @@ export function problemasDeGancho(post, { precios = new Set(), permitidos = null
  * @param delicadas  { "2026-11-02": "Día de los Difuntos" } (las fechas delicadas del mes).
  * @param estudio    El estudio de mercado (objeto o texto): con él (o con un catálogo) se revisan las cifras del gancho.
  */
-export function revisarMes(days = [], { catalogo = [], competidores = [], delicadas = {}, estudio } = {}) {
+export function revisarMes(days = [], { catalogo = [], competidores = [], delicadas = {}, estudio, trato = tratoDe() } = {}) {
   const precios = cantidadesDelCatalogo(catalogo);
   const permitidos = estudio !== undefined || (Array.isArray(catalogo) && catalogo.length) ? numerosPermitidos({ catalogo, estudio }) : null;
   const salida = [];
   for (const d of [...(days ?? [])].sort((a, b) => (a.date < b.date ? -1 : 1))) {
     for (const post of d?.posts ?? []) {
       const problemas = [
-        ...problemasDeTexto(post, { precios, competidores, delicada: delicadas[d.date] ?? null }),
+        ...problemasDeTexto(post, { precios, competidores, delicada: delicadas[d.date] ?? null, trato }),
         ...problemasDeGancho(post, { precios, permitidos }),
       ]
         // Lo que va a pauta revisa su llamado y sus hashtags en la revisión de anuncio (a WhatsApp o a la web; 3 como mucho).

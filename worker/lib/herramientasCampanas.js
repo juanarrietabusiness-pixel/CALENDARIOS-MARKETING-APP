@@ -21,8 +21,8 @@
 // herramientasServidor.js (el ciclo de siempre si mcp.js los cargara de una vez).
 // ============================================================
 
+import { hoyDe } from "./configIA.js";
 import { difundir } from "./vivo.js";
-import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
   CAMPOS_NEGOCIO, ORIGENES_DATO, MODOS_EQUILIBRIO, MAX_COSTOS, limpiarNegocio, valoresDe, objetivo, equilibrio, numeroMagicoDelCliente,
   repartoPorEtapas, palancasDelEquilibrio, conTasaMedida, avisoDeFraccion, dineroCorto, origenDe,
@@ -347,9 +347,9 @@ function propuestaEnTexto(p, moneda) {
 // Las herramientas
 // ------------------------------------------------------------
 
-/** El mes pedido («2026-11») o el de hoy en Panamá; uno que no se entiende es un error del pedido. */
-function mesDe(texto) {
-  if (texto === undefined || texto === null || texto === "") return fechaEnZona().slice(0, 7);
+/** El mes pedido («2026-11») o el de hoy; uno que no se entiende es un error del pedido. */
+async function mesDe(acceso, texto) {
+  if (texto === undefined || texto === null || texto === "") return (await hoyDe(acceso)).slice(0, 7);
   const m = mesDelPlan(texto)?.texto;
   if (!m) throw new ErrorCampanas(`No entiendo el mes «${texto}»: va como AAAA-MM.`);
   return m;
@@ -562,7 +562,7 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
 
     async escribir_textos_anuncios({ cliente, mes, campana, hueco, reescribir = false, canal: canalPedido = "" } = {}) {
       const c = await resolverCliente(cliente);
-      const m = mesDe(mes);
+      const m = await mesDe(acceso, mes);
       if (campana && !CAMPANAS_DEL_PLAN.includes(campana)) throw new ErrorCampanas(`«campana» es una de: ${CAMPANAS_DEL_PLAN.join(", ")}.`);
       const cuenta = await cuentaDe(c);
       const canal = await canalDelCliente(c, canalPedido);
@@ -624,7 +624,7 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
 
     async ajustar_plan_campanas({ cliente, mes, que, anuncio, anuncios, reparto, confirmado = false, canal: canalPedido = "" } = {}) {
       const c = await resolverCliente(cliente);
-      const m = mesDe(mes);
+      const m = await mesDe(acceso, mes);
       const conReparto = reparto !== undefined;
       const huecos = [...(anuncio ? [anuncio] : []), ...(Array.isArray(anuncios) ? anuncios : [])];
       if (huecos.length > 10) throw new ErrorCampanas("Como mucho 10 huecos por llamada.");

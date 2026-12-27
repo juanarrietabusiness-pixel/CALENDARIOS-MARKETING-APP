@@ -20,6 +20,8 @@
 // respuesta, sin señal.
 // ============================================================
 
+import { fechaEnZona } from "../../../src/lib/agenda.js";
+import { ZONA_POR_DEFECTO } from "../../../src/lib/zona.js";
 import { fold } from "./conocimiento.js";
 
 export const TIPOS_SENAL = Object.freeze(["respuesta", "metricas", "correccion"]);
@@ -193,24 +195,24 @@ export function puntuarPublicaciones(filas, { ahora = Date.now(), maduracion = D
 
 const media = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const suma = (xs) => xs.reduce((a, b) => a + (Number(b) || 0), 0);
-/** Fecha y hora de Panamá (UTC−5, sin horario de verano) de un instante ISO. */
-const enPanama = (iso) => new Date(Date.parse(iso) - 5 * 3_600_000).toJSON();
+
+const horaDeInstante = (d, zona = ZONA_POR_DEFECTO) => new Intl.DateTimeFormat("en-GB", { timeZone: zona, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
 
 /**
  * La señal de una publicación medida. Puede haber salido en más de una red (Instagram y Facebook tienen sus filas):
  * cuenta una vez, con el percentil medio y las cifras sumadas.
  * `filas`: las de `puntuarPublicaciones` de esa publicación.
  */
-export function senalDeMetricas(postId, filas) {
+export function senalDeMetricas(postId, filas, zona) {
   const principal = filas.find((f) => f.red === "instagram") ?? filas[0];
   const p = media(filas.map((f) => f.percentil));
   const interacciones = suma(filas.map((f) => f.interacciones));
   const alcance = suma(filas.map((f) => f.alcance));
   const texto = recorta(principal.texto, 400);
-  const local = principal.publicada_at ? enPanama(principal.publicada_at) : "";
+  const salio = principal.publicada_at ? new Date(principal.publicada_at) : null;
   const pub = {
     titulo: recorta(String(principal.texto ?? "").split(/[\n]/)[0], 80) || "una publicación",
-    formato: String(principal.tipo ?? ""), categoria: "", idea: "", fecha: local.slice(0, 10),
+    formato: String(principal.tipo ?? ""), categoria: "", idea: "", fecha: salio ? fechaEnZona(salio, zona) : "",
   };
   const veredicto = p >= 75 ? "Rindió mejor que casi todas" : p <= 25 ? "Rindió por debajo de casi todas" : "Rindió como las demás";
   return {
@@ -220,7 +222,7 @@ export function senalDeMetricas(postId, filas) {
     resultado: resultadoDePercentil(p),
     resumen: `${veredicto}: «${pub.titulo}» — ${interacciones} interacciones, mejor que el ${Math.round(p)} % de ${principal.base === "formato" ? "sus " + (pub.formato || "publicaciones") + "s" : "sus publicaciones"}`,
     detalle: {
-      publicacion: pub, fecha: pub.fecha, hora: local.slice(11, 16), percentil: Math.round(p * 10) / 10, interacciones, alcance,
+      publicacion: pub, fecha: pub.fecha, hora: salio ? horaDeInstante(salio, zona) : "", percentil: Math.round(p * 10) / 10, interacciones, alcance,
       texto, enlace: recorta(principal.enlace, 300), redes: filas.map((f) => f.red), base: principal.base, comparadas: principal.de,
     },
   };

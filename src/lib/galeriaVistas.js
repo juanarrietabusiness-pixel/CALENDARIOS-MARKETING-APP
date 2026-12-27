@@ -10,6 +10,7 @@
 // título), el modelo y la fecha. Sin mayúsculas ni tildes, y cada palabra en cualquier orden.
 // ============================================================
 
+import { fechaEnZona } from "./agenda.js";
 import { ideaDelPedido } from "./escenaDelPedido.js";
 import { nombreDelModelo } from "./estudioCatalogo.js";
 
@@ -20,7 +21,6 @@ const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const DIA = 86_400_000;
 /** Panamá no cambia de hora: siempre UTC−5. */
-const PANAMA = -5 * 3_600_000;
 
 /** «AAAA-MM-DD» de un instante, por sus campos UTC (quien llama ya lo movió a la hora de Panamá). */
 const diaUTC = (ms) => {
@@ -28,19 +28,19 @@ const diaUTC = (ms) => {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 };
 
-/** El día de Panamá (YYYY-MM-DD) de una fecha ISO o de un instante en ms; un día se queda. "" si no se entiende. Pura. */
-export function diaDePanama(fecha) {
+/** El día (YYYY-MM-DD), a la hora del espacio, de una fecha ISO o de un instante en ms; un día se queda. "" si no se entiende. Pura. */
+export function diaEnSuZona(fecha) {
   const t = String(fecha ?? "");
   if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
   const ms = typeof fecha === "number" ? fecha : Date.parse(t);
-  return Number.isFinite(ms) ? diaUTC(ms + PANAMA) : "";
+  return Number.isFinite(ms) ? fechaEnZona(new Date(ms)) : "";
 }
 
 const sumarDias = (dia, n) => diaUTC(Date.parse(`${dia}T12:00:00Z`) + n * DIA);
 
 /** El lunes (YYYY-MM-DD) de la semana de una fecha, en Panamá. "" si no se entiende. Pura. */
 export function lunesDe(fecha) {
-  const dia = diaDePanama(fecha);
+  const dia = diaEnSuZona(fecha);
   if (!dia) return "";
   const dow = (new Date(`${dia}T12:00:00Z`).getUTCDay() + 6) % 7;
   return sumarDias(dia, -dow);
@@ -48,7 +48,7 @@ export function lunesDe(fecha) {
 
 /** «15 nov 2026 noviembre 2026-11-15 15/11»: una fecha como se busca. Pura. */
 export function fechaParaBuscar(fecha) {
-  const dia = diaDePanama(fecha);
+  const dia = diaEnSuZona(fecha);
   if (!dia) return "";
   const [y, m, d] = dia.split("-").map(Number);
   return `${d} ${MESES_CORTOS[m - 1]} ${y} ${MESES[m - 1]} ${dia} ${d}/${m}`;
@@ -114,12 +114,12 @@ export const FECHAS_GALERIA = [["semana", "Esta semana"], ["pasada", "La semana 
 /** ¿Cae la fecha de la pieza en ese periodo (semanas de lunes a domingo y meses de Panamá)? Pura. */
 export function enFecha(a, periodo, ahora = Date.now()) {
   if (!periodo) return true;
-  const hoy = diaDePanama(ahora);
-  const dia = diaDePanama(a?.creado);
+  const hoy = diaEnSuZona(ahora);
+  const dia = diaEnSuZona(a?.creado);
   if (!dia) return false;
   if (periodo === "semana") return lunesDe(dia) === lunesDe(hoy);
   if (periodo === "pasada") return lunesDe(dia) === sumarDias(lunesDe(hoy), -7);
-  const mes = diaDePanama(hoy).slice(0, 7);
+  const mes = diaEnSuZona(hoy).slice(0, 7);
   if (periodo === "mes") return dia.slice(0, 7) === mes;
   if (periodo === "mes-pasado") return dia.slice(0, 7) === sumarDias(`${mes}-01`, -1).slice(0, 7);
   return true;

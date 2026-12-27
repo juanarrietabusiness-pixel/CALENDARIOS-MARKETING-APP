@@ -9,6 +9,7 @@
 // (worker/lib/publicador.js). No gasta IA.
 // ============================================================
 
+import { zonaDe } from "../configIA.js";
 import { alContenedor, aBase64 } from "./cuadros.js";
 import { subirArchivo } from "./galeria.js";
 import { kitDe } from "./kit.js";
@@ -20,7 +21,7 @@ import { ErrorVideo } from "../videosProyectos.js";
 import { lineaDeTiempo, textoDeLocucion, guionParaFormato } from "../../../src/lib/videoEscenas.js";
 import { esCancion, palabrasParaLinea } from "../../../src/lib/videoCancion.js";
 import {
-  capitulosDelVideo, citasDelGuion, descripcionYouTubeDelVideo, publicarElDesdePanama, CATEGORIA_MUSICA, CATEGORIA_PERSONAS,
+  capitulosDelVideo, citasDelGuion, descripcionYouTubeDelVideo, publicarElLocal, CATEGORIA_MUSICA, CATEGORIA_PERSONAS,
 } from "../../../src/lib/youtubeVideo.js";
 
 const leerJSON = (t, d) => { try { return typeof t === "string" ? JSON.parse(t) : (t ?? d); } catch { return d; } };
@@ -62,8 +63,8 @@ export async function prepararYouTube(env, acceso, cliente, fila, { titulo = "",
     titulo: nombre, intro, capitulos, letra, citas, redes: { instagram: cliente.instagram ?? "", whatsapp: cliente.whatsapp ?? "" },
   });
   const propia = typeof descripcion === "string" && descripcion.trim() ? descripcion.trim() : "";
-  const publicar = publicarEl ? publicarElDesdePanama(publicarEl) : null;
-  if (publicarEl && !publicar) avisos.push(`«${publicarEl}» no es una fecha con hora (AAAA-MM-DDTHH:mm, hora de Panamá): no se programa.`);
+  const publicar = publicarEl ? publicarElLocal(publicarEl, await zonaDe(acceso)) : null;
+  if (publicarEl && !publicar) avisos.push(`«${publicarEl}» no es una fecha con hora (AAAA-MM-DDTHH:mm): no se programa.`);
   const limpias = (Array.isArray(etiquetas) ? etiquetas : []).map((t) => String(t).replace(/^#/, "").trim()).filter(Boolean).slice(0, 30);
 
   // La miniatura: la imagen principal con el título, en el Container.

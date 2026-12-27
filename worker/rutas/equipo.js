@@ -308,15 +308,15 @@ async function rutaAltaPublica(req, env, { bruto, metodo }) {
     if (!alta) return rutaContrasenaPublica(req, env, { bruto, metodo });
     return json({
       alta: true, empresa: alta.empresa, email: alta.email, nombre: "", rol: "admin",
-      invita: alta.invita, caducada: alta.caducada, aceptada: alta.aceptada,
+      invita: alta.invita, caducada: alta.caducada, aceptada: alta.aceptada, pais: alta.pais, zona: alta.zona,
     });
   }
   if (metodo === "POST") {
     if (!(await altaPorTestigo(env.DB, bruto))) return rutaContrasenaPublica(req, env, { bruto, metodo });
-    const { email, password, nombre } = (await cuerpo(req)) ?? {};
+    const { email, password, nombre, pais, zona } = (await cuerpo(req)) ?? {};
     try {
       const sesion = await aceptarAlta(env.DB, bruto, {
-        email, contrasena: password, nombre, userAgent: req.headers.get("User-Agent") ?? "",
+        email, contrasena: password, nombre, pais, zona, userAgent: req.headers.get("User-Agent") ?? "",
       });
       return json({ usuario: sesion.usuario }, 201, { "Set-Cookie": cookieSesion(sesion.testigo) });
     } catch (e) {

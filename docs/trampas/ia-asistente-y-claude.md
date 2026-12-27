@@ -409,3 +409,7 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   acción de la galería que nombre una escondida hace fallar `plataforma.suclaude.test.js`.
 - **El enlace de conectar es el documentado** (`/customize/connectors?modal=add-custom-connector&connectorName&connectorUrl`);
   `claude.ai/new?q=` no lo está: por eso el mensaje también se copia. Una cuenta gratuita admite un solo conector propio.
+- **Toda llamada de texto lleva `local`** (0097): `abrirFlujo(env, peticion, { signal, local: await localDe(acceso) })`. Los
+  prompts se escriben para la agencia y `adaptarPeticion` (worker/lib/pais.js) cambia NUESTRAS frases enteras («de la agencia
+  Juancito Ads», «español de Panamá»…): «Panamá» suelto no se toca, puede ser del contenido. Una frase nueva con otra forma
+  necesita su regla (lo vigila `tests/migracion/pais.test.js`). Lo firmado del asistente no se toca nunca.

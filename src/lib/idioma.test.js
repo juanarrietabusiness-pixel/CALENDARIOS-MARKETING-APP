@@ -40,7 +40,7 @@ describe("la regla del idioma", () => {
   it("Anthropic sólo se llama desde abrirFlujo, y abrirFlujo pone la regla", () => {
     const llaman = archivos(join(raiz, "worker")).filter((p) => readFileSync(p, "utf8").includes("api.anthropic.com/v1/messages"));
     expect(llaman.map((p) => p.slice(raiz.length + 1))).toEqual(["worker/lib/anthropic.js"]);
-    expect(readFileSync(join(raiz, "worker/lib/anthropic.js"), "utf8")).toMatch(/adaptarAlModelo\(conReglaIdioma\(peticion\)\)/);
+    expect(readFileSync(join(raiz, "worker/lib/anthropic.js"), "utf8")).toMatch(/adaptarAlModelo\(conReglaIdioma\(adaptarPeticion\(peticion, local\)/);
   });
 
   it("el análisis de video de Gemini, que también escribe, la lleva", () => {

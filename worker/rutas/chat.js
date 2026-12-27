@@ -56,7 +56,7 @@
 
 import { error, cuerpo, CABECERAS_API, json, noEncontrado } from "../lib/respuesta.js";
 import { abrirFlujo, leerFlujo, esRechazoDeModelo, esRechazoDeWeb, mensajeDeRechazo, RechazoAnthropic, textoDe } from "../lib/anthropic.js";
-import { prepararIA, registrarConsumo, MODELO_SONNET, etiquetaModelo, sinIADeTexto } from "../lib/configIA.js";
+import { prepararIA, registrarConsumo, MODELO_SONNET, etiquetaModelo, sinIADeTexto, localDe, hoyDe } from "../lib/configIA.js";
 import { crearEjecutor, DEFINICIONES, HERRAMIENTAS_WEB, NOMBRES, describirUso } from "../lib/herramientasServidor.js";
 import { ahora, uuid } from "../lib/ids.js";
 import { firma } from "../lib/vivo.js";
@@ -65,7 +65,6 @@ import { manualDelEspacio, correccionesDelCliente } from "../lib/estudio/fichas.
 import { leerMercado } from "../lib/mercado.js";
 import { bloqueDeMarca, kitVacio } from "../../src/lib/kitMarca.js";
 import { bloqueDeEstilos } from "../../src/lib/estilosMarca.js";
-import { fechaEnZona } from "../../src/lib/agenda.js";
 import { pideCandado, apruebaMarca, proponer } from "../lib/marca/candado.js";
 import { catalogoParaDisenar } from "../lib/estudio/catalogoDiseno.js";
 import { instruccionDeDiseno, resumenDelKit, lineaDeCorrecciones } from "../../src/lib/director.js";
@@ -193,7 +192,7 @@ export async function rutaChat(req, env, { acceso, ctx, usuario = null } = {}) {
     ]);
     system.push({ type: "text", text: [
       instruccionDeDiseno(manual), resumenDelKit({ kit, marca: bloqueDeMarca(kit), vacio: kitVacio(kit) && !kit.logo, cliente: clienteActual.name }),
-      bloqueDeEstilos(kit, fechaEnZona()), catalogoParaDisenar(mercado, clienteActual.name), lineaDeCorrecciones(correcciones),
+      bloqueDeEstilos(kit, await hoyDe(acceso)), catalogoParaDisenar(mercado, clienteActual.name), lineaDeCorrecciones(correcciones),
     ].filter(Boolean).join("\n\n") });
   }
   if (typeof body.system === "string" && body.system.trim()) {
@@ -246,10 +245,11 @@ export async function rutaChat(req, env, { acceso, ctx, usuario = null } = {}) {
    * la petición UNA vez por motivo y lo intenta otra vez. El ajuste se
    * queda en `base`: las vueltas siguientes ya salen con él.
    */
+  const local = await localDe(acceso);
   const abrirConAjustes = async (peticion) => {
     for (let ajuste = 0; ajuste < 3; ajuste++) {
       try {
-        return await abrirFlujo(env, peticion);
+        return await abrirFlujo(env, peticion, { local });
       } catch (e) {
         if (esRechazoDeModelo(e) && base.model !== MODELO_SONNET) {
           console.warn(`chat: la cuenta no acepta ${base.model}; se usa ${MODELO_SONNET}`);
@@ -452,10 +452,11 @@ export async function rutaResumenChat(req, env, { acceso, metodo }) {
   };
   let m;
   try {
-    m = await leerFlujo(await abrirFlujo(env, peticion).catch((e) => {
+    const local = await localDe(acceso);
+    m = await leerFlujo(await abrirFlujo(env, peticion, { local }).catch((e) => {
       if (esRechazoDeModelo(e) && peticion.model !== MODELO_SONNET) {
         peticion.model = MODELO_SONNET;
-        return abrirFlujo(env, peticion);
+        return abrirFlujo(env, peticion, { local });
       }
       throw e;
     }));
