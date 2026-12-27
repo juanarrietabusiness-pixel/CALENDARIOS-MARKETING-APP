@@ -471,6 +471,10 @@ no aquí.
   (`usuario.empresa.modo`, `modoNegocio()`; la agencia no lleva la clave), sus redes sin ver las de otra (`postpeer_perfiles`,
   RedesEmpresa.jsx), la galería `/claude` de acciones con un clic (`src/lib/accionesClaude.js`: son recetas con `salida: "plan"`)
   y su Claude con lo esencial (`worker/lib/mcpEmpresa.js`). Pendiente: los métodos definitivos con Juan y la entrega 5.
+- `docs/auditoria-plataforma-2026-12.md` — auditoría profunda (2026-12-27) del paso de calendario de la agencia a
+  plataforma: los datos de producción (Claude produce, el método no está guardado, qué no se usa), las fugas entre
+  empresas confirmadas (S1–S10), el primer día de una empresa en navegador, planear la semana y el mes, estilos de
+  fábrica, el MCP para un novato, qué quitar y el plan en siete entregas. Sólo auditoría; nada implementado.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,
