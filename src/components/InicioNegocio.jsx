@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import Icon from "./Icon";
 import ConectaClaude from "./ConectaClaude";
 import LogoYColores from "./LogoYColores";
+import Novedades from "./Novedades";
 import { useConexionClaude } from "../lib/conexionClaude";
 import { BotonAyuda } from "./Ayuda";
 import { pedir } from "../lib/db";
@@ -91,6 +92,7 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
 
   return (
     <div className="inicio-negocio">
+      <Novedades />
       <div className="page-header">
         <h1 className="page-title">{saludo}{yo?.nombre ? `, ${yo.nombre.split(" ")[0]}` : ""}</h1>
         <p className="page-meta">{marca.name} · {mes}</p>

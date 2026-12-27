@@ -466,7 +466,7 @@ function CarruselConMusica({ post, setForm, client, kit, enlaceAMano, onIrA, fil
               {canciones.length > 1 && <button type="button" className="btn btn-ghost btn-sm" onClick={otra}><Icon name="refresh" size={14} /> Otra canción</button>}
             </div>
           ) : (
-            <p className="hint" style={{ margin: 0 }}>Sin lista de canciones de Instagram para {client?.name ?? esteCliente()}: escríbela en Marca → Kit y voz.</p>
+            <p className="hint" style={{ margin: 0 }}>Sin lista de canciones de Instagram para {client?.name ?? esteCliente()}: escríbela en Marca → Voz y música.</p>
           )}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--sp-2)" }}>
             {enlaceAMano && (

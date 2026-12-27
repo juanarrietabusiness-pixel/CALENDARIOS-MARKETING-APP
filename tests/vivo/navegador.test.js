@@ -171,7 +171,7 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
     }
   }, 120_000);
 
-  it("Marca → Kit y voz → «Estilos de la marca»: crear un estilo y una temporada sin errores (Fases 1–3)", async () => {
+  it("Marca → Estilos → «Estilos de la marca»: crear un estilo y una temporada sin errores (Fases 1–3)", async () => {
     const contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-PA" });
     const pagina = await contexto.newPage();
     const errores = vigilar(pagina);
@@ -182,7 +182,7 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       await pagina.getByRole("button", { name: /Entrar/ }).click();
       await pagina.getByRole("navigation").first().waitFor({ timeout: 20_000 });
 
-      await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/marca/kit`);
+      await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/marca/estilos`);
       const zona = pagina.getByRole("region", { name: "Estilos de la marca" });
       await zona.getByRole("heading", { name: "Estilos de la marca" }).waitFor({ timeout: 30_000 });
       // Quien fundó el espacio crea el estilo directo (sin propuesta).
@@ -527,7 +527,7 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       await pagina.getByRole("button", { name: /Entrar/ }).click();
       await pagina.getByRole("navigation").first().waitFor({ timeout: 20_000 });
 
-      await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/marca/kit`);
+      await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/marca/estilos`);
       const zona = pagina.getByRole("region", { name: "Estilos de edición" });
       await zona.getByRole("button", { name: /Nuevo estilo de edición/ }).click({ timeout: 30_000 });
       const forma = zona.getByRole("form", { name: "Nuevo estilo de edición" });
@@ -579,7 +579,7 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       await manual.getByRole("button", { name: /^Aceptar/ }).click();
       await manual.getByText(/el manual pasa a la versión \d+/).waitFor({ timeout: 20_000 });
 
-      await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/marca/kit`);
+      await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/marca/estilos`);
       const marca = pagina.getByRole("group", { name: /propone aprender para su estilo/ });
       await marca.getByText("Los textos más arriba.").waitFor({ timeout: 30_000 });
       await marca.getByRole("button", { name: /^Rechazar/ }).click();
@@ -859,16 +859,18 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       await pagina.waitForTimeout(1200);
       expect(await mios()).toBe(antes);
 
-      // Eliminar pregunta con el diálogo de la aplicación: «Cancelar» la deja, «Eliminar» la quita.
+      // Eliminar ya no pregunta (sin nada programado): la quita y ofrece «Deshacer», que la devuelve.
       await pagina.locator("button.cal-post").first().click();
       await panel.waitFor();
-      const pregunta = pagina.getByRole("alertdialog");
+      expect(await pagina.getByRole("alertdialog").count()).toBe(0);
       await panel.getByRole("button", { name: /Eliminar/ }).first().click();
-      await pregunta.getByRole("button", { name: "Cancelar" }).click();
-      await pregunta.waitFor({ state: "detached" });
+      await pagina.getByRole("button", { name: "Deshacer" }).click();
+      await pagina.locator("button.cal-post").first().waitFor();
+      await pagina.waitForTimeout(2500);
+      expect(await mios()).toBe(1);
+      await pagina.locator("button.cal-post").first().click();
       await panel.waitFor();
       await panel.getByRole("button", { name: /Eliminar/ }).first().click();
-      await pregunta.getByRole("button", { name: "Eliminar" }).click();
       await pagina.waitForTimeout(2500);
       expect(await mios()).toBe(0);
 

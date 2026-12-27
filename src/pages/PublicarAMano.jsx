@@ -203,7 +203,7 @@ export default function PublicarAMano({ clients = [], ruta, onGuardado }) {
               <p className="a-mano-cuando">En Instagram: «Añadir música» y busca este nombre.</p>
             </>
           ) : (
-            <p className="a-mano-cuando">Escoge una canción de Instagram que le vaya a la marca (la agencia puede dejar su lista en Marca → Kit y voz).</p>
+            <p className="a-mano-cuando">Escoge una canción de Instagram que le vaya a la marca (la agencia puede dejar su lista en Marca → Voz y música).</p>
           )}
         </section>
       )}

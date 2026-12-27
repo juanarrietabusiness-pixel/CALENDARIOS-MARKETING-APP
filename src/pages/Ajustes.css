@@ -210,3 +210,8 @@
 }
 .plantillas-nombre { margin: 0; font-weight: 600; font-size: var(--fs-xs); display: flex; flex-wrap: wrap; align-items: center; }
 .plantillas-acciones { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+/* Ajustes de la agencia por grupos (C1): el grupo no añade caja; oculto, no ocupa. */
+.ajustes-grupo { display: contents; }
+.ajustes-grupo[hidden] { display: none; }
+.ajustes-grupos .filter-chip { min-height: var(--tap); }
+.ajustes-indice[hidden] { display: none; }

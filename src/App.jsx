@@ -32,7 +32,7 @@ import { empresaActual, modoNegocio, fijarYo, esAdmin, apagada } from "./lib/ses
 import { textoApagada } from "./lib/funcionesPlataforma";
 import { leerFoco, guardarFoco } from "./lib/foco";
 import { fechaEnZona } from "./lib/agenda";
-import { resumenCalendario } from "./lib/resumenCliente";
+import { resumenCalendario, fraseDelCliente } from "./lib/resumenCliente";
 import { calendarioVirtual, esVirtual, fusionarEnMes, mesDeFecha, mismoMes as esMismoMes } from "./lib/meses";
 import {
   analizarRuta, construirRuta, navegar,
@@ -338,15 +338,27 @@ function Inicio({ yo, clients, pulso, presentes, onAbrir, onNuevo }) {
     <div className="inicio">
       <div className="page-header">
         <h1 className="page-title">{saludo}{yo?.nombre ? `, ${yo.nombre.split(" ")[0]}` : ""}</h1>
-        <p className="page-meta">Tus clientes y lo que tienen pendiente este mes.</p>
+        <p className="page-meta">Lo de hoy y qué le falta a cada cliente este mes.</p>
       </div>
 
+      {/* D5: arriba, lo de hoy (lo que sale, lo que falló, lo que espera respuesta); debajo, los clientes por urgencia
+          y con UNA frase que dice qué toca. */}
+      <Suspense fallback={null}>
+        <PropuestasMarca clients={clients} pulso={pulso} />
+        <HoyInicio clients={clients} yo={yo} pulso={pulso} />
+      </Suspense>
+
+      <h2 className="label inicio-titulo">Tus clientes, por lo que les falta</h2>
       <ul className="inicio-clientes" aria-label="Clientes">
-        {clients.map((c) => {
-          // Lo de ESTE mes: el calendario es uno y se abre en hoy.
-          const cal = (c.calendars ?? []).find((k) => esMismoMes(k, mesDeFecha(hoy))) ?? null;
-          const r = resumenCalendario(cal, respuestas);
-          return (
+        {clients
+          .map((c, i) => {
+            // Lo de ESTE mes: el calendario es uno y se abre en hoy.
+            const cal = (c.calendars ?? []).find((k) => esMismoMes(k, mesDeFecha(hoy))) ?? null;
+            const r = resumenCalendario(cal, respuestas);
+            return { c, i, cal, r, f: fraseDelCliente(cal, r, MONTHS[mesDeFecha(hoy).month].toLowerCase()) };
+          })
+          .sort((a, b) => a.f.urgencia - b.f.urgencia || a.i - b.i)
+          .map(({ c, cal, r, f }) => (
             <li key={c.id}>
               <button type="button" className="inicio-cliente" onClick={() => onAbrir(c.id)}>
                 <span className="client-avatar" style={{ width: 40, height: 40 }}>
@@ -354,29 +366,16 @@ function Inicio({ yo, clients, pulso, presentes, onAbrir, onNuevo }) {
                 </span>
                 <span className="inicio-cliente-texto">
                   <span className="inicio-cliente-nombre">{c.name}</span>
-                  <span className="inicio-cliente-meta">
-                    {cal ? `${MONTHS[cal.month]} ${cal.year}` : "Nada este mes"}
-                    {cal && r.publicaciones > 0 && ` · ${r.aprobadas + r.publicadas}/${r.publicaciones} aprobadas`}
-                  </span>
-                  {cal && (r.porAprobar > 0 || r.conCambios > 0) && (
-                    <span className="inicio-cliente-pendiente">
-                      {r.porAprobar > 0 && `${r.porAprobar} por aprobar`}
-                      {r.porAprobar > 0 && r.conCambios > 0 && " · "}
-                      {r.conCambios > 0 && `${r.conCambios} con cambios`}
-                    </span>
+                  <span className="inicio-cliente-frase" data-tono={f.tono}>{f.texto}</span>
+                  {cal && r.publicaciones > 0 && (
+                    <span className="inicio-cliente-meta">{r.aprobadas + r.publicadas} de {r.publicaciones} aprobadas</span>
                   )}
                 </span>
                 <PresenciaEnCliente presentes={presentes} clienteId={c.id} yo={yo} />
               </button>
             </li>
-          );
-        })}
+          ))}
       </ul>
-
-      <Suspense fallback={null}>
-        <PropuestasMarca clients={clients} pulso={pulso} />
-        <HoyInicio clients={clients} yo={yo} pulso={pulso} />
-      </Suspense>
     </div>
   );
 }
@@ -1590,6 +1589,10 @@ function Workspace({ session, ruta, setSession }) {
             </button>
           )}
           <MedidorIA pulso={pulso} />
+          {/* B5: el asistente, en la cabecera y no en una burbuja flotante que tapaba la esquina del mes y del panel. */}
+          <button type="button" className="btn-icon boton-asistente" onClick={() => setShowChat((v) => !v)} aria-pressed={showChat} aria-label="Asistente" title="Asistente">
+            <Icon name="messageCircle" size={18} />
+          </button>
           {!marcaUnica && <button
             type="button"
             className="btn-icon boton-tareas"
@@ -1943,7 +1946,7 @@ function Workspace({ session, ruta, setSession }) {
         onCalendario={() => (client ? irA(client.id, selectedCalId) : navegar("/"))}
         onChat={() => setShowChat((v) => !v)}
         onSubir={() => setShowSubir(true)}
-        onLoMejor={() => navegar("/lo-mejor")}
+        onProduccion={() => navegar("/produccion")}
         negocio={marcaUnica ? { onInicio: () => navegar("/"), onCalendario: () => navegar(construirRuta({ cliente: marcaUnica })), onClaude: () => navegar("/claude") } : null}
         onMas={() => setShowDrawer(true)}
       />
@@ -2023,18 +2026,6 @@ function Workspace({ session, ruta, setSession }) {
       </BarreraErrores>
 
       {pregunta && <Suspense fallback={null}><Pregunta key={pregunta.titulo} {...pregunta} /></Suspense>}
-
-      {/* En «Crear» el director ya está en la página: el botón flotante taparía su botón de enviar. */}
-      {!showChat && pestana !== "crear" && (
-        <button
-          className="chat-fab"
-          onClick={() => setShowChat(true)}
-          aria-label="Abrir asistente"
-          title="Asistente IA"
-        >
-          <Icon name="messageCircle" size={24} />
-        </button>
-      )}
 
       {showTareas && (
         <BarreraErrores flotante>

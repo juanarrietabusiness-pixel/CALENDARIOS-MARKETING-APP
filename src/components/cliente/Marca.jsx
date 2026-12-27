@@ -62,18 +62,17 @@ const KitWhatsApp = lazy(() => import("../negocio/KitWhatsApp"));
 // El formulario de onboarding que llena el cliente por su enlace (`/formulario?t=…`): enviarlo y leer sus respuestas.
 const FormularioOnboarding = lazy(() => import("../negocio/FormularioOnboarding"));
 
-const SUBPESTANAS_MARCA = Object.freeze([
-  ["ficha", "Ficha", "building"],
-  ["formulario", "Formulario", "clipboardCheck"],
-  ["kit", "Kit y voz", "palette"],
-  ["sonido", "Música y efectos", "music"],
-  ["negocio", "Números del negocio", "calculator"],
-  ["whatsapp", "WhatsApp", "messageCircle"],
-  ["cerebro", "Cerebro", "brain"],
-  ["plan", "Plan semanal", "grid"],
-  ["fechas", "Fechas", "calendar"],
-  ["drive", "Drive", "cloud"],
+// La agencia: TRES grupos y, dentro, sus apartados (C2 y C3 de docs/auditoria-interfaz-2026-12.md). Antes eran once
+// sub-pestañas en una fila que se deslizaba, y «Kit y voz» y «Estilos» abrían la misma pantalla de 8 pantallas de alto.
+// Las direcciones son las de siempre (`/marca/kit`, `/marca/estilos`, `/marca/sonido`…): sólo cambia cómo se agrupan.
+const GRUPOS_MARCA = Object.freeze([
+  ["identidad", "Identidad", "palette", [["ficha", "Ficha", "building"], ["kit", "Logo, colores y kit", "palette"], ["estilos", "Estilos", "wand"], ["sonido", "Voz y música", "music"]]],
+  ["del-negocio", "Negocio", "calculator", [["negocio", "Números", "calculator"], ["whatsapp", "WhatsApp", "messageCircle"], ["fechas", "Fechas", "calendar"], ["formulario", "Formulario", "clipboardCheck"]]],
+  ["memoria", "Memoria", "brain", [["cerebro", "Cerebro", "brain"], ["plan", "Plan semanal", "grid"], ["drive", "Drive", "cloud"]]],
 ]);
+const grupoDe = (seccion) => GRUPOS_MARCA.find(([, , , hijos]) => hijos.some(([id]) => id === seccion)) ?? GRUPOS_MARCA[0];
+// El último apartado abierto de cada grupo: volver al grupo vuelve ahí.
+const ultimoDelGrupo = new Map();
 
 /**
  * Un negocio (modo negocio) ve CUATRO apartados. Las direcciones son las de siempre: las que no tienen pestaña propia
@@ -116,7 +115,7 @@ function KitYVoz({ client, estudio, lectura, onCambio, onError, parte = "todo" }
     return r.kit;
   };
   if (!estudio) return <p role="status" className="hint">Cargando el kit…</p>;
-  if (parte !== "todo") {
+  if (["logo", "estilos", "voz"].includes(parte)) {
     return (
       <div className="marca-kit">
         {parte === "logo" && (
@@ -150,43 +149,56 @@ function KitYVoz({ client, estudio, lectura, onCambio, onError, parte = "todo" }
       </div>
     );
   }
+  // La agencia (C3): «Logo, colores y kit», «Estilos» y «Voz y música» son tres pantallas, no una de ocho.
+  if (parte === "agencia-estilos") {
+    return (
+      <div className="marca-kit">
+        <section className="card" aria-label="Estilos de la marca">
+          <EstilosMarca key={client.id} client={client} lectura={lectura} />
+        </section>
+        <section className="card" aria-label="Estilos de fábrica">
+          <details>
+            <summary style={{ cursor: "pointer", minHeight: "var(--tap)", display: "flex", alignItems: "center" }}>Partir de un estilo de fábrica</summary>
+            <EstilosFabrica key={client.id} client={client} lectura={lectura} onCambio={onCambio} />
+          </details>
+        </section>
+        <section className="card" aria-label="Estilo de los videos">
+          <EstiloVideoMarca kit={estudio.kit} archivos={estudio.archivos ?? []} lectura={lectura} onGuardar={guardar} />
+        </section>
+        <section className="card" aria-label="Estilos de video guardados">
+          <EstilosVideoGuardados client={client} lectura={lectura} />
+        </section>
+        <section className="card" aria-label="Identidad de video">
+          <IdentidadVideo key={client.id} client={client} lectura={lectura} />
+        </section>
+        <section className="card" aria-label="Estilos de edición">
+          <EstilosEdicion key={client.id} client={client} lectura={lectura} />
+        </section>
+      </div>
+    );
+  }
+  if (parte === "agencia-voz") {
+    return (
+      <div className="marca-kit">
+        <section className="card" aria-label="Voz de la marca">
+          <VozDeMarca client={client} kit={estudio.kit} lectura={lectura} onGuardar={guardar} />
+        </section>
+        <section className="card" aria-label="Música de la marca">
+          <MusicaDeMarca kit={estudio.kit} lectura={lectura} onGuardar={guardar} />
+        </section>
+        <section className="card" aria-label="Canciones de Instagram">
+          <CancionesInstagram kit={estudio.kit} lectura={lectura} onGuardar={guardar} />
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="marca-kit">
       <section className="card" aria-label="Tu logo y tus colores">
         <LogoYColores key={client.id} client={client} lectura={lectura} onCambio={onCambio} />
       </section>
-      <section className="card" aria-label="Estilos de fábrica">
-        <details>
-          <summary style={{ cursor: "pointer", minHeight: "var(--tap)", display: "flex", alignItems: "center" }}>Partir de un estilo de fábrica</summary>
-          <EstilosFabrica key={client.id} client={client} lectura={lectura} onCambio={onCambio} />
-        </details>
-      </section>
-      <section className="card" aria-label="Estilos de la marca">
-        <EstilosMarca key={client.id} client={client} lectura={lectura} />
-      </section>
-      <section className="card" aria-label="Voz de la marca">
-        <VozDeMarca client={client} kit={estudio.kit} lectura={lectura} onGuardar={guardar} />
-      </section>
-      <section className="card" aria-label="Música de la marca">
-        <MusicaDeMarca kit={estudio.kit} lectura={lectura} onGuardar={guardar} />
-      </section>
-      <section className="card" aria-label="Estilo de los videos">
-        <EstiloVideoMarca kit={estudio.kit} archivos={estudio.archivos ?? []} lectura={lectura} onGuardar={guardar} />
-      </section>
-      <section className="card" aria-label="Estilos de video guardados">
-        <EstilosVideoGuardados client={client} lectura={lectura} />
-      </section>
-      <section className="card" aria-label="Identidad de video">
-        <IdentidadVideo key={client.id} client={client} lectura={lectura} />
-      </section>
-      <section className="card" aria-label="Estilos de edición">
-        <EstilosEdicion key={client.id} client={client} lectura={lectura} />
-      </section>
       <section className="card" aria-label="Léxico de la marca">
         <LexicoMarca client={client} kit={estudio.kit} lectura={lectura} onCambio={onCambio} />
-      </section>
-      <section className="card" aria-label="Canciones de Instagram">
-        <CancionesInstagram kit={estudio.kit} lectura={lectura} onGuardar={guardar} />
       </section>
       <EstudioKit
         client={client}
@@ -295,8 +307,10 @@ export default function Marca({ client, seccion = null, pulso = 0, lectura = fal
   const ids = useId();
   const negocio = modoNegocio();
   const pedida = seccion ?? (negocio ? "kit" : "ficha");
-  const actual = !negocio ? (pedida === "estilos" ? "kit" : pedida)
+  const actual = !negocio ? (GRUPOS_MARCA.some(([, , , h]) => h.some(([id]) => id === pedida)) ? pedida : "ficha")
     : SUBPESTANAS_NEGOCIO.some(([id]) => id === pedida) ? pedida : "negocio";
+  const grupo = grupoDe(actual);
+  if (!negocio) ultimoDelGrupo.set(grupo[0], actual);
   const [estudio, setEstudio] = useState(null);
   const [cerebro, setCerebro] = useState(null);
   const [error, setError] = useState("");
@@ -339,19 +353,27 @@ export default function Marca({ client, seccion = null, pulso = 0, lectura = fal
 
       <BarraPestanas
         etiqueta={`Marca de ${client.name}`}
-        pestanas={negocio ? SUBPESTANAS_NEGOCIO : SUBPESTANAS_MARCA}
-        actual={actual}
+        pestanas={negocio ? SUBPESTANAS_NEGOCIO : GRUPOS_MARCA.map(([id, nombre, icono]) => [id, nombre, icono])}
+        actual={negocio ? actual : grupo[0]}
         base={ids}
         clase="subpestanas"
         claseItem="subpestana"
-        onElegir={(id) => onIr("marca", id)}
+        onElegir={(id) => onIr("marca", negocio ? id : ultimoDelGrupo.get(id) ?? GRUPOS_MARCA.find(([g]) => g === id)[3][0][0])}
       />
-      <div role="tabpanel" id={idDelPanel(ids)} aria-labelledby={idDePestana(ids, actual)} className="subseccion-panel">
+      {!negocio && (
+        <div className="marca-apartados" role="group" aria-label={`${grupo[1]} de ${client.name}`}>
+          {grupo[3].map(([id, nombre, icono]) => (
+            <button key={id} type="button" className="filter-chip" aria-pressed={actual === id} onClick={() => onIr("marca", id)}><Icon name={icono} size={16} /> {nombre}</button>
+          ))}
+        </div>
+      )}
+      <div role="tabpanel" id={idDelPanel(ids)} aria-labelledby={idDePestana(ids, negocio ? actual : grupo[0])} className="subseccion-panel">
         <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
           {actual === "ficha" && <FichaCliente client={client} onEditar={onEditar} />}
           {actual === "formulario" && <FormularioOnboarding key={client.id} client={client} lectura={lectura} />}
           {actual === "kit" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte={negocio ? "logo" : "todo"} />}
-          {actual === "estilos" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte="estilos" />}
+          {actual === "estilos" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte={negocio ? "estilos" : "agencia-estilos"} />}
+          {!negocio && actual === "sonido" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte="agencia-voz" />}
           {negocio && actual === "sonido" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte="voz" />}
           {negocio && actual === "negocio" && EN_MI_NEGOCIO.filter(([id]) => !(id === "negocio" && apagada("anuncios"))).map(([id, titulo, icono]) => (
             // Sin sección en la dirección o en «Mi negocio» a secas, la ficha; si no, la que se pidió.

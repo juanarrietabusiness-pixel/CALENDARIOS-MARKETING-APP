@@ -196,7 +196,7 @@ function Sonido({ client, video, onCambio }) {
     setOcupado("gusta"); setMsg(null);
     try {
       await pedir(`${base(client.id)}/musicas/marca`, { method: "POST", body: JSON.stringify({ archivoId: escogida.id }) });
-      setMsg({ texto: "Guardada como música de la marca: el director musical seguirá esta línea en los próximos videos (se ve en Marca → Kit y voz)." });
+      setMsg({ texto: "Guardada como música de la marca: el director musical seguirá esta línea en los próximos videos (se ve en Marca → Voz y música)." });
     } catch (e) { setMsg({ error: true, texto: e.message }); } finally { setOcupado(""); }
   };
 

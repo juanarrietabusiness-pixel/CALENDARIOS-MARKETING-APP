@@ -33,7 +33,7 @@ export default function GuardarEstiloVideo({ client, video, sucio = false, onCam
     try {
       const r = await guardarEstilo(client.id, video.id, { nombre, nota, para });
       setEstilos(r.estilos ?? []);
-      onAviso?.(`Guardado el estilo «${r.estilo.nombre}»: escógelo en «Video nuevo» y el siguiente sale igual. Se quita en Marca → Kit y voz.`);
+      onAviso?.(`Guardado el estilo «${r.estilo.nombre}»: escógelo en «Video nuevo» y el siguiente sale igual. Se quita en Marca → Estilos.`);
     } catch (e) { setError(e.message); } finally { setOcupado(""); }
   };
 

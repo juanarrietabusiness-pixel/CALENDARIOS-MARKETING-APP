@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import "./Plataforma.css";
 import logoMark from "../assets/logo-mark.png";
 import CampoPais from "../components/CampoPais";
 import { BotonAyuda } from "../components/Ayuda";

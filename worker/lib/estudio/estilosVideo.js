@@ -61,7 +61,7 @@ export async function guardarEstilo(env, acceso, cliente, fila, datos = {}, usua
   const nombre = texto(datos.nombre, 60) || texto(fila.titulo, 60) || "Estilo de video";
   const actuales = kitDe(cliente).estilosVideo ?? [];
   if (actuales.length >= MAX_ESTILOS_VIDEO) {
-    throw new ErrorEstilo(`Este cliente ya tiene ${MAX_ESTILOS_VIDEO} estilos de video guardados: quita uno que ya no sirva (Marca → Kit y voz).`, 409);
+    throw new ErrorEstilo(`Este cliente ya tiene ${MAX_ESTILOS_VIDEO} estilos de video guardados: quita uno que ya no sirva (Marca → Estilos).`, 409);
   }
   if (actuales.some((e) => e.nombre.toLowerCase() === nombre.toLowerCase())) {
     throw new ErrorEstilo(`Ya hay un estilo que se llama «${nombre}»: ponle otro nombre.`, 409);

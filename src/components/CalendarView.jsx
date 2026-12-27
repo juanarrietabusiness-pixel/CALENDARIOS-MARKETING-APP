@@ -1,4 +1,5 @@
 import { preguntar } from "../lib/preguntar";
+import "./CalendarView.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { FORMATS, FORMAT_ICONS, STATUSES, MONTHS, DAYS } from "../constants";
 import { uid } from "../utils";
@@ -266,6 +267,8 @@ export default function CalendarView({
   const [selectionMode, setSelectionMode] = useState(false);
   const undoRef = useRef(null);
   const [undoVisible, setUndoVisible] = useState(false);
+  // Al cambiar de mes (o salir), el aviso de deshacer se va con el mes al que pertenecía.
+  useEffect(() => () => { clearTimeout(undoRef.current?.reloj); undoRef.current = null; setUndoVisible(false); }, [calId]);
   // ------------------------------------------------------------
   // UNA SOLA CAPA POR ENCIMA DEL CALENDARIO
   //
@@ -608,9 +611,22 @@ export default function CalendarView({
     if (sidePanel?.post?.id === postId) setSidePanel(null);
   };
 
+  // Un aviso de 8 segundos con «Deshacer» (E3 de docs/auditoria-interfaz-2026-12.md): `deshacer` repone sobre lo que
+  // haya AHORA (no pega una foto vieja del mes encima de lo que otra persona guardó mientras tanto).
+  const ofrecerDeshacer = (texto, deshacer) => {
+    clearTimeout(undoRef.current?.reloj);
+    undoRef.current = { texto, deshacer, de: calId, reloj: setTimeout(() => { undoRef.current = null; setUndoVisible(false); }, 8000) };
+    setUndoVisible(texto);
+  };
+
   const deletePost = async (date, postId) => {
-    if (!await preguntar("¿Eliminar esta publicación?", { si: "Eliminar", peligro: true })) return false;
+    const post = (calVivo.current.days || []).find((d) => d.date === date)?.posts?.find((p) => p.id === postId);
+    // Lo que está en la cola (programado, saliendo o ya publicado) se pregunta como siempre: borrarlo cancela su
+    // programación en el servidor y eso no vuelve con «Deshacer». Lo demás se borra y se ofrece deshacer.
+    const enCola = cola.some((f) => f.postId === postId && ["programada", "procesando", "publicada"].includes(f.estado));
+    if (enCola && !await preguntar("Está programada o ya salió. ¿Eliminar esta publicación?", { si: "Eliminar", peligro: true })) return false;
     removePostFromDay(date, postId);
+    if (post && !enCola) ofrecerDeshacer("Publicación eliminada", () => onUpdateCal(calId, ponerEnDia(calVivo.current, date, post)));
     return true;
   };
 
@@ -634,16 +650,16 @@ export default function CalendarView({
       posts: (d.posts || []).filter((p) => !selectedPosts.has(p.id)),
     }));
     onUpdateCal(calId, { ...ahora, days: newDays });
-    undoRef.current = snapshot;
-    setUndoVisible(true);
+    ofrecerDeshacer("Publicaciones eliminadas", () => onUpdateCal(calId, { ...calVivo.current, days: snapshot }));
     setSelectedPosts(new Set());
     setSelectionMode(false);
-    setTimeout(() => setUndoVisible(false), 8000);
   };
 
   const undoLastAction = () => {
     if (!undoRef.current) return;
-    onUpdateCal(calId, { ...cal, days: undoRef.current });
+    clearTimeout(undoRef.current.reloj);
+    // De otro mes ya no: `deshacer` escribe sobre el calendario abierto.
+    if (undoRef.current.de === calId) undoRef.current.deshacer();
     undoRef.current = null;
     setUndoVisible(false);
   };
@@ -756,7 +772,7 @@ export default function CalendarView({
     setShareWorking(false);
   };
 
-  const movePost = async (postId, sourceDate, targetDate) => {
+  const movePost = async (postId, sourceDate, targetDate, { sinDeshacer = false } = {}) => {
     // Lo que está en la cola se mueve con ella (el servidor reprograma al guardar: `resincronizarCalendario`).
     // Dos casos no: lo que ya salió o está saliendo no cambia de día, y a un momento que ya pasó saldría AL
     // INSTANTE en el siguiente minuto del cron, que no es lo que se quiere al arrastrar.
@@ -799,6 +815,8 @@ export default function CalendarView({
     }
 
     onUpdateCal(calId, { ...ahora, days });
+    // Soltarla en el día de al lado es fácil en el teléfono: se puede volver sin buscarla.
+    if (!sinDeshacer && !programadas.length) ofrecerDeshacer(`Movida al ${Number(targetDate.slice(8))}`, () => movePost(postId, targetDate, sourceDate, { sinDeshacer: true }));
   };
 
   /**
@@ -1309,8 +1327,8 @@ export default function CalendarView({
 
       {/* Undo toast */}
       {undoVisible && (
-        <div className="notice notice-ok" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", position: "fixed", bottom: "calc(var(--sp-5) + var(--safe-bottom))", left: "50%", transform: "translateX(-50%)", zIndex: 100, minWidth: 280, maxWidth: 420, boxShadow: "var(--elev-2)" }}>
-          <span style={{ fontSize: "var(--fs-xs)" }}>Publicaciones eliminadas</span>
+        <div className="notice notice-ok aviso-deshacer" role="status">
+          <span style={{ fontSize: "var(--fs-xs)" }}>{undoVisible}</span>
           <button type="button" className="btn btn-secondary btn-sm" onClick={undoLastAction}>
             <Icon name="undo" size={14} /> Deshacer
           </button>

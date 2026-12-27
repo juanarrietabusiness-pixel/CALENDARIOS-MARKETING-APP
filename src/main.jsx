@@ -4,6 +4,10 @@ import './index.css'
 import App from './App.jsx'
 import BarreraErrores from './components/BarreraErrores.jsx'
 import { vigilarDespliegue } from './lib/recargaDespliegue.js'
+import { aplicarTema } from './lib/tema.js'
+
+// El modo claro de esta persona en este equipo, antes de pintar nada (lib/tema.js).
+aplicarTema()
 
 // Una pestaña abierta durante un despliegue pide trozos que ya no existen: se recarga una vez (lib/recargaDespliegue.js).
 vigilarDespliegue()

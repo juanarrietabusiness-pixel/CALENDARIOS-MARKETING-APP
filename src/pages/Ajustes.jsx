@@ -64,6 +64,17 @@ const DE_EMPRESA = [
 const AVANZADOS_NEGOCIO = [["presupuesto", "Tu consumo"], ["integraciones", "Google Drive"], ["zona", "Tu país y tu hora"], ["copia", "Copia de seguridad"]];
 const AVANZADOS = new Set(["ia", "presupuesto", "integraciones", "como-trabajamos", "editor-video", "zona", "tareas", "copia"]);
 
+/**
+ * La AGENCIA ve Ajustes por GRUPOS, uno a la vez (C1 de docs/auditoria-interfaz-2026-12.md): antes eran trece bloques
+ * seguidos y el índice sólo bajaba la pantalla. Un negocio o una empresa siguen con su página corta de siempre.
+ */
+const GRUPOS = [["ia", "IA", "sparkles"], ["conexiones", "Conexiones", "plug"], ["trabajo", "Cómo trabajamos", "list"], ["cuenta", "Cuenta y datos", "settings"]];
+let grupoRecordado = "ia";
+const GRUPO_DE = {
+  ia: "ia", presupuesto: "ia", integraciones: "conexiones", claude: "conexiones", "como-trabajamos": "trabajo",
+  "editor-video": "trabajo", plantillas: "trabajo", "manual-campanas": "trabajo", "como-sonido": "trabajo", zona: "trabajo", tareas: "trabajo", firma: "cuenta", copia: "cuenta", salud: "cuenta",
+};
+
 export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExportar, onImportar }) {
   const esAdmin = yo?.rol === "admin";
   const [conFirma, setEsEmpresa] = useState(false);
@@ -74,12 +85,29 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
   const [avanzados, setAvanzados] = useState(() => !modoNegocio() || AVANZADOS.has(window.location.hash.slice(1)));
   const negocio = modoNegocio();
   const simple = negocio && !avanzados;
+  const porGrupos = !negocio && !empresa;
+  const [grupo, setGrupoEstado] = useState(grupoRecordado);
+  const setGrupo = (g) => { grupoRecordado = g; setGrupoEstado(g); };
+  // Un grupo: en la agencia, sólo el escogido se ve (los demás quedan montados y ocultos: un ancla los encuentra).
+  const G = (g, hijos) => (porGrupos ? <div className="ajustes-grupo" data-grupo={g} hidden={grupo !== g}>{hijos}</div> : hijos);
 
   // Se llega con «#integraciones» desde la vuelta de Google o de Meta y
   // desde el panel de una publicación: la SPA no desplaza sola al ancla.
   useEffect(() => {
-    const id = window.location.hash.slice(1);
-    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+    const ir = () => {
+      const id = window.location.hash.slice(1);
+      if (!id) return;
+      // El ancla puede estar en un grupo que no es el abierto: se abre el suyo y después se baja hasta ella. Se mira en
+      // la lista y no en el documento: hay secciones que no existen hasta que cargan sus datos.
+      const suyo = GRUPO_DE[id];
+      if (suyo) { grupoRecordado = suyo; setGrupoEstado(suyo); }
+      let intentos = 0;
+      const bajar = () => { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: "start" }); else if (intentos++ < 20) setTimeout(bajar, 150); };
+      requestAnimationFrame(bajar);
+    };
+    ir();
+    window.addEventListener("hashchange", ir);
+    return () => window.removeEventListener("hashchange", ir);
   }, []);
 
   const irA = (id) => (e) => {
@@ -101,7 +129,14 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
             </div>
           </div>
         </div>
-        <nav aria-label="Secciones de Ajustes" className="ajustes-indice">
+        {porGrupos && (
+          <div className="ajustes-indice ajustes-grupos" role="group" aria-label="Secciones de Ajustes">
+            {GRUPOS.map(([g, nombre, icono]) => (
+              <button key={g} type="button" className="filter-chip" aria-pressed={grupo === g} onClick={() => setGrupo(g)}><Icon name={icono} size={16} /> {nombre}</button>
+            ))}
+          </div>
+        )}
+        <nav aria-label="Secciones de Ajustes" className="ajustes-indice" hidden={porGrupos}>
           {(simple ? DE_EMPRESA : negocio ? [...DE_EMPRESA, ...AVANZADOS_NEGOCIO] : [...(empresa ? DE_EMPRESA : []), ...INDICE.filter(([id]) => (id !== "firma" || esEmpresa) && !(empresa && DE_EMPRESA.some(([e]) => e === id)))]).map(([id, nombre]) => (
             <a key={id} href={`#${id}`} className="filter-chip" onClick={irA(id)}>{nombre}</a>
           ))}
@@ -123,8 +158,11 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
           </>
         )}
         {!simple && <>
+        {G("ia", <>
         {!negocio && <SeccionIA esAdmin={esAdmin} pulso={pulso} />}
         <SeccionPresupuesto esAdmin={esAdmin} pulso={pulso} />
+        </>)}
+        {G("conexiones", <>
         <SeccionDrive esAdmin={esAdmin} pulso={pulso}>
           {!empresa && <>
             <SeccionMeta esAdmin={esAdmin} clients={clients} pulso={pulso} />
@@ -135,6 +173,8 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
           </>}
         </SeccionDrive>
         {!empresa && <SeccionClaude pulso={pulso} />}
+        </>)}
+        {G("trabajo", <>
         {!negocio && <>
         <SeccionComoTrabajamos />
         <SeccionPlantillas pulso={pulso} />
@@ -155,7 +195,6 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
         </>}
 
         <SeccionZona esAdmin={esAdmin} pulso={pulso} />
-        {!empresa && <SeccionFirma esAdmin={esAdmin} pulso={pulso} onEmpresa={setEsEmpresa} />}
 
         {!negocio && <section id="tareas" className="ajustes-seccion" aria-labelledby="ajustes-tareas">
           <h2 className="ajustes-titulo" id="ajustes-tareas">
@@ -167,6 +206,9 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
           <LimpiezaTerminadas cantidad={0} onVaciar={async () => {}} pulso={pulso} />
           <TaskTemplatesManager clients={clients} />
         </section>}
+        </>)}
+        {G("cuenta", <>
+        {!empresa && <SeccionFirma esAdmin={esAdmin} pulso={pulso} onEmpresa={setEsEmpresa} />}
 
         <section id="copia" className="ajustes-seccion" aria-labelledby="ajustes-copia">
           <h2 className="ajustes-titulo" id="ajustes-copia">
@@ -184,11 +226,13 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
             </button>
           </div>
         </section>
+        </>)}
         </>}
 
+        {G("cuenta",
         <Suspense fallback={<p className="hint" style={{ margin: 0 }}>Cargando la salud del sistema…</p>}>
           <SeccionSalud esAdmin={esAdmin} pulso={pulso} empresa={empresa} />
-        </Suspense>
+        </Suspense>)}
         {negocio && (
           <button type="button" className="btn btn-ghost" aria-expanded={avanzados} onClick={() => setAvanzados((v) => !v)}>
             <Icon name={avanzados ? "chevronUp" : "settings"} size={18} /> {avanzados ? "Ocultar los ajustes avanzados" : "Ajustes avanzados"}

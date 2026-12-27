@@ -341,3 +341,18 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   equipo» al panel lo pone en `equipoYCliente`, no en la columna de Idea. Una pestaña recordada que el modo no tiene abre
   Idea. Y el botón principal de la barra del mes lo decide `principal` (CalendarView.jsx) con `estadoDelMes`: «Enviar al
   cliente» y «Preparar el mes» siguen SIEMPRE en «···» cuando no son el principal.
+- **Ajustes de la agencia va por grupos y los demás quedan MONTADOS pero ocultos** (`G()` en Ajustes.jsx). Una sección
+  nueva se mete en su grupo Y en `GRUPO_DE` (id → grupo): sin eso, un enlace `/ajustes#<id>` abre el grupo que estuviera
+  y no baja a ninguna parte. No se busca el grupo en el documento porque hay secciones que no existen hasta que cargan.
+- **Marca de la agencia: tres grupos, y los apartados son las direcciones de siempre.** Los estilos de la marca, de
+  video y de edición viven en `/marca/estilos`; la voz, la música y las canciones, en `/marca/sonido`; en `/marca/kit`
+  queda el logo, el léxico y el kit. Un mensaje que diga «Marca → Kit y voz» ya no nombra nada que se vea.
+- **Dos componentes con la misma clase global se pisan cuando coinciden en pantalla.** `.semaforo` era el de anuncios
+  (una píldora) y el del kit de Marca (una tarjeta): al abrir Números, que carga el CSS de anuncios, la tarjeta salía
+  ovalada. Lo de anuncios es ahora `span.semaforo`. Antes de nombrar una clase, grep.
+- **El modo claro sólo cambia tokens** (`:root[data-tema="claro"]`, index.css; `src/lib/tema.js` lo pone antes de
+  pintar). Un color escrito a mano (`#0b1220`, `rgba(255,255,255,.06)`) no cambia con el tema: usa un token. El blanco
+  sobre `--accent` sí vale en los dos.
+- **«Deshacer» repone sobre lo que hay AHORA** (`ofrecerDeshacer`, CalendarView.jsx), no pega la foto del mes de antes;
+  se va al cambiar de mes; y lo que está en la cola (programado o publicado) sigue preguntando antes de borrarse, porque
+  cancelar su programación no vuelve con deshacer.

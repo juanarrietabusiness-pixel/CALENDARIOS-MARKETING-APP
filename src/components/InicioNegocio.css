@@ -32,3 +32,7 @@
 .inicio-negocio-todos .inicio-negocio-paso { margin: 0; }
 .inicio-negocio-paso[aria-pressed="true"] { color: var(--text); font-weight: 700; }
 .inicio-negocio-planear { min-height: 52px; font-size: var(--fs-md); }
+/* «¿Qué hay de nuevo?» (Novedades.jsx): un aviso corto de la plataforma, arriba del inicio. */
+.novedad { display: flex; align-items: flex-start; gap: var(--sp-3); border-color: var(--accent-line); background: var(--accent-soft); }
+.novedad-icono { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+.novedad-texto { flex: 1; min-width: 0; display: grid; gap: var(--sp-1); }
