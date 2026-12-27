@@ -197,7 +197,7 @@ balboas, Yappy, ACH y el teléfono de 8 cifras (`numerosNegocio.js:33`, `kitWhat
 | C10 | **No se saca la marca de un logo, un Instagram ni una web** [E] | `worker/lib/estudio/kit.js:180` | Paleta desde el logo; el Instagram como moodboard (`prepararKitDesdeImagenes` ya hace la mitad) |
 | C11 | El candado de marca en una empresa de una persona: su Claude propone y ella misma tiene que aprobar en otra pantalla. En la agencia, 8 propuestas llevan dos semanas sin decidir [L+P] | `worker/lib/marca/candado.js:48` | Con un solo miembro, guardar directo; en la agencia, avisar con un clic |
 | C12 | 19 `window.confirm`, uno sin tilde («Eliminar esta publicacion?») [E] | `CalendarView.jsx:587,603,747,1096` y 13 más | Un diálogo propio |
-| C13 | Topaz y Gemini Omni fallan siempre [P] | `estudioCatalogo.js` | Quitarlos hasta arreglarlos |
+| C13 | Topaz y Gemini Omni fallan siempre [P] | `estudioCatalogo.js` | Corregido con los datos: Gemini Omni 1.0 sí funcionó; 1.2 falló 3 de 3 (tarda y Kie corta) y Topaz 2 de 2 (sin conexión). Sólo esos dos quedan `enPausa` |
 
 **Un solo camino por tipo de pieza:**
 
@@ -332,7 +332,7 @@ Ajustes: IA, integraciones, manuales, copia de seguridad, editor de video; Audit
 | 3 | Tu marca en un paso (**implementada**; el Instagram, sin probar contra Meta real) | Mediana | D2, D3, D4, C10, C11 |
 | 4 | El método dentro (**implementada**; los creadores con el estilo, sin probar con la IA real) | Grande | P3, P4, P6–P9, P13, C1–C3; estilos de fábrica; mes y semana en cuatro pasos |
 | 5 | Un Claude corto (**implementada**: de ≈28.600 a ≈6.600 tokens; sin probar en un claude.ai real) | Mediana | M1–M14 y las recetas nuevas |
-| 6 | Modo negocio de verdad | Grande | D1, D5–D13, C4–C9, C12; retirar lo que no se usa |
+| 6 | Modo negocio de verdad (**implementada**; la prueba fija está en `tests/vivo/navegador.test.js`, «un NEGOCIO en el teléfono») | Grande | D1, D5–D13, C4–C9, C12; retirar lo que no se usa |
 | 7 | Vender | Grande | Planes, cobro, correo, registro abierto, marca blanca, panel del dueño |
 
 Las entregas 1 y 2 son condición para la primera empresa de fuera. La 3, la 4 y la 5 son las que hacen que «crear como

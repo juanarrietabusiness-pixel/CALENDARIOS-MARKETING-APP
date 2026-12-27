@@ -13,6 +13,8 @@
 // (`estudioMercado` de la misma respuesta: cuándo se aprobó y si hay un borrador).
 // ============================================================
 
+import { segun } from "./sesionActual.js";
+
 export const ESTADOS_SEMAFORO = Object.freeze({
   verde: { nombre: "Listo", icono: "check" },
   ambar: { nombre: "Mejorable", icono: "alert" },
@@ -141,7 +143,7 @@ export const loCritico = (puntos = []) => puntos.filter((p) => p.estado === "roj
 export function avisoDeLaPieza({ estudio = null, post = null } = {}) {
   if (!estudio || !post) return [];
   const avisos = [];
-  if (!estudio.kit?.logo) avisos.push("Este cliente no tiene logo en el kit: la pieza sale sin él.");
+  if (!estudio.kit?.logo) avisos.push(segun("Este cliente no tiene logo en el kit: la pieza sale sin él.", "Todavía no subiste tu logo: la pieza sale sin él."));
   const ids = [...new Set([post.productoId, ...lista(post.productoIds)].filter(Boolean).map(String))];
   const conFotos = new Set(lista(estudio.productos).map((p) => String(p.id)));
   const sin = lista(estudio.sinFotos).filter((p) => ids.includes(String(p.id)) && !conFotos.has(String(p.id)));

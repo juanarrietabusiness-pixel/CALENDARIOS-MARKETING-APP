@@ -1,3 +1,4 @@
+import { esteCliente, EsteCliente } from "../../lib/sesionActual";
 import { useEffect, useId, useMemo, useState } from "react";
 import Icon from "../Icon";
 import { mediosDe } from "../../lib/publicacion";
@@ -195,7 +196,7 @@ function ReelConMusica({ post, setForm, client, clientId, cal, onError, kit }) {
             : !musicas.length ? (
               <>
                 <p className="hint" style={{ margin: 0 }}>
-                  {client?.name ?? "Este cliente"} no tiene música en su biblioteca: súbela (Marca → Música y efectos) o genera una aquí.
+                  {client?.name ?? EsteCliente()} no tiene música en su biblioteca: súbela (Marca → Música y efectos) o genera una aquí.
                 </p>
                 <label style={{ display: "flex", gap: "var(--sp-2)", alignItems: "center" }}>
                   <input type="checkbox" checked={musicaId === GENERAR} onChange={(e) => { setMusicaId(e.target.checked ? GENERAR : ""); setConfirmar(null); }} disabled={ocupado} />
@@ -465,7 +466,7 @@ function CarruselConMusica({ post, setForm, client, kit, enlaceAMano, onIrA, fil
               {canciones.length > 1 && <button type="button" className="btn btn-ghost btn-sm" onClick={otra}><Icon name="refresh" size={14} /> Otra canción</button>}
             </div>
           ) : (
-            <p className="hint" style={{ margin: 0 }}>Sin lista de canciones de Instagram para {client?.name ?? "este cliente"}: escríbela en Marca → Kit y voz.</p>
+            <p className="hint" style={{ margin: 0 }}>Sin lista de canciones de Instagram para {client?.name ?? esteCliente()}: escríbela en Marca → Kit y voz.</p>
           )}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--sp-2)" }}>
             {enlaceAMano && (

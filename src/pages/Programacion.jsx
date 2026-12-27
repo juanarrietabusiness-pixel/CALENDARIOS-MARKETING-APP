@@ -1,3 +1,4 @@
+import { preguntar } from "../lib/preguntar";
 import { horaDe } from "../lib/local";
 import "./Programacion.css";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -122,12 +123,12 @@ export default function Programacion({ clients = [], pulso = 0, onAbrir, onSubir
     setOcupada("");
   };
   const reintentar = (f) => accion(f, (x) => db.reintentarPublicacion(x.id), mensajeReintento);
-  const cancelar = (f, pregunta, hecho = "Quitada de la cola.") => {
-    if (!window.confirm(pregunta)) return;
+  const cancelar = async (f, pregunta, hecho = "Quitada de la cola.") => {
+    if (!await preguntar(pregunta, { si: "Quitarla", no: "Dejarla", peligro: true })) return;
     void accion(f, (x) => db.cancelarPublicacion(x.id), hecho);
   };
-  const publicarYa = (f) => {
-    if (!window.confirm("¿Publicarla AHORA en la cuenta del cliente? Sale en un par de minutos y no se puede deshacer.")) return;
+  const publicarYa = async (f) => {
+    if (!await preguntar("¿Publicarla ahora? Sale en un par de minutos y no se puede deshacer.", { si: "Publicar ahora" })) return;
     void accion(f, (x) => db.publicar({ calendarId: x.calendarId, postId: x.postId, redes: [x.red], ahora: true }), "Publicándose ahora. Pasa a «Publicadas» cuando salga.");
   };
   const abrir = (f) => onAbrir?.({ clientId: f.clientId, calendarId: f.calendarId, postId: f.postId });
@@ -147,7 +148,7 @@ export default function Programacion({ clients = [], pulso = 0, onAbrir, onSubir
   const alternar = (id) => setMarcadas((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const cancelarMarcadas = async () => {
     const lista = vista.programadas.filter((f) => marcadas.has(f.id) && f.estado === "programada");
-    if (!lista.length || !window.confirm(`¿Quitar ${lista.length === 1 ? "esta publicación" : `estas ${lista.length} publicaciones`} de la cola? No saldrán.`)) return;
+    if (!lista.length || !await preguntar(`¿Quitar ${lista.length === 1 ? "esta publicación" : `estas ${lista.length} publicaciones`} de la cola? No saldrán.`, { si: "Quitar", no: "Dejar", peligro: true })) return;
     setOcupada("varias");
     let bien = 0;
     for (const f of lista) {

@@ -28,6 +28,8 @@
 // servidor al publicar: el aviso llega al escribir, no a la hora de salir.
 // ============================================================
 
+import { produccionDe } from "../../lib/comoSeHace";
+import { apagada, modoNegocio, segun } from "../../lib/sesionActual";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "../Icon";
 import {
@@ -47,7 +49,7 @@ import { rellenarDesdeContenido, tieneContenido, formatoDeMedios } from "../../l
 import { medioDeArchivo, apuntarUso, AJUSTES_DE_TEXTO, archivoEnGaleria, archivoDesdeSrc, IGUALAR_TEXTO, ejemploParaIgualar } from "../../lib/estudio";
 import { postConPiezaEnSuSitio, piezaEnCurso, sinMarca } from "../../lib/piezaEnSuSitio";
 import { nombreDelModelo, textoCosto } from "../../lib/estudioCatalogo";
-import { SelectorModeloDelEspacio } from "../SelectorModelo";
+import { SelectorModeloDelEspacio, SelectorCalidadDelEspacio } from "../SelectorModelo";
 import { useCrearConIA } from "../../hooks/useCrearConIA";
 import { conPromptListo } from "../../lib/promptImagen";
 import { presetDePilar } from "../../lib/pilares";
@@ -99,6 +101,7 @@ const ofreceMusica = (post) => {
  * @param ancho        pantalla ancha: la vista previa va en su columna.
  */
 export default function PestanaPublicar({ post, sf, setForm, client, clientId, day, cal = null, onError, publicacion = null, children, acciones = null, enlaceAMano = null, formatoAuto = false, ancho = false, seccion = "publicar", onIrA = null }) {
+  const negocio = modoNegocio();
   const ids = useId();
   const entrada = useRef(null);
   // «De Drive» / «Del banco» desde «Más formas» (lo abre EditorMedios, que tiene el selector).
@@ -630,9 +633,14 @@ export default function PestanaPublicar({ post, sf, setForm, client, clientId, d
   if (seccion === "pieza") {
     const vertical = post.format === "reel" || post.format === "historia";
     // «Diseñar con el director», según lo que sea: una imagen, la serie de un carrusel o el reel por planos.
+    const como = negocio ? produccionDe(post).como : "";
     const disenar = !clientId ? null
-      : puedeCrearAqui ? { accion: crearAqui, detalle: "Con su idea, su texto, el kit y el modelo del cliente.", ocupado: versionando === "nueva" }
-        : post.format === "carrusel" ? { accion: () => setCarrusel(true), detalle: "El director diseña la serie, lámina a lámina." }
+      // En un negocio, un solo camino por tipo de video: el que dice «¿Cómo se hace?» (Idea).
+      : negocio && post.format === "reel" ? (como === "ugc" ? null
+        : como === "ia" ? { accion: () => setReel("guion"), detalle: "Escenas de video creadas con IA. Te decimos el costo antes." }
+          : { accion: () => setReel("animado"), detalle: "Con tus fotos, tus colores, una voz y texto en movimiento." })
+      : puedeCrearAqui ? { accion: crearAqui, detalle: segun("Con su idea, su texto, el kit y el modelo del cliente.", "Con tu idea, tu texto, tu logo y tus colores."), ocupado: versionando === "nueva" }
+        : post.format === "carrusel" ? { accion: () => setCarrusel(true), detalle: segun("El director diseña la serie, lámina a lámina.", "Te diseñamos la serie, lámina a lámina.") }
           : post.format === "reel" ? { accion: () => setReel("guion"), detalle: "Guion por planos, fotogramas y el video, en el servidor." }
             : null;
     const lleno = mediosDe(post).length >= LIMITES.instagram.carruselMax;
@@ -649,7 +657,7 @@ export default function PestanaPublicar({ post, sf, setForm, client, clientId, d
         {disenar && (
           <button type="button" className="btn btn-primary pieza-boton" onClick={disenar.accion} disabled={Boolean(versionando)} aria-busy={disenar.ocupado || undefined}>
             <Icon name="sparkles" size={20} />
-            <span><strong>{disenar.ocupado ? "Diseñando…" : "Diseñar con el director"}</strong><small>{disenar.detalle}</small></span>
+            <span><strong>{disenar.ocupado ? "Diseñando…" : negocio ? (vertical && post.format === "reel" ? "Hazme el video" : "Diséñala por mí") : "Diseñar con el director"}</strong><small>{disenar.detalle}</small></span>
           </button>
         )}
         {conEstiloCancion && (
@@ -660,12 +668,12 @@ export default function PestanaPublicar({ post, sf, setForm, client, clientId, d
         )}
         <button type="button" className="btn btn-secondary pieza-boton" onClick={() => entrada.current?.click()} disabled={lleno}>
           <Icon name="upload" size={20} />
-          <span><strong>Subir archivo</strong><small>Del equipo o del teléfono; también se arrastra o se pega.</small></span>
+          <span><strong>{segun("Subir archivo", como === "ugc" ? "Subir mi video" : "Subir mi foto o video")}</strong><small>{segun("Del equipo o del teléfono; también se arrastra o se pega.", como === "ugc" ? "El que grabaste con el guion de la pestaña Idea." : "Desde tu teléfono o tu computadora.")}</small></span>
         </button>
         {clientId && (
           <button type="button" className="btn btn-secondary pieza-boton" onClick={() => setGaleria(true)} disabled={lleno}>
             <Icon name="image" size={20} />
-            <span><strong>De la galería</strong><small>Lo ya hecho en el Estudio: sueltas o un carrusel entero.</small></span>
+            <span><strong>{segun("De la galería", "De mis diseños")}</strong><small>{segun("Lo ya hecho en el Estudio: sueltas o un carrusel entero.", "Algo que ya creaste o subiste.")}</small></span>
           </button>
         )}
       </div>
@@ -679,7 +687,7 @@ export default function PestanaPublicar({ post, sf, setForm, client, clientId, d
               <Icon name="folder" size={16} /> {client?.driveFolder ? "De Drive" : "Del banco"}
             </button>
           )}
-          {vertical && clientId && (
+          {vertical && clientId && !apagada("video") && (
             <>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReel("producto")} title="10–15 s que terminan en la foto real del producto y el logo">
                 <Icon name="video" size={16} /> Video del producto
@@ -694,18 +702,18 @@ export default function PestanaPublicar({ post, sf, setForm, client, clientId, d
               )}
             </>
           )}
-          {post.format === "historia" && clientId && (
+          {post.format === "historia" && clientId && !negocio && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReel("guion")} title="Guion por planos, fotogramas y el video, en el servidor">
               <Icon name="formatReel" size={16} /> Video con IA por planos
             </button>
           )}
-          {clientId && (
+          {clientId && !negocio && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => abrirCreacion({ tipo: post.format === "reel" ? "video" : "imagen", indicacion })} disabled={lleno}
               title="El Estudio en un diálogo: escoger tipo, modelo y referencias, y revisar antes de crear">
               <Icon name="imageAi" size={16} /> Crear en el Estudio (avanzado)
             </button>
           )}
-          {client && (
+          {client && !negocio && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRecetas(true)} title="Las recetas de la agencia: aquí con el director o en claude.ai, con lo que escribiste en «¿Qué quieres?»">
               <Icon name="list" size={16} /> Con una receta…
             </button>
@@ -734,14 +742,14 @@ export default function PestanaPublicar({ post, sf, setForm, client, clientId, d
                 })}
               </div>
             )}
-            <SelectorModeloDelEspacio
+            {negocio ? <SelectorCalidadDelEspacio valor={modeloAccion} onCambiar={setModeloAccion} proporcion={vertical ? "9:16" : "4:5"} /> : <SelectorModeloDelEspacio
               valor={modeloAccion} onCambiar={setModeloAccion} conReferencias
               proporcion={vertical ? "9:16" : "4:5"}
               etiqueta="Con qué modelo (sólo esta vez)" vacio="El del cliente"
-            />
+            />}
           </>
         )}
-        {puedeCrearAqui && (
+        {puedeCrearAqui && !negocio && (
           <>
             <button type="button" className="btn btn-ghost btn-sm" aria-expanded={verOpciones} aria-controls={`${ids}-opciones`} onClick={() => setVerOpciones((v) => !v)}>
               <Icon name="palette" size={14} /> {verOpciones ? "Cerrar las opciones" : `Tipo, estilo y plantilla${opcionesPuestas ? ` (${opcionesPuestas} escogid${opcionesPuestas === 1 ? "a" : "as"})` : ""}`}
@@ -800,11 +808,11 @@ export default function PestanaPublicar({ post, sf, setForm, client, clientId, d
               <textarea
                 id={`${ids}-quiero`} ref={campoIndicacion} className="input" rows={2} maxLength={300} value={indicacion}
                 onChange={(e) => setIndicacion(e.target.value)} aria-describedby={`${ids}-quiero-ayuda`}
-                placeholder={conImagen ? "Ej.: el fondo más claro, el producto más grande, quita la planta" : "Ej.: una mamá con su bebé en la sala, luz de mañana"}
+                placeholder={conImagen ? "Ej.: el fondo más claro, el producto más grande, quita la planta" : "Ej.: el producto en uso, en un lugar real, luz de mañana"}
               />
               <p id={`${ids}-quiero-ayuda`} className="hint" style={{ margin: 0 }}>
                 {!conImagen
-                  ? "Manda sobre todo lo demás: el director diseña la pieza con ello."
+                  ? segun("Manda sobre todo lo demás: el director diseña la pieza con ello.", "Dilo con tus palabras: es lo que más pesa al diseñar.")
                   : "Manda en «Otra versión» (la misma información, otra composición) y en «Recrear con mi marca». «Corregir» tiene su campo junto a cada imagen. Todo sale revisado y ocupa su sitio, con «Deshacer»."}
               </p>
             </div>
@@ -857,7 +865,7 @@ export default function PestanaPublicar({ post, sf, setForm, client, clientId, d
             </button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setGanchos(true)}
               title="Varias versiones de la entrada del anuncio, para probarlas en el mismo conjunto de Meta">
-              <Icon name="sparkles" size={14} /> Nuevos ganchos
+              <Icon name="sparkles" size={14} /> {segun("Nuevos ganchos", "Probar otras entradas")}
             </button>
           </div>
         )}
@@ -1023,7 +1031,7 @@ export default function PestanaPublicar({ post, sf, setForm, client, clientId, d
 
       <div className="barra-fija-publicar">
         {ancho && revision}
-        <EstadoAprobacion post={post} setForm={setForm} calId={cal?.dbId || cal?.id} />
+        {!negocio && <EstadoAprobacion post={post} setForm={setForm} calId={cal?.dbId || cal?.id} />}
         <CuandoSale
           post={post}
           sf={sf}

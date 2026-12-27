@@ -1,3 +1,4 @@
+import { EsteCliente } from "../../lib/sesionActual";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "../Icon";
 import { useDialogA11y } from "../../hooks/useDialogA11y";
@@ -313,7 +314,7 @@ export default function ProducirMes({ client, cal, onPoner, onClose, incrustado 
           {!estudio && !aviso && <p className="hint">Cargando…</p>}
           {estudio && !candidatas.length && <p className="revision-vacio"><Icon name="checkCircle" size={18} /> Todas las publicaciones con idea ya tienen su contenido.</p>}
           {estudio && !estudio.kit.paleta.length && !estudio.kit.estilo && candidatas.length > 0 && (
-            <p className="notice notice-warn" style={{ display: "block" }}>Este cliente no tiene kit de marca: las piezas saldrán sin su paleta ni su estilo. Prepáralo en el Estudio primero.</p>
+            <p className="notice notice-warn" style={{ display: "block" }}>{EsteCliente()} no tiene kit de marca: las piezas saldrán sin su paleta ni su estilo. Prepáralo en el Estudio primero.</p>
           )}
 
           {paso === "elegir" && candidatas.length > 0 && (

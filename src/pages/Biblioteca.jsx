@@ -1,3 +1,4 @@
+import { preguntar } from "../lib/preguntar";
 import "./Biblioteca.css";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";import Icon from "../components/Icon";
 import SelectorFecha from "../components/SelectorFecha";
@@ -186,7 +187,7 @@ function Filtros({ filtros, clients, consulta, onLanzar, onAviso, onCambio, lect
     } catch (err) { onAviso(err.message, true); }
   };
   const borrar = async (f) => {
-    if (!window.confirm(`¿Borrar el filtro «${f.nombre}»?`)) return;
+    if (!await preguntar(`¿Borrar el filtro «${f.nombre}»?`, { si: "Borrar", peligro: true })) return;
     try { await api.borrarFiltro(f.id); onCambio(); onAviso("Filtro borrado."); } catch (err) { onAviso(err.message, true); }
   };
 

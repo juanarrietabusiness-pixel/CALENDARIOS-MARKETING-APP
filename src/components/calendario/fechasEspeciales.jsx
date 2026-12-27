@@ -1,3 +1,4 @@
+import { esteCliente } from "../../lib/sesionActual";
 import { nombrePais } from "../../lib/local";
 import { useId, useState } from "react";
 import Icon from "../Icon";
@@ -99,7 +100,7 @@ export function FechasEspecialesDialog({ client, year, month, onGuardar, onClose
         <div className="sheet-body">
           <div className="fechas-ia">
             <p className="hint" style={{ margin: 0, flex: 1 }}>
-              Los feriados de {nombrePais()} y las fechas comerciales salen solas. Marca las que le importan a este cliente
+              Los feriados de {nombrePais()} y las fechas comerciales salen solas. Marca las que le importan a {esteCliente()}{" "}
               (se destacan y la IA las usa al planificar), oculta las que no y añade las suyas.
             </p>
             <button type="button" className="btn btn-secondary btn-sm" onClick={elegirConIA} disabled={pensando}>

@@ -1,3 +1,4 @@
+import { preguntar } from "../lib/preguntar";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { FORMATS, FORMAT_ICONS, STATUSES, MONTHS, DAYS } from "../constants";
 import { uid } from "../utils";
@@ -19,7 +20,7 @@ import { sinLoNecesario } from "../lib/completitud";
 import { useEquipo } from "../hooks/useEquipo";
 import { useBancoIdeas } from "../hooks/useBancoIdeas";
 import { filtrarBanco } from "../lib/bancoIdeas";
-import { yoActual, esAdmin, modoNegocio } from "../lib/sesionActual";
+import { yoActual, esAdmin, modoNegocio, esteCliente, EsteCliente } from "../lib/sesionActual";
 import { fechaEnZona } from "../lib/agenda";
 import { fechasDelMes, fechasPorDia } from "../lib/fechasEspeciales";
 import { semanasDelMes, conceptosDelMes, pedidoDeNombres, leerNombres } from "../lib/campanas";
@@ -91,6 +92,7 @@ export default function CalendarView({
   abrirPublicacion = null,
   onPublicacionAbierta,
 }) {
+  const negocio = modoNegocio();
   // Mes por defecto, también en el móvil: es la vista que se usa. La lista
   // (por semanas) queda a un toque. Se recuerda al pasar de mes: la vista
   // se monta de nuevo en cada uno (App le da `key` por mes).
@@ -444,7 +446,7 @@ export default function CalendarView({
         const huboNovedad = vistas.current !== "" && vistas.current !== huella;
         vistas.current = huella;
         if (anunciar && huboNovedad) {
-          setSyncStatus("Tu cliente acaba de responder.");
+          setSyncStatus(modoNegocio() ? "Acaban de responder a lo que mandaste a revisar." : "Tu cliente acaba de responder.");
           setTimeout(() => setSyncStatus(""), 4000);
         }
 
@@ -542,6 +544,12 @@ export default function CalendarView({
       ...d,
       posts: (d.posts || []).map((p) => (p.id === updatedPost.id ? marcarActualizada(p, updatedPost, ahoraISO) : p)),
     }));
+    // La recién creada sólo vive en esta pantalla hasta que se guarda (addPost): si lo que llegó de otra persona la quitó
+    // de aquí, se vuelve a poner en su día en vez de perder lo escrito.
+    if (sidePanel?.nueva && sidePanel.post.id === updatedPost.id && !newDays.some((d) => d.posts.some((p) => p.id === updatedPost.id))) {
+      onUpdateCal(calId, ponerEnDia(cal, sidePanel.day.date, updatedPost));
+      return;
+    }
     onUpdateCal(calId, { ...cal, days: newDays });
   };
 
@@ -572,22 +580,26 @@ export default function CalendarView({
       ...(subir ? { subidaRapida: true } : {}),
     };
     const nuevo = ponerEnDia(cal, date, newPost);
-    onUpdateCal(calId, nuevo);
+    // Sin guardar todavía: la guarda el panel al cerrarse si tiene algo. Antes, cerrar la pestaña del navegador con el
+    // panel abierto dejaba una vacía en el mes. Un mes sin cajón sí lo crea ya (hay que tener dónde escribir).
+    if (virtual) onUpdateCal(calId, nuevo); else onUpdateCalLocal(calId, nuevo);
     setAddingPostDay(null);
     setSidePanel({ post: newPost, day: nuevo.days.find((d) => d.date === date), pestana, nueva: true });
   };
 
   const removePostFromDay = (date, postId) => {
-    const newDays = (cal.days || []).map((d) =>
+    const ahora = calVivo.current;
+    const newDays = (ahora.days || []).map((d) =>
       d.date !== date ? d : { ...d, posts: d.posts.filter((p) => p.id !== postId) }
     );
-    onUpdateCal(calId, { ...cal, days: newDays });
+    onUpdateCal(calId, { ...ahora, days: newDays });
     if (sidePanel?.post?.id === postId) setSidePanel(null);
   };
 
-  const deletePost = (date, postId) => {
-    if (!window.confirm("Eliminar esta publicacion?")) return;
+  const deletePost = async (date, postId) => {
+    if (!await preguntar("¿Eliminar esta publicación?", { si: "Eliminar", peligro: true })) return false;
     removePostFromDay(date, postId);
+    return true;
   };
 
   const togglePostSelection = (postId) => {
@@ -599,16 +611,17 @@ export default function CalendarView({
     });
   };
 
-  const bulkDelete = () => {
+  const bulkDelete = async () => {
     if (selectedPosts.size === 0) return;
     const label = selectedPosts.size === 1 ? "1 publicación" : `${selectedPosts.size} publicaciones`;
-    if (!window.confirm(`¿Eliminar ${label}?`)) return;
-    const snapshot = (cal.days || []).map((d) => ({ ...d, posts: [...(d.posts || [])] }));
-    const newDays = (cal.days || []).map((d) => ({
+    if (!await preguntar(`¿Eliminar ${label}?`, { si: "Eliminar", peligro: true })) return;
+    const ahora = calVivo.current; // lo de ahora, no lo de antes de preguntar
+    const snapshot = (ahora.days || []).map((d) => ({ ...d, posts: [...(d.posts || [])] }));
+    const newDays = (ahora.days || []).map((d) => ({
       ...d,
       posts: (d.posts || []).filter((p) => !selectedPosts.has(p.id)),
     }));
-    onUpdateCal(calId, { ...cal, days: newDays });
+    onUpdateCal(calId, { ...ahora, days: newDays });
     undoRef.current = snapshot;
     setUndoVisible(true);
     setSelectedPosts(new Set());
@@ -731,7 +744,7 @@ export default function CalendarView({
     setShareWorking(false);
   };
 
-  const movePost = (postId, sourceDate, targetDate) => {
+  const movePost = async (postId, sourceDate, targetDate) => {
     // Lo que está en la cola se mueve con ella (el servidor reprograma al guardar: `resincronizarCalendario`).
     // Dos casos no: lo que ya salió o está saliendo no cambia de día, y a un momento que ya pasó saldría AL
     // INSTANTE en el siguiente minuto del cron, que no es lo que se quiere al arrastrar.
@@ -746,7 +759,7 @@ export default function CalendarView({
       const post = (cal.days || []).find((d) => d.date === sourceDate)?.posts.find((p) => p.id === postId);
       const nuevo = momentoPublicacion(targetDate, post?.publishTime);
       if (nuevo && Date.parse(nuevo) < Date.now()
-        && !window.confirm("Está programada y esa fecha ya pasó: si la mueves, saldrá en el próximo minuto. ¿Moverla igual?")) return;
+        && !await preguntar("Está programada y esa fecha ya pasó: si la mueves, saldrá en el próximo minuto. ¿Moverla igual?", { si: "Moverla" })) return;
       setSyncStatus(`La programación se mueve con ella: sale el ${Number(targetDate.slice(8))}.`);
       setTimeout(() => setSyncStatus(""), 5000);
     }
@@ -755,7 +768,8 @@ export default function CalendarView({
       void onMoverAOtroMes?.(postId, targetDate);
       return;
     }
-    let days = [...(cal.days || [])];
+    const ahora = calVivo.current;
+    let days = [...(ahora.days || [])];
     const sourceDay = days.find((d) => d.date === sourceDate);
     const post = sourceDay?.posts.find((p) => p.id === postId);
     if (!post) return;
@@ -772,7 +786,7 @@ export default function CalendarView({
       days.sort((a, b) => a.date.localeCompare(b.date));
     }
 
-    onUpdateCal(calId, { ...cal, days });
+    onUpdateCal(calId, { ...ahora, days });
   };
 
   /**
@@ -978,7 +992,7 @@ export default function CalendarView({
       {/* El mes ya lo dice el navegador de arriba (‹ Octubre 2026 ›), y las
           cifras —aprobadas, por aprobar, a medias— la cabecera del cliente.
           Aquí va la campaña: la del mes, la de cada semana y las fechas. */}
-      <CampanaMes
+      {!negocio && <CampanaMes
         cal={cal}
         conceptos={conceptos}
         fechas={fechasMes}
@@ -989,7 +1003,7 @@ export default function CalendarView({
         onEditar={(tab) => abrirMeta(tab)}
         onSugerir={sugerirNombres}
         onFechas={() => abrirCapa("fechas")}
-      />
+      />}
 
       <RepeticionesMes
         pendientes={repeticiones}
@@ -1003,17 +1017,17 @@ export default function CalendarView({
         onCerrarHechas={() => setRepetidasHechas(0)}
       />
 
-      <Suspense fallback={null}><AvisoTemporada key={client?.id} client={client} /></Suspense>
+      {!negocio && <Suspense fallback={null}><AvisoTemporada key={client?.id} client={client} /></Suspense>}
 
       {/* Barra de herramientas: acción primaria, conmutador de vista y el
           resto agrupado. Antes eran siete botones idénticos que mezclaban
           la acción principal con un visor de registros de desarrollo. */}
-      <div className="toolbar">
+      <div className="toolbar" data-negocio={negocio || undefined}>
         {/* «Preparar el mes»: el ASISTENTE DEL MES (estrategia → plan → ideas → diseñar → revisar y enviar). Se abre en el
             paso que le toca al mes; lo que se hizo queda en el calendario y lo retoma cualquiera del equipo. */}
-        <button className="btn btn-accent" onClick={() => (modoNegocio() ? setCapa("planear") : abrirAsistente())} disabled={Boolean(yoActual()?.soloLectura)}>
+        <button className="btn btn-accent" onClick={() => (negocio ? setCapa("planear") : abrirAsistente())} disabled={Boolean(yoActual()?.soloLectura)}>
           <Icon name="sparkles" size={18} />
-          {genLoading ? genStatus : modoNegocio() ? "Planear" : "Preparar el mes"}
+          {genLoading ? genStatus : negocio ? "Planear" : "Preparar el mes"}
         </button>
 
         <div className="segmented" role="group" aria-label="Vista del calendario" style={{ width: "auto", flexShrink: 0 }}>
@@ -1038,30 +1052,30 @@ export default function CalendarView({
         <span className="toolbar-spacer" />
 
         {/* «Ver el mes como se verá»: revisar mirándolo (perfil, feed, detalles) y programar de una vez lo que está listo. */}
-        <button className="btn btn-secondary" onClick={abrirVistaMes} disabled={virtual} aria-label="Ver el mes como se verá" title="La cuadrícula del perfil, el feed y lo que falta: y programar de una vez lo que está listo">
+        {!negocio && <button className="btn btn-secondary" onClick={abrirVistaMes} disabled={virtual} aria-label="Ver el mes como se verá" title="La cuadrícula del perfil, el feed y lo que falta: y programar de una vez lo que está listo">
           <Icon name="image" size={18} /> <span>Ver el mes</span>
-        </button>
+        </button>}
 
-        <button
+        {!negocio && <button
           className={`btn ${selectionMode ? "btn-accent" : "btn-secondary"} btn-sm`}
           onClick={() => { setSelectionMode((s) => !s); setSelectedPosts(new Set()); }}
           aria-pressed={selectionMode}
           aria-label="Seleccionar publicaciones"
         >
           <Icon name="checkSquare" size={16} /> <span>Seleccionar</span>
-        </button>
+        </button>}
 
-        <button
+        {!negocio && <button
           className="btn btn-secondary"
           onClick={() => setCapa((c) => (c === "inspiracion" ? null : "inspiracion"))}
           aria-expanded={capa === "inspiracion"}
-          aria-label="Lo mejor: lo que mejor les funciona a las cuentas que sigue este cliente"
+          aria-label={`Lo mejor: lo que mejor les funciona a las cuentas que sigue ${esteCliente()}`}
           title="Lo mejor: lo que publican su competencia y las cuentas que le inspiran"
         >
           <Icon name="eye" size={18} /> <span>Lo mejor</span>
-        </button>
+        </button>}
 
-        <button
+        {!negocio && <button
           className="btn btn-secondary"
           onClick={() => setCapa((c) => (c === "banco" ? null : "banco"))}
           aria-expanded={capa === "banco"}
@@ -1074,28 +1088,32 @@ export default function CalendarView({
               {ideasBank.length}
             </span>
           )}
-        </button>
+        </button>}
 
-        <button className="btn btn-primary" onClick={sendToClient} disabled={virtual} title={virtual ? "Añade alguna publicación a este mes primero" : undefined}>
+        {!negocio && <button className="btn btn-primary" onClick={sendToClient} disabled={virtual} title={virtual ? "Añade alguna publicación a este mes primero" : undefined}>
           <Icon name="send" size={18} /> Enviar al cliente
-        </button>
+        </button>}
 
         <OverflowMenu
           items={[
-            { icon: "pencil", label: "Editar el mes", onClick: () => abrirMeta("general") },
+            negocio && !virtual && { icon: "image", label: "Ver cómo se verá", onClick: abrirVistaMes },
+            negocio && { icon: "bulb", label: `Mis ideas guardadas${ideasBank.length ? ` (${ideasBank.length})` : ""}`, onClick: () => setCapa((c) => (c === "banco" ? null : "banco")) },
+            negocio && !virtual && { icon: "send", label: "Que alguien lo revise antes", onClick: sendToClient },
+            negocio && { icon: "checkSquare", label: selectionMode ? "Dejar de escoger" : "Escoger varias", onClick: () => { setSelectionMode((s) => !s); setSelectedPosts(new Set()); } },
+            { icon: "pencil", label: negocio ? "Tema y ofertas del mes" : "Editar el mes", onClick: () => abrirMeta("general") },
             // El plan semanal y las fechas especiales son de la MARCA (fase 7): viven en Marca. Aquí quedan sus accesos
             // directos de siempre: la barra de los días (el plan) y la tarjeta de la campaña (las fechas del mes).
             // Revisar las ideas, diseñar las que ya hay, los guiones para grabar, completar los textos y revisar el mes
             // viven en el asistente del mes («Preparar el mes»): el menú se queda con lo que no es el flujo del mes.
             client?.driveFolder && !virtual && { icon: "upload", label: "Guardar el mes en Drive", onClick: () => abrirCapa("drive") },
             { icon: "copy", label: "Exportar ideas y descripciones", onClick: () => abrirCapa("exportar") },
-            esAdmin() && { sep: true },
+            esAdmin() && !(negocio && virtual) && { sep: true },
             // El registro de lo que hace la IA al escribir: para quien administra (era un resto interno a la vista de todos).
-            esAdmin() && { icon: "terminal", label: capa === "diagnostico" ? "Ocultar diagnóstico" : "Ver diagnóstico", onClick: () => setCapa((c) => (c === "diagnostico" ? null : "diagnostico")) },
+            esAdmin() && !negocio && { icon: "terminal", label: capa === "diagnostico" ? "Ocultar diagnóstico" : "Ver diagnóstico", onClick: () => setCapa((c) => (c === "diagnostico" ? null : "diagnostico")) },
             // Borrar un mes entero es de quien administra (el servidor lo
             // exige). Desde el calendario se borran publicaciones, no meses.
-            esAdmin() && !virtual && { icon: "trash", label: "Borrar el mes entero", danger: true, onClick: () => {
-              if (window.confirm(`¿Borrar ${MONTHS[cal.month].toLowerCase()} ${cal.year} entero, con todas sus publicaciones, aprobaciones y conversaciones? Esta acción no se puede deshacer.`)) onDeleteCal(calId);
+            esAdmin() && !virtual && { icon: "trash", label: "Borrar el mes entero", danger: true, onClick: async () => {
+              if (await preguntar(`¿Borrar ${MONTHS[cal.month].toLowerCase()} ${cal.year} entero, con todas sus publicaciones, aprobaciones y conversaciones? Esta acción no se puede deshacer.`, { si: "Borrar el mes", peligro: true })) onDeleteCal(calId);
             } },
           ].filter(Boolean)}
         />
@@ -1104,35 +1122,37 @@ export default function CalendarView({
       {/* Publicar: sólo si el cliente tiene alguna cuenta conectada. Lo
           aprobado se programa de una vez, y «Programar al aprobar» está a
           la vista: antes vivía escondido en el diálogo de enviar. */}
-      {redesDelCliente.length > 0 && (
+      {redesDelCliente.length > 0 && (!negocio || candidatas.length > 0) && (
         <div className="barra-publicar">
           <span className="barra-publicar-texto">
             <Icon name="clock" size={16} />
-            {sinAprobar
-              ? "Este cliente no aprueba antes de publicar"
+            {negocio
+              ? `${candidatas.length} ${candidatas.length === 1 ? "lista" : "listas"} sin fecha de salida`
+              : sinAprobar
+              ? `${EsteCliente()} no aprueba antes de publicar`
               : candidatas.length
                 ? `${candidatas.length} ${candidatas.length === 1 ? "aprobada" : "aprobadas"} sin programar`
                 : "Nada aprobado pendiente de programar"}
           </span>
-          {candidatas.length > 0 && !sinAprobar && (
+          {candidatas.length > 0 && (!sinAprobar || negocio) && (
             <button type="button" className="btn btn-primary btn-sm" onClick={() => abrirCapa("programarAprobadas")}>
-              Programar lo aprobado
+              {negocio ? "Programarlas" : "Programar lo aprobado"}
             </button>
           )}
           {/* Para los clientes que no revisan: lo que ya está listo (pieza, hora y texto), sin pedir la aprobación. */}
-          {!virtual && (
+          {!virtual && !negocio && (
             <button type="button" className={`btn btn-sm ${sinAprobar ? "btn-primary" : "btn-secondary"}`} onClick={abrirVistaMes}>
               Ver y programar lo listo
             </button>
           )}
           <span className="interruptor-corto">
-            <span id={`auto-${calId}`}>Programar al aprobar</span>
+            <span id={`auto-${calId}`}>{negocio ? "Programarlas solas al marcarlas listas" : "Programar al aprobar"}</span>
             <Interruptor
               etiquetadoPor={`auto-${calId}`}
               encendido={alAprobar}
               disabled={!onPersistClient}
               onCambiar={(si) => cambiarAlAprobar(si)}
-              titulo="Para todos los meses de este cliente: la pieza final aprobada entra sola en la cola (una idea, nunca)"
+              titulo={`Para todos los meses de ${esteCliente()}: la pieza final aprobada entra sola en la cola (una idea, nunca)`}
             />
           </span>
           <a className="barra-publicar-enlace" href="/produccion" onClick={(e) => { e.preventDefault(); navegar("/produccion"); }}>
@@ -1189,7 +1209,7 @@ export default function CalendarView({
           primera publicación fuera de la pantalla en móvil. Cada grupo es un
           role="group" con nombre y cada chip expone aria-pressed en lugar de
           depender sólo del color. */}
-      <div className="filters-panel">
+      {!negocio && <div className="filters-panel">
         <button
           type="button"
           className="filters-summary"
@@ -1264,7 +1284,7 @@ export default function CalendarView({
             )}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Counter */}
       {activeFilterCount > 0 && (
@@ -1735,6 +1755,17 @@ export default function CalendarView({
             onClose={cerrarCapa}
           />
         </Suspense>
+      )}
+
+      {/* En un negocio, el mes va primero (en el teléfono la rejilla empezaba a dos pantallas) y esto, debajo. */}
+      {negocio && (
+        <>
+          <CampanaMes
+            cal={cal} conceptos={conceptos} fechas={fechasMes} hoy={fechaEnZona()} soloLectura={Boolean(yoActual()?.soloLectura)}
+            sugiriendo={nombrando} error={errorNombres} onEditar={(tab) => abrirMeta(tab)} onSugerir={sugerirNombres} onFechas={() => abrirCapa("fechas")}
+          />
+          <Suspense fallback={null}><AvisoTemporada key={client?.id} client={client} /></Suspense>
+        </>
       )}
 
       {/* Side panel */}

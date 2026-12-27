@@ -431,7 +431,9 @@ export const MODELOS = Object.freeze([
   {
     // Omni 1.2 (noviembre de 2026): hasta 15 s, edita un video de hasta 15 s y cuesta casi la mitad que el 1.1. Los
     // campos y los precios salen de la página de Kie leída por búsqueda (no del extracto de la agencia): sin probar.
-    id: "gemini-omni-1-2-kie", motor: "kie", tipo: "video", nombre: "Gemini Omni Flash 1.2 (Kie) · hasta 15 s", cola: true,
+    // EN PAUSA: sus cuatro intentos reales fallaron (noviembre de 2026: el pedido y luego «generate task timeout»). No se
+    // ofrece ni se escoge solo; lo que ya lo nombra sigue teniendo nombre. Para volver a probarlo, quitar `enPausa`.
+    id: "gemini-omni-1-2-kie", enPausa: true, motor: "kie", tipo: "video", nombre: "Gemini Omni Flash 1.2 (Kie) · hasta 15 s", cola: true,
     creador: "Google", calidad: 4, velocidad: "normal", costo: 0.045, por: "s", referencias: 6, inicial: 1, final: 1, video: 1, estimado: true,
     costoSegun: { ajuste: "resolution", valores: { "360p": 0.02, "720p": 0.045, "1080p": 0.05, "4k": 0.11 } },
     nota: "El Omni más nuevo por Kie.ai: de 3 a 15 s con sonido; hasta 6 imágenes de referencia, o imagen inicial y final, o un video de hasta 15 s para EDITARLO (cambiar la luz, el estilo o algo de la escena). Más barato que el 1.1. Precio aproximado; sin probar todavía contra Kie.",
@@ -444,7 +446,8 @@ export const MODELOS = Object.freeze([
   {
     // Topaz por Kie: amplía y limpia un video ya hecho (cualquier duración, hasta 50 MB). Se cobra por lo que dura el
     // video; Kie no publicó el precio en lo que tenemos: el de aquí es una suposición por lo alto.
-    id: "topaz-video-kie", motor: "kie", tipo: "video", nombre: "Topaz · ampliar y limpiar un video (Kie)", cola: true, necesitaVideo: true,
+    // EN PAUSA: sus dos intentos reales (27-11-2026) acabaron en «Connection timed out» del lado de Topaz.
+    id: "topaz-video-kie", enPausa: true, motor: "kie", tipo: "video", nombre: "Topaz · ampliar y limpiar un video (Kie)", cola: true, necesitaVideo: true,
     creador: "Topaz Labs", calidad: 4, velocidad: "lento", costo: 0.06, por: "s", segundos: 15, referencias: 0, inicial: 0, final: 0, video: 1, estimado: true,
     costoSegun: { ajuste: "factor", valores: { 1: 0.06, 2: 0.06, 4: 0.12 } },
     nota: "Amplía y limpia TU video (×2 o ×4) sin inventar nada: el mismo video, más nítido. Hasta 50 MB (MP4 o MOV). Se cobra por lo que dura el video: el precio supone 15 s. Precio aproximado; sin probar todavía contra Kie.",
@@ -722,7 +725,7 @@ export const retirado = (id) => (DE_GOOGLE.has(id)
  * también se nombra, o la galería decía «gemini-2.5-flash-image» donde era Nano Banana.
  */
 export const nombreDelModelo = (id) => modeloPorId(id)?.nombre
-  ?? (id === "video-animado" ? "Animado con código" : null)
+  ?? (id === "video-animado" ? "Video animado" : null)
   ?? (id && MODELOS.find((m) => m.gid === id && (m.motor === "gemini" || m.motor === "meta"))?.nombre)
   ?? (MODELOS_RETIRADOS[id] ? `${MODELOS_RETIRADOS[id]} (retirado)` : id || "");
 
@@ -732,7 +735,7 @@ export const nombreDelModelo = (id) => modeloPorId(id)?.nombre
  * funciona: para imagen, el que la aplicación ya usaba; para video, Gemini Omni Flash (la misma llave de Google).
  */
 export function modeloPorDefecto(motoresActivos = {}, tipo = "imagen") {
-  const deEsteTipo = MODELOS.filter((m) => m.tipo === tipo && m.motor !== "prueba" && motoresActivos[m.motor]);
+  const deEsteTipo = MODELOS.filter((m) => m.tipo === tipo && m.motor !== "prueba" && motoresActivos[m.motor] && !m.enPausa);
   return deEsteTipo.find((m) => m.predeterminado) ?? deEsteTipo[0]
     ?? MODELOS.find((m) => m.tipo === tipo && m.motor === "prueba");
 }
@@ -830,7 +833,7 @@ const RAPIDEZ = Object.freeze({ "muy rápido": 4, rápido: 3, normal: 2, lento: 
  *   · A igualdad de criterio manda el orden del catálogo: la lista no salta de sitio entre una visita y otra.
  */
 export function modelosParaLista(tipo, { orden = "recomendado", creador = "", activos = {}, seleccionado = "" } = {}) {
-  const base = MODELOS.map((m, i) => ({ m, i })).filter(({ m }) => m.tipo === tipo && !modeloApagadoAqui(m));
+  const base = MODELOS.map((m, i) => ({ m, i })).filter(({ m }) => m.tipo === tipo && !modeloApagadoAqui(m) && (!m.enPausa || m.id === seleccionado));
   const filtrados = base.filter(({ m }) => !creador || m.creador === creador || m.id === seleccionado);
   const activo = ({ m }) => (activos[m.motor] ? 0 : 1);
   // Lo que cuesta UNA pieza (un video, con su duración por defecto): por segundo y por imagen no se comparan.
@@ -854,6 +857,21 @@ export function modelosParaLista(tipo, { orden = "recomendado", creador = "", ac
     return a.i - b.i;
   };
   return filtrados.sort(comparar).map(({ m }) => m);
+}
+
+/**
+ * Las TRES calidades con que un negocio pide una imagen, en vez de los nombres de 37 modelos: cuál es cada una con los
+ * motores que hay encendidos (y no apagados para esa empresa). De peor a mejor y sin repetir modelo: si sólo hay uno,
+ * sale una. Pura. → [{ id, nombre, ayuda, modelo }]
+ */
+export const CALIDADES = Object.freeze([
+  { id: "rapida", nombre: "Rápida", ayuda: "Para probar una idea.", de: ["nano-banana-2-lite-kie", "nano-banana"] },
+  { id: "buena", nombre: "Buena", ayuda: "Para publicar todos los días.", de: ["nano-banana-2-kie", "nano-banana-2", "nano-banana-2-1-kie"] },
+  { id: "maxima", nombre: "Máxima", ayuda: "Para lo más importante: mejor letra y más detalle.", de: ["nano-banana-pro-kie", "nano-banana-pro"] },
+]);
+export function calidadesDisponibles(activos = {}) {
+  return CALIDADES.map((c) => ({ ...c, modelo: c.de.map(modeloPorId).find((m) => m && activos[m.motor] && !modeloApagadoAqui(m)) ?? null }))
+    .filter((c) => c.modelo);
 }
 
 /** Lo que cuesta UNA pieza con los ajustes por defecto: una imagen, o un video con su duración por defecto. */

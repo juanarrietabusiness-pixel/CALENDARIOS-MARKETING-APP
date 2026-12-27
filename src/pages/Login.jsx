@@ -134,10 +134,10 @@ export default function Login({ onAcceso }) {
 
         <p className="hint" style={{ marginTop: "var(--sp-5)", textAlign: "center" }}>
           ¿Olvidaste tu contraseña? Quien administra tu espacio te pone otra desde <strong>Equipo</strong>; si lo
-          administras tú, pídenos un enlace para cambiarla. ¿No tienes cuenta? Se entra con un enlace de invitación.
+          administras tú, escríbenos y te mandamos un enlace. ¿No tienes cuenta? Se entra con un enlace de invitación.
         </p>
         <div style={{ textAlign: "center", marginTop: "var(--sp-3)" }}>
-          <BotonAyuda etiqueta="No puedo entrar" texto="Hola, no puedo entrar a mi calendario. ¿Me ayudas con mi contraseña?" />
+          <BotonAyuda etiqueta="No puedo entrar" sinNumero="Escríbele a quien te dio tu cuenta: te manda un enlace para poner otra contraseña." texto="Hola, no puedo entrar a mi calendario. ¿Me ayudas con mi contraseña?" />
         </div>
       </main>
     </div>

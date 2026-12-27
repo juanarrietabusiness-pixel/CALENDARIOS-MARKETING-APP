@@ -3,7 +3,7 @@ import Icon from "../components/Icon";
 import ConectaClaude from "../components/ConectaClaude";
 import { useConexionClaude } from "../lib/conexionClaude";
 import { leerRecetas, crearConClaude } from "../lib/recetasApi";
-import { galeriaDeClaude } from "../lib/accionesClaude";
+import { galeriaDeClaude, RECETAS_DE_DIARIO } from "../lib/accionesClaude";
 import { SALIDAS_RECETA } from "../lib/recetas";
 import { apagada, modoNegocio } from "../lib/sesionActual";
 import "./AccionesClaude.css";
@@ -23,6 +23,8 @@ export default function AccionesClaude({ clients = [], clienteInicial = null, pu
   const [clienteId, setClienteId] = useState(() => clienteInicial ?? (clients.length === 1 ? clients[0].id : ""));
   // `?accion=<id>` (los atajos del inicio) la trae abierta.
   const [abierta, setAbierta] = useState(() => new URLSearchParams(window.location.search).get("accion"));
+  // Un negocio ve las diez de todos los días; si llega a una que no está, la lista entera.
+  const [corta, setCorta] = useState(() => modoNegocio() && !(abierta && !RECETAS_DE_DIARIO.includes(abierta)));
   const [indicacion, setIndicacion] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -40,6 +42,8 @@ export default function AccionesClaude({ clients = [], clienteInicial = null, pu
     if (recetas && id) requestAnimationFrame(() => document.getElementById(`accion-${id}`)?.scrollIntoView({ block: "center" }));
   }, [recetas]);
 
+  // Un negocio que no ha conectado su Claude ve primero eso; las tarjetas, detrás, para saber qué podrá pedir.
+  const sinConectar = modoNegocio() && Boolean(conexiones) && !conectado;
   const elegido = clients.find((c) => c.id === clienteId) ?? (clients.length === 1 ? clients[0] : null);
 
   const abrir = async (r) => {
@@ -82,7 +86,7 @@ export default function AccionesClaude({ clients = [], clienteInicial = null, pu
       {error && <p role="alert" className="notice notice-error">{error}</p>}
       {!recetas && !error && <p role="status" className="hint">Cargando…</p>}
 
-      {recetas && galeriaDeClaude(recetas, apagada, { negocio: modoNegocio() }).map((g) => (
+      {recetas && galeriaDeClaude(recetas, apagada, { negocio: modoNegocio(), soloDiario: corta }).map((g) => (
         <section key={g.id} className="acciones-claude-grupo" aria-labelledby={`${ids}-g-${g.id}`}>
           <h2 id={`${ids}-g-${g.id}`}>{g.nombre}</h2>
           <p className="hint">{g.detalle}</p>
@@ -106,9 +110,10 @@ export default function AccionesClaude({ clients = [], clienteInicial = null, pu
                       {r.preguntas?.length > 0 && <p className="hint">Claude te preguntará: {r.preguntas.join(" ")} Si quieres, contéstalo ya aquí.</p>}
                       <label className="label" htmlFor={`${ids}-i-${r.id}`}>Algo que deba saber (opcional)</label>
                       <textarea id={`${ids}-i-${r.id}`} className="input" rows={3} maxLength={600} value={indicacion} onChange={(e) => setIndicacion(e.target.value)} />
-                      <button type="button" className="btn btn-primary" disabled={ocupado || !elegido} onClick={() => abrir(r)}>
+                      <button type="button" className="btn btn-primary" disabled={ocupado || !elegido || sinConectar} onClick={() => abrir(r)}>
                         <Icon name="external" size={16} /> {ocupado ? "Preparando…" : "Abrir en Claude"}
                       </button>
+                      {sinConectar && <p className="hint">Conecta primero tu Claude, arriba: es una sola vez.</p>}
                       {!elegido && clients.length > 1 && <p className="hint">Escoge arriba para quién es.</p>}
                       <div role="status" aria-live="polite">
                         {aviso?.id === r.id && (
@@ -127,6 +132,11 @@ export default function AccionesClaude({ clients = [], clienteInicial = null, pu
           </ul>
         </section>
       ))}
+      {recetas && modoNegocio() && (
+        <button type="button" className="btn btn-ghost" aria-expanded={!corta} onClick={() => setCorta((v) => !v)}>
+          <Icon name={corta ? "chevronDown" : "chevronUp"} size={18} /> {corta ? "Ver todas las ideas" : "Ver sólo las de todos los días"}
+        </button>
+      )}
     </div>
   );
 }

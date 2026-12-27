@@ -12,6 +12,7 @@
 // y el diálogo «Subir» usan esta misma pieza: deciden igual.
 // ============================================================
 
+import { EsteCliente } from "../../lib/sesionActual";
 import Icon from "../Icon";
 import { REDES, conHistoria, conHistorias } from "../../lib/publicacion";
 import { queSaleEn, resumenDestino } from "../../lib/subir";
@@ -62,7 +63,7 @@ export default function DestinoRedes({ post, redes, onRedes, cuentas = null, for
               aria-pressed={activa}
               data-sin-cuenta={sinCuenta || undefined}
               disabled={ultima || (sinCuenta && !activa)}
-              title={ultima ? "Tiene que salir en al menos una red" : sinCuenta && !activa ? "Este cliente no tiene esa cuenta conectada" : undefined}
+              title={ultima ? "Tiene que salir en al menos una red" : sinCuenta && !activa ? `${EsteCliente()} no tiene esa cuenta conectada` : undefined}
               onClick={() => alternar(id)}
             >
               <span className="destino-casilla" aria-hidden="true">{activa && <Icon name="check" size={14} />}</span>

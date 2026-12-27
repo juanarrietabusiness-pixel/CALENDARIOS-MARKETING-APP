@@ -1,3 +1,4 @@
+import { esteCliente } from "../lib/sesionActual";
 import { useId, useState, useEffect, useRef, useMemo } from "react";
 import Icon from "./Icon";
 import { textoCosto } from "../lib/estudioCatalogo";
@@ -101,7 +102,7 @@ export default function PlanDePiezas({ plan, onCrear, onCancelar }) {
               {/* Dos modelos, no «borrador» y «final»: lo que sale con el del cliente (Muse, casi siempre) ES la pieza
                   que se usa; el otro es otra opción, más cara, no la única buena. El que sugiere el asistente va primero. */}
               <legend className="label">Con qué modelo</legend>
-              {[["sugerido", "lo sugiere el asistente"], ["borrador", "el de este cliente"], ["final", "otra opción"]].filter(([k]) => plan.calidades[k]).map(([k, nota]) => (
+              {[["sugerido", "lo sugiere el asistente"], ["borrador", `el de ${esteCliente()}`], ["final", "otra opción"]].filter(([k]) => plan.calidades[k]).map(([k, nota]) => (
                 <label key={k} className="casilla">
                   <input type="radio" name={`${ids}-cal`} checked={calidad === k} onChange={() => setCalidad(k)} />
                   {plan.calidades[k].nombre} ({nota}) · {textoCosto(plan.calidades[k].costo)} c/u
@@ -125,7 +126,7 @@ export default function PlanDePiezas({ plan, onCrear, onCancelar }) {
           {plan.motivo !== "otro_motor" && (puedeFijar() ? (
             <label className="casilla">
               <input type="checkbox" checked={fijar} onChange={(e) => setFijar(e.target.checked)} />
-              No volver a preguntar (crear directo con el modelo de este cliente, hasta {textoTope(topeSugerido(total))} por pedido)
+              No volver a preguntar (crear directo con el modelo de {esteCliente()}, hasta {textoTope(topeSugerido(total))} por pedido)
             </label>
           ) : (
             <p className="hint" style={{ margin: 0 }}>{textoSoloAdmin}</p>

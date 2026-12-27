@@ -9,6 +9,7 @@
 //   · Historial: las versiones de antes del guion; «Volver a esta» crea una versión nueva con ese guion, en borrador.
 // ============================================================
 
+import { esteCliente } from "../lib/sesionActual";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
 import { pedir } from "../lib/db";
@@ -277,7 +278,7 @@ function SelectorEfecto({ id, etiqueta, porDefecto, valor, onCambio, lista, ante
       <label htmlFor={id}>{etiqueta}</label>
       <select id={id} className="input" value={valor} onChange={(e) => onCambio(e.target.value)}>
         <option value="">{porDefecto}</option>
-        <OpcionesDeSonido lista={lista} cliente="este cliente" />
+        <OpcionesDeSonido lista={lista} cliente={esteCliente()} />
         {valor && !escogido && <option value={valor}>{antes?.nombre || "El de antes"} (ya no está)</option>}
       </select>
       {escogido && <audio controls preload="none" src={escogido.src} className="va-audio" aria-label={`Escuchar ${escogido.nombre}`} />}

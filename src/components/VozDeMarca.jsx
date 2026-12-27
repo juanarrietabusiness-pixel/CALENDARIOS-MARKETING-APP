@@ -1,3 +1,4 @@
+import { segun, modoNegocio } from "../lib/sesionActual";
 import { lazy, Suspense, useId, useState } from "react";
 import Icon from "./Icon";
 import { VOCES_OMNI } from "../lib/estudioCatalogo";
@@ -53,12 +54,12 @@ export default function VozDeMarca({ client, kit, lectura = false, onGuardar }) 
 
   return (
     <div className="field">
-      <span className="label">Voz de la marca (la locución de los videos)</span>
+      <span className="label">{segun("Voz de la marca (la locución de los videos)", "La voz de tus videos")}</span>
       <p className="hint" style={{ margin: 0 }}>
         {fijada
           ? <>Fijada: <strong>{fijada.nombre}</strong>{fijada.nota ? ` (${fijada.nota})` : ""} · {MODELOS_VOZ[loc.modelo]?.nombre ?? loc.modelo}.</>
           : loc.voz ? <>Fijada una voz propia de la cuenta · {MODELOS_VOZ[loc.modelo]?.nombre ?? loc.modelo}.</> : "Sin voz fijada todavía."}
-        {" "}La pone ElevenLabs, con el tiempo de cada palabra, en el montaje del reel y en el video animado.
+        {" "}{segun("La pone ElevenLabs, con el tiempo de cada palabra, en el montaje del reel y en el video animado.", "Es la que habla en los videos que crees aquí.")}
       </p>
       {!lectura && (
         <button type="button" className="btn btn-secondary btn-sm" aria-expanded={probar} onClick={() => setProbar((x) => !x)}>
@@ -70,7 +71,7 @@ export default function VozDeMarca({ client, kit, lectura = false, onGuardar }) 
           <ProbarVoz client={{ ...client, id: clienteId }} />
         </Suspense>
       )}
-      <details>
+      {!modoNegocio() && <details>
         <summary className="hint">Voz de Omni (sólo un video de Gemini Omni con su propia voz, sin montaje)</summary>
         <div className="lote-fila">
           <label className="sr-only" htmlFor={`${ids}-v`}>Voz de Omni</label>
@@ -86,7 +87,7 @@ export default function VozDeMarca({ client, kit, lectura = false, onGuardar }) 
           )}
         </div>
         <p className="hint">Voces de Google: el idioma lo da el texto. Seedance y Wan van sin voz.</p>
-      </details>
+      </details>}
       <div aria-live="polite">{aviso && <p role={aviso.ok ? "status" : "alert"} className={aviso.ok ? "hint" : "cerebro-error"}>{aviso.texto}</p>}</div>
     </div>
   );

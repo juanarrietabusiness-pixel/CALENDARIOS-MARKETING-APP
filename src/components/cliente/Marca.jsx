@@ -1,4 +1,4 @@
-import { modoNegocio } from "../../lib/sesionActual";
+import { apagada, modoNegocio } from "../../lib/sesionActual";
 import { nombrePais } from "../../lib/local";
 import { lazy, Suspense, useCallback, useEffect, useId, useState } from "react";
 import Icon from "../Icon";
@@ -75,8 +75,40 @@ const SUBPESTANAS_MARCA = Object.freeze([
   ["drive", "Drive", "cloud"],
 ]);
 
+/**
+ * Un negocio (modo negocio) ve CUATRO apartados. Las direcciones son las de siempre: las que no tienen pestaña propia
+ * viven dentro de «Mi negocio», plegadas, y un enlace a una de ellas la abre.
+ */
+const SUBPESTANAS_NEGOCIO = Object.freeze([
+  ["kit", "Logo y colores", "palette"],
+  ["estilos", "Estilos", "wand"],
+  ["sonido", "Voz y música", "music"],
+  ["negocio", "Mi negocio", "building"],
+]);
+const EN_MI_NEGOCIO = Object.freeze([
+  ["ficha", "Quién soy y qué vendo", "building"],
+  ["cerebro", "Mis productos y lo que sé de tu negocio", "photo"],
+  ["negocio", "Mis números", "calculator"],
+  ["plan", "Los días que publico", "grid"],
+  ["fechas", "Las fechas que me importan", "calendar"],
+  ["whatsapp", "Mi WhatsApp de ventas", "messageCircle"],
+  ["drive", "Mi carpeta de Google Drive", "cloud"],
+]);
+
+/** Un apartado de «Mi negocio»: no se carga hasta que se abre. */
+function Apartado({ titulo, icono, abierto: deEntrada, children }) {
+  const [abierto, setAbierto] = useState(deEntrada);
+  useEffect(() => { if (deEntrada) setAbierto(true); }, [deEntrada]);
+  return (
+    <details className="card marca-apartado" open={abierto} onToggle={(e) => setAbierto(e.currentTarget.open)}>
+      <summary><Icon name={icono} size={18} /> <span>{titulo}</span> <Icon name="chevronDown" size={16} className="plegable-flecha" /></summary>
+      {abierto && <div className="marca-apartado-cuerpo">{children()}</div>}
+    </details>
+  );
+}
+
 /** El kit de marca y la voz, con lo que ya leyó Marca de la galería (`estudio`). */
-function KitYVoz({ client, estudio, lectura, onCambio, onError }) {
+function KitYVoz({ client, estudio, lectura, onCambio, onError, parte = "todo" }) {
   const guardar = async (nuevo) => {
     const { guardarKit } = await import("../../lib/estudio");
     const r = await guardarKit(client.id, nuevo);
@@ -84,23 +116,50 @@ function KitYVoz({ client, estudio, lectura, onCambio, onError }) {
     return r.kit;
   };
   if (!estudio) return <p role="status" className="hint">Cargando el kit…</p>;
+  if (parte !== "todo") {
+    return (
+      <div className="marca-kit">
+        {parte === "logo" && (
+          <section className="card" aria-label="Tu logo y tus colores">
+            <LogoYColores key={client.id} client={client} lectura={lectura} onCambio={onCambio} />
+          </section>
+        )}
+        {parte === "estilos" && (
+          <>
+            <section className="card" aria-label="Tu estilo">
+              <EstiloDeFotos key={client.id} client={client} kit={estudio.kit} lectura={lectura} onCambio={onCambio} />
+            </section>
+            <section className="card" aria-label="Estilos para escoger">
+              <EstilosFabrica key={client.id} client={client} lectura={lectura} onCambio={onCambio} />
+            </section>
+            <section className="card" aria-label="Mis estilos">
+              <EstilosMarca key={client.id} client={client} lectura={lectura} />
+            </section>
+          </>
+        )}
+        {parte === "voz" && (
+          <>
+            <section className="card" aria-label="La voz de mis videos">
+              <VozDeMarca client={client} kit={estudio.kit} lectura={lectura} onGuardar={guardar} />
+            </section>
+            <section className="card" aria-label="La música de mis videos">
+              <MusicaDeMarca kit={estudio.kit} lectura={lectura} onGuardar={guardar} />
+            </section>
+          </>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="marca-kit">
       <section className="card" aria-label="Tu logo y tus colores">
         <LogoYColores key={client.id} client={client} lectura={lectura} onCambio={onCambio} />
       </section>
-      {modoNegocio() && (
-        <section className="card" aria-label="Tu estilo">
-          <EstiloDeFotos key={client.id} client={client} kit={estudio.kit} lectura={lectura} onCambio={onCambio} />
-        </section>
-      )}
       <section className="card" aria-label="Estilos de fábrica">
-        {modoNegocio() ? <EstilosFabrica key={client.id} client={client} lectura={lectura} onCambio={onCambio} /> : (
-          <details>
-            <summary style={{ cursor: "pointer", minHeight: "var(--tap)", display: "flex", alignItems: "center" }}>Partir de un estilo de fábrica</summary>
-            <EstilosFabrica key={client.id} client={client} lectura={lectura} onCambio={onCambio} />
-          </details>
-        )}
+        <details>
+          <summary style={{ cursor: "pointer", minHeight: "var(--tap)", display: "flex", alignItems: "center" }}>Partir de un estilo de fábrica</summary>
+          <EstilosFabrica key={client.id} client={client} lectura={lectura} onCambio={onCambio} />
+        </details>
       </section>
       <section className="card" aria-label="Estilos de la marca">
         <EstilosMarca key={client.id} client={client} lectura={lectura} />
@@ -234,7 +293,10 @@ function FechasDelCliente({ client, lectura, onGuardarFechas }) {
  */
 export default function Marca({ client, seccion = null, pulso = 0, lectura = false, onIr, onEditar, onPersistClient, onGuardarPlan, onGuardarFechas }) {
   const ids = useId();
-  const actual = seccion ?? "ficha";
+  const negocio = modoNegocio();
+  const pedida = seccion ?? (negocio ? "kit" : "ficha");
+  const actual = !negocio ? (pedida === "estilos" ? "kit" : pedida)
+    : SUBPESTANAS_NEGOCIO.some(([id]) => id === pedida) ? pedida : "negocio";
   const [estudio, setEstudio] = useState(null);
   const [cerebro, setCerebro] = useState(null);
   const [error, setError] = useState("");
@@ -273,11 +335,11 @@ export default function Marca({ client, seccion = null, pulso = 0, lectura = fal
   return (
     <div className="subseccion marca">
       {error && <p role="alert" className="notice notice-error">{error}</p>}
-      <SemaforoKit client={client} kit={estudio?.kit} puntos={semaforoDelKit({ estudio, cerebro })} lectura={lectura} onIr={irDesdeSemaforo} onCambio={cargar} />
+      {!negocio && <SemaforoKit client={client} kit={estudio?.kit} puntos={semaforoDelKit({ estudio, cerebro })} lectura={lectura} onIr={irDesdeSemaforo} onCambio={cargar} />}
 
       <BarraPestanas
         etiqueta={`Marca de ${client.name}`}
-        pestanas={SUBPESTANAS_MARCA}
+        pestanas={negocio ? SUBPESTANAS_NEGOCIO : SUBPESTANAS_MARCA}
         actual={actual}
         base={ids}
         clase="subpestanas"
@@ -288,9 +350,25 @@ export default function Marca({ client, seccion = null, pulso = 0, lectura = fal
         <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
           {actual === "ficha" && <FichaCliente client={client} onEditar={onEditar} />}
           {actual === "formulario" && <FormularioOnboarding key={client.id} client={client} lectura={lectura} />}
-          {actual === "kit" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} />}
+          {actual === "kit" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte={negocio ? "logo" : "todo"} />}
+          {actual === "estilos" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte="estilos" />}
+          {negocio && actual === "sonido" && <KitYVoz client={client} estudio={estudio} lectura={lectura} onCambio={cargar} onError={setError} parte="voz" />}
+          {negocio && actual === "negocio" && EN_MI_NEGOCIO.filter(([id]) => !(id === "negocio" && apagada("anuncios"))).map(([id, titulo, icono]) => (
+            // Sin sección en la dirección o en «Mi negocio» a secas, la ficha; si no, la que se pidió.
+            <Apartado key={id} titulo={titulo} icono={icono} abierto={abrirMercado ? id === "cerebro" : pedida === "negocio" ? id === "ficha" : id === pedida}>
+              {() => ({
+                ficha: () => <FichaCliente client={client} onEditar={onEditar} />,
+                cerebro: () => <Cerebro client={client} abrirMercado={abrirMercado} />,
+                negocio: () => <NumerosNegocio key={client.id} client={client} lectura={lectura} pulso={pulso} />,
+                plan: () => <PlanDeLaSemana client={client} lectura={lectura} onGuardarPlan={onGuardarPlan} />,
+                fechas: () => <FechasDelCliente client={client} lectura={lectura} onGuardarFechas={onGuardarFechas} />,
+                whatsapp: () => <KitWhatsApp key={client.id} client={client} lectura={lectura} />,
+                drive: () => <PestanaContenido client={client} pulso={pulso} onPersistClient={onPersistClient} />,
+              })[id]()}
+            </Apartado>
+          ))}
           {actual === "sonido" && <BibliotecaSonido key={client.id} client={client} lectura={lectura} />}
-          {actual === "negocio" && <NumerosNegocio key={client.id} client={client} lectura={lectura} pulso={pulso} />}
+          {!negocio && actual === "negocio" && <NumerosNegocio key={client.id} client={client} lectura={lectura} pulso={pulso} />}
           {actual === "whatsapp" && <KitWhatsApp key={client.id} client={client} lectura={lectura} />}
           {actual === "cerebro" && <Cerebro client={client} abrirMercado={abrirMercado} />}
           {actual === "plan" && <PlanDeLaSemana client={client} lectura={lectura} onGuardarPlan={onGuardarPlan} />}

@@ -1,3 +1,4 @@
+import { modoNegocio, segun } from "../../lib/sesionActual";
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "../Icon";
 import { AvisoDelKit } from "./SemaforoKit";
@@ -94,17 +95,17 @@ export default function Crear({ client, seccion = null, pulso = 0, asistente, on
         {INDICE.map(([id, icono, nombre]) => (
           <a key={id} href={`#crear-${id}`} className="filter-chip" aria-current={actual === id ? "location" : undefined}
             onClick={(e) => { e.preventDefault(); ir(id); }}>
-            <Icon name={icono} size={14} /> {nombre}
+            <Icon name={icono} size={14} /> {segun(nombre, { director: "Diséñalo por mí", "a-mano": "Lo hago yo", galeria: "Mis diseños" }[id] ?? nombre)}
           </a>
         ))}
       </nav>
 
-      <AvisoDelKit puntos={semaforoDelKit({ estudio })} onIr={onIr} />
+      {!modoNegocio() && <AvisoDelKit puntos={semaforoDelKit({ estudio })} onIr={onIr} />}
 
       <section ref={director} id="crear-director" className={`crear-director${aMano ? " crear-director-plegado" : ""}`} aria-labelledby={`${ids}-d`}>
         {aMano ? (
           <button type="button" id={`${ids}-d`} className="btn btn-ghost crear-director-boton" aria-expanded={verDirector} aria-controls={`${ids}-dc`} onClick={plegarDirector}>
-            <Icon name={verDirector ? "chevronDown" : "chevronRight"} size={16} /> ¿Prefieres pedírselo al director?
+            <Icon name={verDirector ? "chevronDown" : "chevronRight"} size={16} /> {segun("¿Prefieres pedírselo al director?", "¿Prefieres que lo diseñemos por ti?")}
           </button>
         ) : (
           <h2 id={`${ids}-d`} className="crear-titulo">¿Qué quieres crear?</h2>

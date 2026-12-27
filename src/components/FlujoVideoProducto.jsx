@@ -1,3 +1,4 @@
+import { EsteCliente } from "../lib/sesionActual";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
 import { textoCosto, estimar, costoDePieza, etiquetaDeCosto, CONFIRMAR_DESDE, MODELOS } from "../lib/estudioCatalogo";
@@ -196,7 +197,7 @@ export default function FlujoVideoProducto({ client, estudio, inicial = {}, onPo
         <div className="carrusel-opciones">
           {productos.length === 0 ? (
             <p className="notice" role="note">
-              Este cliente no tiene productos con fotos en el catálogo. Súbelas en Cerebro → Estudio de mercado → Catálogo: el video termina en la foto REAL del producto.
+              {EsteCliente()} no tiene productos con fotos en el catálogo. Súbelas en Cerebro → Estudio de mercado → Catálogo: el video termina en la foto REAL del producto.
             </p>
           ) : (
             <div className="field">

@@ -69,7 +69,8 @@ export default function NavPrincipal({ ruta, pulso = 0, onIr, marca = null }) {
   );
   if (modoNegocio() && marca) {
     const corto = deNegocio(marca);
-    const resto = SECCIONES.filter((s) => !corto.some((c) => c.nombre === s.nombre) && (!s.funcion || !apagada(s.funcion)));
+    // Lo de llevar clientes de otros (Auditorías, Mi día, Lo mejor) no es de un negocio; su dirección sigue abriendo.
+    const resto = SECCIONES.filter((s) => !["auditorias", "tareas", "lo-mejor"].includes(s.vista) && !corto.some((c) => c.nombre === s.nombre) && (!s.funcion || !apagada(s.funcion)));
     return (
       <nav aria-label="Secciones" className="nav-principal">
         <ul>{corto.map(item)}</ul>

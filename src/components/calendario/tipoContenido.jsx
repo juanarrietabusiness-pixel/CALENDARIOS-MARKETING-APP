@@ -1,3 +1,4 @@
+import { EsteCliente } from "../../lib/sesionActual";
 import { useEffect, useId, useRef, useState } from "react";
 import { Plegable } from "./editorPublicacion";
 import { leerMercado } from "../../lib/mercado";
@@ -109,7 +110,7 @@ export function TipoContenido({ form, sf, clienteId, lectura = false }) {
           {perdido && <p className="hint">{form.producto} ya no está en el catálogo.</p>}
           {elegidos.length > 1 && <p className="hint">Salen {elegidos.length} productos en la imagen: van las fotos reales de todos.</p>}
           {!mercado && <p className="hint" role="status">Cargando el catálogo…</p>}
-          {mercado && !productos.length && <p className="hint">Este cliente no tiene catálogo todavía (Cerebro → Estudio de mercado).</p>}
+          {mercado && !productos.length && <p className="hint">{EsteCliente()} no tiene catálogo todavía (Cerebro → Estudio de mercado).</p>}
         </div>
         <div className="field">
           <label className="label" htmlFor={`${ids}-n`}>Nivel de consciencia</label>

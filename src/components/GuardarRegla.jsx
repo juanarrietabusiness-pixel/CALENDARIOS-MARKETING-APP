@@ -1,3 +1,4 @@
+import { esteCliente } from "../lib/sesionActual";
 import { useState } from "react";
 import Icon from "./Icon";
 import { guardarRegla } from "../lib/estudio";
@@ -30,7 +31,7 @@ export default function GuardarRegla({ clienteId, texto, onGuardada }) {
   return (
     <>
       <button type="button" className="btn btn-ghost btn-sm" disabled={estado === "guardando"} onClick={guardar}
-        title="Que valga para todas las piezas de este cliente, no sólo para ésta">
+        title={`Que valga para todas las piezas de ${esteCliente()}, no sólo para ésta`}>
         <Icon name="bookmark" size={14} /> {estado === "guardando" ? "Guardando…" : "Guardar como regla"}
       </button>
       {error && <span role="alert" className="cerebro-error">{error}</span>}

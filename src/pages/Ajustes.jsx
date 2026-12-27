@@ -60,6 +60,8 @@ const DE_EMPRESA = [
   ["firma", "Tu marca"],
   ["salud", "Avisos"],
 ];
+/** Lo que un negocio encuentra detrás de «Ajustes avanzados»: lo demás es de quien lleva la plataforma. */
+const AVANZADOS_NEGOCIO = [["presupuesto", "Tu consumo"], ["integraciones", "Google Drive"], ["zona", "Tu país y tu hora"], ["copia", "Copia de seguridad"]];
 const AVANZADOS = new Set(["ia", "presupuesto", "integraciones", "como-trabajamos", "editor-video", "zona", "tareas", "copia"]);
 
 export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExportar, onImportar }) {
@@ -70,7 +72,8 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
   const esEmpresa = empresa || conFirma;
   // En modo negocio, cinco apartados; lo demás está, detrás de «Ajustes avanzados». Un enlace a uno de ellos los abre.
   const [avanzados, setAvanzados] = useState(() => !modoNegocio() || AVANZADOS.has(window.location.hash.slice(1)));
-  const simple = modoNegocio() && !avanzados;
+  const negocio = modoNegocio();
+  const simple = negocio && !avanzados;
 
   // Se llega con «#integraciones» desde la vuelta de Google o de Meta y
   // desde el panel de una publicación: la SPA no desplaza sola al ancla.
@@ -99,7 +102,7 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
           </div>
         </div>
         <nav aria-label="Secciones de Ajustes" className="ajustes-indice">
-          {(simple ? DE_EMPRESA : [...(empresa ? DE_EMPRESA : []), ...INDICE.filter(([id]) => (id !== "firma" || esEmpresa) && !(empresa && DE_EMPRESA.some(([e]) => e === id)))]).map(([id, nombre]) => (
+          {(simple ? DE_EMPRESA : negocio ? [...DE_EMPRESA, ...AVANZADOS_NEGOCIO] : [...(empresa ? DE_EMPRESA : []), ...INDICE.filter(([id]) => (id !== "firma" || esEmpresa) && !(empresa && DE_EMPRESA.some(([e]) => e === id)))]).map(([id, nombre]) => (
             <a key={id} href={`#${id}`} className="filter-chip" onClick={irA(id)}>{nombre}</a>
           ))}
         </nav>
@@ -120,7 +123,7 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
           </>
         )}
         {!simple && <>
-        <SeccionIA esAdmin={esAdmin} pulso={pulso} />
+        {!negocio && <SeccionIA esAdmin={esAdmin} pulso={pulso} />}
         <SeccionPresupuesto esAdmin={esAdmin} pulso={pulso} />
         <SeccionDrive esAdmin={esAdmin} pulso={pulso}>
           {!empresa && <>
@@ -132,6 +135,7 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
           </>}
         </SeccionDrive>
         {!empresa && <SeccionClaude pulso={pulso} />}
+        {!negocio && <>
         <SeccionComoTrabajamos />
         <SeccionPlantillas pulso={pulso} />
         <SeccionManualCampanas pulso={pulso} />
@@ -148,11 +152,12 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
             <SeccionEditorVideo pulso={pulso} />
           </Suspense>
         </section>
+        </>}
 
         <SeccionZona esAdmin={esAdmin} pulso={pulso} />
         {!empresa && <SeccionFirma esAdmin={esAdmin} pulso={pulso} onEmpresa={setEsEmpresa} />}
 
-        <section id="tareas" className="ajustes-seccion" aria-labelledby="ajustes-tareas">
+        {!negocio && <section id="tareas" className="ajustes-seccion" aria-labelledby="ajustes-tareas">
           <h2 className="ajustes-titulo" id="ajustes-tareas">
             <Icon name="clipboardCheck" size={18} /> Tareas
           </h2>
@@ -161,14 +166,14 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
           </p>
           <LimpiezaTerminadas cantidad={0} onVaciar={async () => {}} pulso={pulso} />
           <TaskTemplatesManager clients={clients} />
-        </section>
+        </section>}
 
         <section id="copia" className="ajustes-seccion" aria-labelledby="ajustes-copia">
           <h2 className="ajustes-titulo" id="ajustes-copia">
             <Icon name="download" size={18} /> Copia de seguridad
           </h2>
           <p className="ajustes-intro">
-            Un archivo JSON con todos los clientes y sus calendarios. Importarlo AÑADE lo que trae; no borra nada.
+            {negocio ? "Baja un archivo con tu marca y tus calendarios. Volver a subirlo AÑADE lo que trae; no borra nada." : "Un archivo JSON con todos los clientes y sus calendarios. Importarlo AÑADE lo que trae; no borra nada."}
           </p>
           <div style={{ display: "flex", gap: "var(--sp-2)", flexWrap: "wrap" }}>
             <button className="btn btn-secondary" onClick={onExportar}>
@@ -184,7 +189,7 @@ export default function Ajustes({ yo, clients = [], pulso = 0, onVolver, onExpor
         <Suspense fallback={<p className="hint" style={{ margin: 0 }}>Cargando la salud del sistema…</p>}>
           <SeccionSalud esAdmin={esAdmin} pulso={pulso} empresa={empresa} />
         </Suspense>
-        {modoNegocio() && (
+        {negocio && (
           <button type="button" className="btn btn-ghost" aria-expanded={avanzados} onClick={() => setAvanzados((v) => !v)}>
             <Icon name={avanzados ? "chevronUp" : "settings"} size={18} /> {avanzados ? "Ocultar los ajustes avanzados" : "Ajustes avanzados"}
           </button>

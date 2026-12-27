@@ -16,6 +16,8 @@
 // Cancelar»—: así no quedan botones que inviten a programar dos veces.
 // ============================================================
 
+import { rutaRedes, nombreRedes, EsteCliente } from "../../lib/sesionActual";
+import { preguntar } from "../../lib/preguntar";
 import { horaDe } from "../../lib/local";
 import { useEffect, useId, useState } from "react";
 import Icon from "../Icon";
@@ -34,7 +36,7 @@ const MODOS = [["ahora", "Ahora", "send"], ["programar", "Programar", "clock"], 
 
 const irAIntegraciones = (e) => {
   e.preventDefault();
-  navegar("/ajustes#integraciones");
+  navegar(rutaRedes());
 };
 
 export default function CuandoSale({
@@ -87,7 +89,7 @@ export default function CuandoSale({
     setTrabajando("");
   };
 
-  const confirmar = () => {
+  const confirmar = async () => {
     if (modo === "mano") {
       sf("asistida", true);
       // Lo que estuviera en la cola ya no debe salir solo.
@@ -96,7 +98,7 @@ export default function CuandoSale({
         "Guardada para publicarla a mano: sale en Mi día y en Producción a su hora.");
     }
     if (modo === "ahora") {
-      if (!window.confirm(`¿Publicar ahora en ${pendientes.map((r) => REDES[r].nombre).join(" y ")}?`)) return undefined;
+      if (!await preguntar(`¿Publicar ahora en ${pendientes.map((r) => REDES[r].nombre).join(" y ")}? Sale en unos segundos.`, { si: "Publicar ahora" })) return undefined;
       return hacer("ahora", () => onPublicar({ ahora: true, redes: pendientes, cambios: { asistida: false } }), "Publicando: en unos segundos sale.");
     }
     return hacer("programar", () => onPublicar({ ahora: false, redes: pendientes, fecha, cambios: { asistida: false } }), `Programada para ${fechaHora(cuando)}.`);
@@ -146,8 +148,8 @@ export default function CuandoSale({
                 type="button"
                 className="btn btn-ghost btn-sm"
                 disabled={!!trabajando}
-                onClick={() => {
-                  if (!window.confirm("¿Sacarla de la cola? No saldrá.")) return;
+                onClick={async () => {
+                  if (!await preguntar("¿Sacarla de la cola? No saldrá.", { si: "Sacarla", no: "Dejarla" })) return;
                   void hacer("cancelar", async () => { for (const f of vivas.filter((x) => x.estado === "programada")) await onCancelar(f.id); }, "Se sacó de la cola.");
                 }}
               >
@@ -215,12 +217,12 @@ export default function CuandoSale({
           )}
 
           {modo !== "mano" && bloqueo === "meta" && (
-            <p className="hint">Para publicar desde aquí, conecta Meta en <a href="/ajustes#integraciones" onClick={irAIntegraciones}>Ajustes → Integraciones</a>.</p>
+            <p className="hint">Para publicar desde aquí, conecta Meta en <a href={rutaRedes()} onClick={irAIntegraciones}>{nombreRedes()}</a>.</p>
           )}
           {modo !== "mano" && bloqueo === "cuenta" && (
             <p className="hint">
-              Este cliente no tiene cuenta de {sinCuenta.map((r) => REDES[r].nombre).join(" ni de ")} asignada. Asígnala en{" "}
-              <a href="/ajustes#integraciones" onClick={irAIntegraciones}>Ajustes → Integraciones</a>.
+              {EsteCliente()} no tiene cuenta de {sinCuenta.map((r) => REDES[r].nombre).join(" ni de ")} asignada. Asígnala en{" "}
+              <a href={rutaRedes()} onClick={irAIntegraciones}>{nombreRedes()}</a>.
             </p>
           )}
           {modo !== "mano" && errores.length > 0 && <p className="hint">Arregla lo que falta (arriba) para poder publicarla.</p>}

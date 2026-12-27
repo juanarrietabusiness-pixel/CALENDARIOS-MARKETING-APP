@@ -1,4 +1,4 @@
-import { empresaActual } from "../lib/sesionActual";
+import { empresaActual, modoNegocio, segun, esteCliente } from "../lib/sesionActual";
 import { useState, useEffect, useRef, useId, useCallback, useMemo, lazy, Suspense } from "react";
 import Icon from "./Icon";
 import BancoSelector from "./BancoSelector";
@@ -743,7 +743,7 @@ ${INSTRUCCION_GUARDAR_CEREBRO}`;
       calendarId = onCambiarPublicacion(postId, cambiar);
     }
     if (rechazo) return { error: rechazo };
-    if (!calendarId) return { error: `No encontré la publicación ${postId} en los calendarios de este cliente.` };
+    if (!calendarId) return { error: `No encontré la publicación ${postId} en los calendarios de ${esteCliente()}.` };
     for (const a of piezas) void mod.apuntarUso?.(clienteId, a.id, { calendarId, postId }).catch(() => null);
     return { puestas: piezas.length, antes: antes ?? [], portada };
   }, [calId, onUpdateCal, onCambiarPublicacion]);
@@ -1485,7 +1485,7 @@ ${INSTRUCCION_GUARDAR_CEREBRO}`;
     (window.SpeechRecognition || window.webkitSpeechRecognition);
 
   const isGlobal = chatMode === "global";
-  const panelLabel = isGlobal ? "Agente de la agencia" : `Chat con asistente de ${client?.name || ""}`;
+  const panelLabel = isGlobal ? segun("Agente de la agencia", "Tu asistente") : `Chat con asistente de ${client?.name || ""}`;
 
   return (
     <div
@@ -1551,11 +1551,11 @@ ${INSTRUCCION_GUARDAR_CEREBRO}`;
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
               }}>
-                {isGlobal ? "Agente de la agencia" : fijaId ? "Asistente de esta publicación" : temaVisible === "diseno" ? `Director creativo de ${client?.name || ""}` : `Asistente de ${client?.name || ""}`}
+                {isGlobal ? segun("Agente de la agencia", "Tu asistente") : fijaId ? "Asistente de esta publicación" : temaVisible === "diseno" ? segun(`Director creativo de ${client?.name || ""}`, "Tu diseñador") : `Asistente de ${client?.name || ""}`}
               </div>
               <div style={{ fontSize: "var(--fs-3xs)", color: "var(--text-faint)", display: "flex", alignItems: "center", gap: "var(--sp-1)", flexWrap: "wrap" }}>
-                <span>{isGlobal ? "Conoce todos tus clientes" : fijaId ? "Cambia los textos, el diseño o una lámina de ESTE post, en vivo" : temaVisible === "diseno" ? "Dile qué quieres con tus palabras: él diseña, revisa y te enseña" : "Conversa, genera ideas y ejecuta acciones"}</span>
-                <span
+                <span>{isGlobal ? segun("Conoce todos tus clientes", "Conoce tu negocio y tu calendario") : fijaId ? "Cambia los textos, el diseño o una lámina de ESTE post, en vivo" : temaVisible === "diseno" ? "Dile qué quieres con tus palabras: él diseña, revisa y te enseña" : "Conversa, genera ideas y ejecuta acciones"}</span>
+                {!modoNegocio() && <span
                   className="badge"
                   style={{ background: "var(--accent-soft)", color: "var(--accent)", fontSize: "var(--fs-3xs)" }}
                   title="Modelo y nivel de razonamiento. Se cambian en Ajustes → Inteligencia artificial."
@@ -1563,7 +1563,7 @@ ${INSTRUCCION_GUARDAR_CEREBRO}`;
                   {modeloVivo
                     ? `${modeloVivo.etiqueta} · ${NIVELES_IA.find((n) => n.id === NIVEL_DE_ESFUERZO[modeloVivo.esfuerzo])?.nombre ?? ""}`
                     : etiquetaIA(configIA, { para: "chat" })}
-                </span>
+                </span>}
               </div>
             </div>
             {!isGlobal && memories.length > 0 && (
@@ -1988,7 +1988,7 @@ ${INSTRUCCION_GUARDAR_CEREBRO}`;
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={listening ? "Escuchando…" : (isGlobal ? "Pregunta sobre tus clientes…" : "Escribe tu mensaje…")}
+            placeholder={listening ? "Escuchando…" : (isGlobal ? segun("Pregunta sobre tus clientes…", "Pregúntame lo que quieras…") : "Escribe tu mensaje…")}
             rows={1}
             style={{
               flex: 1,
@@ -2067,14 +2067,14 @@ function DisenoEmptyState({ clientName }) {
         <Icon name="palette" size={36} />
       </span>
       <p style={{ fontSize: "var(--fs-xs)", maxWidth: 360 }}>
-        Soy el director creativo de <strong style={{ color: "var(--text)" }}>{clientName}</strong>. Dime qué necesitas
+        {segun("Soy el director creativo de", "Diseño para")} <strong style={{ color: "var(--text)" }}>{clientName}</strong>. Dime qué necesitas
         como se lo dirías a un diseñador: te enseño el plan con su costo, creo al pulsar «Crear», reviso cada imagen y
         corrijo lo que salga mal.
       </p>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-1)", fontSize: "var(--fs-3xs)", color: "var(--text-dim)", textAlign: "left" }}>
         <span>Prueba con algo como:</span>
         <span style={{ fontStyle: "italic" }}>«Diseña los posts de la semana que viene»</span>
-        <span style={{ fontStyle: "italic" }}>«4 anuncios del sofá cama, uno por cada objeción»</span>
+        <span style={{ fontStyle: "italic" }}>«4 anuncios de mi producto más vendido, cada uno distinto»</span>
         <span style={{ fontStyle: "italic" }}>«Esta quedó oscura: más luz y el precio más grande»</span>
         <span style={{ fontStyle: "italic" }}>«Pasa a final las que me gustaron»</span>
       </div>
@@ -2097,7 +2097,7 @@ function GlobalEmptyState({ clientCount }) {
         <Icon name="globe" size={36} />
       </span>
       <p style={{ fontSize: "var(--fs-xs)", maxWidth: 300 }}>
-        Soy el agente general de <strong style={{ color: "var(--text)" }}>{empresaActual() || "Juancito Ads"}</strong>.
+        {segun("Soy el agente general de", "Soy el asistente de")} <strong style={{ color: "var(--text)" }}>{empresaActual() || "Juancito Ads"}</strong>.
         Conozco a tus <strong style={{ color: "var(--text)" }}>{clientCount}</strong> cliente{clientCount === 1 ? "" : "s"} y
         puedo ayudarte con estrategia, ideas y análisis.
       </p>

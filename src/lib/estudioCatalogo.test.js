@@ -297,9 +297,12 @@ describe("la lista de modelos: ordenar y filtrar", () => {
         const lista = modelosParaLista(tipo, { orden, activos });
         expect(lista.every((m) => m.tipo === tipo), `${tipo} ${orden}`).toBe(true);
         expect(new Set(ids(lista)).size).toBe(lista.length);
-        expect(lista.length).toBe(MODELOS.filter((m) => m.tipo === tipo).length);
+        // Los que están en pausa (fallaron contra el servicio real) no se ofrecen…
+        expect(lista.length).toBe(MODELOS.filter((m) => m.tipo === tipo && !m.enPausa).length);
       }
     }
+    // …salvo el que ya estaba escogido, para no esconderlo.
+    expect(ids(modelosParaLista("video", { activos, seleccionado: "topaz-video-kie" }))).toContain("topaz-video-kie");
   });
 
   it("los que no tienen llave van SIEMPRE al final, sea cual sea el criterio", () => {

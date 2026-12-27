@@ -1,3 +1,4 @@
+import { esteCliente } from "../lib/sesionActual";
 import { useId, useState } from "react";
 import Icon from "./Icon";
 import { MAX_CUENTAS, REDES_INSPIRACION, TIPOS_CUENTA, claveCuenta, cuentaDeTexto, cuentasDeReferencia, enlaceDePerfil } from "../lib/inspiracion";
@@ -57,7 +58,7 @@ export default function CuentasReferencia({ client, onGuardar, lectura = false }
       {error && <p role="alert" className="cuentas-ref-error">{error}</p>}
       <p className="hint" style={{ margin: 0 }}>{lista.length} de {MAX_CUENTAS} cuentas.{lista.some((c) => c.red === "tiktok") && " Las de TikTok se leen por Scrape Creators una vez por semana (un crédito por cuenta, dentro del tope de Ajustes); sin su llave, se abre su perfil."}</p>
       {lista.length > 0 && (
-        <ul className="cuentas-ref-lista" aria-label="Cuentas que sigue este cliente">
+        <ul className="cuentas-ref-lista" aria-label={`Cuentas que sigue ${esteCliente()}`}>
           {lista.map((c) => (
             <li key={claveCuenta(c)} className="cuentas-ref-item">
               <span className="cuentas-ref-red" title={REDES_INSPIRACION[c.red].nombre}><Icon name={REDES_INSPIRACION[c.red].icono} size={14} /><span className="sr-only">{REDES_INSPIRACION[c.red].nombre}</span></span>

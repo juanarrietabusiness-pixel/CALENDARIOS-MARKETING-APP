@@ -11,6 +11,7 @@
 // compartir ES mandarlo (`onEnviado`): las publicaciones que va a ver pasan solas a la etapa «Cliente».
 // ============================================================
 
+import { esteCliente, EsteCliente } from "../../lib/sesionActual";
 import { useId, useState } from "react";
 import { useDialogA11y } from "../../hooks/useDialogA11y";
 import Icon from "../Icon";
@@ -225,7 +226,7 @@ export default function EnviarCliente({
 
             {onCambiarApruebaAntes && (
               <FilaInterruptor
-                etiqueta="Este cliente aprueba antes de publicar"
+                etiqueta={`${EsteCliente()} aprueba antes de publicar`}
                 descripcion="Vale para todos sus meses. Apagado: no hace falta esperar su respuesta. Lo que tiene su pieza, su hora y su texto se programa desde «Ver el mes» → «Programar todo lo listo», y «Programar lo aprobado» lo toma aunque el cliente no lo haya aprobado."
                 encendido={apruebaAntes}
                 onCambiar={(si) => onCambiarApruebaAntes(si)}
@@ -233,7 +234,7 @@ export default function EnviarCliente({
             )}
             {!apruebaAntes && (
               <div className="notice" style={{ display: "block", marginBottom: "var(--sp-3)" }}>
-                <p style={{ margin: 0 }}>Este cliente no aprueba antes de publicar: el enlace le sirve para ver el mes, no para dar el visto bueno.</p>
+                <p style={{ margin: 0 }}>{EsteCliente()} no aprueba antes de publicar: el enlace le sirve para ver el mes, no para dar el visto bueno.</p>
                 {onVerMes && (
                   <button type="button" className="btn btn-ghost btn-sm" onClick={onVerMes}>
                     <Icon name="grid" size={14} /> Ver el mes y programar lo listo
@@ -245,7 +246,7 @@ export default function EnviarCliente({
             <FilaInterruptor
               etiqueta="Programar al aprobar"
               descripcion={<>
-                Vale para este cliente, en todos sus meses. Apagado: lo aprobado espera en Producción → «Por producir» a que alguien dé el paso final. Encendido: la PIEZA FINAL aprobada se programa sola; una idea
+                Vale para {esteCliente()}, en todos sus meses. Apagado: lo aprobado espera en Producción → «Por producir» a que alguien dé el paso final. Encendido: la PIEZA FINAL aprobada se programa sola; una idea
                 aprobada, nunca. Si algo lo impide, te llega a la campana con el motivo.
               </>}
               encendido={!!opciones.programarAlAprobar}

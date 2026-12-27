@@ -1,3 +1,4 @@
+import { segun, modoNegocio, esteCliente, EsteCliente } from "../lib/sesionActual";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
 import { useDialogA11y } from "../hooks/useDialogA11y";
@@ -225,7 +226,7 @@ export default function Cerebro({ client, abrirMercado = null }) {
       setEditor({ ...(r.existente ? { id: r.existente.id } : {}), titulo: r.titulo, texto: r.texto, tipo: "nota", interna: false, editar: true });
       avisar(true, [
         r.guiones ? `La IA leyó ${r.guiones} ${r.guiones === 1 ? "guion UGC" : "guiones UGC"} de ${client.name}.` : `${client.name} todavía no tiene guiones UGC: la propuesta sale de lo que se sabe de la marca.`,
-        "Corrígela y guárdala con ese título: es la que sigue todo guion UGC de este cliente.",
+        `Corrígela y guárdala con ese título: es la que sigue todo guion UGC de ${esteCliente()}.`,
         r.aviso ?? "",
       ].filter(Boolean).join(" "));
     } catch (e) {
@@ -342,9 +343,9 @@ export default function Cerebro({ client, abrirMercado = null }) {
     <section className="cerebro" aria-labelledby={`${ids}-t`}>
       <header className="cerebro-cabecera">
         <div>
-          <h2 id={`${ids}-t`} className="cerebro-titulo-seccion">Cerebro de {client.name}</h2>
+          <h2 id={`${ids}-t`} className="cerebro-titulo-seccion">{segun(`Cerebro de ${client.name}`, "Lo que sé de tu negocio")}</h2>
           <p className="hint">
-            Lo que la IA sabe de este cliente. Se lee lo que hace falta para cada tarea, no todo cada vez.
+            {segun("Lo que la IA sabe de este cliente. Se lee lo que hace falta para cada tarea, no todo cada vez.", "Lo que tu Claude y el calendario leen antes de escribir. Tu Claude lo va llenando; tú puedes corregirlo.")}
           </p>
         </div>
       </header>
@@ -364,9 +365,9 @@ export default function Cerebro({ client, abrirMercado = null }) {
 
       {!lectura && (
         <div className="cerebro-acciones" role="group" aria-label="Acciones del cerebro">
-          {vacio ? (
+          {vacio && !modoNegocio() ? (
             <button type="button" className="btn btn-primary" disabled={trabajo || !estado?.repositorio} onClick={() => importar(false)}
-              title={estado?.repositorio ? "Lee el repositorio de GitHub del cliente y lo parte en notas" : "Este cliente no tiene un repositorio en su ficha"}>
+              title={estado?.repositorio ? "Lee el repositorio de GitHub del cliente y lo parte en notas" : `${EsteCliente()} no tiene un repositorio en su ficha`}>
               <Icon name="download" size={18} /> {trabajando === "importar" ? "Llenando…" : "Llenar desde el repositorio"}
             </button>
           ) : null}
@@ -485,7 +486,7 @@ export default function Cerebro({ client, abrirMercado = null }) {
         alCambiar={async ({ trajo }) => { const extra = await renovarSiTrajo(trajo); if (extra) avisar(true, extra.trim()); setTrabajando(""); await cargar(); }} />
 
       <div aria-live="polite">
-        {trabajo && <p role="status" className="cerebro-trabajando">{trabajando === "ficha" ? "La IA está leyendo las notas de marca. Tarda de medio minuto a un par de minutos." : trabajando === "rubro" ? "La IA está escribiendo lo que sabe un experto del rubro. Tarda un minuto o dos." : trabajando === "voz" ? "La IA está leyendo los guiones UGC de este cliente. Tarda menos de un minuto." : "Leyendo el repositorio…"}</p>}
+        {trabajo && <p role="status" className="cerebro-trabajando">{trabajando === "ficha" ? "La IA está leyendo las notas de marca. Tarda de medio minuto a un par de minutos." : trabajando === "rubro" ? "La IA está escribiendo lo que sabe un experto del rubro. Tarda un minuto o dos." : trabajando === "voz" ? `La IA está leyendo los guiones UGC de ${esteCliente()}. Tarda menos de un minuto.` : "Leyendo el repositorio…"}</p>}
         {aviso && (
           <div role={aviso.ok ? "status" : "alert"} className={aviso.ok ? "cerebro-aviso" : "cerebro-error"}>
             <p>{aviso.texto}</p>
@@ -510,11 +511,11 @@ export default function Cerebro({ client, abrirMercado = null }) {
 
       {vacio ? (
         <div className="cerebro-vacio card">
-          <h3>Este cerebro está vacío</h3>
+          <h3>{segun("Este cerebro está vacío", "Todavía no hay nada")}</h3>
           <p>
-            {estado?.repositorio
+            {modoNegocio() ? "Pídele a tu Claude «conoce mi marca», o escribe aquí tu primera nota." : estado?.repositorio
               ? "Pulsa «Llenar desde el repositorio»: se lee su carpeta de GitHub una vez y se parte en notas cortas. De ahí en adelante añades lo que haga falta."
-              : "Este cliente no tiene un repositorio de GitHub en su ficha. Puedes empezar añadiendo una nota o subiendo un documento de texto."}
+              : `${EsteCliente()} no tiene un repositorio de GitHub en su ficha. Puedes empezar añadiendo una nota o subiendo un documento de texto.`}
           </p>
         </div>
       ) : (
@@ -672,7 +673,7 @@ function Resultados({ busqueda, onCerrar, onAbrir }) {
 /** Lo que se quiere añadir, en palabras de la agencia: cada opción es un tipo de nota y una pista de qué escribir. */
 const QUE_ANADIR = [
   { id: "dato", nombre: "Cambió un dato", ayuda: "Teléfono, precio, horario, dirección. Se guarda y se renueva la ficha técnica en el acto.", tipo: "nota", titulo: "Ej.: Nuevo WhatsApp", texto: "Ej.: El WhatsApp vigente es +507 6086-6581 desde el 9 de octubre de 2026. El anterior ya no se usa." },
-  { id: "regla", nombre: "Una regla para escribir", ayuda: "Cómo se escribe para este cliente: lo que la IA sigue SIEMPRE.", tipo: "pautas", titulo: "Ej.: Siempre de usted", texto: "Ej.: Nunca tutear. Cerrar cada caption con «Escríbanos al WhatsApp»." },
+  { id: "regla", nombre: "Una regla para escribir", ayuda: `Cómo se escribe para ${esteCliente()}: lo que la IA sigue SIEMPRE.`, tipo: "pautas", titulo: "Ej.: Siempre de usted", texto: "Ej.: Nunca tutear. Cerrar cada caption con «Escríbanos al WhatsApp»." },
   { id: "info", nombre: "Información de la marca", ayuda: "Productos, público, historia, lo que la IA busca cuando lo necesita.", tipo: "nota", titulo: "Ej.: Servicio de demoliciones", texto: "" },
   { id: "interna", nombre: "Algo interno", ayuda: "Costos, márgenes, proveedores: lo ve el equipo y nunca sale en lo que se publica.", tipo: "nota", interna: true, titulo: "Ej.: Márgenes 2026", texto: "" },
 ];

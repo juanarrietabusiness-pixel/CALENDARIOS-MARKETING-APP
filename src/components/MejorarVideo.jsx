@@ -4,7 +4,7 @@ import Icon from "./Icon";
 import { useDialogA11y } from "../hooks/useDialogA11y";
 import { mejorarVideo, seguirEncargo, muestraDeColor } from "../lib/encargosApi";
 import { textoDePaso } from "../lib/encargos";
-import { LOOKS, ANGULOS, NOMBRE_MODO, MODOS_DE_MEJORAR, MIN_ANGULOS, MAX_ANGULOS, MAX_REFERENCIAS_MEJORA, ALARGAR, textoDeMejora } from "../lib/mejoraVideo";
+import { LOOKS, ANGULOS, NOMBRE_MODO, modosOfrecidos, MIN_ANGULOS, MAX_ANGULOS, MAX_REFERENCIAS_MEJORA, ALARGAR, textoDeMejora } from "../lib/mejoraVideo";
 import { COLORES } from "../lib/coloresVideo";
 
 const GaleriaSelector = lazy(() => import("./GaleriaSelector"));
@@ -167,7 +167,7 @@ export default function MejorarVideo({ clienteId, archivo, cliente = null, onCer
             {archivo?.src && <video className="mejorar-video-vista" src={archivo.src} muted playsInline controls preload="metadata" aria-label="El video que se mejora" />}
             <fieldset className="mejorar-video-modos">
               <legend className="label">¿Qué quieres hacer?</legend>
-              {MODOS_DE_MEJORAR.map((m) => (
+              {modosOfrecidos().map((m) => (
                 <label key={m} className="mejorar-video-modo" data-elegido={modo === m || undefined}>
                   <input type="radio" name={`${id}-modo`} value={m} checked={modo === m} onChange={cambiar(() => setModo(m))} />
                   <span><strong>{NOMBRE_MODO[m]}</strong><small>{DESCRIPCION[m]}</small></span>

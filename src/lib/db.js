@@ -1,3 +1,5 @@
+import { modoNegocio } from "./sesionActual";
+import { enClaro } from "./enClaro";
 import { clientToRow, rowToClient, calendarToRow, rowToCalendar } from "./filas";
 
 // ------------------------------------------------------------
@@ -56,7 +58,9 @@ export async function pedir(ruta, opciones = {}) {
   try { datos = await res.json(); } catch { /* 502 del borde: no es JSON */ }
 
   if (!res.ok) {
-    const e = new Error(datos?.error || `La petición falló con estado ${res.status}.`);
+    const crudo = datos?.error || `La petición falló con estado ${res.status}.`;
+    const e = new Error(modoNegocio() ? enClaro(crudo) : crudo);
+    e.tecnico = crudo;
     // Quien llama a veces necesita más que el texto: un 409 al crear un
     // mes que ya existe trae el que hay (calendario siempre activo).
     e.estado = res.status;

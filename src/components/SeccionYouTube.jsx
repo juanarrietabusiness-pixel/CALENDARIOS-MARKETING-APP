@@ -1,3 +1,4 @@
+import { preguntar } from "../lib/preguntar";
 import { useState, useEffect, useCallback, useId } from "react";
 import Icon from "./Icon";
 import * as db from "../lib/db";
@@ -159,7 +160,7 @@ export default function SeccionYouTube({ clients = [], pulso = 0 }) {
                       {PRIVACIDADES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
                     </select>
                     <button type="button" className="btn btn-ghost btn-sm" disabled={!!trabajando}
-                      onClick={() => { if (window.confirm(`¿Desconectar el YouTube de ${c.name}?`)) void hacer(`d-${cuenta.id}`, () => desconectarYouTube(cuenta.id)); }}>
+                      onClick={async () => { if (await preguntar(`¿Desconectar el YouTube de ${c.name}?`, { si: "Desconectar", peligro: true })) void hacer(`d-${cuenta.id}`, () => desconectarYouTube(cuenta.id)); }}>
                       Desconectar
                     </button>
                   </>

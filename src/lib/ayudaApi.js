@@ -13,6 +13,6 @@ export async function leerAyuda() {
   try { recordada = await pedir("/ayuda"); return recordada; } catch { return { whatsapp: "" }; }
 }
 
-export const avisarPlataforma = (motivo) => pedir("/ayuda", { method: "POST", body: JSON.stringify({ motivo }) });
+export const avisarPlataforma = (motivo, texto = "") => pedir("/ayuda", { method: "POST", body: JSON.stringify({ motivo, texto }) });
 
 export const enlaceWhatsApp = (numero, texto = "") => `https://wa.me/${numero}${texto ? `?text=${encodeURIComponent(texto)}` : ""}`;

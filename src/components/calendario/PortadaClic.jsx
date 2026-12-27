@@ -1,3 +1,4 @@
+import { preguntarCosto } from "../../lib/preguntar";
 import { useId, useState } from "react";
 import Icon from "../Icon";
 import { CONCEPTOS_PORTADA, PROPORCION_PORTADA, avisosDeTitular, titularInicial, escenaDePortada } from "../../lib/portadaClic";
@@ -34,7 +35,7 @@ export default function PortadaClic({ client, post, onPortada, onError }) {
         indicacion: `Es la portada del video (concepto «${elegido.nombre}»): el único texto es «${titular.trim()}», enorme`,
         opciones: { proporcion: PROPORCION_PORTADA[formato] },
         alProgresar: setCreando,
-        confirmar: (costo) => window.confirm(`Esta portada cuesta unos ${costo.toFixed(2).replace(".", ",")} $. ¿Sigo?`),
+        confirmar: preguntarCosto("Esta portada"),
       });
       if (nueva) setHechas((l) => [{ id: nueva.id, src: nueva.src, formato }, ...l].slice(0, 6));
     } catch (e) {

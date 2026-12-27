@@ -9,6 +9,7 @@
 import { mediosDe } from "./publicacion.js";
 import { listaParaProgramar, porProducir } from "./aprobacion.js";
 import { sumarDias } from "./agenda.js";
+import { modoNegocio, segun } from "./sesionActual.js";
 
 // ------------------------------------------------------------
 // Menciones: «@Bruno, cambia la foto»
@@ -76,10 +77,10 @@ export function detalleEtapa(post, { estadoCola = null, compartido = false, revi
   const con = (etapa, texto) => ({ etapa, paso: etapa === "publicada" ? 3 : ETAPAS.findIndex(([k]) => k === etapa), texto });
   if (post?.status === "published" || estadoCola === "publicada") return con("publicada", "Publicada");
   if (estadoCola === "programada" || estadoCola === "procesando") return con("programada", estadoCola === "procesando" ? "Publicándose" : "Programada");
-  if (listaParaProgramar(post)) return con("cliente", post.subidaRapida ? "Lista para programar" : "Aprobada por el cliente");
+  if (listaParaProgramar(post)) return con("cliente", post.subidaRapida || modoNegocio() ? "Lista para programar" : "Aprobada por el cliente");
   const conArchivos = mediosDe(post).length > 0;
   // Idea aprobada: toca producirla (o ya se está produciendo).
-  if (porProducir(post)) return con("produccion", conArchivos ? "Idea aprobada · con su pieza" : "Idea aprobada · por producir");
+  if (porProducir(post)) return con("produccion", conArchivos ? segun("Idea aprobada · con su pieza", "Con su pieza") : segun("Idea aprobada · por producir", "Falta la imagen o el video"));
   if (post?.status === "rejected") {
     const corregida = post.actualizadaAt && (!post.cambiosAt || post.actualizadaAt > post.cambiosAt);
     return con("cliente", corregida ? "Corregida · falta que la vea" : "Pidió cambios");

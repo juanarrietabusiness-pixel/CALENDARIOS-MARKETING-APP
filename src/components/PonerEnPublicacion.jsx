@@ -1,3 +1,4 @@
+import { EsteCliente } from "../lib/sesionActual";
 import "./PonerEnPublicacion.css";
 import { useId, useMemo, useState } from "react";
 import Icon from "./Icon";
@@ -92,7 +93,7 @@ export default function PonerEnPublicacion({ cliente, archivoIds = [], carpetaId
                 ))}
               </fieldset>
             ) : (
-              <p className="hint" id={`${id}-n`}>{buscar ? "Ninguna publicación coincide." : "Este cliente no tiene publicaciones desde la semana pasada: créala en el calendario o busca una fecha."}</p>
+              <p className="hint" id={`${id}-n`}>{buscar ? "Ninguna publicación coincide." : `${EsteCliente()} no tiene publicaciones desde la semana pasada: créala en el calendario o busca una fecha.`}</p>
             )}
             {sel?.medios > 0 && (
               <fieldset className="poner-publicacion-modo">

@@ -1,3 +1,6 @@
+import { modoNegocio } from "../lib/sesionActual";
+import { esteCliente } from "../lib/sesionActual";
+import { preguntar } from "../lib/preguntar";
 import { nombrePais } from "../lib/local";
 import { lazy, Suspense, useEffect, useId, useMemo, useState, useRef } from "react";
 import { uid, compressImage, createEmptyClient } from "../utils";
@@ -225,20 +228,22 @@ export default function ClientModal({ initial, onSave, onDelete, onClose, onGuar
     }
   };
 
+  // Un negocio: su carpeta de Drive y sus días de publicar están en «Mi negocio»; GitHub es de la agencia.
+  const negocio = modoNegocio();
   const TABS = [
     ["basico", "Básico"],
-    ["adn", "ADN"],
+    ["adn", negocio ? "Lo que vendo" : "ADN"],
     ["voz", "Voz"],
     ["visual", "Visual"],
-    ["github", "Drive y GitHub"],
-    ["semanal", "Semanal"],
-  ];
+    !negocio && ["github", "Drive y GitHub"],
+    !negocio && ["semanal", "Semanal"],
+  ].filter(Boolean);
 
   return (
     <div className="overlay overlay-sheet">
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`${ids}-t`} className="sheet" style={{ maxWidth: 560 }}>
         <div className="sheet-header">
-          <h2 id={`${ids}-t`} style={{ fontSize: "var(--fs-md)" }}>{initial ? "Editar cliente" : "Nuevo cliente"}</h2>
+          <h2 id={`${ids}-t`} style={{ fontSize: "var(--fs-md)" }}>{negocio ? (initial ? "Mi negocio" : "Nueva marca") : initial ? "Editar cliente" : "Nuevo cliente"}</h2>
           <button className="btn-icon" onClick={onClose} aria-label="Cerrar"><Icon name="close" /></button>
         </div>
 
@@ -431,9 +436,9 @@ export default function ClientModal({ initial, onSave, onDelete, onClose, onGuar
                 style={{ minHeight: 120 }}
                 value={form.aiInstructions || ""}
                 onChange={(e) => sf("aiInstructions", e.target.value)}
-                placeholder={"Reglas que la IA debe seguir siempre para este cliente.\nEj: «Nunca uses la palabra increíble», «Los reels siempre empiezan con una pregunta», «No menciones precios si no están en el ADN»…"}
+                placeholder={`Reglas que la IA debe seguir siempre para ${esteCliente()}.\nEj: «Nunca uses la palabra increíble», «Los reels siempre empiezan con una pregunta», «No menciones precios si no están en el ADN»…`}
               />
-              <p className="hint">Se envían como instrucciones obligatorias en cada generación de contenido para este cliente.</p>
+              <p className="hint">Se envían como instrucciones obligatorias en cada generación de contenido para {esteCliente()}.</p>
             </div>
           </div>
         )}
@@ -448,9 +453,9 @@ export default function ClientModal({ initial, onSave, onDelete, onClose, onGuar
                 style={{ minHeight: 120 }}
                 value={form.visualStyle || ""}
                 onChange={(e) => sf("visualStyle", e.target.value)}
-                placeholder={"Describe el estilo visual que quieres para este cliente.\nEj: «Fondo pastel, tipografía sans-serif moderna, fotos con filtro cálido, mucho espacio en blanco», «Estilo minimalista con acentos en el color de marca (#2563EB)»…"}
+                placeholder={`Describe el estilo visual que quieres para ${esteCliente()}.\nEj: «Fondo pastel, tipografía sans-serif moderna, fotos con filtro cálido, mucho espacio en blanco», «Estilo minimalista con acentos en el color de marca (#2563EB)»…`}
               />
-              <p className="hint">La IA usará esta guía cada vez que genere una imagen para este cliente. Puedes ir refinándola.</p>
+              <p className="hint">La IA usará esta guía cada vez que genere una imagen para {esteCliente()}. Puedes ir refinándola.</p>
             </div>
 
             {initial?.dbId && (
@@ -982,7 +987,7 @@ export default function ClientModal({ initial, onSave, onDelete, onClose, onGuar
               Cancelar
             </button>
             <button className="btn btn-primary" style={{ flex: 2 }} onClick={handleSave} disabled={saving}>
-              {saving ? "Guardando…" : initial ? "Guardar cambios" : "Crear cliente"}
+              {saving ? "Guardando…" : initial ? "Guardar cambios" : negocio ? "Crear la marca" : "Crear cliente"}
             </button>
           </div>
 
@@ -991,12 +996,12 @@ export default function ClientModal({ initial, onSave, onDelete, onClose, onGuar
               {saveError}
             </p>
           )}
-          {initial && onDelete && (
+          {initial && onDelete && !negocio && (
             <button
               className="btn btn-danger"
               style={{ width: "100%" }}
-              onClick={() => {
-                if (window.confirm(`¿Eliminar ${form.name}? Se borrarán también sus calendarios.`)) {
+              onClick={async () => {
+                if (await preguntar(`¿Eliminar ${form.name}? Se borrarán también sus calendarios.`, { si: "Eliminar", peligro: true })) {
                   onDelete(initial.id);
                   onClose();
                 }

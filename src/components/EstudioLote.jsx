@@ -1,3 +1,4 @@
+import { EsteCliente } from "../lib/sesionActual";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
 import SelectorFecha from "./SelectorFecha";
@@ -810,7 +811,7 @@ export default function EstudioLote({ client, motores, productosConFotos = [], a
                 Cada pieza sale con una composición y un gancho distintos (lo decide la aplicación) y pasa por el mismo camino que una hecha a mano: idea mejorada, tipo, estilo visual con su acabado, kit y alta resolución.
                 {aprendido.orden.length ? ` Con ${client.name} se usan más las composiciones que te gustan (${aprendido.senales} señales de tus «Me gusta», lo usado y la papelera).` : ""}
               </p>
-              {!kitListo && <p className="notice notice-warn">Este cliente no tiene kit de marca: las piezas no sabrán sus colores ni su estilo. Prepáralo arriba, en «Kit de marca».</p>}
+              {!kitListo && <p className="notice notice-warn">{EsteCliente()} no tiene kit de marca: las piezas no sabrán sus colores ni su estilo. Prepáralo arriba, en «Kit de marca».</p>}
             </>
           )}
 

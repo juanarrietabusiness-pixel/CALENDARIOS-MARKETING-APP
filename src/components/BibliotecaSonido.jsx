@@ -13,6 +13,7 @@
 // a quien no puede, se le enseña sólo para escuchar.
 // ============================================================
 
+import { esteCliente } from "../lib/sesionActual";
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
 import {
@@ -70,7 +71,7 @@ export default function BibliotecaSonido({ client = null, lectura = false }) {
       <p className="hint bson-intro">
         {deAgencia
           ? "Para todos los clientes: lo que se sube aquí se puede poner en los videos de cualquiera sin volver a generarlo. Una música de Suno que funcionó con un cliente se pasa aquí desde su biblioteca («Pasar a la agencia»)."
-          : "Lo de este cliente: las músicas de Suno, las que subes y sus efectos (un whoosh, un ding) para las transiciones y los sellos de sus videos. Reutilizar una es gratis; la estrella marca la música de la marca, la que llevan sus videos nuevos."}
+          : `Lo de ${esteCliente()}: las músicas de Suno, las que subes y sus efectos (un whoosh, un ding) para las transiciones y los sellos de sus videos. Reutilizar una es gratis; la estrella marca la música de la marca, la que llevan sus videos nuevos.`}
       </p>
       {deAgencia && datos && !datos.puedeCambiar && !lectura && (
         <p className="hint">La cambian quien administra y los editores sin clientes asignados; tú puedes escucharla y usarla.</p>

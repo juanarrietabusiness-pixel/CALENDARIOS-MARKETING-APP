@@ -520,7 +520,11 @@ src/
     encajarLienzo.js      Encajar o reducir una imagen en un lienzo que se le da (puro: navegador y Container)
     prepararEnvio.js      Al enviar el mes con «Programar al aprobar»: preparar las piezas (JPEG, 4:5) para que el servidor
                           las programe solo (en diferido: la carga inicial está en su tope)
-    sesionActual.js       Quién está dentro (papel), para las piezas que no reciben `yo`; `apagada` y `modeloApagadoAqui` (0092)
+    sesionActual.js       Quién está dentro (papel), para las piezas que no reciben `yo`; `apagada` y `modeloApagadoAqui` (0092);
+                          `segun(agencia, negocio)`, `esteCliente()` y `nombreRedes()`: cómo habla la pantalla a cada uno
+    preguntar.js          `await preguntar(…)`: el «¿seguro?» de la aplicación, en vez de window.confirm (lo pinta Pregunta.jsx)
+    enClaro.js            Un error técnico, dicho en palabras claras para un negocio (el crudo queda en `e.tecnico`)
+    tiposDeVideo.js       Los nombres ÚNICOS de cada forma de hacer un video, para todas las pantallas
     auditoria.js          Auditoría de perfil: cifras, usuario, límites de Instagram (puro;
                           también lo importa el Worker)
     biblioteca.js         Biblioteca de anuncios de Meta: la consulta (topes), los parámetros de
@@ -560,6 +564,7 @@ src/
                           la agencia, plantillas de plan y manuales
     Drive.css / FichaCliente.css / PestanaContenido.css  Estilos que salieron de index.css (el CSS inicial estaba en su tope)
     Presencia.jsx         Avatares, estado de la conexión, «X está editando»
+    Pregunta.jsx          El diálogo de `preguntar` (alertdialog; el foco entra en «Cancelar»)
     Interruptor.jsx       EL interruptor (role="switch") y su fila con etiqueta, descripción y motivo: para los ajustes que se
                           quedan y surten efecto al momento
     SelectorFecha.jsx     Calendario del mes para escoger una fecha (portal)
@@ -819,7 +824,6 @@ src/
     anuncios/PanelTresQ.jsx  El panel lateral de una fila del árbol: veredicto, Q1 (30/14/7), Q2 (mide / mejorar), Q3 (lazy)
     cliente/AnunciosCliente.jsx  La pestaña Anuncios del cliente: Campañas (el árbol), Crear (con cuántos borradores), Números y
                           plan, Informes (lazy)
-    anuncios/RevisarCampanasDia.jsx  Mi día: «Revisar las campañas de <cliente>» cada 6 días
     anuncios/ManualCiclo.jsx  El reparto por etapa y los anuncios por conjunto en Ajustes → Manual de campañas
     anuncios/AnunciosDelPlan.jsx  Los anuncios de cada campaña del plan de campañas: la publicación sugerida o escogida («Cambiar»), cómo
                           se monta en el Ads Manager y sus textos (a mano o «Escribir los textos» con la IA)

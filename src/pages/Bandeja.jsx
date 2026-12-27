@@ -1,3 +1,4 @@
+import { rutaRedes, nombreRedes } from "../lib/sesionActual";
 import "./Bandeja.css";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "../components/Icon";
@@ -350,7 +351,7 @@ export default function Bandeja({ clients = [], pulso = 0, yo }) {
 
       {meta && !meta.conectado && (
         <p className="notice notice-warn">
-          <Icon name="plug" size={14} /> Meta no está conectado. Conéctalo en <a href="/ajustes#integraciones" onClick={(e) => { e.preventDefault(); navegar("/ajustes#integraciones"); }}>Ajustes → Integraciones</a> y asigna las cuentas a cada cliente.
+          <Icon name="plug" size={14} /> Meta no está conectado. Conéctalo en <a href={rutaRedes()} onClick={(e) => { e.preventDefault(); navegar(rutaRedes()); }}>{nombreRedes()}</a> y asigna las cuentas a cada cliente.
         </p>
       )}
       {meta?.conectado && faltan?.length > 0 && (

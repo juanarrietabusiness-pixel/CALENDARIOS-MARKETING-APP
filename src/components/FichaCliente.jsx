@@ -1,3 +1,4 @@
+import { modoNegocio } from "../lib/sesionActual";
 import Icon from "./Icon";
 import { idDeCarpeta, enlaceCarpeta } from "../lib/drive";
 import "./FichaCliente.css";
@@ -24,6 +25,7 @@ const CAMPOS = [
 
 export default function FichaCliente({ client, onEditar }) {
   const drive = idDeCarpeta(client.driveFolder);
+  const negocio = modoNegocio();
   const presentes = CAMPOS.filter(([k]) => String(client[k] ?? "").trim());
   return (
     <div className="ficha-cliente">
@@ -34,7 +36,7 @@ export default function FichaCliente({ client, onEditar }) {
           ))}
         </div>
         <button type="button" className="btn btn-primary btn-sm" onClick={onEditar}>
-          <Icon name="pencil" size={16} /> Editar ficha
+          <Icon name="pencil" size={16} /> {negocio ? "Editar" : "Editar ficha"}
         </button>
       </div>
 
@@ -45,17 +47,17 @@ export default function FichaCliente({ client, onEditar }) {
             <dd>{client[k]}</dd>
           </div>
         ))}
-        <div>
+        {!negocio && <div>
           <dt>Google Drive</dt>
           <dd>{drive ? <a href={enlaceCarpeta(drive)} target="_blank" rel="noreferrer">Abrir la carpeta</a> : "Sin carpeta"}</dd>
-        </div>
-        <div>
+        </div>}
+        {!negocio && <div>
           <dt>ADN en GitHub</dt>
           <dd>{client.githubRepo ? `${client.githubRepo}${client.githubFolder ? ` · ${client.githubFolder}` : ""}` : "Sin conectar"}</dd>
-        </div>
+        </div>}
       </dl>
       {presentes.length === 0 && (
-        <p className="hint">La ficha está casi vacía. Cuanto más sepa de la marca, mejor escribe la IA.</p>
+        <p className="hint">{negocio ? "Todavía está vacío. Cuéntanos qué vendes y a quién: con eso se escribe todo lo demás." : "La ficha está casi vacía. Cuanto más sepa de la marca, mejor escribe la IA."}</p>
       )}
     </div>
   );

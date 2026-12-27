@@ -1,3 +1,4 @@
+import { esteCliente } from "../lib/sesionActual";
 import { useId, useState } from "react";
 import Icon from "./Icon";
 import { guardarTendencias } from "../lib/inspiracionApi";
@@ -67,7 +68,7 @@ export default function TendenciasTikTok({ clienteId, tendencias, sc = false, le
       )}
       {error && <p role="alert" className="cuentas-ref-error">{error}</p>}
       {palabras.length > 0 && (
-        <ul className="cuentas-ref-lista" aria-label="Palabras de tendencia de este cliente">
+        <ul className="cuentas-ref-lista" aria-label={`Palabras de tendencia de ${esteCliente()}`}>
           {palabras.map((p) => (
             <li key={p.id} className="cuentas-ref-item">
               <span className="cuentas-ref-usuario">{p.palabra}</span>

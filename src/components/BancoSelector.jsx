@@ -1,3 +1,4 @@
+import { esteCliente, EsteCliente } from "../lib/sesionActual";
 import { useEffect, useId, useState } from "react";
 import Icon from "./Icon";
 import { useDialogA11y } from "../hooks/useDialogA11y";
@@ -54,9 +55,9 @@ export default function BancoSelector({ clientId, driveFolder = "", tipos = ["im
 
   const soloVideo = tipos.length === 1 && tipos[0] === "video";
   const soloImagen = tipos.length === 1 && tipos[0] === "image";
-  const vacio = soloVideo ? "No hay videos en el banco anterior de este cliente."
-    : soloImagen ? "No hay imágenes en el banco anterior de este cliente."
-    : "El banco anterior de este cliente está vacío.";
+  const vacio = soloVideo ? `No hay videos en el banco anterior de ${esteCliente()}.`
+    : soloImagen ? `No hay imágenes en el banco anterior de ${esteCliente()}.`
+    : `El banco anterior de ${esteCliente()} está vacío.`;
   const hayBancoViejo = (todos?.length ?? 0) > 0;
 
   return (
@@ -92,7 +93,7 @@ export default function BancoSelector({ clientId, driveFolder = "", tipos = ["im
             <>
               {!raiz && (
                 <p className="notice notice-warn" style={{ marginTop: 0 }}>
-                  Este cliente todavía no tiene carpeta de Google Drive. Pégala en su ficha y todo su contenido aparecerá aquí.
+                  {EsteCliente()} todavía no tiene carpeta de Google Drive. Pégala en su ficha y todo su contenido aparecerá aquí.
                 </p>
               )}
               {error && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--fs-xs)" }}>{error}</p>}

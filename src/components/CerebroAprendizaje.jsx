@@ -1,3 +1,4 @@
+import { esteCliente } from "../lib/sesionActual";
 import { useCallback, useEffect, useId, useState } from "react";
 import Icon from "./Icon";
 import {
@@ -171,7 +172,7 @@ export default function CerebroAprendizaje({ client, lectura, version, onCambio 
           Lee las respuestas que el cliente ya dio en sus calendarios y las apunta. No mueve lo que sube o baja en la búsqueda —de lo de antes no se sabe qué notas se usaron—: eso empieza con lo que se escriba desde ahora.
         </p>
         <p id={`${ids}-m`} className="hint">
-          Compara lo que rindió cada publicación con las demás de este cliente, cuando ya han tenido unos días para rendir. Sólo aprende de las que salieron desde la aplicación. No gasta IA.
+          Compara lo que rindió cada publicación con las demás de {esteCliente()}, cuando ya han tenido unos días para rendir. Sólo aprende de las que salieron desde la aplicación. No gasta IA.
         </p>
         <p id={`${ids}-r`} className="hint">
           Una llamada a la IA lee lo que dijo el cliente, lo que rindió y lo que el equipo corrigió, y propone unas pocas reglas. Ninguna entra al cerebro hasta que tú la aceptes.

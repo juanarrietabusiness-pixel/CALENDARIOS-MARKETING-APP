@@ -16,7 +16,7 @@ import { armarPedidoVideo } from "./pedidoVideo.js";
 
 /** Los modelos que sirven para el VIDEO de un reel (storyboard o imagen inicial), del más barato al más caro. */
 export function modelosParaReel(activos = {}) {
-  return porPrecio(MODELOS.filter((m) => m.tipo === "video" && (m.referencias >= 2 || m.inicial) && !m.necesitaVideo && (m.motor === "prueba" || activos[m.motor])), activos);
+  return porPrecio(MODELOS.filter((m) => m.tipo === "video" && !m.enPausa && (m.referencias >= 2 || m.inicial) && !m.necesitaVideo && (m.motor === "prueba" || activos[m.motor])), activos);
 }
 
 /**
@@ -41,7 +41,7 @@ export const corrigeTramos = (modelo) => (modelo?.video ?? 0) > 0;
 
 /** El modelo para corregir un tramo: Gemini Omni por Kie si hay llave; si no, otro que admita un video. */
 export function modeloParaTramo(activos = {}) {
-  return ["gemini-omni-1-2-kie", "gemini-omni-kie", "kling-3-omni-kie", "seedance-2-kie"].map(modeloPorId).find((m) => m && activos[m.motor]) ?? null;
+  return ["gemini-omni-1-2-kie", "gemini-omni-kie", "kling-3-omni-kie", "seedance-2-kie"].map(modeloPorId).find((m) => m && !m.enPausa && activos[m.motor]) ?? null;
 }
 
 /**

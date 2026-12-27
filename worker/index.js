@@ -489,7 +489,7 @@ const trabajador = {
       if (partes[0] === "ayuda" && partes.length === 1 && metodo === "POST") {
         if (!usuario.empresa) return noEncontrado("Ruta");
         try {
-          return json(await pedirALaPlataforma(env, { usuario, motivo: ((await cuerpo(req)) ?? {}).motivo }));
+          return json(await pedirALaPlataforma(env, { usuario, pedido: await cuerpo(req) }));
         } catch (e) {
           return error(e.message, 400);
         }

@@ -1,3 +1,4 @@
+import { segun } from "../lib/sesionActual";
 import { useId, useState } from "react";
 import Icon from "./Icon";
 import { saveClientTask } from "../lib/db";
@@ -63,7 +64,7 @@ export function MaletasDeProducto({ client, estudio, producto = "", lectura = fa
     <section className="maletas" data-estado={s.estado} aria-labelledby={`${ids}-t`}>
       <p id={`${ids}-t`} className="maletas-aviso">
         <span className="maletas-luz" aria-hidden="true"><Icon name={ICONO_ESTADO[s.estado]} size={12} /></span>
-        <strong>Las 7 maletas:</strong> {s.aviso}
+        <strong>{segun("Las 7 maletas:", "Lo que falta saber de lo que vendes:")}</strong> {s.aviso}
       </p>
       <ul className="maletas-lista">
         {s.maletas.map((m) => (
@@ -90,8 +91,8 @@ export function ResumenMaletas({ client, estudio, catalogo = [], lectura = false
   return (
     <section className="maletas-resumen" aria-labelledby={`${ids}-t`}>
       <p id={`${ids}-t`} className="maletas-resumen-titulo">
-        <strong>Las 7 maletas:</strong>
-        <span className="hint"> {sinEstudio ? "sin estudio de mercado todavía" : `${r.listos} de ${r.total} ${r.total === 1 ? "producto se puede anunciar" : "productos se pueden anunciar"}`} (si falta una maleta, no se lanza)</span>
+        <strong>{segun("Las 7 maletas:", "Lo que falta saber de lo que vendes:")}</strong>
+        <span className="hint"> {sinEstudio ? "sin estudio de mercado todavía" : `${r.listos} de ${r.total} ${r.total === 1 ? "producto se puede anunciar" : "productos se pueden anunciar"}`} {segun("(si falta una maleta, no se lanza)", "")}</span>
       </p>
       {!sinEstudio && (
         <ul className="maletas-resumen-lista">

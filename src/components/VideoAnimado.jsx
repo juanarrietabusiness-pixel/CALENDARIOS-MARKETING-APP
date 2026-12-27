@@ -29,7 +29,7 @@ import { limpiarKit } from "../lib/kitMarca";
 import { conPersonajeDelKit } from "../lib/personajeVideo";
 import { palabrasParaLinea, esCancion, audioDelRecorte } from "../lib/videoCancion";
 import { conGolpes } from "../lib/golpes";
-import { editaLaAgencia } from "../lib/sesionActual";
+import { editaLaAgencia, EsteCliente } from "../lib/sesionActual";
 import RenderVideo from "./RenderVideo";
 import "./VideoAnimado.css";
 
@@ -187,7 +187,7 @@ export default function VideoAnimado({ client, estudio, publicacion = null, abri
           {probar && <Suspense fallback={<p className="hint">Cargando…</p>}><ProbarVoz client={client} /></Suspense>}
         </details>
         {lista === null ? <p className="hint">Cargando…</p> : !lista.length ? (
-          <p className="hint">Este cliente aún no tiene videos animados. Empieza con «Video nuevo» (la IA escribe el guion) o pídeselo a Claude.</p>
+          <p className="hint">{EsteCliente()} aún no tiene videos animados. Empieza con «Video nuevo» (la IA escribe el guion) o pídeselo a Claude.</p>
         ) : (
           <ul className="va-lista" aria-label="Videos animados del cliente">
             {lista.map((v) => (

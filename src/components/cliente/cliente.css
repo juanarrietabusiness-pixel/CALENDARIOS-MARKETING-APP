@@ -81,3 +81,11 @@
 .estilos-video { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
 .estilo-video { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-3); }
 .estilo-video > ul { margin: var(--sp-1) 0 var(--sp-2); padding-left: var(--sp-4); }
+
+/* «Mi negocio» de un negocio: apartados que se abren (y se cargan) al tocarlos. */
+.card.marca-apartado { padding: 0; margin-bottom: var(--sp-2); }
+.marca-apartado > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--sp-2); min-height: 56px; padding: 0 var(--sp-4); font-weight: 600; }
+.marca-apartado > summary::-webkit-details-marker { display: none; }
+.marca-apartado > summary > span { flex: 1; }
+.marca-apartado[open] > summary .plegable-flecha { transform: rotate(180deg); }
+.marca-apartado-cuerpo { padding: 0 var(--sp-4) var(--sp-4); }

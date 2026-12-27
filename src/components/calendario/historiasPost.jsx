@@ -27,6 +27,7 @@
 // Lo que no se escoge va a la papelera del Estudio.
 // ============================================================
 
+import { esteCliente } from "../../lib/sesionActual";
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "../Icon";
 import { subirImagenPublicacion } from "../../lib/db";
@@ -249,7 +250,7 @@ export default function HistoriasDelPost({ post, sf, clientId, cliente = null, c
       )}
       <p className="hint">
         {base
-          ? "La historia sale sola a la hora elegida. «Usar la imagen del post» la encaja tal cual (se hace sola al poner la imagen y sigue a la imagen si cambia). «Crear 3 con IA» sólo se hace al pulsarlo: tres historias distintas que complementan el post con su misma información (una pregunta, un beneficio y el llamado a la acción), con el texto escrito por el director de arte y revisado; mejor cuando el post ya está aprobado. El modelo se escoge arriba y vale para este cliente. Los stickers se ponen desde el teléfono."
+          ? `La historia sale sola a la hora elegida. «Usar la imagen del post» la encaja tal cual (se hace sola al poner la imagen y sigue a la imagen si cambia). «Crear 3 con IA» sólo se hace al pulsarlo: tres historias distintas que complementan el post con su misma información (una pregunta, un beneficio y el llamado a la acción), con el texto escrito por el director de arte y revisado; mejor cuando el post ya está aprobado. El modelo se escoge arriba y vale para ${esteCliente()}. Los stickers se ponen desde el teléfono.`
           : "Primero añade una imagen al post: las historias se preparan a partir de ella."}
       </p>
     </section>
