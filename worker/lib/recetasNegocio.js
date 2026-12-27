@@ -81,6 +81,22 @@ export const RECETAS_NEGOCIO = Object.freeze([
     ].join("\n"),
   },
   {
+    id: "recrear-lo-que-funciona", grupo: "crear", icono: "trending", salida: "plan", tipos: [],
+    titulo: "Recrear lo que funciona en mi rubro",
+    descripcion: "Lo que más se ve de tu rubro ahora mismo, hecho con tu marca, tus productos y tu estilo.",
+    preguntas: ["¿Imagen, carrusel o video?", "¿Con qué producto lo hacemos?"],
+    controles: ["Se toma la IDEA, nunca se copia el texto ni la imagen de otro", "Con tus productos y tus precios de verdad", "Si es un video hablado, sale el guion para grabarlo tú"],
+    instrucciones: [
+      "1. ver_lo_mejor (con el formato que pida): lo que mejor funciona de sus cuentas, de los temas de su rubro y de lo suyo. Si sale vacío, dile que añada cuentas y temas de su rubro en la pestaña Ideas, o que te pegue un enlace.",
+      "2. Enséñale tres, cada una en una línea: qué es, por qué funciona (el gancho, la estructura) y cómo quedaría con su negocio. Que escoja.",
+      "3. mi_marca y mi_mercado del producto que diga: sus precios, lo que no se dice y cómo habla. Si el producto está agotado, propón otro.",
+      `4. Rehazla con SU marca: misma estructura y gancho, sus palabras, su producto y su estilo (guia_de_pieza). Si es un video donde alguien habla o enseña el producto, escribe el guion toma por toma para que lo grabe (como en «Un reel que grabo yo»); si es imagen o carrusel, hazla con ${PIEZA}.`,
+      "5. publicacion (crear) en el día que diga y guardar_textos. crear_con_ia (recrear) sólo si te pide que lo haga el calendario: gasta sus créditos y pregunta antes.",
+      "6. " + TERMINAR.charAt(0).toUpperCase() + TERMINAR.slice(1),
+      SU_SI, SIMPLE,
+    ].join("\n"),
+  },
+  {
     id: "reel-animado", grupo: "crear", icono: "play", salida: "animado", tipos: [],
     titulo: "Un reel animado",
     descripcion: "Un video con tus fotos, tus colores y texto en movimiento, sin que nadie se grabe.",

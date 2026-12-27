@@ -1,4 +1,4 @@
-import { esteCliente } from "../lib/sesionActual";
+import { esteCliente, apagada, segun } from "../lib/sesionActual";
 import { useId, useState } from "react";
 import Icon from "./Icon";
 import { guardarTendencias } from "../lib/inspiracionApi";
@@ -21,7 +21,7 @@ import "./CuentasReferencia.css";
  * @param sc          si hay llave de Scrape Creators.
  * @param onCambio    (tendencias) → lo guardado, para el feed.
  */
-export default function TendenciasTikTok({ clienteId, tendencias, sc = false, lectura = false, onCambio = () => {} }) {
+export default function TendenciasTikTok({ clienteId, tendencias, sugeridas = [], sc = false, lectura = false, onCambio = () => {} }) {
   const ids = useId();
   const palabras = tendencias?.palabras ?? [];
   const [texto, setTexto] = useState("");
@@ -46,14 +46,23 @@ export default function TendenciasTikTok({ clienteId, tendencias, sc = false, le
     void guardar([...palabras.map((x) => x.palabra), p.texto]);
   };
 
+  // El rubro (y lo que más vende) como primeras palabras, a un toque: quien no sabe qué escribir, empieza por ahí.
+  const propuestas = [...new Set(sugeridas.map((s) => palabraDeTendencia(String(s ?? "").split(/[,.;·\n]/)[0])?.texto).filter(Boolean))]
+    .filter((p) => !palabras.some((x) => x.palabra === p)).slice(0, 3);
+
+  // Apagadas por la plataforma para esta empresa: ni se enseñan (el servidor también se niega).
+  if (apagada("tendencias")) return null;
+
   return (
     <div className="cuentas-ref" aria-labelledby={`${ids}-t`} role="group">
       <p id={`${ids}-t`} className="label" style={{ margin: 0 }}><Icon name="trending" size={14} /> Tendencias de TikTok</p>
       <p className="hint" style={{ margin: 0 }}>
-        Hasta {MAX_PALABRAS} palabras o #hashtags de su rubro. Cada semana se buscan en TikTok los videos con más vistas (un crédito de
-        Scrape Creators por palabra, dentro del tope de Ajustes) y salen en «Lo mejor».
-        {!sc && " Hace falta la llave de Scrape Creators (Ajustes → Integraciones)."}
-        {sc && tendencias && !tendencias.activas && " Ahora están apagadas en Ajustes → Integraciones → Scrape Creators."}
+        {segun(
+          `Hasta ${MAX_PALABRAS} palabras o #hashtags de su rubro. Cada semana se buscan en TikTok los videos con más vistas (un crédito de Scrape Creators por palabra, dentro del tope de Ajustes) y salen en «Lo mejor».`,
+          `Hasta ${MAX_PALABRAS} temas de tu rubro (una palabra o un #hashtag). Cada semana se buscan en TikTok los videos más vistos de esos temas, aunque no sigas a nadie, y salen aquí para recrearlos.`,
+        )}
+        {!sc && segun(" Hace falta la llave de Scrape Creators (Ajustes → Integraciones).", " Todavía no está disponible en tu cuenta.")}
+        {sc && tendencias && !tendencias.activas && segun(" Ahora están apagadas en Ajustes → Integraciones → Scrape Creators.", " Ahora están en pausa.")}
       </p>
       {!lectura && (
         <form className="cuentas-ref-form" onSubmit={anadir} noValidate>
@@ -65,6 +74,16 @@ export default function TendenciasTikTok({ clienteId, tendencias, sc = false, le
             <Icon name="plus" size={14} /> Añadir
           </button>
         </form>
+      )}
+      {!lectura && !llena && propuestas.length > 0 && (
+        <div className="cuentas-ref-form" role="group" aria-label="Temas sugeridos">
+          <span className="hint" style={{ margin: 0, alignSelf: "center" }}>Sugeridos:</span>
+          {propuestas.map((p) => (
+            <button key={p} type="button" className="filter-chip" disabled={guardando} onClick={() => guardar([...palabras.map((x) => x.palabra), p])}>
+              <Icon name="plus" size={14} /> {p}
+            </button>
+          ))}
+        </div>
       )}
       {error && <p role="alert" className="cuentas-ref-error">{error}</p>}
       {palabras.length > 0 && (

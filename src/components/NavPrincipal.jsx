@@ -44,6 +44,7 @@ const deNegocio = (marca) => [
   SECCIONES[0],
   { vista: "marca-calendario", ruta: `/cliente/${marca}`, nombre: "Calendario", icono: "calendar", pestana: "calendario" },
   { vista: "claude", ruta: "/claude", nombre: "Crear con Claude", icono: "sparkles" },
+  { vista: "marca-ideas", ruta: `/cliente/${marca}/referencias`, nombre: "Ideas", icono: "bulb", pestana: "referencias" },
   { vista: "marca-marca", ruta: `/cliente/${marca}/marca`, nombre: "Mi marca", icono: "palette", pestana: "marca" },
   { vista: "marca-resultados", ruta: `/cliente/${marca}/resultados`, nombre: "Resultados", icono: "chart", pestana: "resultados" },
 ];

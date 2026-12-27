@@ -47,7 +47,7 @@ async function avisoDeCreditos(acceso, r) {
   return partes.join(" ");
 }
 
-export async function rutasInspiracion(req, env, { acceso, partes, metodo }) {
+export async function rutasInspiracion(req, env, { acceso, usuario, partes, metodo }) {
   const [, clienteId, a] = partes;
   if (!ID.test(String(clienteId ?? ""))) return noEncontrado("Cliente");
   const cliente = await acceso.leerUno("clients", { id: clienteId });
@@ -57,10 +57,12 @@ export async function rutasInspiracion(req, env, { acceso, partes, metodo }) {
     const sc = scConfigurado(env);
     if (!a && metodo === "GET") return json(await feedDe(acceso, cliente, { sc }));
 
+    // En una EMPRESA los créditos de Scrape Creators son de la plataforma: «Actualizar» también respeta su tope semanal
+    // (en la agencia, lo pedido a mano nunca se bloquea).
     if (a === "actualizar" && metodo === "POST") {
       const d = (await cuerpo(req)) ?? {};
       const solo = Array.isArray(d.cuentas) ? d.cuentas.map(String).filter((c) => CLAVE.test(c)).slice(0, 10) : null;
-      const r = await actualizarInspiracion(env, acceso, cliente, { solo: solo?.length ? solo : null, tiktok: solo?.length ? "auto" : "manual" });
+      const r = await actualizarInspiracion(env, acceso, cliente, { solo: solo?.length ? solo : null, tiktok: solo?.length || usuario?.empresa ? "auto" : "manual" });
       return json({ ...(await feedDe(acceso, cliente, { sc })), errores: r.errores, avisos: r.avisos, creditos: r.creditos, avisoSC: await avisoDeCreditos(acceso, r) });
     }
 

@@ -482,7 +482,7 @@ no aquí.
   `worker/lib/mcpNegocio.js`, `recetasNegocio.js`) y
   7 (vender, 0098: `worker/lib/suscripciones.js`, `src/lib/planes.js`, `Vender.jsx`; precios, límites y cobro se configuran en
   /plataforma, `registrarPago` es la única puerta que mueve la fecha; correo y registro apagados hasta poner `CORREO_API_KEY`) y
-  6 (la pantalla de un negocio: cuatro pestañas, el mes arriba, el panel corto, `segun()`, `esteCliente()` y `preguntar()`).
+  6 (la pantalla de un negocio: pocas pestañas —hoy cinco, con «Ideas»—, el mes arriba, el panel corto, `segun()`, `esteCliente()` y `preguntar()`).
 - `docs/auditoria-interfaz-2026-12.md` — auditoría de interfaz y experiencia (2026-12-27), con la aplicación abierta como
   agencia y como negocio, en teléfono y computadora: lo que está mal (A), lo que se quita (B), se reubica (C), se simplifica
   (D) y se agrega (E: estilos de la agencia para las empresas y probar como un cliente), con el plan en siete entregas.
@@ -497,7 +497,8 @@ no aquí.
   cuenta, cruzados con lo que ya había, y el plan en cinco entregas (vale igual para la agencia por cada cliente): 1 lo esencial
   de la marca (0102, `src/lib/esencialMarca.js`, hecha), 2 productos (`Productos.jsx` sobre el catálogo que ya había: detalle,
   precio que no se publica, nota privada; hecha), 3 planear sin repetir preguntas (`src/lib/preguntasPlan.js`, `respuestas` en
-  `plan_semanal`; hecha), 4 tendencias del rubro y recrear, 5 contenido para pauta.
+  `plan_semanal`; hecha), 4 tendencias del rubro y recrear (la pestaña «Ideas» del negocio, la función `tendencias`; hecha),
+  5 contenido para pauta.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

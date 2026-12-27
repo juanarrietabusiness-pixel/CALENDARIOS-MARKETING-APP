@@ -124,6 +124,20 @@ describe("las reglas (puras)", () => {
 });
 
 describe("Juan escoge en /plataforma", () => {
+  it("las tendencias apagadas no se guardan ni siguen gastando; encendidas, vuelven", async () => {
+    const poner = () => con(FLOR, "/api/inspiracion/c-flor/tendencias", { metodo: "PUT", cuerpo: { palabras: ["ramos de flores"] } });
+    expect((await poner()).status).toBe(200);
+    await apagar({ funciones: ["tendencias"], modelos: [] });
+    expect((await poner()).status).toBe(403);
+    expect(db.sqlite.prepare("select tiktok_tendencias as t from lo_mejor_ajustes where id = ?").get(FLOR).t).toBe(0);
+    // Leerlas sigue (la pantalla las enseña en pausa), y la agencia no cambia.
+    expect((await con(FLOR, "/api/inspiracion/c-flor")).status).toBe(200);
+    expect(db.sqlite.prepare("select count(*) as n from lo_mejor_ajustes where id = ?").get(JUAN).n).toBe(0);
+    await apagar({ funciones: [], modelos: [] });
+    expect(db.sqlite.prepare("select tiktok_tendencias as t from lo_mejor_ajustes where id = ?").get(FLOR).t).toBe(1);
+    expect((await poner()).status).toBe(200);
+  });
+
   it("apaga, queda en el registro y se lee igual; la empresa ni ve la ruta", async () => {
     const r = await apagar({ funciones: ["video", "anuncios"], modelos: ["nano-banana-pro"] });
     expect(r.status).toBe(200);

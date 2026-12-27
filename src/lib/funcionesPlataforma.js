@@ -14,6 +14,7 @@ export const FUNCIONES_PLAN = Object.freeze([
   { id: "voz", nombre: "Voz con IA", detalle: "Locuciones y muestras de voz (ElevenLabs o Kie)." },
   { id: "musica", nombre: "Música con IA", detalle: "Canciones y música a medida (Suno o ElevenLabs). Subir su propia música sigue." },
   { id: "anuncios", nombre: "Anuncios de Meta", detalle: "El Ads Manager, crear campañas, el plan de campañas, la revisión 3Q y la Biblioteca de anuncios." },
+  { id: "tendencias", nombre: "Tendencias de su rubro", detalle: "Buscar cada semana en TikTok lo más visto de sus temas. Gasta créditos de Scrape Creators de la plataforma (hasta el tope semanal de la empresa)." },
 ]);
 
 export const IDS_FUNCIONES = Object.freeze(FUNCIONES_PLAN.map((f) => f.id));
@@ -98,6 +99,8 @@ export function textoApagada(funcion, { modelo = "" } = {}) {
 export function funcionDeRuta(partes = [], metodo = "GET") {
   const [a, b, , d] = partes;
   if (a === "biblioteca") return "anuncios";
+  // Las palabras de tendencia (TikTok por Scrape Creators): guardarlas es lo que pone a gastar.
+  if (a === "inspiracion" && partes[2] === "tendencias" && metodo !== "GET") return "tendencias";
   if (a === "anuncios") {
     // Lo que NO es del Ads Manager aunque viva bajo /api/anuncios, y lo leen pantallas de todos: el estado de la
     // conexión (Ajustes), el manual (el de diseño va dentro: guia_de_diseno), los números del negocio (Marca → Negocio:

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId } from "react";
 import BarraPestanas from "../BarraPestanas";
 import { idDePestana, idDelPanel } from "../../lib/pestanas";
+import { modoNegocio } from "../../lib/sesionActual";
 import "./cliente.css";
 // Las referencias analizadas usan los avisos del cerebro (cerebro-aviso, cerebro-error).
 import "../Cerebro.css";
@@ -28,6 +29,14 @@ const SUBPESTANAS_REFERENCIAS = Object.freeze([
 export default function Referencias({ client, clientes = [], seccion = null, pulso = 0, lectura = false, onIr, onPersistClient, onLlevar }) {
   const ids = useId();
   const actual = seccion ?? "ideas";
+  // Un negocio no lleva tres sitios: una sola vista, «lo que funciona en tu rubro», con sus cuentas y sus temas.
+  if (modoNegocio()) {
+    return (
+      <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
+        <Inspiracion client={client} clientes={clientes} modo="pestana" lectura={lectura} onPersistClient={onPersistClient} onLlevar={onLlevar} />
+      </Suspense>
+    );
+  }
   return (
     <div className="subseccion">
       <BarraPestanas

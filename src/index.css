@@ -2367,7 +2367,7 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
 .pestanas-cliente::-webkit-scrollbar { display: none; }
 /* En el teléfono caben las cinco (fase 7: eran diez y desplazaban de lado): el icono encima del nombre, a partes iguales. */
 @media (max-width: 719px) {
-  .pestana-cliente { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: var(--sp-1) 2px; font-size: var(--fs-3xs); }
+  .pestana-cliente { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: var(--sp-1) 2px; font-size: var(--fs-3xs); white-space: nowrap; }
 }
 /* Con SEIS (la agencia: con Anuncios) no caben a partes iguales en 390 px: «Calendario» salía cortado. Cada una mide lo
    suyo, la barra desliza y el borde derecho se desvanece para que se note (A3 de la auditoría de interfaz). */
