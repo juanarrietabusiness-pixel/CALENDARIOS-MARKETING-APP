@@ -1,0 +1,41 @@
+# Que una empresa cree contenido fiel por su cuenta (2026-12-27)
+
+Apuntes de Juan cruzados con el código. Decisiones suyas:
+
+- **Vale para los dos lados.** Lo que Juan hace por un cliente (Baby Caleb) lo hace un negocio por sí mismo, con la
+  misma pantalla; nada de esto es «sólo del cliente».
+- **Lo esencial** existe para que al crear nada falte ni se invente.
+- **Productos** como los lleva la agencia: fotos correctas, precio e información, fáciles de agregar; cada dato, público
+  o privado. **Stock opcional**, escrito en el calendario (sin Odoo): no planear contenido de lo que se acabó y priorizar
+  lo que está por acabarse.
+- **Planear sin repetir preguntas.**
+- **Tendencias del rubro** de cada empresa, también para Juan, para recrearlas con la marca y el estilo de la empresa.
+- **Pauta:** contenido centrado en ventas que sirva de anuncio y se monte desde el calendario. Propuesta: un solo
+  mecanismo (la etiqueta «para pauta» de la publicación) con dos entradas: marcar piezas al planear el mes y «Campaña
+  de un producto». Juan aún no lo ha decidido.
+
+## Qué había y qué no
+
+| Tema | Antes |
+|---|---|
+| Formulario de inicio | Uno de 60 preguntas para clientes de agencia, que sólo lee Claude (`ver_formulario`); no entra en lo que se crea |
+| Productos | Dentro del estudio de mercado; fotos en la galería. Sin lista simple, sin público/privado, sin stock |
+| Tú o usted, objetivo, si se graba, qué no decir | Preguntas del formulario largo; ningún motor las leía |
+| Estilos, voz, Drive, fechas especiales | Ya estaban, también para el negocio |
+| Planear | Dice cuánto, pregunta lo especial, enseña el plan y una muestra (en el mes). Repite preguntas; no propone formatos por resultados; no pregunta estilo ni material extra |
+| Lo mejor / competencia | De la agencia; el negocio sólo por su Claude. Sin tendencias por rubro |
+| UGC: sacar el guion y recrear | De la agencia |
+| Plan de anuncios | De la agencia; para empresas espera a Meta |
+
+## Entregas
+
+1. **Lo esencial de la marca** — HECHA. `clients.esencial` (0102), siete pasos cortos (`src/lib/esencialMarca.js`,
+   `EsencialMarca.jsx`): contacto y redes, qué vende, objetivo, tú o usted y lo que no se dice, si se graba, imagen
+   propia o nueva, cuentas que mira. Al guardar sale una PAUTA del cerebro (`worker/lib/esencial.js`), que el manual de
+   pieza y la IA ya cumplen siempre. Al terminar ofrece el estudio de mercado (no lo lanza solo: gasta créditos).
+   Sin hacer aquí: que Claude la llene por herramienta (va con la entrega 3) y que las cuentas pasen solas a
+   «competencia» (va con la 4).
+2. **Mis productos** — lista con foto, precio, detalle, público/privado y stock.
+3. **Planear sin repetir preguntas.**
+4. **Tendencias del rubro y recrear.**
+5. **Contenido para pauta.**

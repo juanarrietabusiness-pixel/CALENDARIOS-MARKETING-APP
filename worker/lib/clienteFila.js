@@ -10,7 +10,7 @@ import { limpiarPlanSemanal } from "../../src/lib/planSemanal.js";
 import { limpiarPlanCliente } from "../../src/lib/plantillasPlan.js";
 import { limpiarRitmo } from "../../src/lib/pilares.js";
 
-export const JSON_CLIENTES = ["ideas_bank", "saved_categories", "weekly_structure", "meta_recipe", "competidores", "fechas_especiales", "kit_marca", "ritmo_contenido", "plan_contenido", "notas_semana", "dias_trabajo", "plan_semanal"];
+export const JSON_CLIENTES = ["ideas_bank", "saved_categories", "weekly_structure", "meta_recipe", "competidores", "esencial", "fechas_especiales", "kit_marca", "ritmo_contenido", "plan_contenido", "notas_semana", "dias_trabajo", "plan_semanal"];
 
 /** Las columnas de texto con JSON, parseadas (una que no se entienda, null); los booleanos 0/1, como booleanos. */
 export function parsear(fila, columnas, booleanos = []) {

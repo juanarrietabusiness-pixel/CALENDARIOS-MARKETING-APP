@@ -375,6 +375,7 @@ src/
     whatsappApi.js        Cliente de /api/whatsapp y /api/publico-voz
     formularioCampos.json Los CAMPOS del formulario de onboarding como dato (secciones → campos, los 7 elementos de venta):
                           el JSON de la sesión del formulario nuevo se pone aquí con esta forma
+    esencialMarca.js      «Lo esencial» de una marca (puro): los siete pasos, limpiar, el avance y la PAUTA que sale de ella
     formularioCliente.js  El formulario de onboarding (puro): normalizar los campos (también la forma de un formulario HTML:
                           name/label/type/options; la versión lleva la huella de los campos), limpiar lo que manda el cliente,
                           juntar por campo, el avance de los 7 elementos, las respuestas por sección y el texto de ver_formulario
@@ -654,6 +655,7 @@ src/
     RecrearLoMejor.jsx    «Recrear para [cliente]»: UN recreador (también el del estudio de mercado): camino, producto, el costo
                           y el día antes de crear (lazy)
     SeccionZona.jsx       Ajustes → Zona horaria del espacio (0093; sólo el administrador; al guardar, recarga)
+    EsencialMarca.jsx     «Lo esencial» de un paso a la vez (agencia: Marca → Identidad; negocio: Mi negocio); .css aparte
     LogoYColores.jsx      «Tu logo y tus colores»: un solo sitio, los colores salen del logo (inicio de una empresa y Marca → Kit)
     EstiloDeFotos.jsx     «Tu estilo» desde su Instagram o de fotos que le gusten (la IA propone; no guarda sola)
     PlanearNegocio.jsx    «Planear mi semana / mi mes» en cuatro pasos (modo negocio)
@@ -947,6 +949,7 @@ worker/
                           GET …/en-pauta, GET|POST …/para-pautar y `preferenciasDelCliente` (lote, director y plan)
     whatsapp.js           El kit de WhatsApp (leer, guardar con `actualizar`, la IA que propone) y la voz del cliente (el testigo
                           una vez, las respuestas, la encuesta pública, «Llevar al estudio» y aceptar en el borrador)
+    esencial.js           Guarda `clients.esencial` (0102) y pone al día su pauta del cerebro «Lo esencial de la marca»
     formulario.js         El formulario de onboarding: el testigo (una vez), lo que ve la agencia, «revisado», la página pública
                           (guardar por campo con el updated_at como condición, enviar, avisar) y el texto de ver_formulario
     anuncios.js           Meta Ads: cuentas publicitarias, campañas e /insights, subir el medio

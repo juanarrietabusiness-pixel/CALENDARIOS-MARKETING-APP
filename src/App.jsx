@@ -1093,6 +1093,15 @@ function Workspace({ session, ruta, setSession }) {
     return campos;
   };
 
+  /** Lo esencial de la marca (0102): un paso o varios. El eco de esta pestaña se descarta, así que se pone aquí. */
+  const guardarEsencialCliente = async (clienteId, cambios) => {
+    const cliente = clientsRef.current.find((c) => c.id === clienteId);
+    if (!cliente) return null;
+    const g = rowToClient(await db.guardarEsencial(cliente.dbId || cliente.id, cambios));
+    setClients((prev) => prev.map((c) => (c.id === clienteId ? { ...c, esencial: g.esencial } : c)));
+    return g.esencial;
+  };
+
   /**
    * Los días fijos de una empresa en Mi día por semanas. Primero en pantalla (el eco de esta pestaña se descarta) y
    * luego en el servidor; si falla, vuelve lo de antes y el error sube a quien lo pidió.
@@ -1865,6 +1874,7 @@ function Workspace({ session, ruta, setSession }) {
                     onPersistClient={persistClient}
                     onGuardarPlan={guardarPlanCliente}
                     onGuardarFechas={guardarFechasCliente}
+                    onGuardarEsencial={guardarEsencialCliente}
                   />
                 )}
 
