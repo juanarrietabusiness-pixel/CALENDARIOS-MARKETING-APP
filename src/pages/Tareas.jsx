@@ -1,4 +1,5 @@
 import { preguntar } from "../lib/preguntar";
+import { modoNegocio } from "../lib/sesionActual";
 import { useState, useEffect, useId, useMemo } from "react";
 import Icon from "../components/Icon";
 import { Avatar } from "../components/Presencia";
@@ -123,9 +124,11 @@ export default function Tareas({
           <button type="button" className={`segmented-btn ${vista === "dia" ? "active" : ""}`} aria-pressed={vista === "dia"} onClick={() => setVista("dia")}>
             <Icon name="clock" size={14} /> Mi día
           </button>
-          <button type="button" className={`segmented-btn ${vista === "empresa" ? "active" : ""}`} aria-pressed={vista === "empresa"} onClick={() => setVista("empresa")}>
-            <Icon name="building" size={14} /> Por empresa
-          </button>
+          {!modoNegocio() && (
+            <button type="button" className={`segmented-btn ${vista === "empresa" ? "active" : ""}`} aria-pressed={vista === "empresa"} onClick={() => setVista("empresa")}>
+              <Icon name="building" size={14} /> Por empresa
+            </button>
+          )}
         </div>
       </div>
 

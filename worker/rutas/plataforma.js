@@ -36,6 +36,7 @@ import { asignarPlan, borrarPlan, consumoPorProveedor, fijarVenta, guardarPlan, 
 import { cookieVisita } from "../lib/sesion.js";
 import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import {
+  negocioDePrueba, crearNegocioDePrueba, reiniciarNegocioDePrueba,
   listarEspacios, detalleEspacio, listarRegistro, registrar, listarAltas, crearAlta, cancelarAlta,
   renovarAlta, fijarModo, crearEnlaceContrasena, leerAyuda, fijarAyuda, fijarEstado, borrarEmpresa, fijarCredito, recargar, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA, espacioConPlan,
 } from "../lib/plataforma.js";
@@ -130,6 +131,21 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
     return json(detalle);
   }
   if (seccion === "registro" && metodo === "GET") return json(await listarRegistro(db));
+
+  // ---- El negocio de prueba (0099): crearlo y entrar (POST), o empezar de cero (DELETE) ----
+  if (seccion === "prueba") {
+    try {
+      if (metodo === "GET") return json({ prueba: await negocioDePrueba(db, usuario.id) });
+      if (metodo === "POST") {
+        const p = await crearNegocioDePrueba(db, usuario.id, { pais: usuario.local?.pais ?? null });
+        return json({ prueba: p }, 200, { "Set-Cookie": cookieVisita(p.id, 12 * 3600) });
+      }
+      if (metodo === "DELETE") return json(await reiniciarNegocioDePrueba(env, usuario.id, { pais: usuario.local?.pais ?? null }));
+    } catch (e) {
+      return error(e.message, 400);
+    }
+    return noEncontrado("Ruta");
+  }
 
   // ---- Vender (0098): planes, pagos, cobro, registro y correo ----
   if (["venta", "planes", "consumo"].includes(seccion) || (seccion === "espacios" && id && ["plan", "pagos", "visitar"].includes(sub))) {

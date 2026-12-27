@@ -3,7 +3,7 @@ import Icon from "../Icon";
 import { MONTHS } from "../../constants";
 import { fechaParaAvisar, fraseDeFalta } from "../../lib/temporada";
 import { fechaEnZona } from "../../lib/agenda";
-import { yoActual } from "../../lib/sesionActual";
+import { yoActual, segun } from "../../lib/sesionActual";
 
 // ============================================================
 // «Se acerca …»: la fecha comercial (o propia, o escogida) del cliente en las próximas tres semanas
@@ -36,7 +36,7 @@ export default function AvisoTemporada({ client }) {
         <Icon name="calendar" size={16} /> {f.nombre} · {dia}: {fraseDeFalta(f.faltan)}
       </p>
       <p className="hint" style={{ margin: 0 }}>
-        Reutiliza lo que ya funcionó: abre una publicación con imagen y, en «¿Qué quieres?», toca «{f.nombre}» y luego «Otra versión». Sale la misma pieza ambientada en la fecha.
+        {segun(`Reutiliza lo que ya funcionó: abre una publicación con imagen y, en «¿Qué quieres?», toca «${f.nombre}» y luego «Otra versión». Sale la misma pieza ambientada en la fecha.`, "Buen día para publicar algo: toca ese día en el calendario y cuenta qué vas a ofrecer.")}
       </p>
       <div className="repeticiones-mes-botones">
         <button type="button" className="btn btn-ghost btn-sm" onClick={ahoraNo}>Ahora no</button>

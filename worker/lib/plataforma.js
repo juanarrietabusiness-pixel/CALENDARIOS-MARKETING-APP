@@ -113,7 +113,8 @@ export async function listarEspacios(db) {
               (select modo from plataforma_altas a where a.espacio_id = e.owner_id order by a.created_at desc limit 1) as modo,
               (select f.apagadas from plataforma_funciones f where f.owner_id = e.owner_id) as fun_apagadas,
               (select f.modelos from plataforma_funciones f where f.owner_id = e.owner_id) as fun_modelos,
-              exists (select 1 from plataforma_duenos p where p.user_id = e.owner_id) as agencia
+              exists (select 1 from plataforma_duenos p where p.user_id = e.owner_id) as agencia,
+              exists (select 1 from plataforma_pruebas pr where pr.espacio_id = e.owner_id) as prueba
          from memberships e
         group by e.owner_id
         order by min(e.created_at) asc`,
@@ -145,6 +146,8 @@ export async function listarEspacios(db) {
     apagadas: limpiarApagadas(f.fun_apagadas, f.fun_modelos),
     // El espacio de quien lleva la plataforma: la agencia de siempre.
     agencia: f.agencia === 1 || f.agencia === true,
+    // El negocio de prueba de quien lleva la plataforma (0099): no es un cliente.
+    prueba: f.prueba === 1 || f.prueba === true,
   }));
 }
 
@@ -429,6 +432,51 @@ export async function borrarEmpresa(env, espacioId, nombre, userId) {
     db.prepare("delete from users where id = ?").bind(id),
   ]);
   return { hecho: true };
+}
+
+// ------------------------------------------------------------
+// El negocio de prueba (0099): una empresa de práctica de quien lleva la plataforma
+// ------------------------------------------------------------
+
+const NOMBRE_PRUEBA = "Negocio de prueba";
+
+/** El negocio de prueba de esta persona. → { id, nombre } | null. */
+export async function negocioDePrueba(db, userId) {
+  const f = await db
+    .prepare("select p.espacio_id as id, coalesce(a.empresa, '') as nombre from plataforma_pruebas p left join plataforma_altas a on a.espacio_id = p.espacio_id where p.de = ? order by p.created_at desc limit 1")
+    .bind(String(userId ?? "")).first().catch(() => null);
+  return f?.id ? { id: f.id, nombre: f.nombre || NOMBRE_PRUEBA } : null;
+}
+
+/**
+ * Lo crea por el MISMO camino que una empresa de verdad (alta + aceptarla: su marca, su método, sus créditos), con una
+ * cuenta que nadie puede abrir (correo que no existe, contraseña al azar). Si ya hay uno, es ése. → { id, nombre }.
+ */
+export async function crearNegocioDePrueba(db, userId, { pais = null } = {}) {
+  const ya = await negocioDePrueba(db, userId);
+  if (ya) return ya;
+  const alta = await crearAlta(db, { empresa: NOMBRE_PRUEBA, credito: CREDITO_POR_DEFECTO, pais, creadaPor: userId });
+  const sesion = await aceptarAlta(db, alta.testigo, { email: `prueba-${testigo(8).toLowerCase()}@prueba.invalid`, contrasena: testigo(24), nombre: "Prueba" });
+  const id = sesion.usuario.ownerId;
+  await db.batch([
+    db.prepare("insert or ignore into plataforma_pruebas (espacio_id, de, created_at) values (?,?,?)").bind(id, userId, ahora()),
+    // La sesión de esa cuenta no la usa nadie: se entra por la visita.
+    db.prepare("delete from sessions where user_id = ?").bind(id),
+  ]);
+  await registrar(db, userId, "prueba-creada", id, NOMBRE_PRUEBA);
+  return { id, nombre: NOMBRE_PRUEBA };
+}
+
+/** «Empezar de cero»: se borra entero (filas y archivos) y nace otro. → { id, nombre } | { hecho: false } si aún borra. */
+export async function reiniciarNegocioDePrueba(env, userId, opciones = {}) {
+  const db = env.DB;
+  const ya = await negocioDePrueba(db, userId);
+  if (ya) {
+    await db.prepare("update plataforma_planes set estado = 'suspendida' where owner_id = ?").bind(ya.id).run();
+    const r = await borrarEmpresa(env, ya.id, await espacioConPlan(db, ya.id), userId);
+    if (!r.hecho) return { hecho: false };
+  }
+  return { hecho: true, ...(await crearNegocioDePrueba(db, userId, opciones)) };
 }
 
 // ------------------------------------------------------------

@@ -1551,7 +1551,7 @@ function Workspace({ session, ruta, setSession }) {
 
   return (
     <>
-    {yo.visita && <Suspense fallback={null}><BarraVisita empresa={yo.visita.empresa} /></Suspense>}
+    {yo.visita && <Suspense fallback={null}><BarraVisita empresa={yo.visita.empresa} prueba={Boolean(yo.visita.prueba)} /></Suspense>}
     <div className="app-shell" data-lateral={chatAcoplado || tareasAcopladas ? "acoplado" : undefined}>
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
 

@@ -203,6 +203,10 @@ export async function levantarEspacio() {
     return usuario;
   }
 
+  /** Como `api`, con una galleta más junto a la de su sesión (la de «visita» de quien lleva la plataforma). */
+  const conCookie = (persona, galleta, ruta, opciones = {}) =>
+    fetch(`${base}${ruta}`, { ...opciones, headers: { "content-type": "application/json", Cookie: `${sesiones.get(persona.id)}; ${galleta}`, "X-Pestana": persona.pestana, ...(opciones.headers ?? {}) } });
+
   /** Una llamada a la API como esa persona, con su pestaña declarada. */
   const api = (persona, ruta, opciones = {}) =>
     fetch(`${base}${ruta}`, {
@@ -295,5 +299,5 @@ export async function levantarEspacio() {
     await rm(estado, { recursive: true, force: true });
   }
 
-  return { base, entrar, api, conectar, cerrar, d1, tokenMCP, mcp, registro: () => salida };
+  return { base, entrar, api, conCookie, conectar, cerrar, d1, tokenMCP, mcp, registro: () => salida };
 }

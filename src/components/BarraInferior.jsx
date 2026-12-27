@@ -25,7 +25,7 @@ export default function BarraInferior({ ruta, hayCliente, chatAbierto, pulso = 0
     return (
       <nav className="barra-inferior" aria-label="Accesos rápidos" style={{ gridTemplateColumns: "repeat(5, 1fr)" }}>
         {item({ onClick: negocio.onInicio, "aria-current": ruta.vista === "panel" && !ruta.cliente ? "page" : undefined, children: (<><Icon name="home" size={22} /><span>Inicio</span></>) })}
-        {item({ onClick: negocio.onCalendario, "aria-current": ruta.vista === "panel" && hayCliente ? "page" : undefined, children: (<><Icon name="calendar" size={22} /><span>Calendario</span></>) })}
+        {item({ onClick: negocio.onCalendario, "aria-current": ruta.vista === "panel" && hayCliente && (!ruta.pestana || ruta.pestana === "calendario") ? "page" : undefined, children: (<><Icon name="calendar" size={22} /><span>Calendario</span></>) })}
         {item({ onClick: negocio.onClaude, "aria-current": ruta.vista === "claude" ? "page" : undefined, children: (<><Icon name="sparkles" size={22} /><span>Claude</span></>) })}
         {item({ onClick: onSubir, children: (<><Icon name="upload" size={22} /><span>Subir</span></>) })}
         {item({ onClick: onMas, children: mas })}

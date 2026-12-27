@@ -172,6 +172,9 @@ async function perfilDeVisita(db, yo, cookie) {
   if (!espacioId || espacioId === yo.ownerId) return null;
   const p = await perfilDeUsuario(db, espacioId, yo.email, { fundar: false });
   if (!p?.empresa || p.ownerId !== espacioId) return null;
+  // Su NEGOCIO DE PRUEBA (0099) es suyo: ahí escribe, como lo haría el dueño. Cualquier otra empresa, sólo se mira.
+  const prueba = await db.prepare("select 1 as si from plataforma_pruebas where espacio_id = ? and de = ?").bind(espacioId, yo.id).first().catch(() => null);
+  if (prueba) return { ...p, id: yo.id, nombre: yo.nombre, color: yo.color, rol: "admin", soloLectura: false, clientes: null, puedeLanzar: false, plataforma: false, visita: { empresa: p.empresa.nombre, prueba: true } };
   return { ...p, id: yo.id, nombre: yo.nombre, color: yo.color, rol: "editor", soloLectura: true, clientes: null, puedeLanzar: false, plataforma: false, visita: { empresa: p.empresa.nombre } };
 }
 

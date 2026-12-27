@@ -69,6 +69,9 @@ export const cargarConsumo = (otraVez = false) => pedir(`/plataforma/consumo${ot
 /** Ver la aplicación como esa empresa, sin poder cambiar nada, una hora. */
 export const visitar = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/visitar`, { method: "POST", body: "{}" });
 export const salirDeVisita = () => pedir("/visita", { method: "DELETE" });
+/** El negocio de prueba (0099): entrar (lo crea si no existe) y empezar de cero (se llama ya fuera de la visita). */
+export const entrarAPrueba = () => pedir("/plataforma/prueba", { method: "POST", body: "{}" });
+export const reiniciarPrueba = () => pedir("/plataforma/prueba", { method: "DELETE" });
 
 /** El enlace del alta: el mismo /invitacion/<testigo> del equipo (el servidor sabe que es un alta). */
 export const enlaceDeAlta = (testigo) => `${window.location.origin}/invitacion/${encodeURIComponent(testigo)}`;
@@ -114,6 +117,7 @@ const ACCIONES = {
   suscripcion: "Cambió el plan de",
   pago: "Apuntó un pago de",
   visita: "Entró a mirar como",
+  "prueba-creada": "Creó su negocio de prueba",
 };
 // Las que llevan la cifra en el detalle («Floristería · 10 $ al mes»): se cuenta el detalle, no sólo el nombre.
 const CON_CIFRA = new Set(["alta-creada", "creditos", "recarga", "redes", "funciones", "metodo", "modo", "contrasena", "alta-renovada", "ayuda", "suspendida", "activada", "borrada", "alta-pedida", "plan", "plan-quitado", "venta", "suscripcion", "pago"]);
