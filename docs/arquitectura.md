@@ -600,6 +600,7 @@ src/
     RedesEmpresa.jsx      Ajustes → Tus redes de una empresa: Meta por el portafolio; TikTok y YouTube, su permiso
     PieFirma.jsx          Quién firma una página pública de una empresa (0098)
     plataforma/Vender.jsx Planes y cobro, el plan y los pagos de una empresa, y el gasto por proveedor (0098)
+    MenuMas.jsx           El menú «···» (OverflowMenu): la cabecera del cliente y las barras del calendario
     plataforma/BarraVisita.jsx  «Ves lo de…» y Salir, mientras se mira como una empresa
     plataforma/Catalogo.jsx  /plataforma → Estilos y planes para las empresas: encender, publicar, editar, por plan y por empresa
     PlanYAyuda.jsx        Ajustes → Tu plan y ayuda de una empresa: créditos, recarga y contacto

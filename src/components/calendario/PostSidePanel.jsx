@@ -40,7 +40,7 @@ import { vivo } from "../../lib/vivo";
 import { mediosDe } from "../../lib/publicacion";
 import { publicacionVacia } from "../../lib/subir";
 import { useAnchoAmplio } from "../../hooks/useAnchoAmplio";
-import { PESTANAS_PANEL, pestanaDelPanel, pestanaPorTecla } from "../../lib/pestanasPanel";
+import { pestanasDelPanel, pestanaDelPanel, pestanaPorTecla } from "../../lib/pestanasPanel";
 
 import { cambioRealizado, cambiosDelClienteVigentes } from "../../lib/aprobacion";
 import { useDialogA11y } from "../../hooks/useDialogA11y";
@@ -52,7 +52,7 @@ import { TipoContenido } from "./tipoContenido";
 import PestanaPublicar from "./seccionPublicar";
 import { QueAprueba } from "./aprobacionCliente";
 import { LoLleva, EtapaPublicacion, HiloEquipo, TareasDePublicacion, HistorialPublicacion } from "./equipoPublicacion";
-import { apagada, modoNegocio } from "../../lib/sesionActual";
+import { apagada, modoNegocio, yoActual } from "../../lib/sesionActual";
 import { useEquipo } from "../../hooks/useEquipo";
 import { resumenCola } from "../../lib/cola";
 import { CopyButton } from "./primitivas";
@@ -70,7 +70,6 @@ import { vaAPauta } from "../../lib/pauta";
 const ChatPanel = lazy(() => import("../ChatPanel"));
 
 // «Idea» planifica; «Pieza» es el archivo; «Publicar», dónde, el texto y cuándo sale (lib/pestanasPanel.js).
-const PESTANAS = PESTANAS_PANEL;
 let pestanaRecordada = "idea";
 const NOMBRE_CAMPO = { idea: "la idea", guion: "el guion", textoPieza: "el texto de la pieza", descripcion: "la descripción", anuncio: "los textos del anuncio" };
 
@@ -93,12 +92,13 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
   const [pestana, setPestanaEstado] = useState(() => {
     const pedida = pestanaDelPanel(pestanaInicial);
     if (pedida) pestanaRecordada = pedida;
-    return pestanaRecordada;
+    // «Equipo y cliente» es de la agencia: un negocio que la tuviera recordada abre Idea.
+    return pestanaRecordada === "equipo" && modoNegocio() ? "idea" : pestanaRecordada;
   });
   const setPestana = (p) => { pestanaRecordada = p; setPestanaEstado(p); };
   // Flechas a los lados (en círculo), Inicio y Fin: el patrón de pestañas de WAI-ARIA.
   const teclaPestana = (e) => {
-    const otra = pestanaPorTecla(pestana, e.key);
+    const otra = pestanaPorTecla(pestana, e.key, PESTANAS);
     if (!otra) return;
     e.preventDefault();
     setPestana(otra);
@@ -130,6 +130,7 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
   }, [post.id]);
   // Un negocio (modo negocio) ve lo que hace falta para publicar; lo del equipo y del cliente final, no; lo demás, en «Más».
   const negocio = modoNegocio();
+  const PESTANAS = pestanasDelPanel(negocio);
   const f = FORMATS[form.format] || FORMATS.post;
   const isPost = form.format === "post";
   // Lo que lleva cada formato (lib/reglasFormato.js): una historia no lleva guion ni caption; un reel, texto en la pieza.
@@ -255,6 +256,21 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
     setFieldLoading((p) => ({ ...p, [field]: false }));
   };
 
+  // D2: UN botón que escribe lo que esté vacío (idea, guion, texto en la pieza y descripción); el de cada campo queda
+  // para rehacer ese campo. Con la idea vacía, el motor ya rellena todo lo vacío de una vez.
+  const vacio = (v) => !String(v ?? "").trim();
+  const faltan = [
+    vacio(form.idea) && "idea",
+    llevaGuion(form.format) && vacio(form.guion) && "guion",
+    llevaTextoPieza(form.format) && vacio(form.textoPieza) && "textoPieza",
+    llevaCaption(form.format) && vacio(form.descripcion || form.script) && "descripcion",
+  ].filter(Boolean);
+  const escribiendoAlgo = Object.values(fieldLoading).some(Boolean);
+  const escribirLoQueFalta = async () => {
+    if (ideaComoElLote(form)) { await generateField("idea"); return; }
+    for (const campo of faltan.filter((c) => c !== "idea")) await generateField(campo);
+  };
+
   const AiButton = ({ field, label, accion = "Generar" }) => (
     <button
       type="button"
@@ -310,6 +326,31 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
           </p>
         </div>
     </>
+  );
+
+  // «Equipo y cliente» (C6), sólo en la agencia: lo que antes alargaba la columna derecha de Idea.
+  const equipoYCliente = negocio ? null : (
+    <div className="idea-columnas" data-ancho={ancho || undefined}>
+      <div className="idea-escribir">
+        <LoLleva post={form} sf={sf} miembros={miembros} />
+        <EtapaPublicacion
+          post={form}
+          sf={sf}
+          estadoCola={resumenCola(publicacion?.filas ?? [], post.id)?.estado ?? null}
+          // Los meses mandados antes de apuntar el envío por publicación (`enviadoAt`): con enlace, «con el cliente».
+          compartido={Boolean(cal?.shareToken) && !cal?.opciones?.enviadoAt}
+          revisionInterna={Boolean(client?.revisionInterna)}
+        />
+        <SeRepite form={form} fecha={day.date} sf={sf} idBase={ids} />
+        {cal?.shareToken && <ConversacionCliente calId={cal.id} postId={post.id} pulso={pulso} />}
+      </div>
+      <div className="idea-lado">
+        {/* La nota interna de antes se enseña arriba del hilo, sin perderla. */}
+        <HiloEquipo calId={cal.dbId || cal.id} postId={post.id} pulso={pulso} miembros={miembros} notaAnterior={form.comment || ""} />
+        <TareasDePublicacion calId={cal.dbId || cal.id} clientId={clientId} post={form} pulso={pulso} miembros={miembros} />
+        <HistorialPublicacion calId={cal.dbId || cal.id} postId={post.id} pulso={pulso} />
+      </div>
+    </div>
   );
 
   // Las pestañas: debajo de la cabecera o, a lo ancho, dentro de ella.
@@ -414,7 +455,7 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
         )}
         <div aria-live="polite">{fieldAviso && pestana === "idea" && <p role="status" className="hint" style={{ marginTop: 0 }}>{fieldAviso}</p>}</div>
 
-        {pestana !== "idea" ? (
+        {pestana === "equipo" ? equipoYCliente : pestana !== "idea" ? (
           <PestanaPublicar
             seccion={pestana === "pieza" ? "pieza" : "publicar"}
             onIrA={setPestana}
@@ -465,6 +506,12 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
         <EstiloDeLaPieza form={form} client={client} onCambio={cambiarVarios} />
 
         {!negocio && masDeLaIdea}
+
+        {faltan.length > 0 && !yoActual()?.soloLectura && (
+          <button type="button" className="btn btn-secondary escribir-falta" onClick={escribirLoQueFalta} disabled={escribiendoAlgo}>
+            <Icon name="sparkles" size={18} /> {escribiendoAlgo ? "Escribiendo…" : negocio ? "Escribir lo que falta" : `Escribir con IA lo que falta (${faltan.length})`}
+          </button>
+        )}
 
         <div className="field">
           <div style={fieldHeaderStyle}>
@@ -608,16 +655,6 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
             <SeRepite form={form} fecha={day.date} sf={sf} idBase={ids} />
           </Mas>
         )}
-        {!negocio && <LoLleva post={form} sf={sf} miembros={miembros} />}
-        {!negocio && <SeRepite form={form} fecha={day.date} sf={sf} idBase={ids} />}
-        {!negocio && <EtapaPublicacion
-          post={form}
-          sf={sf}
-          estadoCola={resumenCola(publicacion?.filas ?? [], post.id)?.estado ?? null}
-          // Los meses mandados antes de apuntar el envío por publicación (`enviadoAt`): con enlace, «con el cliente».
-          compartido={Boolean(cal?.shareToken) && !cal?.opciones?.enviadoAt}
-          revisionInterna={Boolean(client?.revisionInterna)}
-        />}
         <fieldset className="field" style={{ border: "none" }}>
           <legend className="label">{negocio ? "¿Está lista?" : "Aprobación"}</legend>
           {/* «Publicada» ya no se marca aquí: la publicación tiene su propio
@@ -665,12 +702,16 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
           </div>
         </div>
 
-        {cal?.shareToken && <ConversacionCliente calId={cal.id} postId={post.id} pulso={pulso} />}
+        {!negocio && (
+          <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setPestana("equipo")}>
+            <Icon name="users" size={16} /> Quién la lleva, etapa, cliente y equipo
+          </button>
+        )}
+        {negocio && cal?.shareToken && <ConversacionCliente calId={cal.id} postId={post.id} pulso={pulso} />}
 
         {/* La nota interna de antes se enseña arriba del hilo, sin perderla. */}
-        {(!negocio || miembros.length > 1) && <HiloEquipo calId={cal.dbId || cal.id} postId={post.id} pulso={pulso} miembros={miembros} notaAnterior={form.comment || ""} />}
-        {!negocio && <TareasDePublicacion calId={cal.dbId || cal.id} clientId={clientId} post={form} pulso={pulso} miembros={miembros} />}
-        <HistorialPublicacion calId={cal.dbId || cal.id} postId={post.id} pulso={pulso} />
+        {negocio && miembros.length > 1 && <HiloEquipo calId={cal.dbId || cal.id} postId={post.id} pulso={pulso} miembros={miembros} notaAnterior={form.comment || ""} />}
+        {negocio && <HistorialPublicacion calId={cal.dbId || cal.id} postId={post.id} pulso={pulso} />}
         </div>
         </div>)}
       </div>

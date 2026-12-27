@@ -489,7 +489,8 @@ no aquí.
   APROBADA entera. Hechas la 1 (lo que está mal) y la 2 (0099: el NEGOCIO DE PRUEBA de quien lleva la plataforma,
   `crearNegocioDePrueba`, la visita que ahí sí escribe y «Ver en teléfono») y la 3 (0100: el CATÁLOGO de estilos y plantillas
   de plan para las empresas, por plan y por empresa, `src/lib/catalogoPlataforma.js`, `worker/lib/catalogoEstilos.js`, y sus
-  herramientas MCP sólo para quien lleva la plataforma); lo hecho, en su §H.
+  herramientas MCP sólo para quien lleva la plataforma), la 4 (el inicio del negocio, de un paso a la vez) y la 5 (cabecera,
+  barra del mes y panel de la agencia, más cortos: `principal` en CalendarView.jsx, la pestaña «Equipo y cliente»); lo hecho, en su §H.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

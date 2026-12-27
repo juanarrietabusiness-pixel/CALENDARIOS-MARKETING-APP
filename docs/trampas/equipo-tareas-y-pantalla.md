@@ -335,3 +335,9 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **Cómo le habla la pantalla a cada uno:** `segun(agencia, negocio)`, y `esteCliente()` en medio de una frase. Una frase
   nueva que diga «este cliente», «GitHub» o el nombre de una llave la caza la prueba viva del negocio en el teléfono. No
   sirve en una constante de módulo: se evalúa antes de saber quién entró.
+- **El panel de una publicación tiene CUATRO pestañas en la agencia y tres en un negocio** (`pestanasDelPanel(negocio)`,
+  src/lib/pestanasPanel.js). «Equipo y cliente» lleva quién la lleva, la etapa, «se repite», la conversación del cliente,
+  el hilo, las tareas y el historial; en un negocio esas piezas siguen en Idea (las que le tocan). Quien añada algo «del
+  equipo» al panel lo pone en `equipoYCliente`, no en la columna de Idea. Una pestaña recordada que el modo no tiene abre
+  Idea. Y el botón principal de la barra del mes lo decide `principal` (CalendarView.jsx) con `estadoDelMes`: «Enviar al
+  cliente» y «Preparar el mes» siguen SIEMPRE en «···» cuando no son el principal.

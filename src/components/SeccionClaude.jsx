@@ -36,7 +36,7 @@ export default function SeccionClaude({ pulso = 0 }) {
         «mueve el reel del jueves a las 7», «programa lo aprobado de octubre». Claude usa las mismas herramientas que el asistente,
         con tu cuenta, y lo que cambia se ve aquí al momento.
       </p>
-      {lista && <ConectaClaude conectado={conectado} onReleer={cargar} />}
+      {lista && <ConectaClaude conectado={conectado} onReleer={cargar} corto={Boolean(empresaActual())} />}
       <button type="button" className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start", margin: "var(--sp-3) 0" }} onClick={() => navegar("/claude")}>
         <Icon name="sparkles" size={16} /> Ver lo que puedes pedirle
       </button>

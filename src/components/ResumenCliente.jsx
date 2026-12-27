@@ -33,8 +33,8 @@ export default function ResumenCliente({ client, calendar, pulso = 0, onIr, onPr
 
   const r = resumenCalendario(calendar, respuestas);
   const cifras = [
-    { clave: "aprobar", n: r.porAprobar, texto: "por aprobar", icono: "clock", ir: "calendario" },
-    { clave: "cambios", n: r.conCambios, texto: "con cambios pedidos", icono: "alert", ir: "calendario", tono: "aviso" },
+    { clave: "aprobar", n: r.porAprobar, texto: r.porAprobar === 1 ? "espera a tu cliente" : "esperan a tu cliente", icono: "clock", ir: "calendario" },
+    { clave: "cambios", n: r.conCambios, texto: "con cambios", icono: "alert", ir: "calendario", tono: "aviso" },
     { clave: "incompletas", n: r.incompletas, texto: "a medias", icono: "pencil", ir: "calendario" },
     { clave: "tareas", n: atrasadas, texto: `tarea${atrasadas === 1 ? "" : "s"} atrasada${atrasadas === 1 ? "" : "s"}`, icono: "clipboardCheck", ir: "tareas", tono: "peligro" },
   ];
@@ -42,7 +42,7 @@ export default function ResumenCliente({ client, calendar, pulso = 0, onIr, onPr
   return (
     <>
     <ul className="resumen-cliente" aria-label={calendar ? "Resumen del mes abierto" : "Resumen del cliente"}>
-      {calendar && (
+      {calendar && r.publicaciones > 0 && (
         <li className="resumen-cliente-total">
           <strong>{r.aprobadas + r.publicadas}</strong> de {r.publicaciones} aprobadas
         </li>
