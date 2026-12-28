@@ -171,9 +171,49 @@ const suma = (lista) => (Array.isArray(lista) ? lista.reduce((s, a) => s + num(a
 export const TIPOS_COMPRA = ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase"];
 
 const TIPOS_CLIENTE = ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"];
+/**
+ * De dónde viene un cliente potencial: el formulario que se llena DENTRO de Meta o el de una página web (el píxel). Los
+ * nombres son los de la API de insights y no se han visto llegar de una cuenta real: si Meta sólo manda «lead» (la suma),
+ * no se sabe cuál de los dos es y el recorrido del formulario usa la referencia más baja (lib/recorridoWeb.js).
+ */
+const TIPO_FORMULARIO_META = "onsite_conversion.lead_grouped";
+const TIPO_FORMULARIO_WEB = "offsite_conversion.fb_pixel_lead";
 /** Visitas de la página de destino y «agregar al carrito» (el primero que traiga la fila, como las compras). */
 const TIPOS_VISITA = ["omni_landing_page_view", "landing_page_view"];
 const TIPOS_CARRITO = ["omni_add_to_cart", "add_to_cart", "offsite_conversion.fb_pixel_add_to_cart"];
+/**
+ * «Ver un producto» e «iniciar el pago»: los otros dos pasos del recorrido de la web. Vienen en la MISMA lista `actions`
+ * que ya se pide (no se le pide nada nuevo a Meta). Los nombres son los de la API de insights; no se han visto llegar de
+ * una cuenta real: si Meta los llama de otra forma, el paso sale «sin dato», nunca 0.
+ */
+const TIPOS_VER_PRODUCTO = ["omni_view_content", "view_content", "offsite_conversion.fb_pixel_view_content"];
+const TIPOS_PAGO = ["omni_initiated_checkout", "initiate_checkout", "offsite_conversion.fb_pixel_initiate_checkout"];
+
+/** Los pasos del recorrido de la web que salen de `actions`, en orden, con los tipos de acción que los traen. */
+export const EVENTOS_WEB = Object.freeze([
+  { id: "clic", tipos: ["link_click"] },
+  { id: "visita", tipos: TIPOS_VISITA },
+  { id: "producto", tipos: TIPOS_VER_PRODUCTO },
+  { id: "carrito", tipos: TIPOS_CARRITO },
+  { id: "pago", tipos: TIPOS_PAGO },
+  { id: "compra", tipos: TIPOS_COMPRA },
+]);
+
+/**
+ * Los pasos del recorrido de la web de una fila de /insights: { clic, visita, producto, carrito, pago, compra }. Un paso
+ * que la fila NO trae va `null` («sin dato»): Meta omite las acciones en cero, así que no se sabe si es que no pasó o que
+ * el evento no está puesto. Quien lo pinta decide (lib/recorridoWeb.js mira si el evento existe en una ventana más larga).
+ * Pura.
+ */
+export function eventosWeb(fila) {
+  const lista = Array.isArray(fila?.actions) ? fila.actions : [];
+  const salida = {};
+  for (const e of EVENTOS_WEB) {
+    const hallada = e.tipos.map((t) => lista.find((a) => a?.action_type === t)).find(Boolean);
+    salida[e.id] = hallada ? num(hallada.value) : null;
+  }
+  return salida;
+}
 
 /**
  * Una fila de /insights con todo lo que mira la revisión. `null` donde el campo no llegó (Meta rechazó los nuevos y se
@@ -202,6 +242,7 @@ export function cifras3q(fila, objetivo = null, { tipo = "" } = {}) {
   const tiempo = fila.video_avg_time_watched_actions != null ? suma(fila.video_avg_time_watched_actions) : null;
   const frecuencia = num(fila.frequency) || (r.alcance ? r.impresiones / r.alcance : 0);
   const visitas = primeraDe(fila.actions, TIPOS_VISITA);
+  const clientes = primeraDe(fila.actions, TIPOS_CLIENTE);
   return {
     gasto: r2(r.gasto),
     impresiones: r.impresiones,
@@ -229,6 +270,14 @@ export function cifras3q(fila, objetivo = null, { tipo = "" } = {}) {
     visitasPagina: visitas,
     pctVisitas: visitas > 0 && clicsUnicos > 0 ? r1((visitas / clicsUnicos) * 100) : null,
     carritos: primeraDe(fila.actions, TIPOS_CARRITO),
+    vistasProducto: primeraDe(fila.actions, TIPOS_VER_PRODUCTO),
+    pagosIniciados: primeraDe(fila.actions, TIPOS_PAGO),
+    // Los formularios: cuántos dejaron sus datos, qué parte de los que dieron clic y dónde se llenó (en Meta o en la web).
+    clientesPotenciales: clientes,
+    pctDatos: clicsUnicos > 0 && clientes > 0 ? r1((clientes / clicsUnicos) * 100) : null,
+    formulario: { meta: accion(fila.actions, TIPO_FORMULARIO_META), web: accion(fila.actions, TIPO_FORMULARIO_WEB) },
+    // El recorrido de la web paso a paso, con `null` donde la fila no trae el evento (lib/recorridoWeb.js).
+    embudo: eventosWeb(fila),
   };
 }
 
@@ -317,13 +366,19 @@ export const ESTADOS_Q1 = Object.freeze({
  * `numeroMagicoDelCliente` ({ valor, objetivo, equilibrio, roasEquilibrio, roasObjetivo }; lo de antes, sólo con
  * objetivo y equilibrio, también vale). Sin número mágico `ref` es 0: NO se compara con el promedio del mes (una
  * campaña cara todo el mes parecería «normal»); el promedio va aparte, de referencia. `costoMax` (tecleado) manda.
- * → { ref, objetivo, equilibrio, roasEquilibrio, roasObjetivo, porRoas, promedio, de }. Pura.
+ *
+ * LOS FORMULARIOS (tipo «cliente») NO SE COMPARAN con el número mágico de WhatsApp: la ficha del negocio guarda la tasa
+ * de cierre de las conversaciones (o las cuentas de la web), no cuántos de los que dejan sus datos acaban comprando, y
+ * juzgar un cliente potencial con el número de una conversación daba por caro o por barato lo que no se sabe. Van sin
+ * número (`formulario: true`) y se leen por su recorrido (lib/recorridoWeb.js): qué parte deja sus datos. Sólo cuentan
+ * con un número PROPIO (`numeros.cliente.propio`), que hoy nadie calcula: haría falta su tasa de cierre en la ficha.
+ * → { ref, objetivo, equilibrio, roasEquilibrio, roasObjetivo, porRoas, promedio, de, formulario? }. Pura.
  */
 export function referencia({ tipo = "", numeros = null, costoMax = 0, c30 = null } = {}) {
   const prom = Number(c30?.costoPorResultado) > 0 ? r2(Number(c30.costoPorResultado)) : null;
   if (Number(costoMax) > 0) return { ref: r2(Number(costoMax)), objetivo: Number(costoMax), equilibrio: null, roasEquilibrio: null, roasObjetivo: null, porRoas: false, promedio: prom, de: "escrito" };
   const n = tipo === "conversacion" ? numeros?.conversacion
-    : tipo === "cliente" ? numeros?.cliente ?? numeros?.conversacion
+    : tipo === "cliente" ? (numeros?.cliente?.propio ? numeros.cliente : null)
       : tipo === "compra" ? numeros?.compra
         : tipo === "clic" ? numeros?.clic : null;
   const obj = Number(n?.objetivo) > 0 ? Number(n.objetivo) : null;
@@ -337,7 +392,7 @@ export function referencia({ tipo = "", numeros = null, costoMax = 0, c30 = null
       porRoas: tipo === "compra" && roasEquilibrio > 0, promedio: prom, de: obj && (!eq || obj <= eq) ? "numero-magico" : "equilibrio",
     };
   }
-  return { ref: 0, objetivo: null, equilibrio: null, roasEquilibrio: null, roasObjetivo: null, porRoas: false, promedio: prom, de: prom ? "promedio" : "" };
+  return { ref: 0, objetivo: null, equilibrio: null, roasEquilibrio: null, roasObjetivo: null, porRoas: false, promedio: prom, de: prom ? "promedio" : "", ...(tipo === "cliente" ? { formulario: true } : {}) };
 }
 
 /**
@@ -538,6 +593,8 @@ export const VEREDICTOS = Object.freeze({
 });
 
 const veredicto = (id, motivo, extra = {}) => ({ id, nombre: VEREDICTOS[id].nombre, tono: VEREDICTOS[id].tono, motivo, acciones: [], ...extra });
+/** «Completar» en un FORMULARIO no es completar la ficha (no hay dónde): es medir cuántos de esos datos acaban en venta. */
+const sinNumeroDe = (tipo) => (tipo === "cliente" ? { nombre: "Medir cuántos acaban en venta", formulario: true } : {});
 const rechazado = (estado) => ["DISAPPROVED", "WITH_ISSUES"].includes(String(estado ?? "").toUpperCase());
 const fechaCorta = (f) => {
   const [a, m, d] = String(f).split("-").map(Number);
@@ -598,6 +655,11 @@ function motivoQ1(q1, c, R, tipo, moneda, dias = 7) {
   const en = `en ${dias} días`;
   if (!c) return `No gastó nada ${en}.`;
   if (q1 === "sin-numero") {
+    if (tipo === "cliente") {
+      // Los formularios no tienen número propio (ver `referencia`): no se manda a completar nada, se dice qué mirar.
+      const cada = c.costoPorResultado ? `${d(c.costoPorResultado)} por cada cliente potencial ${en}` : `${d(c.gasto)} gastados ${en}${c.resultados ? "" : " sin ningún cliente potencial"}`;
+      return `${cada[0].toUpperCase()}${cada.slice(1)}. Un cliente potencial no es una venta ni una conversación: no se compara con el número mágico de WhatsApp. Mira qué parte de los que dan clic deja sus datos y cuántos de esos datos acaban en venta.`;
+    }
     const prom = c.costoPorResultado ? `${d(c.costoPorResultado)} por cada una de sus ${que} ${en}` : `${d(c.gasto)} gastados ${en}${c.resultados ? "" : ` sin ${que}`}`;
     return `${prom}. Sin número mágico no se pausa nada por costo: completa los números del negocio para saber si esto es caro.`;
   }
@@ -694,7 +756,7 @@ function juzgar(x, nivel, ctx, { hijos = [], subconjuntos = [], conBoton = true 
     }
     return con(veredicto("sano", motivoQ1(q1, mes, R, tipo, moneda, dias), { luego: acciones }));
   }
-  if (q1 === "sin-numero") return con(veredicto("completar", motivoQ1(q1, mes, R, tipo, moneda, dias), { luego: acciones }));
+  if (q1 === "sin-numero") return con(veredicto("completar", motivoQ1(q1, mes, R, tipo, moneda, dias), { luego: acciones, ...sinNumeroDe(tipo) }));
   return con(veredicto("pronto", motivoQ1(q1, mes, R, tipo, moneda, dias)));
 }
 
@@ -829,7 +891,7 @@ function revisarCampana(x, opciones) {
   let v;
   if (todosEsperan) v = veredicto("espera", "Sus conjuntos están aprendiendo o se cambiaron hace poco: se juzga cuando terminen.", { espera: true });
   else if (q1 === "sano") v = veredicto("sano", motivoQ1(q1, mes, R, tipo, moneda, dias));
-  else if (q1 === "sin-numero") v = veredicto("completar", motivoQ1(q1, mes, R, tipo, moneda, dias));
+  else if (q1 === "sin-numero") v = veredicto("completar", motivoQ1(q1, mes, R, tipo, moneda, dias), sinNumeroDe(tipo));
   else if (q1 === "pronto" || q1 === "sin-gasto") v = veredicto("pronto", motivoQ1(q1, mes, R, tipo, moneda, dias));
   else {
     v = veredicto("mejorar", `${motivoQ1(q1, mes, R, tipo, moneda, dias)}${pendientes ? ` ${pendientes === 1 ? "Un conjunto o anuncio pide" : `${pendientes} conjuntos y anuncios piden`} cambios: míralos abajo.` : ""}`, {
@@ -922,6 +984,14 @@ export function semaforoDe(x, nivel, { moneda = "USD", conjunto = "" } = {}) {
       pasos = [v.desglose ? "No toques este: su conjunto va bien y Meta reparte el dinero entre todos." : "No toques nada: funciona."];
       break;
     case "completar":
+      if (v.formulario) {
+        pasos = [
+          "Mira en «El recorrido del formulario» qué parte de los que dan clic deja sus datos (de partida, cerca de 30 de cada 100 en el formulario de Meta y de 20 en el de una web).",
+          "Pregunta cuántos de esos clientes potenciales acabaron comprando: con ese dato se sabe cuánto se puede pagar por cada uno.",
+        ];
+        donde = "En esta pantalla: el recorrido del formulario de la campaña";
+        break;
+      }
       pasos = ["Completa los números del negocio del cliente: el costo del producto, el ticket y el % de cada venta que se invierte (Marca → Números del negocio).", "Vuelve a abrir la revisión: con el número mágico se sabe si esto es caro."];
       donde = "En la aplicación: Marca → Números del negocio";
       break;
@@ -1205,7 +1275,10 @@ export function alertasGraves({ campanas = [], anuncios = [], semana = [], numer
       const un = que === "compra" ? "una compra" : que === "cliente" ? "un cliente potencial" : "una conversación";
       salida.push({
         clave: `sin-resultado:${c.id}`, tipo: "sin-resultado",
-        texto: `«${c.name ?? c.id}»${cliente} gastó ${formatoMoneda(gasto, moneda)} en 7 días sin ${un} (el número mágico es ${formatoMoneda(ref, moneda)}).`,
+        // En un formulario la vara es la de una conversación (no tiene número propio): se dice así, no como «su» número mágico.
+        texto: que === "cliente"
+          ? `«${c.name ?? c.id}»${cliente} gastó ${formatoMoneda(gasto, moneda)} en 7 días sin ${un} (más de ${u.gastoParaApagar} veces lo que puedes pagar por una conversación: ${formatoMoneda(ref, moneda)}).`
+          : `«${c.name ?? c.id}»${cliente} gastó ${formatoMoneda(gasto, moneda)} en 7 días sin ${un} (el número mágico es ${formatoMoneda(ref, moneda)}).`,
       });
     }
   }

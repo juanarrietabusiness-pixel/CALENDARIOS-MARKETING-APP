@@ -218,7 +218,7 @@ describe("qué publicación es cada anuncio (la revisión 3Q)", () => {
     // Las mismas 14 llamadas de la revisión (12 y las dos series diarias): el creativo va en la lista de anuncios.
     expect(llamadas).toHaveLength(14);
     const ads = llamadas.find((l) => l.ruta === "/act_111/ads");
-    expect(ads.params.fields).toMatch(/creative\{id,thumbnail_url,title,effective_object_story_id,object_story_id,effective_instagram_media_id,source_instagram_media_id,instagram_permalink_url\}/);
+    expect(ads.params.fields).toMatch(/creative\{id,thumbnail_url,title,body,effective_object_story_id,object_story_id,effective_instagram_media_id,source_instagram_media_id,instagram_permalink_url\}/);
     expect(d.leidoCreativo).toBe("completo");
     const c800 = d.campanas.find((c) => c.id === "800");
     const a9011 = c800.anuncios.find((a) => a.id === "9011");

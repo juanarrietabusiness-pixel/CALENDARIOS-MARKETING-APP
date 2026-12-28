@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { revisionPrevia, preciosEn, enlacesDelBorrador, rojosDeRevision } from "./revisionPrevia.js";
+import { revisionPrevia, preciosEn, enlacesDelBorrador, rojosDeRevision, MS_PAGINA_LENTA } from "./revisionPrevia.js";
 import { etiquetasDelAnuncio, cuerpoCreativo, sinRetoquesDeMeta } from "./anuncios.js";
 
 const HOY = "2026-12-28";
@@ -94,6 +94,25 @@ describe("la revisión antes de publicar", () => {
     const no = revisar(borrador(), { ...HECHOS, whatsapp: false, pago: false, estadoCuenta: 9 });
     for (const id of ["cuenta", "pago", "whatsapp"]) expect(punto(no, id).luz).toBe("amarillo");
     expect(no.puedeSubir).toBe(true);
+  });
+
+  it("la página que tarda más de 5 segundos en contestar avisa (amarillo, no bloquea), diciendo qué se midió", () => {
+    const url = "https://dcasa.example/sofa";
+    const web = borrador({ objetivo: "OUTCOME_SALES", destino: "web", pixelId: "77", anuncios: [anuncio({ texto: "El sofá que se vuelve cama. Entra a la web.", enlace: url, boton: "SHOP_NOW" })] });
+    const con = (r) => revisar(web, { ...HECHOS, enlaces: { [url]: r }, pixeles: [{ id: "77", ultimo: "2026-12-28T10:00:00Z" }] });
+    const lenta = con({ ok: true, estado: 200, ms: 6400 });
+    expect(punto(lenta, "enlace:0")).toMatchObject({ luz: "amarillo", titulo: "La página abre, pero tardó 6,4 segundos en contestar (dcasa.example)" });
+    // Dice qué se midió: el servidor, no lo que tarda en verse en un teléfono.
+    expect(punto(lenta, "enlace:0").texto).toMatch(/lo que tardó el servidor de la página en contestar, medido desde aquí: no lo que tarda en verse entera en un teléfono/);
+    expect(lenta.puedeSubir).toBe(con({ ok: true, estado: 200, ms: 800 }).puedeSubir);
+    // Hasta 5 segundos (o sin el dato), verde como siempre.
+    expect(punto(con({ ok: true, estado: 200, ms: 5000 }), "enlace:0")).toMatchObject({ luz: "verde", titulo: "La página abre (dcasa.example)" });
+    expect(punto(con({ ok: true, estado: 200 }), "enlace:0").luz).toBe("verde");
+    // No contestó en el tope: no se sabe si abre, pero sí que tarda.
+    const agotada = con({ ok: null, estado: 0, agotado: true, ms: 6000 });
+    expect(punto(agotada, "enlace:0")).toMatchObject({ luz: "amarillo", titulo: "La página no contestó en 6 segundos (dcasa.example)" });
+    expect(punto(agotada, "enlace:0").texto).toMatch(/^No se sabe si abre\./);
+    expect(MS_PAGINA_LENTA).toBe(5000);
   });
 
   it("a la web: el enlace que no abre va en rojo, el que no se pudo abrir «ábrelo tú», y el píxel callado avisa", () => {

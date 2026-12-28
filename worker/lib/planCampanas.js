@@ -53,6 +53,8 @@ import { productosActivos, lineaDeProducto, lineaDeAngulo } from "../../src/lib/
 import { textoDelCliente } from "../../src/lib/loteAnuncios.js";
 import { tipoArteDe, limpiarTiposArte } from "../../src/lib/tiposArte.js";
 import { numeroMagicoDelCliente } from "../../src/lib/numerosNegocio.js";
+import { limpiarEsencial } from "../../src/lib/esencialMarca.js";
+import { armarCuadro, crucesCubiertos, avisoDeLoQueYaCorre } from "../../src/lib/cuadroPersonas.js";
 
 const leerJSON = (t, d) => {
   if (t && typeof t === "object") return t;
@@ -128,7 +130,7 @@ async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = ""
     acceso.leerColumnas("metricas_publicacion", ["id", "cuenta_id", "red", "externo_id", "interacciones", "guardados", "compartidos"], { client_id: cliente.id }, "publicada_at desc", 3000).catch(() => []),
     // Lo que se aprendió de sus anuncios (lo que ya corrió en el Ads Manager): null sin muestra o si falla.
     preferenciasDelCliente(acceso, cliente.id),
-    acceso.leerColumnas("anuncios_clientes", ["reparto", "en_pauta"], { client_id: cliente.id }, "created_at asc", 1).then((f) => f[0] ?? null).catch(() => null),
+    acceso.leerColumnas("anuncios_clientes", ["reparto", "en_pauta", "cuadro"], { client_id: cliente.id }, "created_at asc", 1).then((f) => f[0] ?? null).catch(() => null),
   ]);
   const deMes = (c) => `${c.year}-${String(Number(c.month) + 1).padStart(2, "0")}`;
   const aCalendario = (c) => ({
@@ -161,10 +163,26 @@ async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = ""
     // Los ángulos de venta de cada hueco salen SÓLO del estudio aprobado (un borrador no se prueba con dinero).
     calendario: delMes, kit: { tiposArte: limpiarTiposArte(kit?.tiposArte) }, estudio, estudioAprobado: mercado.estudio ?? null,
     catalogo: mercado.catalogo, temporada, ajustes: guardado.ajustes,
-    cliente: { nombre: cliente.name, rubro: cliente.industry ?? "" }, moneda: cuenta?.moneda || "USD",
+    // DÓNDE se muestran los anuncios: lo escrito en «Lo esencial» de la marca («Dónde estás o hasta dónde llegas») o,
+    // en una empresa de la plataforma, su país. La agencia no lleva país: sin lo escrito, el plan dice que falta.
+    cliente: {
+      nombre: cliente.name, rubro: cliente.industry ?? "",
+      lugar: limpiarEsencial(leerJSON(cliente.esencial, {})).ubicacion ?? "",
+      pais: local ? { id: local.id, nombre: local.nombre } : null,
+    },
+    moneda: cuenta?.moneda || "USD",
   });
   const candidatas = candidatasDelCalendario({ calendarios, cola, metricas, destino: base.destino, artesMarca: kit?.tiposArte, incluir });
   const plan = conPiezas(base, candidatas, { ofertas: delMes?.offers ?? "", codigo: delMes?.promoCode ?? "", hoy, aprendido, funcionaron, elegidos: guardado.anuncios });
+  // El plan mira el MISMO cuadro de personas: si alguno de sus mensajes ya tiene anuncios corriendo, lo avisa (no
+  // cambia lo que propone). Sólo con estudio aprobado y anuncios ya asignados en el cuadro; sin ellos no dice nada.
+  if (mercado.estudio && filaAnuncios?.cuadro && Array.isArray(plan.avisos)) {
+    try {
+      const cuadro = armarCuadro({ estudio: mercado.estudio, catalogo: mercado.catalogo, enPauta: filaAnuncios.en_pauta ?? null, asignados: filaAnuncios.cuadro, mes, hoy, todos: true });
+      const aviso = avisoDeLoQueYaCorre(plan.angulos, crucesCubiertos(cuadro));
+      if (aviso) plan.avisos.push(aviso);
+    } catch { /* el cuadro no debe tumbar el plan */ }
+  }
   const guia = guiaDeMontaje(plan);
   const progreso = limpiarProgreso(guardado.progreso, guia);
   // EL número mágico del cliente (lib/numerosNegocio.js): la MISMA cifra de la ficha, la revisión, el aviso diario y el

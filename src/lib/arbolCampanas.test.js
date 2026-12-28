@@ -4,7 +4,7 @@ import { ACCION_MENSAJE } from "./anuncios.js";
 import {
   mejoresAnuncios,
   armarArbol, cifrasDe, delCanal, tonoDelCosto, vecesElNumero, chip3q, COLUMNAS, columnasPorDefecto, filasVisibles, buscarEnArbol,
-  efectoDelInterruptor, canalDeTipo,
+  efectoDelInterruptor, canalDeTipo, canalesDelArbol, NOMBRE_CANAL_ARBOL,
 } from "./arbolCampanas.js";
 
 const fila = ({ gasto = 10, conv = 5, compras = 0, valor = 0, unicos = 100 } = {}) => ({
@@ -125,7 +125,7 @@ describe("lo de arriba y lo cambiado desde aquí", () => {
     }, (n) => `${n} $`);
     expect(t.map((x) => x.id)).toEqual(["whatsapp", "web", "plan"]);
     expect(t[0]).toMatchObject({ valor: "1 $ por conversación", detalle: "Real 30 días: 0.87 $ · equilibrio 2.8 $", tono: "ok" });
-    expect(t[1].detalle).toBe("ROAS real 3,1 · equilibrio 1,78");
+    expect(t[1].detalle).toBe("ROAS de Meta 3,1 · equilibrio 1,78");
     expect(t[2]).toMatchObject({ valor: "1200 $", detalle: "En los últimos 30 días se gastaron 612 $" });
   });
 
@@ -153,5 +153,65 @@ describe("los mejores anuncios (Anuncios → Crear)", () => {
     expect(m[0]).toMatchObject({ campana: "WhatsApp", etapa: "c3", resultados: 40, costo: 0.8, veces: 0.8 });
     expect(mejoresAnuncios(arbol, { max: 2 })).toHaveLength(2);
     expect(mejoresAnuncios([])).toEqual([]);
+  });
+});
+
+describe("los formularios, con sus columnas: sin mezclar web, WhatsApp y formularios", () => {
+  const lead = { spend: "100", impressions: "20000", reach: "9000", clicks: "500", ctr: "2.5", unique_inline_link_clicks: "400", actions: [{ action_type: "lead", value: "20" }, { action_type: "onsite_conversion.lead_grouped", value: "20" }] };
+  const venta = fila({ gasto: 138, conv: 0, compras: 7, valor: 430, unicos: 200 });
+  const una = (id, nombre, objetivo, f) => ({
+    id, nombre, objetivo, estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i: tres(f),
+    conjuntos: [{ id: `${id}1`, nombre: "Intereses", estado: "ACTIVE", status: "ACTIVE", presupuestoDiario: 10, creada: "2026-10-01", i: tres(f) }], anuncios: [],
+  });
+  const numeros = { ...NUMEROS, cliente: { objetivo: 1, equilibrio: 3, valor: 1 } };
+  const revision = { numeros, ...revisar([una("850", "Clínica · Formulario", "OUTCOME_LEADS", lead), una("800", "BC · WhatsApp", "OUTCOME_ENGAGEMENT", fila({ gasto: 60, conv: 60 })), una("820", "BC · Ventas web", "OUTCOME_SALES", venta)], { numeros, hoy: "2026-11-06", cuenta: "act_111", destino: "ambos" }) };
+  const arbol = armarArbol({ revision, lista: { campanas: [] }, cuenta: "act_111", destino: "ambos" });
+  const de = (id) => arbol.find((c) => c.id === id);
+  const valor = (col, id) => COLUMNAS[col].valor(de(id), 30);
+
+  it("una campaña de clientes potenciales es del canal «Formularios», no de WhatsApp", () => {
+    expect(canalDeTipo("cliente")).toBe("formulario");
+    expect(canalDeTipo("conversacion")).toBe("whatsapp");
+    expect(canalDeTipo("compra")).toBe("web");
+    expect(de("850").canal).toBe("formulario");
+    expect(NOMBRE_CANAL_ARBOL.formulario).toBe("Formularios");
+    expect(canalesDelArbol(arbol)).toEqual(["whatsapp", "web", "formulario"]);
+    expect(delCanal(arbol, "formulario").map((c) => c.id)).toEqual(["850"]);
+    expect(delCanal(arbol, "whatsapp").map((c) => c.id)).toEqual(["800"]);
+  });
+
+  it("cada columna de un canal dice «—» en las filas de otro: un formulario no tiene % de mensajes ni conversaciones", () => {
+    // Antes: «0 %» de mensajes en una campaña de formularios, que se leía como un WhatsApp que no convence.
+    expect(valor("pctMensajes", "850")).toBeNull();
+    expect(valor("conversaciones", "850")).toBeNull();
+    expect(valor("roas", "850")).toBeNull();
+    expect(valor("pctMensajes", "820")).toBeNull();
+    expect(valor("clientes", "800")).toBeNull();
+    expect(valor("pctDatos", "820")).toBeNull();
+    expect(valor("roas", "800")).toBeNull();
+    // Y en las suyas, su dato.
+    expect(valor("clientes", "850")).toBe(20);
+    expect(valor("pctDatos", "850")).toBe(5);
+    expect(valor("pctMensajes", "800")).toBe(60);
+    expect(valor("roas", "820")).toBeCloseTo(3.12, 2);
+    // Lo que vale para todas sigue en todas.
+    for (const id of ["850", "800", "820"]) expect(valor("gasto", id)).toBeGreaterThan(0);
+  });
+
+  it("«de clic a resultado» vale para las tres: la columna de cuando hay varios canales a la vez", () => {
+    expect(valor("pctResultado", "850")).toBe(5);
+    expect(valor("pctResultado", "800")).toBe(60);
+    expect(valor("pctResultado", "820")).toBe(3.5);
+    expect(columnasPorDefecto("formulario")).toContain("pctDatos");
+    expect(columnasPorDefecto("formulario")).not.toContain("pctMensajes");
+    expect(columnasPorDefecto("mixto")).toContain("pctResultado");
+    expect(columnasPorDefecto("web")).toContain("roas");
+    expect(columnasPorDefecto("")).toContain("pctMensajes");
+    for (const canal of ["", "web", "formulario", "mixto"]) for (const id of columnasPorDefecto(canal)) expect(COLUMNAS[id], id).toBeTruthy();
+  });
+
+  it("el ROAS de la tabla dice de dónde sale: de Meta, tal cual", () => {
+    expect(COLUMNAS.roas.nombre).toBe("ROAS (de Meta, tal cual)");
+    expect(COLUMNAS.roas.corto).toBe("ROAS de Meta");
   });
 });

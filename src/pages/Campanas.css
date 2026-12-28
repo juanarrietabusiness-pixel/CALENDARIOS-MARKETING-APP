@@ -251,6 +251,14 @@
 .crear-anuncios-bloque { padding: var(--sp-4); display: grid; gap: var(--sp-3); }
 .crear-anuncios-cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
 .crear-anuncios-titulo { font-size: var(--fs-sm); font-weight: 600; margin: 0; }
+/* Tras crear: qué quedó en Meta, qué no y qué falta a mano. */
+.crear-quedo { display: grid; gap: var(--sp-3); padding: var(--sp-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); justify-items: start; }
+.crear-quedo-titulo { font-size: var(--fs-sm); font-weight: 600; margin: 0; }
+.crear-quedo-grupo { display: grid; gap: var(--sp-1); width: 100%; }
+.crear-quedo-nombre { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+.crear-quedo-quedo .crear-quedo-nombre { color: var(--success); }
+.crear-quedo-no .crear-quedo-nombre { color: var(--danger); }
+.crear-quedo-grupo ul { margin: 0; padding-left: var(--sp-5); display: grid; gap: var(--sp-1); font-size: var(--fs-sm); }
 .crear-anuncios-lista, .crear-mejores { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .crear-anuncios-lista li, .crear-mejores li {
   display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); flex-wrap: wrap;

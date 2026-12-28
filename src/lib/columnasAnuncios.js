@@ -29,6 +29,7 @@ export const VARIABLES_FORMULA = Object.freeze([
   { id: "ctrUnico", nombre: "CTR único (enlace)" },
   { id: "costoClicUnico", nombre: "Costo por clic único" },
   { id: "pctMensajes", nombre: "% de mensajes" },
+  { id: "clientesPotenciales", nombre: "Clientes potenciales" },
   { id: "frecuencia", nombre: "Frecuencia" },
   { id: "cpm", nombre: "CPM" },
   { id: "reproducciones3s", nombre: "Reproducciones de 3 s" },
@@ -185,15 +186,19 @@ export const esMetricaPropia = (id) => String(id).startsWith("m:");
 export const GRUPOS_COLUMNAS = Object.freeze([
   { id: "metodo", nombre: "Del método", columnas: ["tresq", "costo", "etapa", "nivel", "angulo"] },
   { id: "rendimiento", nombre: "Rendimiento", columnas: ["resultados", "costoResultado", "gasto", "presupuesto", "alcance", "impresiones", "frecuencia", "cpm"] },
-  { id: "interaccion", nombre: "Interacción y clics", columnas: ["ctrUnico", "costoClicUnico", "pctMensajes", "conversaciones"] },
+  { id: "interaccion", nombre: "Interacción y clics", columnas: ["ctrUnico", "costoClicUnico", "pctResultado", "pctMensajes", "conversaciones"] },
   { id: "video", nombre: "Video", columnas: ["tasa3s", "thruplays", "tiempoVideo"] },
   { id: "web", nombre: "Web", columnas: ["compras", "valorCompras", "roas", "pctVisitas", "carritos"] },
+  { id: "formulario", nombre: "Formularios", columnas: ["clientes", "pctDatos"] },
 ]);
 
 /** Los de la casa: no se borran ni se cambian (se guardan como uno nuevo). */
 export const CONJUNTOS_DE_LA_CASA = Object.freeze([
   { id: "3q-whatsapp", nombre: "3Q · WhatsApp", columnas: ["etapa", "tresq", "resultados", "costo", "gasto", "presupuesto", "ctrUnico", "pctMensajes", "frecuencia"] },
   { id: "3q-web", nombre: "3Q · Web", columnas: ["etapa", "tresq", "resultados", "costo", "gasto", "presupuesto", "ctrUnico", "roas", "frecuencia"] },
+  { id: "3q-formulario", nombre: "3Q · Formularios", columnas: ["etapa", "tresq", "resultados", "costo", "gasto", "presupuesto", "ctrUnico", "pctDatos", "frecuencia"] },
+  // Con campañas de varios canales a la vez: sólo columnas que dicen algo en TODAS las filas.
+  { id: "3q-mixto", nombre: "3Q · Todos los canales", columnas: ["etapa", "tresq", "resultados", "costo", "gasto", "presupuesto", "ctrUnico", "pctResultado", "frecuencia"] },
   { id: "rendimiento", nombre: "Rendimiento", columnas: ["resultados", "costoResultado", "gasto", "presupuesto", "alcance", "impresiones", "frecuencia", "cpm", "ctrUnico"] },
   { id: "video", nombre: "Video", columnas: ["tresq", "resultados", "costoResultado", "gasto", "tasa3s", "thruplays", "tiempoVideo", "ctrUnico", "frecuencia"] },
   { id: "entrega", nombre: "Entrega", columnas: ["gasto", "presupuesto", "alcance", "impresiones", "frecuencia", "cpm", "resultados"] },
@@ -213,8 +218,15 @@ export function limpiarColumnas(lista, { conocidas = [], metricas = [] } = {}) {
   return salida;
 }
 
-/** El conjunto inicial: el 3Q del canal (con la web sola, el de la web). */
-export const conjuntoPorDefecto = (canal = "") => (canal === "web" ? "3q-web" : "3q-whatsapp");
+/**
+ * El conjunto inicial: el 3Q de lo que hacen las campañas que se ven. `canal`: el escogido («whatsapp», «web»,
+ * «formulario») o "" (todos); `canales`: los que hay en la tabla. Con uno solo, el suyo; con varios a la vez y sin
+ * escoger, el de todos los canales (no se mezclan el % de mensajes, el ROAS y los formularios en la misma columna).
+ */
+export function conjuntoPorDefecto(canal = "", canales = []) {
+  const uno = canal || (canales.length === 1 ? canales[0] : canales.length > 1 ? "mixto" : "");
+  return { web: "3q-web", formulario: "3q-formulario", mixto: "3q-mixto" }[uno] ?? "3q-whatsapp";
+}
 
 /** Lo escogido recordado (en este navegador): { conjunto, columnas? }. Nunca lanza. */
 const CLAVE = "anuncios.columnas";

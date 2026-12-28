@@ -49,6 +49,13 @@ const r2 = (n) => Math.round(n * 100) / 100;
 const coma = (n) => String(n).replace(".", ",");
 const pct = (v) => `${coma(r1(v))} %`;
 
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+/** El día (AAAA-MM-DD) de una fecha de Meta, sin pasar por `Date` (no se corre de día por la zona). */
+const dia = (f) => (/^\d{4}-\d{2}-\d{2}/.test(String(f ?? "")) ? String(f).slice(0, 10) : "");
+/** «12 dic» (y el año si no es el de la otra fecha con la que se enseña). Pura. */
+export const diaCorto = (f) => (dia(f) ? `${Number(f.slice(8, 10))} ${MESES[Number(f.slice(5, 7)) - 1]}` : "");
+const recortar = (t, n = 160) => { const s = String(t ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
+
 function mediana(valores) {
   const o = [...valores].sort((a, b) => a - b);
   const m = o.length >> 1;
@@ -214,6 +221,8 @@ export function filasParaComparar(revision, { ventana = 30, numeroMagico = 0, ca
     const conNumero = { ventanas: a.ventanas, referencia };
     return {
       id: e.id, nombre: a.nombre || a.titulo || e.id, titulo: a.titulo ?? "", miniatura: a.miniatura ?? "",
+      // Lo que DICE el anuncio (su texto principal) y sus fechas: cuándo se creó y cuándo se tocó por última vez.
+      texto: recortar(a.texto), creada: dia(a.creada), actualizada: dia(a.actualizada),
       campana: c.nombre ?? "", campanaId: String(c.id ?? ""), conjuntoId: String(a.conjuntoId ?? ""),
       etapa: c.etapa || "", nombreEtapa: c.nombreEtapa || nombreEtapaRevision(c.etapa) || "",
       canal: c.canal ?? canalDeTipo(tipo), tipoResultado: tipo, nombreResultado: c.nombreResultado || a.nombreResultado || "resultados",
@@ -240,6 +249,7 @@ export const ORDENES = Object.freeze({
   costo: { nombre: "Costo por resultado (el más barato primero)", sentido: "asc" },
   gasto: { nombre: "Gasto (el que más gastó primero)", sentido: "desc" },
   resultados: { nombre: "Resultados (el que más trajo primero)", sentido: "desc" },
+  creada: { nombre: "Fecha de creación (el más nuevo primero)", sentido: "desc" },
 });
 
 /**
@@ -255,8 +265,44 @@ export function ordenarFilas(filas = [], por = "costo", sentido = "") {
       if (x.costo == null || y.costo == null) return x.costo == null && y.costo == null ? desempate(x, y) : x.costo == null ? 1 : -1;
       return signo * (x.costo - y.costo) || desempate(x, y);
     }
+    // Las fechas son texto (AAAA-MM-DD): los que no la traen, al final.
+    if (orden === "creada") {
+      if (!x.creada || !y.creada) return !x.creada && !y.creada ? desempate(x, y) : !x.creada ? 1 : -1;
+      return signo * String(x.creada).localeCompare(String(y.creada)) || desempate(x, y);
+    }
     return signo * ((x[orden] ?? 0) - (y[orden] ?? 0)) || desempate(x, y);
   });
+}
+
+/** Con menos anuncios con gasto que éstos, decir «unos pocos se llevan casi todo» no dice nada. */
+export const MIN_PARA_CONCENTRACION = 4;
+
+/**
+ * Cuánto del gasto y de los resultados está en MUY POCOS anuncios: los que más gastan (la quinta parte de los que
+ * tienen gasto, al menos uno) → { cuantos, de, gasto, resultados, tono, texto } (porcentajes enteros) o null si hay
+ * menos de `MIN_PARA_CONCENTRACION` anuncios con gasto. `tono`: «mal» si esos pocos gastan bastante más de lo que
+ * traen (15 puntos o más), «ok» si traen más de lo que gastan, "" si van parejos. Sin resultados en la cuenta no se
+ * compara: sólo se dice el gasto. Pura.
+ */
+export function concentracionDeAnuncios(filas = []) {
+  const conGasto = filas.filter((f) => (f.gasto ?? 0) > 0);
+  if (conGasto.length < MIN_PARA_CONCENTRACION) return null;
+  const gastoTotal = conGasto.reduce((n, f) => n + f.gasto, 0);
+  const resultadosTotal = conGasto.reduce((n, f) => n + (f.resultados ?? 0), 0);
+  const cuantos = Math.max(1, Math.round(conGasto.length / 5));
+  const pocos = [...conGasto].sort((x, y) => y.gasto - x.gasto).slice(0, cuantos);
+  const gasto = Math.round((pocos.reduce((n, f) => n + f.gasto, 0) / gastoTotal) * 100);
+  const resultados = resultadosTotal > 0 ? Math.round((pocos.reduce((n, f) => n + (f.resultados ?? 0), 0) / resultadosTotal) * 100) : null;
+  const quienes = cuantos === 1 ? "El anuncio que más gasta se lleva" : `Los ${cuantos} anuncios que más gastan se llevan`;
+  const traen = cuantos === 1 ? "trae" : "traen";
+  let tono = "";
+  let cierre = "";
+  if (resultados != null) {
+    if (gasto - resultados >= 15) { tono = "mal"; cierre = ` y ${traen} sólo el ${resultados} % de los resultados: ${cuantos === 1 ? "gasta" : "gastan"} más de lo que ${traen}. Mira si conviene renovarlo${cuantos === 1 ? "" : "s"} o pasar dinero a los que rinden.`; }
+    else if (resultados - gasto >= 15) { tono = "ok"; cierre = ` y ${traen} el ${resultados} % de los resultados: ahí está lo que funciona. Ten listos anuncios parecidos por si se ${cuantos === 1 ? "cansa" : "cansan"}.`; }
+    else cierre = ` y ${traen} el ${resultados} % de los resultados: ${gasto >= 60 ? "la cuenta depende de muy pocos anuncios. Ten listos otros por si se cansan." : "va parejo."}`;
+  } else cierre = ", y todavía no hay resultados para comparar.";
+  return { cuantos, de: conGasto.length, gasto, resultados, tono, texto: `${quienes} el ${gasto} % del gasto (de ${conGasto.length} anuncios)${cierre}` };
 }
 
 /** Las filas de un formato y una etapa ("" = todos; «sin-etapa»: las de campañas sin etapa). Pura. */

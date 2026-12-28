@@ -17,3 +17,6 @@
 .crecer-frenos { font-size: var(--fs-xs); }
 .crecer-frenos summary { cursor: pointer; min-height: var(--tap-sm); display: flex; align-items: center; font-weight: 600; }
 .crecer-frenos ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-1); }
+.crecer-publicos { font-size: var(--fs-xs); }
+.crecer-publicos summary { cursor: pointer; min-height: var(--tap-sm); display: flex; align-items: center; font-weight: 600; }
+.crecer-publicos ol { margin: var(--sp-1) 0; padding-left: var(--sp-5); display: grid; gap: var(--sp-1); }

@@ -53,6 +53,34 @@ describe("el estudio de mercado se pinta", () => {
     expect(editable).toContain("Cuánto le pesa el problema");
   });
 
+  it("lo que probó antes cada persona y en qué se apoya el estudio: se pintan si están; uno de antes, sin ellos", () => {
+    const conVoz = limpiarGeneral({
+      ...DE_ANTES,
+      perfiles: [
+        { ...DE_ANTES.perfiles[0], probo: "Lavarlo ella misma con vinagre" },
+        { nombre: "Dueño de mascota", quien: "Acaba de adoptar un perro", dolor: "Olores", aspiracion: "Recibir visitas" },
+        { nombre: "Recién mudada", quien: "Estrena apartamento alquilado", dolor: "Muebles usados", aspiracion: "Que se vean nuevos" },
+      ],
+      evidencia: [{ hallazgo: "Valoran la puntualidad", frase: "Llegaron puntuales y dejaron el sofá impecable", fuente: "material", tipo: "resena" }],
+    });
+    const lectura = pintar(RevisionGeneral, { general: conVoz, editable: false, onEditar: nada });
+    expect(lectura).toContain("Qué probó antes");
+    expect(lectura).toContain("Lavarlo ella misma con vinagre");
+    // Tres personas: las tres (antes eran dos como mucho).
+    for (const nombre of ["Mamá ocupada", "Dueño de mascota", "Recién mudada"]) expect(lectura).toContain(nombre);
+    expect(lectura).toContain("En qué se apoya (1 frase de sus clientes)");
+    expect(lectura).toContain("«Llegaron puntuales y dejaron el sofá impecable»");
+    expect(lectura).toContain("reseña · material que aportó la agencia");
+    // Al corregir, lo que probó antes se escribe; la frase del cliente no (no hay campo para ella).
+    const editable = pintar(RevisionGeneral, { general: conVoz, editable: true, onEditar: nada });
+    expect(editable.match(/Qué probó antes/g)).toHaveLength(3);
+    expect(editable).not.toMatch(/<(input|textarea)[^>]*Llegaron puntuales/);
+    // Un estudio de antes no trae ninguna de las dos cosas y se pinta igual.
+    const deAntes = pintar(RevisionGeneral, { general: DE_ANTES, editable: false, onEditar: nada });
+    expect(deAntes).not.toContain("Qué probó antes");
+    expect(deAntes).not.toContain("En qué se apoya");
+  });
+
   it("uno profundo, de lectura: sólo lo que tiene algo", () => {
     const html = pintar(RevisionGeneral, { general: PROFUNDO, editable: false, onEditar: nada });
     expect(html).toContain("Lo que hay detrás de la compra");

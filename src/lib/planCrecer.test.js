@@ -44,6 +44,8 @@ describe("el plan para crecer", () => {
     const lleno = planParaCrecer({ campanas: [campana([conjunto("s1")])], hoy: HOY, presupuestoMes: { total: 300 } });
     expect(lleno.listas).toEqual([]);
     expect(lleno.lados[0].texto).toMatch(/ya no cabe en el presupuesto del mes/);
+    // Sin presupuesto no se propone abrir públicos: primero se acuerda la inversión.
+    expect(lleno.lados[0].opciones).toBeUndefined();
   });
 
   it("tras una subida hecha aquí, si cuesta más que el número mágico se propone volver al de antes", () => {
@@ -64,6 +66,11 @@ describe("el plan para crecer", () => {
     const p = planParaCrecer({ campanas: [campana([conjunto("s1", { veredicto: { id: "duplicar" } })])], hoy: HOY });
     expect(p.listas).toEqual([]);
     expect(p.lados[0].texto).toMatch(/duplícalo con un público nuevo/);
+    // Antes de apagarlo se refresca con anuncios nuevos, y dice QUÉ público nuevo probar, uno a la vez.
+    expect(p.lados[0].texto).toMatch(/refréscalo: súbele dos o tres anuncios nuevos/);
+    expect(p.lados[0].motivo).toBe("cansado");
+    expect(p.lados[0].opciones).toHaveLength(4);
+    expect(p.lados[0].opciones.join(" ")).toMatch(/Intereses parecidos.*más abierto.*OTRA fuente.*otras fechas/s);
   });
 
   it("lo que no está sano no se sube, y dice por qué", () => {

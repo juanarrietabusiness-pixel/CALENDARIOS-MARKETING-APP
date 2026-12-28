@@ -440,3 +440,38 @@ describe("comparar anuncios: con la revisión de verdad y con el árbol", () => 
     for (const id of ["902", "903"]) expect(de7[id].queHacer).toBe(de30[id].queHacer);
   });
 });
+
+describe("el texto del anuncio, sus fechas y cuánto se concentra el gasto", () => {
+  const fila = (id, gasto, resultados, mas = {}) => ({ id, nombre: id, gasto, resultados, costo: resultados ? gasto / resultados : null, ...mas });
+
+  it("con menos de cuatro anuncios con gasto no dice nada", async () => {
+    const { concentracionDeAnuncios } = await import("./compararAnuncios.js");
+    expect(concentracionDeAnuncios([fila("a", 50, 5), fila("b", 10, 1), fila("c", 5, 0)])).toBeNull();
+  });
+
+  it("los pocos que más gastan y traen menos de lo que gastan: se avisa", async () => {
+    const { concentracionDeAnuncios } = await import("./compararAnuncios.js");
+    const c = concentracionDeAnuncios([fila("a", 70, 2), fila("b", 10, 6), fila("c", 10, 6), fila("d", 10, 6)]);
+    expect(c).toMatchObject({ cuantos: 1, de: 4, gasto: 70, resultados: 10, tono: "mal" });
+    expect(c.texto).toMatch(/El anuncio que más gasta se lleva el 70 % del gasto \(de 4 anuncios\) y trae sólo el 10 % de los resultados/);
+  });
+
+  it("si traen más de lo que gastan, ahí está lo que funciona; sin resultados sólo se dice el gasto", async () => {
+    const { concentracionDeAnuncios } = await import("./compararAnuncios.js");
+    const ok = concentracionDeAnuncios([fila("a", 40, 30), fila("b", 20, 2), fila("c", 20, 2), fila("d", 20, 2)]);
+    expect(ok.tono).toBe("ok");
+    expect(ok.texto).toMatch(/ahí está lo que funciona/);
+    const sin = concentracionDeAnuncios([fila("a", 40, 0), fila("b", 20, 0), fila("c", 20, 0), fila("d", 20, 0)]);
+    expect(sin.resultados).toBeNull();
+    expect(sin.texto).toMatch(/todavía no hay resultados para comparar/);
+  });
+
+  it("ordena por fecha de creación (el más nuevo primero) y deja al final los que no la traen", async () => {
+    const { ordenarFilas, diaCorto } = await import("./compararAnuncios.js");
+    const filas = [fila("viejo", 1, 0, { creada: "2026-11-02" }), fila("sin", 9, 0, { creada: "" }), fila("nuevo", 1, 0, { creada: "2026-12-20" })];
+    expect(ordenarFilas(filas, "creada").map((f) => f.id)).toEqual(["nuevo", "viejo", "sin"]);
+    expect(ordenarFilas(filas, "creada", "asc").map((f) => f.id)).toEqual(["viejo", "nuevo", "sin"]);
+    expect(diaCorto("2026-12-20")).toBe("20 dic");
+    expect(diaCorto("")).toBe("");
+  });
+});

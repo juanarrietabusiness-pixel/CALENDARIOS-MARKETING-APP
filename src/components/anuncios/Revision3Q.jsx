@@ -7,12 +7,18 @@ import { ventasDelCliente } from "../../lib/ventasApi";
 import * as api from "../../lib/anunciosApi";
 import { formatoMoneda } from "../../lib/anuncios";
 import { analizarRuta, construirRuta, navegar } from "../../lib/rutas";
-import { etapaCiclo } from "../../lib/cicloVentas";
+import { pasosDelConsejo, pasosDeAlerta, unicoEnLaRevision, consejoDeVentas } from "../../lib/consejos3q";
+import { recorridoDeFila } from "../../lib/recorridoWeb";
+import { saludDelPixel } from "../../lib/revisarDestino";
 import { ESTADOS_Q1, TEXTO_EXIGENCIA, SEMAFOROS, VENTANAS, valorQ2, METRICAS_Q2 } from "../../lib/tresQ";
 import { CAMPOS_UMBRALES_3Q } from "../../lib/umbrales3q";
 import { pct as pctFraccion, textoSinMedir, roasFrenteAlEquilibrio } from "../../lib/ventasSemana";
 import QueEs from "./QueEs";
 import Semaforo from "./Semaforo";
+import PasosConsejo, { AntesDeCambiar } from "./PasosConsejo";
+import RecorridoWeb from "./RecorridoWeb";
+import AvisoDesajuste from "./AvisoDesajuste";
+import OrigenRoas from "./OrigenRoas";
 
 // ============================================================
 // La REVISIÓN 3Q de lo que corre en el Ads Manager de un cliente (curso de campañas, entrega 5)
@@ -24,10 +30,13 @@ import Semaforo from "./Semaforo";
 // Las cifras técnicas (30, 14 y 7 días, las métricas de la Q2) van plegadas en «Ver las cifras», y cada término lleva
 // su «¿Qué es…?» (QueEs.jsx).
 //
-// La aplicación sólo LEE el Ads Manager. Lo que cambia algo es lo de siempre: «Apagar» (quien puede escribir) y
-// «Subir un 20 %» (el administrador, confirmando). Lo creativo lleva a producir: «Mejorar los ganchos» y «Anuncios
-// nuevos» abren el lote de anuncios del Estudio con el nivel de su etapa y lo que se pide; lo demás, al Ads Manager.
-// Al cliente no se le enseña nada de esto.
+// La aplicación sólo LEE el Ads Manager. Lo que cambia algo es lo de siempre: «Apagar» (quien puede escribir; si es el
+// único anuncio de su conjunto, pregunta antes: DialogoPausar.jsx) y «Subir un 20 %» (el administrador, confirmando).
+// NINGÚN CONSEJO TERMINA SIN SALIDA (src/lib/consejos3q.js, el mapa único): cada veredicto y cada alerta del día a día
+// lleva su botón a la pantalla donde se arregla (producir en el Estudio, Anuncios → Crear, los números del negocio, la
+// oferta del mes), su enlace al Administrador de anuncios o al de eventos o, si hoy no toca nada, el día en que se
+// vuelve a mirar. Con clics y sin resultados, PRIMERO «Revisar la página / el WhatsApp» (RevisarDestino.jsx), y las
+// campañas de la web enseñan su recorrido hasta la compra (RecorridoWeb.jsx). Al cliente no se le enseña nada de esto.
 //
 // LO QUE SE VE DÍA A DÍA (src/lib/alertas3q.js, debajo del resumen): el ritmo de gasto frente al plan del mes, el destino
 // que falla, el CPM fuera de lo normal, el anuncio que se cansa y el formato que se lleva casi todo, cada una con su
@@ -40,6 +49,8 @@ import Semaforo from "./Semaforo";
 // ============================================================
 
 const ParaPautar = lazy(() => import("./ParaPautar"));
+const RevisarDestino = lazy(() => import("./RevisarDestino"));
+const DialogoPausar = lazy(() => import("./DialogoPausar"));
 
 const NIVEL = { campana: "Campaña", conjunto: "Conjunto de anuncios", anuncio: "Anuncio" };
 const coma = (n) => String(n).replace(".", ",");
@@ -100,9 +111,6 @@ function TablaVentanas({ ventanas, nombreResultado = "resultados", moneda, titul
   );
 }
 
-/** El botón de una acción de la Q3 que se hace en la aplicación: a producir (el lote, el director). */
-const BOTON_Q3 = { ganchos: ["sparkles", "Mejorar los ganchos"], anuncios: ["sparkles", "Hacer anuncios nuevos"], video: ["video", "Mejorar el guion"] };
-
 /**
  * Por qué y qué hacer, para quien no sabe del curso: la frase del porqué, los pasos en orden y dónde se hace en el Ads
  * Manager (el semáforo de lib/tresQ.js, `semaforoDe`). Un término que aparece lleva su «¿Qué es…?».
@@ -130,42 +138,45 @@ function QueHacer({ x }) {
 }
 
 /**
- * Los botones: lo que se hace en la aplicación (producir anuncios nuevos, mejorar el guion) y lo que cambia algo en
- * Meta (apagar, subir el presupuesto), con su confirmación. «Abrir en el Ads Manager» siempre.
+ * Los botones: lo que cambia algo en Meta (apagar, subir el presupuesto), con su confirmación, y cómo se hace lo demás
+ * (lib/consejos3q.js): a la pantalla de la aplicación donde se arregla, al Administrador de anuncios o, si hoy no toca
+ * nada, cuándo se vuelve a mirar. Con clics y sin resultados, primero «Revisar la página / el WhatsApp».
  */
 function Acciones({ x, nivel, campana, ctx }) {
-  const { esAdmin, soloLectura, trabajando, hechos, confirmar, onApagar, onSubir, onNoSubir, irA } = ctx;
+  const { esAdmin, soloLectura, trabajando, hechos, confirmar, onApagar, onSubir, onNoSubir } = ctx;
   const v = x.veredicto;
   if (hechos[x.id]) return <p className="hint r3q-hecho"><Icon name="check" size={12} /> {hechos[x.id]}</p>;
-  const enApp = [...new Map((v.acciones ?? []).filter((a) => BOTON_Q3[a.ir]).map((a) => [a.ir, a])).values()];
+  const pasos = pasosDelConsejo(x, { slug: ctx.slug, cuenta: ctx.cuenta, hoy: ctx.hoy, campana, negocio: ctx.negocio, nivel });
+  const antes = pasos.find((p) => p.tipo === "destino" && p.primero) ?? null;
+  const onDestino = (destino) => ctx.onDestino(destino, x.nombre || x.titulo || "");
   return (
-    <div className="r3q-botones">
-      {enApp.map((a) => (
-        <button key={a.id} type="button" className="btn btn-secondary btn-sm" onClick={() => irA(a, campana)}>
-          <Icon name={BOTON_Q3[a.ir][0]} size={14} /> {BOTON_Q3[a.ir][1]}
-        </button>
-      ))}
-      {v.id === "apagar" && nivel !== "campana" && !soloLectura && (
-        <button type="button" className="btn btn-danger btn-sm" disabled={Boolean(trabajando)} onClick={() => onApagar(x)}><Icon name="pause" size={14} /> Apagarlo desde aquí</button>
-      )}
-      {v.id === "escalar" && v.sugerencia && nivel === "conjunto" && esAdmin && (confirmar?.id === x.id ? (
-        <>
-          <span className="hint">{confirmar.resumen}. ¿Seguro?</span>
-          <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(trabajando)} onClick={() => onSubir(x, true)}>Sí, subir</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onNoSubir}>No</button>
-        </>
-      ) : (
-        <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(trabajando)} onClick={() => onSubir(x)}>
-          <Icon name="arrowUp" size={14} /> Subir a {formatoMoneda(v.sugerencia.diarioNuevo, ctx.moneda)} al día
-        </button>
-      ))}
-      {v.id === "escalar" && v.sugerencia && nivel === "conjunto" && !esAdmin && <span className="hint">Subir el presupuesto lo hace el administrador.</span>}
-      {x.enlace && (
-        <a className="btn btn-ghost btn-sm" href={x.enlace} target="_blank" rel="noopener noreferrer">
+    <>
+      <AntesDeCambiar paso={antes} onDestino={onDestino} />
+      <div className="r3q-botones">
+        {v.id === "apagar" && nivel !== "campana" && !soloLectura && (
+          <button type="button" className="btn btn-danger btn-sm" disabled={Boolean(trabajando)} onClick={() => onApagar(x, campana, nivel)}><Icon name="pause" size={14} /> Apagarlo desde aquí</button>
+        )}
+        {v.id === "escalar" && v.sugerencia && nivel === "conjunto" && esAdmin && (confirmar?.id === x.id ? (
+          <>
+            <span className="hint">{confirmar.resumen}. ¿Seguro?</span>
+            <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(trabajando)} onClick={() => onSubir(x, true)}>Sí, subir</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onNoSubir}>No</button>
+          </>
+        ) : (
+          <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(trabajando)} onClick={() => onSubir(x)}>
+            <Icon name="arrowUp" size={14} /> Subir a {formatoMoneda(v.sugerencia.diarioNuevo, ctx.moneda)} al día
+          </button>
+        ))}
+        {v.id === "escalar" && v.sugerencia && nivel === "conjunto" && !esAdmin && <span className="hint">Subir el presupuesto lo hace el administrador.</span>}
+      </div>
+      <PasosConsejo pasos={pasos} onIr={ctx.ir} onDestino={onDestino} sinDestino={Boolean(antes)} />
+      {/* Lo que no pide abrir Meta lleva igual su enlace, como siempre. */}
+      {x.enlace && !pasos.some((p) => p.tipo === "meta") && (
+        <a className="btn btn-ghost btn-sm r3q-enlace" href={x.enlace} target="_blank" rel="noopener noreferrer">
           <Icon name="external" size={14} /> Abrir en el Ads Manager<span className="sr-only"> (se abre en otra pestaña)</span>
         </a>
       )}
-    </div>
+    </>
   );
 }
 
@@ -232,6 +243,8 @@ function Campana({ c, ctx }) {
   const pendientes = [...c.conjuntos, ...c.anuncios].filter((x) => x.semaforo && ["mala", "vigilar"].includes(x.semaforo.id) && !x.veredicto.heredado).length;
   const [abierta, setAbierta] = useState(pendientes > 0);
   const total = SEMAFOROS[c.semaforoTotal];
+  // Las de la web: clic → visita → producto → carrito → pago → compra, con el paso donde se pierde más gente.
+  const recorrido = recorridoDeFila(c);
   const peorDentro = c.semaforoTotal && c.semaforo && c.semaforoTotal !== c.semaforo.id && total;
   return (
     <li className="r3q-campana" data-tono={total?.tono ?? c.veredicto.tono}>
@@ -240,13 +253,20 @@ function Campana({ c, ctx }) {
           <span className="r3q-nivel">Campaña</span>
           <h3>{c.nombre}</h3>
           <p className="hint">
-            {c.nombreObjetivo}{c.cbo ? " · el presupuesto lo lleva la campaña" : ""}{c.referencia?.ref ? ` · número mágico ${formatoMoneda(c.referencia.ref, ctx.moneda)} por ${singular(c.nombreResultado)}` : " · sin número mágico"}
+            {c.nombreObjetivo}{c.cbo ? " · el presupuesto lo lleva la campaña" : ""}{c.referencia?.ref ? ` · número mágico ${formatoMoneda(c.referencia.ref, ctx.moneda)} por ${singular(c.nombreResultado)}` : c.referencia?.formulario ? " · formulario: no se compara con el número mágico de WhatsApp" : " · sin número mágico"}
           </p>
         </div>
         <Semaforo s={c.semaforo} />
       </div>
       {peorDentro && <p className="r3q-dentro"><Semaforo s={total} prefijo="Dentro: " /> {total.tono === "mal" ? "algo de dentro va mal" : "algo de dentro hay que vigilarlo"}: míralo abajo.</p>}
       <QueHacer x={c} />
+      {recorrido && (
+        <div className="r3q-recorrido">
+          <p className="r3q-que"><strong>{recorrido.titulo ?? "El recorrido en la web"}</strong> <span className="hint">· últimos {recorrido.dias} días</span></p>
+          <RecorridoWeb recorrido={recorrido} />
+          {recorrido.nota && <p className="hint">{recorrido.nota}</p>}
+        </div>
+      )}
       <Acciones x={c} nivel="campana" campana={c} ctx={ctx} />
       <div className="r3q-etapa">
         {c.etapaDe === "nombre" ? (
@@ -316,9 +336,11 @@ function Resumen({ d }) {
  * Lo que se ve DÍA A DÍA (src/lib/alertas3q.js): cada alerta con su semáforo con texto, por qué en una frase, qué hacer
  * y dónde en el Ads Manager, y su «¿Qué es…?».
  */
-export function AlertasDelDia({ d }) {
+export function AlertasDelDia({ d, slug = "", onIr = null, onDestino = null }) {
   const lista = d.alertasDia ?? [];
   if (!lista.length && !d.avisoDia) return null;
+  // Lo que se puede HACER con cada alerta (lib/consejos3q.js): sin cliente ni cuenta, al menos cuándo volver a mirar.
+  const para = { slug, cuenta: d.cuenta?.externoId ?? "", hoy: d.hoy ?? "", negocio: d.negocio ?? null, pixelId: d.pixel?.pixeles?.[0]?.id ?? "" };
   return (
     <section className="r3q-tarjeta" aria-labelledby="r3q-dia">
       <h2 id="r3q-dia" className="r3q-titulo"><Icon name="calendar" size={18} /> Lo que se ve día a día</h2>
@@ -340,6 +362,7 @@ export function AlertasDelDia({ d }) {
                   </>
                 )}
                 {a.donde && <p className="r3q-donde"><Icon name="external" size={14} /> <span>{a.donde}</span></p>}
+                <PasosConsejo pasos={pasosDeAlerta(a, para)} onIr={onIr} onDestino={onDestino ? (destino) => onDestino(destino, a.campana || "", a) : null} />
                 {a.termino && <QueEs termino={a.termino} />}
               </div>
             </li>
@@ -364,7 +387,7 @@ function TablaQ1({ q, dinero }) {
           <tr><th scope="row">Gasto</th>{VENTANAS.map((w) => <td key={w}>{dinero(q.ventanas[w].gasto)}</td>)}</tr>
           <tr><th scope="row">{q.resultado.charAt(0).toUpperCase() + q.resultado.slice(1)}</th>{VENTANAS.map((w) => <td key={w}>{q.ventanas[w][q.resultado] ?? 0}</td>)}</tr>
           <tr><th scope="row">{q.metrica}</th>{VENTANAS.map((w) => <td key={w}>{dinero(q.ventanas[w].real)}</td>)}</tr>
-          {q.canal === "web" && <tr><th scope="row">ROAS</th>{VENTANAS.map((w) => <td key={w}>{q.ventanas[w].roas > 0 ? `${coma(Math.round(q.ventanas[w].roas * 100) / 100)}×` : "—"}</td>)}</tr>}
+          {q.canal === "web" && <tr><th scope="row">ROAS <OrigenRoas origen="meta" /></th>{VENTANAS.map((w) => <td key={w}>{q.ventanas[w].roas > 0 ? `${coma(Math.round(q.ventanas[w].roas * 100) / 100)}×` : "—"}</td>)}</tr>}
           <tr>
             <th scope="row">Frente al número mágico</th>
             {VENTANAS.map((w) => {
@@ -445,29 +468,62 @@ function NumeroMagico({ d, irANegocio }) {
   );
 }
 
-/** Las ventas de la semana (el enlace del cliente): la tasa de cierre medida y el ROAS real frente al de equilibrio. */
-function Ventas({ v, roasEquilibrio, irANegocio }) {
+/**
+ * Las ventas de la semana (el enlace del cliente): la tasa de cierre medida y el ROAS real frente al de equilibrio.
+ * Si llegan conversaciones y se cierran pocas, el botón abre el proceso de venta por WhatsApp, no el anuncio.
+ */
+function Ventas({ v, roasEquilibrio, irANegocio, slug = "", kitWhatsApp = null, onIr = null }) {
   if (!v) return null;
   const r = v.resumen ?? {};
   const moneda = v.meta?.moneda ?? "USD";
   const sinMedir = textoSinMedir(r.sinMedir);
   const frente = roasFrenteAlEquilibrio(r.roas, roasEquilibrio);
+  const pocasVentas = consejoDeVentas({ resumen: r, roasEquilibrio, kitWhatsApp, slug });
   return (
     <section className="r3q-tarjeta" aria-labelledby="r3q-ventas">
       <h2 id="r3q-ventas" className="r3q-titulo"><Icon name="trending" size={18} /> Las ventas de las últimas semanas</h2>
       <dl className="r3q-magico">
         <div><dt>Tasa de cierre medida</dt><dd>{r.tasa?.tasa == null ? "—" : pctFraccion(r.tasa.tasa)}</dd></div>
-        <div><dt>ROAS real (lo vendido ÷ la pauta)</dt><dd>{r.roas == null ? "—" : `${coma(Math.round(r.roas * 100) / 100)}×`}</dd></div>
+        <div><dt>ROAS real (lo vendido ÷ la pauta) <OrigenRoas origen="ajustado" /></dt><dd>{r.roas == null ? "—" : `${coma(Math.round(r.roas * 100) / 100)}×`}</dd></div>
         {roasEquilibrio ? <div><dt>ROAS de equilibrio</dt><dd>{coma(roasEquilibrio)}×</dd></div> : null}
         <div><dt>Costo real por venta</dt><dd>{r.costoPorVenta == null ? "—" : formatoMoneda(r.costoPorVenta, moneda)}</dd></div>
       </dl>
       {frente && <p className={`notice ${frente.gana ? "notice-ok" : "notice-error"}`}>{frente.texto}</p>}
+      {pocasVentas && (
+        <div className="notice notice-warn r3q-pocas-ventas">
+          <p><strong>{pocasVentas.titulo}.</strong> {pocasVentas.porque}</p>
+          {pocasVentas.kit && <p>{pocasVentas.kit}</p>}
+          <PasosConsejo pasos={pocasVentas.pasos} onIr={onIr} />
+        </div>
+      )}
       {r.tasa?.motivo && <p className="hint">{r.tasa.motivo}</p>}
       {r.tasa?.aviso && <p className="hint">{r.tasa.aviso}</p>}
       {sinMedir && <p className="hint">{sinMedir}</p>}
       <QueEs termino="tasaCierre" />
       <QueEs termino="roas" />
       <p className="hint"><a href="/" onClick={irANegocio}>Marca → Números del negocio</a>: las ventas de cada semana y el enlace del cliente.</p>
+    </section>
+  );
+}
+
+/**
+ * ¿Funcionó lo que se cambió desde aquí hace una o dos semanas? (src/lib/efectoCambio.js): cada pausa y cada cambio de
+ * presupuesto, con cómo iba antes y cómo va ahora. El tono va con texto («va mejor», «va peor»), no sólo con color.
+ */
+function EfectosDeCambios({ efectos }) {
+  if (!Array.isArray(efectos) || !efectos.length) return null;
+  return (
+    <section className="r3q-tarjeta" aria-labelledby="r3q-efectos">
+      <h2 id="r3q-efectos" className="r3q-titulo"><Icon name="undo" size={18} /> Lo que cambiaste hace una o dos semanas: ¿funcionó?</h2>
+      <ul className="r3q-efectos">
+        {efectos.map((e) => (
+          <li key={e.clave} data-tono={e.tono}>
+            <p><strong>{e.titulo}.</strong> {e.texto}</p>
+            <p className="hint">{e.consejo}{e.ojo ? ` ${e.ojo}` : ""}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="hint" style={{ margin: 0 }}>Compara los últimos 7 días con los 16 de antes del cambio (los días 15 a 30). Por eso conviene un cambio a la vez: así se sabe cuál funcionó.</p>
     </section>
   );
 }
@@ -510,6 +566,8 @@ export default function Revision3Q({ client, esAdmin = false, soloLectura = fals
   const [hechos, setHechos] = useState({});
   const [confirmar, setConfirmar] = useState(null);
   const [aviso, setAviso] = useState("");
+  const [destino, setDestino] = useState(null);
+  const [pausar, setPausar] = useState(null);
 
   const leer = useCallback(async ({ ia = false } = {}) => {
     setCargando(true);
@@ -543,18 +601,33 @@ export default function Revision3Q({ client, esAdmin = false, soloLectura = fals
   const abrirPublicacion = ({ calendarId, postId }) => ir(`/cliente/${encodeURIComponent(slug)}/${encodeURIComponent(calendarId)}?publicacion=${encodeURIComponent(postId)}`);
   const devolverFoco = () => raiz.current?.focus({ preventScroll: true });
 
+  const apagar = async (x) => {
+    setTrabajando(x.id);
+    try {
+      await api.pausarObjeto(clientId, x.id);
+      setHechos((h) => ({ ...h, [x.id]: "En pausa" }));
+      setAviso(`«${x.nombre}» quedó en pausa.`);
+      onCambio?.();
+      devolverFoco();
+    } catch (e) { setFallo({ texto: e.message }); }
+    setTrabajando("");
+  };
+  // «Revisar la página / el WhatsApp»: con el recorrido de su campaña si quien lo pide es una alerta del día a día.
+  const abrirDestino = (destinoPedido, nombre = "", alerta = null) => {
+    const campana = alerta?.campanaId ? d?.campanas?.find((c) => String(c.id) === String(alerta.campanaId)) : null;
+    const recorrido = destinoPedido.recorrido ?? (campana && destinoPedido.canal === "web" ? recorridoDeFila(campana) : null);
+    setDestino({ destino: { ...destinoPedido, recorrido }, nombre });
+  };
+
   const ctx = {
     moneda: d?.cuenta?.moneda ?? "USD", esAdmin, soloLectura, trabajando, hechos, confirmar, etapas: d?.etapas ?? [], abrirPublicacion,
-    onApagar: async (x) => {
-      setTrabajando(x.id);
-      try {
-        await api.pausarObjeto(clientId, x.id);
-        setHechos((h) => ({ ...h, [x.id]: "En pausa" }));
-        setAviso(`«${x.nombre}» quedó en pausa.`);
-        onCambio?.();
-        devolverFoco();
-      } catch (e) { setFallo({ texto: e.message }); }
-      setTrabajando("");
+    // Lo que necesitan los consejos (lib/consejos3q.js): a dónde ir y lo que la revisión ya sabe del cliente.
+    slug, cuenta: d?.cuenta?.externoId ?? "", hoy: d?.hoy ?? "", negocio: d?.negocio ?? null, ir, onDestino: abrirDestino,
+    // Apagar es al momento, salvo el ÚNICO anuncio de su conjunto: eso lo deja sin nada que mostrar, y se pregunta.
+    onApagar: async (x, campana = null, nivel = "") => {
+      const conjunto = nivel === "anuncio" ? unicoEnLaRevision(campana, x, Object.keys(hechos)) : null;
+      if (conjunto) { setPausar({ fila: x, conjunto }); return; }
+      await apagar(x);
     },
     // Sin confirmar, el servidor dice qué va a cambiar; con «Sí», lo cambia.
     onSubir: async (x, confirmado = false) => {
@@ -581,17 +654,6 @@ export default function Revision3Q({ client, esAdmin = false, soloLectura = fals
         await leer();
       } catch (e) { setFallo({ texto: e.message }); }
       setTrabajando("");
-    },
-    // Lo creativo lleva a producir: el lote de anuncios del Estudio con el nivel de su etapa y lo que se pide.
-    irA: (a, campana) => {
-      if (a.ir === "video") { ir(construirRuta({ cliente: slug, pestana: "crear", seccion: "director" })); return; }
-      const q = new URLSearchParams({ lote: "anuncios" });
-      const niveles = etapaCiclo(campana?.etapa)?.niveles ?? [];
-      if (a.ir === "ganchos" && niveles.length) q.set("niveles", niveles.join(","));
-      // Con la etapa, las piezas llegan al calendario marcadas «Va a pauta» (lib/lotePauta.js).
-      if (etapaCiclo(campana?.etapa)) q.set("etapa", etapaCiclo(campana.etapa).id);
-      if (a.pide) q.set("pide", `${a.pide} Para la campaña «${campana?.nombre ?? ""}»${campana?.nombreEtapa ? ` (${campana.nombreEtapa.toLowerCase()})` : ""}.`.slice(0, 400));
-      ir(`${construirRuta({ cliente: slug, pestana: "crear", seccion: "galeria" })}?${q}`);
     },
   };
 
@@ -627,11 +689,15 @@ export default function Revision3Q({ client, esAdmin = false, soloLectura = fals
           {d.avisoCreativo && <p className="hint">{d.avisoCreativo}</p>}
           {d.explicacion && <p className="r3q-explicacion">{d.explicacion}</p>}
           {d.avisoIA && <p className="hint">Sin explicación de la IA: {d.avisoIA}</p>}
+          {/* Lo que hacen las campañas no coincide con la ficha: se avisa arriba; no cambia nada por sí solo. */}
+          <AvisoDesajuste desajuste={d.desajuste} slug={slug} onIr={ir} />
           <Resumen d={d} />
-          <AlertasDelDia d={d} />
+          <AlertasDelDia d={d} slug={slug} onIr={ir} onDestino={abrirDestino} />
+          {d.pixel?.aviso && <p className="hint"><Icon name="info" size={14} /> {d.pixel.aviso}</p>}
+          <EfectosDeCambios efectos={d.efectos} />
           <div className="r3q-arriba">
             <NumeroMagico d={d} irANegocio={irANegocio} />
-            <Ventas v={ventas} roasEquilibrio={d.numero?.roasEquilibrio} irANegocio={irANegocio} />
+            <Ventas v={ventas} roasEquilibrio={d.numero?.roasEquilibrio} irANegocio={irANegocio} slug={slug} kitWhatsApp={d.kitWhatsApp ?? null} onIr={ir} />
           </div>
           <section aria-labelledby="r3q-campanas">
             <h2 id="r3q-campanas" className="r3q-titulo">
@@ -647,6 +713,23 @@ export default function Revision3Q({ client, esAdmin = false, soloLectura = fals
           </section>
           <ComoSeJuzga umbrales={d.umbrales} irAlManual={irAlManual} />
         </>
+      )}
+      {(destino || pausar) && (
+        <Suspense fallback={null}>
+          {destino && (
+            <RevisarDestino
+              destino={destino.destino}
+              nombre={destino.nombre}
+              datos={{ slug, cuenta: d?.cuenta?.externoId ?? "", pixel: saludDelPixel(d?.alertasDia), pixelId: d?.pixel?.enUso?.[0] ?? d?.pixel?.pixeles?.[0]?.id ?? "", kitWhatsApp: d?.kitWhatsApp ?? null }}
+              onIr={ir}
+              onClose={() => setDestino(null)}
+            />
+          )}
+          {pausar && (
+            <DialogoPausar anuncio={pausar.fila} conjunto={pausar.conjunto} trabajando={trabajando === pausar.fila.id}
+              onConfirmar={async () => { await apagar(pausar.fila); setPausar(null); }} onClose={() => setPausar(null)} />
+          )}
+        </Suspense>
       )}
       {/* Lo orgánico que rindió y no se ha pautado: no necesita cuenta publicitaria (sólo D1). */}
       {(d || fallo) && (

@@ -44,6 +44,8 @@ import { limpiarEstudio, productosActivos, angulosDeProducto } from "./estudioMe
 import { numeroMagicoDelCliente } from "./numerosNegocio.js";
 import { rindesDePropias } from "./loMejor.js";
 import { vigenciaPorReglas } from "./vigenciaHistorias.js";
+import { ETIQUETAS_BASE } from "./kitWhatsApp.js";
+import { PAISES } from "./paises.js";
 
 /** El presupuesto mensual se reparte en 30 días para el diario (como el Excel de la agencia). */
 export const DIAS_DEL_MES = 30;
@@ -65,6 +67,21 @@ export const MESES_DE_PIEZAS = 3;
  */
 export const INVERSION_DOS_CAMPANAS = 600;
 export const INVERSION_UNA_CAMPANA = 200;
+/**
+ * La campaña de ASCENSIÓN (venderle otra vez a quien ya compró) pide cuatro cosas JUNTAS: que sus clientes vuelvan a
+ * comprar, una cuenta con historial, MÁS de esto al mes y un público de clientes de buen tamaño (ese tamaño no se lee
+ * aquí: se avisa para comprobarlo en el Ads Manager). Escogerla en «¿Qué vas a hacer?», «Armar las cuatro» o un reparto
+ * a mano del cliente mandan, como con `INVERSION_DOS_CAMPANAS`. En la moneda de la cuenta.
+ */
+export const INVERSION_ASCENSION = 1000;
+/**
+ * Con historial y esto al mes O MÁS, el plan se monta «para crecer»: de los anuncios de cada conjunto (de 4 a 6) se deja
+ * encendida la mitad y la otra mitad queda apagada, de reserva; y se recuerda que una idea que funciona merece su propio
+ * conjunto con tres anuncios o más. Es una indicación: la estructura del plan no cambia.
+ */
+export const INVERSION_CRECER = 1000;
+/** Desde cuántos anuncios por conjunto se deja una mitad de reserva. */
+export const MIN_ANUNCIOS_RESERVA = 4;
 /** Sin número mágico, por debajo de esto al día un conjunto rinde muy poco (aviso de presupuesto bajo). */
 export const DIARIO_POCO = 3;
 /** Con número mágico: menos de esto a la semana (uno al día) y Meta casi no aprende. */
@@ -135,6 +152,77 @@ export function edadDeTexto(texto) {
 export const textoEdad = (e) => (e ? `${e.min}-${e.max >= 65 ? "65+" : e.max}` : "");
 /** «de 30 a 45 años» o «de 40 años en adelante». Pura. */
 const edadDicha = (e) => (e ? (e.max >= 65 ? `de ${e.min} años en adelante` : `de ${e.min} a ${e.max} años`) : "");
+
+/**
+ * El GÉNERO que dice un texto del público («Mamás de 30 a 45», «hombres que entrenan»): "mujeres", "hombres" o "" si no
+ * dice ninguno o dice los dos («mamás y papás»). «Padres» y «papás» no deciden: en español también son los dos (y
+ * «papas», sin tilde, es comida). Pura.
+ */
+export function generoDeTexto(texto) {
+  const t = sinTildes(texto);
+  const ellas = /\b(?:mujer(?:es)?|mamas?|madres?|chicas|senoras|damas|novias|embarazadas|femenin[oa]s?)\b/.test(t);
+  const ellos = /\b(?:hombres?|caballeros|varones|masculin[oa]s?)\b/.test(t);
+  const losDos = /\b(?:padres?|papas?|parejas?|familias?)\b/.test(t);
+  if (ellas && !ellos && !losDos) return "mujeres";
+  return ellos && !ellas ? "hombres" : "";
+}
+const NOMBRE_GENERO = { mujeres: "Mujeres", hombres: "Hombres" };
+
+/** Lo que se dice cuando nadie escribió dónde se muestran los anuncios (no se inventa un lugar). */
+export const FALTA_LUGAR = "Falta el lugar: escríbelo en Marca → Lo esencial («Dónde estás o hasta dónde llegas»).";
+/** Lo que se dice cuando el estudio aprobado no da de dónde sacar los intereses (no se inventan). */
+export const FALTAN_INTERESES = "Faltan los intereses: salen del estudio de mercado APROBADO (su rubro, sus productos y su competencia) y todavía no hay de dónde sacarlos. Complétalo y apruébalo en Marca → Cerebro → Estudio de mercado, o búscalos a mano en Meta.";
+
+/** El código del país que nombra un texto («Ciudad de Panamá, envíos a todo el país» → «PA»), o "". Pura. */
+export function paisDeTexto(texto) {
+  const t = ` ${sinTildes(texto).replace(/[^a-z0-9]+/g, " ")} `;
+  return PAISES.find((p) => t.includes(` ${sinTildes(p.nombre)} `))?.id ?? "";
+}
+
+/**
+ * El LUGAR donde se muestran los anuncios, sin inventarlo: lo que la marca escribió en «Lo esencial» («Dónde estás o
+ * hasta dónde llegas»: `lugar`) o, si no, el país de la empresa (`pais`: { id, nombre }; la agencia no lo lleva). Sin
+ * ninguno, `falta` dice dónde escribirlo. → { texto, de: "esencial" | "pais" | "", pais: "PA" | "", falta }. Pura.
+ */
+export function lugarDelPlan({ lugar = "", pais = null } = {}) {
+  const texto = corto(lugar, 120);
+  if (texto) return { texto, de: "esencial", pais: paisDeTexto(texto), falta: "" };
+  if (pais?.id && pais?.nombre) return { texto: corto(pais.nombre, 60), de: "pais", pais: String(pais.id).slice(0, 2), falta: "" };
+  return { texto: "", de: "", pais: "", falta: FALTA_LUGAR };
+}
+
+/** El lugar para el NOMBRE de un conjunto: su primera parte («Ciudad de Panamá, envíos a todo el país» → «Ciudad de Panamá»). Pura. */
+export const lugarCorto = (texto) => enPalabra(String(texto ?? "").split(/[,;.(]| - /)[0].trim(), 30).replace(/…$/, "");
+
+/**
+ * Las PALABRAS para buscar como intereses en Meta, sólo con datos del estudio de mercado APROBADO: su rubro, los
+ * productos del plan que tienen estudio y los nombres de su competencia. El estudio no guarda intereses de Meta: esto
+ * son palabras para buscarlos (Meta no tiene un interés para todas). Sin estudio aprobado, vacío: no se inventan.
+ * → [{ texto, de: "rubro" | "producto" | "competencia" }]. Pura.
+ */
+export function interesesDelEstudio(aprobado, productos = []) {
+  if (!aprobado) return [];
+  const salida = [];
+  const vistos = new Set();
+  const poner = (texto, de) => {
+    const t = enPalabra(texto, 60).replace(/…$/, "");
+    const k = sinTildes(t);
+    if (!t || vistos.has(k)) return;
+    vistos.add(k);
+    salida.push({ texto: t, de });
+  };
+  poner(aprobado.general?.rubro, "rubro");
+  for (const p of productos.filter((x) => aprobado.productos?.[x.id]).slice(0, 3)) poner(p.nombre, "producto");
+  for (const c of (aprobado.general?.competidores ?? []).slice(0, 3)) poner(c.nombre, "competencia");
+  return salida.slice(0, 8);
+}
+
+/** Los intereses de un conjunto dichos en una línea: «Muebles, Sofá cama; marcas del rubro: Casa Linda». Pura. */
+export function textoIntereses(lista = []) {
+  const propios = lista.filter((x) => x.de !== "competencia").map((x) => x.texto);
+  const marcas = lista.filter((x) => x.de === "competencia").map((x) => x.texto);
+  return [propios.join(", "), marcas.length ? `marcas del rubro: ${marcas.join(", ")}` : ""].filter(Boolean).join("; ");
+}
 
 /** La clave de un ángulo de venta: «producto:ángulo». Pura. */
 export const claveAngulo = (a) => (a?.productoId && a?.id ? `${a.productoId}:${a.id}` : "");
@@ -221,12 +309,20 @@ export const PUBLICOS_CICLO = Object.freeze([
     como: "Público personalizado → página de Facebook y cuenta de Instagram → «personas que enviaron un mensaje» → 30 días." },
   { id: "visitas-30", nombre: "Visitaron la web · 30 días", web: true, que: "Quien visitó la web en los últimos 30 días.",
     como: "Público personalizado → sitio web (el píxel) → todos los visitantes, 30 días." },
+  { id: "producto-30", nombre: "Vieron un producto · 30 días", web: true, que: "Quien abrió la página de un producto en los últimos 30 días.",
+    como: "Público personalizado → sitio web → el evento de ver contenido (la página de un producto), 30 días." },
   { id: "carrito-30", nombre: "Dejaron el carrito · 30 días", web: true, que: "Quien agregó al carrito y no compró en los últimos 30 días.",
     como: "Público personalizado → sitio web → el evento de agregar al carrito en 30 días, sin quienes compraron." },
+  { id: "pago-30", nombre: "Empezaron a pagar · 30 días", web: true, que: "Quien empezó a pagar y no terminó la compra en los últimos 30 días.",
+    como: "Público personalizado → sitio web → el evento de iniciar el pago en 30 días, sin quienes compraron." },
   { id: "clientes", nombre: "Lista de clientes", que: "Quien ya compró: la lista con sus correos y teléfonos.",
     como: "Público personalizado → lista de clientes → subir el archivo (correo, teléfono y nombre). Conviene ponerla al día cada mes." },
+  { id: "compradores-180", nombre: "Compraron · 180 días", que: "Quien compró en los últimos 180 días (seis meses).",
+    como: "Con una web con píxel: público personalizado → sitio web → el evento de compra, 180 días. Sin web: una lista sólo con quienes compraron en los últimos seis meses (la lista de clientes filtrada por fecha), que se pone al día cada mes." },
   { id: "similares-1", nombre: "Similares 1 %", que: "Gente parecida a quien ya interactuó (o a la lista de clientes).",
     como: "Crear público similar → origen: «Interactuaron · 90 días» (o la lista de clientes) → el país → 1 %. Sólo vale con más de 1.500 personas en el origen." },
+  { id: "similares-clientes", nombre: "Similares a compradores 1 %", que: "Gente parecida a quien ya compró: sale de los compradores y de la lista de clientes, no de quien sólo interactuó.",
+    como: "Crear público similar → origen: «Compraron · 180 días» (y, si se quiere, otro con la «Lista de clientes») → el país → 1 %. Sólo vale con más de 1.500 personas en el origen; si no llega, usa «Similares 1 %» (de quien interactuó)." },
 ]);
 const PUBLICO = new Map(PUBLICOS_CICLO.map((p) => [p.id, p]));
 export const publicoDe = (id) => PUBLICO.get(id) ?? null;
@@ -250,23 +346,31 @@ export const anunciosDeEtapa = (etapa, delManual) => Math.min(limpiarAnunciosPor
 /**
  * Los conjuntos de una etapa. Presentación: 3 públicos (con historial, intereses + similares + Advantage+; en una
  * cuenta nueva, dos de intereses —uno por perfil del estudio— y Advantage+ sólo de prueba). Evaluación: quien
- * interactuó en 30 y en 90 días (el de 90 sin los de 30: si no, compiten), sin Advantage+. Conversión: quien escribió (o
- * dejó el carrito). Ascensión: la lista de clientes. Temporada: quien ya conoce la marca y la lista.
+ * interactuó en 30 y en 90 días (el de 90 sin los de 30: si no, compiten), sin Advantage+; con `juntar` (el plan no
+ * lleva conversión ni ascensión: nadie más les habla), UN solo conjunto con todos los que ya conocen la marca, clientes
+ * incluidos. Conversión: quien escribió (o, en una tienda en la web, quien empezó a pagar, dejó el carrito, vio un
+ * producto o visitó la web). Ascensión: los compradores de 180 días y la lista de clientes. Temporada: quien ya conoce
+ * la marca y la lista.
  *
- * La EDAD (`edad`: { min, max } o null) sólo la llevan los de intereses: la del perfil del estudio («Mamás de 30 a 45»)
- * o, si no la dice, la del público del producto (`edadPublico`). Los demás van con la edad abierta (un público de quien
- * ya interactuó no se recorta) y su nombre no lleva edad: decir «18-65+» de todos no decía nada. Pura.
+ * Presentación excluye también a los compradores de 180 días. El público SIMILAR sale de quienes compraron
+ * (`similarDe: "clientes"`: la cuenta tiene historial o sus clientes vuelven a comprar) o, si no, de quienes
+ * interactuaron, y lo dice.
+ *
+ * La EDAD (`edad`: { min, max } o null) y el GÉNERO (`genero`: "mujeres", "hombres" o "todos") sólo los llevan los de
+ * intereses: los del perfil del estudio («Mamás de 30 a 45») o, si no hay perfil, los del público del producto
+ * (`edadPublico`, `generoPublico`). Los demás van abiertos (un público de quien ya interactuó no se recorta) y su
+ * nombre no lleva edad: decir «18-65+» de todos no decía nada. Pura.
  */
-export function conjuntosDeEtapa(etapa, { nueva = false, web = false, perfiles = [], rubro = "", objetivo = "", edadPublico = null } = {}) {
+export function conjuntosDeEtapa(etapa, { nueva = false, web = false, perfiles = [], rubro = "", objetivo = "", edadPublico = null, generoPublico = "", juntar = false, similarDe = "" } = {}) {
   // La tienda en línea (objetivo de ventas) tiene carrito; un servicio que capta con un formulario, no.
   const tienda = web && objetivo !== "clientes";
   const sobre = rubro ? ` relacionados con ${rubro.toLowerCase()}` : " relacionados con lo que se vende";
-  const fria = { publicos: web ? ["interaccion-90", "visitas-30", "clientes"] : ["interaccion-90", "clientes"], nota: NOTA_EXCLUSIONES };
-  const c = (id, tipo, nombre, publico, excluye, nota = "", edad = null) => ({ id, tipo, nombre, publico, excluye, edad, ...(nota ? { nota } : {}) });
+  const fria = { publicos: web ? ["interaccion-90", "visitas-30", "clientes", "compradores-180"] : ["interaccion-90", "clientes", "compradores-180"], nota: NOTA_EXCLUSIONES };
+  const c = (id, tipo, nombre, publico, excluye, nota = "", edad = null, genero = "todos") => ({ id, tipo, nombre, publico, excluye, edad, genero, ...(nota ? { nota } : {}) });
   if (etapa === "presentacion") {
     const intereses = (n, perfil) => c(`c${n}`, "intereses", perfil ? `Intereses · ${enPalabra(perfil.nombre, 40)}` : nueva ? `Intereses · grupo ${n}` : "Intereses",
       { texto: `Segmentación detallada con intereses amplios${sobre}${perfil?.quien ? `, pensados para ${enPalabra(perfil.quien, 160).replace(/\.$/, "")}` : ""}.`, publicos: [], advantage: false }, fria,
-      "", edadDeTexto(perfil?.quien) ?? edadPublico);
+      "", edadDeTexto(perfil?.quien) ?? edadPublico, (perfil?.quien ? generoDeTexto(perfil.quien) : generoPublico) || "todos");
     if (nueva) {
       return [
         intereses(1, perfiles[0]),
@@ -275,16 +379,29 @@ export function conjuntosDeEtapa(etapa, { nueva = false, web = false, perfiles =
           "En una cuenta nueva, Advantage+ va sólo como conjunto de prueba: a los 7 días se compara con los de intereses."),
       ];
     }
+    const similares = similarDe === "clientes"
+      ? c("c2", "similares", "Similares 1 %", { texto: "Público similar al 1 % de quienes ya compraron (los compradores de 180 días y la lista de clientes).", publicos: ["similares-clientes"], advantage: false }, fria,
+        "Sale de quienes compraron, no de quien sólo interactuó: se parece más a un comprador. Sólo con más de 1.500 personas en el público de origen; si no llega, usa el similar de quienes interactuaron u otro grupo de intereses.")
+      : c("c2", "similares", "Similares 1 %", { texto: "Público similar al 1 % de quien ya interactuó.", publicos: ["similares-1"], advantage: false }, fria,
+        "Sale de quienes interactuaron porque todavía no se sabe que haya compradores (cuenta sin historial dicho ni recompra): cuando haya lista de clientes, cámbialo por el de compradores. Sólo con más de 1.500 personas en el público de origen; si no llega, usa otro grupo de intereses.");
     return [
       intereses(1, perfiles[0]),
-      c("c2", "similares", "Similares 1 %", { texto: "Público similar al 1 % de quien ya interactuó.", publicos: ["similares-1"], advantage: false }, fria,
-        "Sólo con más de 1.500 personas en el público de origen; si no llega, usa otro grupo de intereses."),
+      similares,
       c("c3", "advantage", "Advantage+", { texto: "Público Advantage+: Meta busca a quién mostrarlo (los intereses van sólo de sugerencia).", publicos: [], advantage: true }, fria,
         "Con historial y presupuesto, la segmentación abierta suele rendir igual o mejor: puede ir en lugar de éste."),
     ];
   }
   const sinAdvantage = "Sin público Advantage+: sólo los públicos de aquí (edad y género abiertos).";
   if (etapa === "evaluacion") {
+    // Sin campaña de conversión ni de ascensión, nadie más les habla a quienes escribieron o compraron: van todos en
+    // UN conjunto (con el dinero de una sola campaña, partirlo en dos lo deja sin aprender).
+    if (juntar) {
+      return [c("c1", "interaccion", "Ya te conocen · 90 días", {
+        texto: `Todos los que ya conocen la marca, en un solo conjunto: quien interactuó o vio tus videos en los últimos 90 días, ${web ? "quien visitó la web" : "quien te escribió"} y tus clientes. ${sinAdvantage}`,
+        publicos: ["interaccion-90", web ? "visitas-30" : "mensajes-30", "clientes"], advantage: false,
+      }, { publicos: [], nota: "Sin exclusiones: este plan no lleva campaña de conversión ni de ascensión, así que quienes escribieron y quienes ya compraron también van aquí." },
+      "Un solo conjunto: con pocas campañas, juntar a todos los que ya te conocen le da a Meta más gente y más resultados con el mismo dinero.")];
+    }
     // En la web, quien visitó la web ya es de conversión: evaluación le habla a quien interactuó o vio videos, y lo
     // excluye. «Escribieron» no existe en la web.
     const base = web ? ["visitas-30", "clientes"] : ["mensajes-30", "clientes"];
@@ -296,16 +413,17 @@ export function conjuntosDeEtapa(etapa, { nueva = false, web = false, perfiles =
     ];
   }
   if (etapa === "conversion") {
-    return [c("c1", "mensajes", tienda ? "Carrito y visitas · 30 días" : web ? "Visitaron la web · 30 días" : "Escribieron · 30 días", {
-      texto: tienda ? `Quien dejó algo en el carrito o visitó la web en los últimos 30 días. ${sinAdvantage}`
+    return [c("c1", "mensajes", tienda ? "Casi compran · 30 días" : web ? "Visitaron la web · 30 días" : "Escribieron · 30 días", {
+      texto: tienda ? `Quien empezó a pagar, dejó algo en el carrito, vio un producto o visitó la web en los últimos 30 días. ${sinAdvantage}`
         : web ? `Quien visitó la web (y vio el formulario) en los últimos 30 días. ${sinAdvantage}`
           : `Quien escribió por mensaje en los últimos 30 días (y, si se quiere, quien interactuó con un anuncio: compite con evaluación). ${sinAdvantage}`,
-      publicos: tienda ? ["carrito-30", "visitas-30"] : web ? ["visitas-30"] : ["mensajes-30"], advantage: false,
+      publicos: tienda ? ["pago-30", "carrito-30", "producto-30", "visitas-30"] : web ? ["visitas-30"] : ["mensajes-30"], advantage: false,
     }, { publicos: ["clientes"] }, "Si estos públicos son pequeños (menos de unas 1.000 personas) o el presupuesto es poco, todavía no conviene hacerla.")];
   }
   if (etapa === "ascension") {
-    return [c("c1", "clientes", "Lista de clientes", { texto: `La lista de clientes (quien ya compró). ${sinAdvantage}`, publicos: ["clientes"], advantage: false },
-      { publicos: [], nota: "Sin exclusiones, salvo que se anuncie a quien compró un producto concreto." })];
+    return [c("c1", "clientes", "Clientes y compradores", { texto: `Quien ya compró: los compradores de los últimos 180 días y la lista de clientes. ${sinAdvantage}`, publicos: ["compradores-180", "clientes"], advantage: false },
+      { publicos: [], nota: "Sin exclusiones, salvo que se anuncie a quien compró un producto concreto." },
+      "Antes de montarla, comprueba en el Ads Manager que el público de clientes tenga tamaño suficiente: esta aplicación no lee el tamaño de los públicos, y con pocas personas Meta casi no la muestra.")];
   }
   // La temporada: una oferta con fecha cierra mejor con quien ya conoce la marca.
   return [c("c1", "temporada", "Ya te conocen · 90 días", { texto: "Quien interactuó en los últimos 90 días y la lista de clientes: la oferta con fecha cierra mejor con quien ya conoce la marca.", publicos: ["interaccion-90", "clientes"], advantage: false },
@@ -397,8 +515,10 @@ export function repartoDelPlan(reparto, cuenta, soloIds = null) {
  * `kit`: el de la marca (sus tipos de arte); `estudio`: el estudio de mercado (aprobado o borrador); `catalogo`;
  * `temporada`: la de `temporadaDelMes` (o null) y `ajustes.temporada` ({ incluir, diario }) lo que decidió la agencia de
  * ella; `ajustes.que`: «¿Qué vas a hacer?» (lib/anunciosPlan.js: qué campañas, qué productos y lo que quiere lograr);
- * `cliente`: { nombre, rubro }; `estudioAprobado`: el estudio APROBADO (sólo de él salen los ÁNGULOS DE VENTA de cada
- * hueco; sin pasarlo, el `estudio` si está aprobado). Pura.
+ * `cliente`: { nombre, rubro, lugar?, pais? } (`lugar`: lo escrito en «Lo esencial» de la marca; `pais`: { id, nombre }
+ * de una empresa de la plataforma: de ahí sale DÓNDE se muestran los anuncios, que no se inventa); `estudioAprobado`:
+ * el estudio APROBADO (sólo de él salen los ÁNGULOS DE VENTA de cada hueco y las palabras de los INTERESES; sin
+ * pasarlo, el `estudio` si está aprobado). Pura.
  */
 export function planDelCiclo({
   negocio = null, numeros = {}, manual = null, reparto: repartoPropio = null, mes = "", hoy = "", calendario = null, kit = null, estudio = null,
@@ -419,7 +539,7 @@ export function planDelCiclo({
   const cuenta = n.cuenta === "nueva" ? "nueva" : n.cuenta === "historial" ? "historial" : "";
   const ciclo = cicloDe(tipo || "productos", destino || "whatsapp", { cuenta });
   const web = ciclo.destino === "web";
-  if (!cuenta) avisos.push({ codigo: "sin-cuenta", grave: false, texto: "No se sabe si la cuenta publicitaria es nueva o tiene historial: se arma con las cuatro etapas. Una cuenta nueva empieza sólo con presentación y evaluación." });
+  if (!cuenta) avisos.push({ codigo: "sin-cuenta", grave: false, texto: "No se sabe si la cuenta publicitaria es nueva o tiene historial (se dice en Marca → Números del negocio): se arma como una cuenta con recorrido. Una cuenta nueva empieza sólo con presentación y evaluación, y la de ascensión pide saber que hay historial." });
   else if (cuenta === "nueva") avisos.push({ codigo: "cuenta-nueva", grave: false, texto: "Cuenta nueva: presentación y evaluación primero. Conversión y ascensión, cuando haya públicos (unas 1.500 personas que interactuaron) y una lista de clientes." });
   if (ciclo.nota) avisos.push({ codigo: "nota-ciclo", grave: false, texto: ciclo.nota });
 
@@ -451,14 +571,31 @@ export function planDelCiclo({
   let sinEscoger = deLaCuenta;
   let pocas = null;
   const recompra = todo.recompra === "si" || todo.recompra === "no" ? todo.recompra : "";
+  // Por qué no se arma ascensión aunque la cuenta la traiga (vacío: se arma, o no le toca a la cuenta).
+  let sinAscension = [];
   if (!que.campanas.length) {
     if (recompra === "no") sinEscoger = sinEscoger.filter((e) => e.id !== "ascension");
-    // Un reparto escrito a mano para el cliente ya es una decisión: se respeta.
-    if (inversion > 0 && inversion <= INVERSION_DOS_CAMPANAS && ajustes?.todas !== true && !repartoDelCliente(m.reparto, repartoPropio).aMano) {
+    // Lo que armaría «Armar las cuatro»: las de la cuenta, menos ascensión si no vuelven a comprar.
+    const conTodas = sinEscoger;
+    // Un reparto escrito a mano para el cliente ya es una decisión: se respeta (y «Armar las cuatro», también).
+    const decidido = ajustes?.todas === true || repartoDelCliente(m.reparto, repartoPropio).aMano;
+    // Ascensión pide TODO junto: recompra, historial, más de INVERSION_ASCENSION al mes y un público de clientes de
+    // buen tamaño (ese no se lee aquí: se avisa). Sin contestar la recompra, se arma y se pregunta.
+    if (!decidido && sinEscoger.some((e) => e.id === "ascension")) {
+      const motivos = [
+        cuenta !== "historial" && "saber que la cuenta publicitaria tiene historial",
+        !(inversion > INVERSION_ASCENSION) && `invertir más de ${dinero(INVERSION_ASCENSION, moneda)} al mes${inversion > 0 ? ` (el plan va con ${dinero(inversion, moneda)})` : ""}`,
+      ].filter(Boolean);
+      if (motivos.length) {
+        sinAscension = recompra ? motivos : [...motivos, "saber si sus clientes vuelven a comprar"];
+        sinEscoger = sinEscoger.filter((e) => e.id !== "ascension");
+      }
+    }
+    if (inversion > 0 && inversion <= INVERSION_DOS_CAMPANAS && !decidido) {
       const quedan = inversion <= INVERSION_UNA_CAMPANA ? ["presentacion"] : ["presentacion", "evaluacion"];
       const menos = sinEscoger.filter((e) => quedan.includes(e.id));
-      if (menos.length && menos.length < sinEscoger.length) {
-        pocas = { n: menos.length, tope: quedan.length === 1 ? INVERSION_UNA_CAMPANA : INVERSION_DOS_CAMPANAS, fuera: sinEscoger.filter((e) => !quedan.includes(e.id)).map((e) => e.id), todas: sinEscoger.map((e) => e.id) };
+      if (menos.length && menos.length < conTodas.length) {
+        pocas = { n: menos.length, tope: quedan.length === 1 ? INVERSION_UNA_CAMPANA : INVERSION_DOS_CAMPANAS, fuera: conTodas.filter((e) => !quedan.includes(e.id)).map((e) => e.id), todas: conTodas.map((e) => e.id) };
         sinEscoger = menos;
       }
     }
@@ -469,6 +606,13 @@ export function planDelCiclo({
   }
   if (!que.campanas.length && recompra === "no" && deLaCuenta.some((e) => e.id === "ascension")) {
     avisos.push({ codigo: "sin-recompra", grave: false, texto: "Sus clientes compran una sola vez: el plan no arma la campaña de ascensión (venderle otra vez a quien ya compró) y ese dinero va a las demás. Se cambia en Marca → Números del negocio." });
+  }
+  // Por qué no hay ascensión (con poco presupuesto ya lo dice el aviso de arriba).
+  if (sinAscension.length && !pocas) {
+    avisos.push({ codigo: "sin-ascension", grave: false, texto: `El plan no arma la campaña de ascensión (venderle otra vez a quien ya compró). Pide cuatro cosas juntas: que sus clientes vuelvan a comprar, una cuenta con historial, más de ${dinero(INVERSION_ASCENSION, moneda)} al mes y un público de clientes de buen tamaño. Aquí falta ${lista(sinAscension)}. Ese dinero va a las demás campañas; si aun así quieres hacerla, márcala en «¿Qué vas a hacer?».` });
+  }
+  if (etapas.some((e) => e.id === "ascension")) {
+    avisos.push({ codigo: "ascension-publico", grave: false, campana: "ascension", texto: "Ascensión: antes de montarla, comprueba en el Ads Manager que el público de clientes tenga tamaño suficiente (esta aplicación no lee el tamaño de los públicos). Con pocas personas, Meta casi no la muestra." });
   }
   if (cuenta === "nueva" && etapas.some((e) => e.id === "conversion" || e.id === "ascension")) {
     avisos.push({ codigo: "nueva-con-conversion", grave: false, texto: "Escogiste conversión o ascensión con una cuenta nueva: hacen falta públicos de quien ya interactuó o escribió (unas 1.000 personas) y una lista de clientes; si son pequeños, Meta casi no los muestra." });
@@ -498,6 +642,17 @@ export function planDelCiclo({
   // La edad del público del producto (la maleta «Público» del estudio): la de los conjuntos de intereses cuyo perfil no
   // la dice. Sin edad en ningún sitio, el conjunto va sin edad en su nombre (y abierta en el Ads Manager).
   const edadPublico = (delPlan.length ? delPlan : productos.slice(0, 3)).map((p) => edadDeTexto(e?.productos?.[p.id]?.elementos?.publico)).find(Boolean) ?? null;
+  const generoPublico = (delPlan.length ? delPlan : productos.slice(0, 3)).map((p) => generoDeTexto(e?.productos?.[p.id]?.elementos?.publico)).find(Boolean) ?? "";
+  // DÓNDE se muestran los anuncios: lo escrito en «Lo esencial» o el país de la empresa; si no hay, se dice que falta.
+  const lugar = lugarDelPlan({ lugar: cliente?.lugar, pais: cliente?.pais });
+  if (lugar.falta) avisos.push({ codigo: "sin-lugar", grave: false, texto: "No se sabe dónde se muestran los anuncios (el país o la ciudad): en cada público de la guía sale «falta el lugar». Escríbelo en Marca → Lo esencial («Dónde estás o hasta dónde llegas»)." });
+  // El plan no lleva conversión ni ascensión: nadie más les habla a quienes escribieron o compraron, así que
+  // evaluación los junta a todos en un conjunto.
+  const juntar = !etapas.some((x) => x.id === "conversion" || x.id === "ascension");
+  // El público similar sale de quienes compraron si se sabe que los hay (historial o recompra); si no, de quien interactuó.
+  const similarDe = cuenta === "historial" || recompra === "si" ? "clientes" : "interaccion";
+  // «Para crecer»: con historial e INVERSION_CRECER al mes o más, la mitad de los anuncios de cada conjunto va de reserva.
+  const paraCrecer = cuenta === "historial" && inversion >= INVERSION_CRECER;
   const nombreCampana = (datos) => nombreConPlantilla(plantillaConEtapa(m.nomenclatura.campana), datos);
   // Los ÁNGULOS DE VENTA (sólo del estudio APROBADO): los de los productos del plan, o los de los primeros del catálogo
   // que los tengan; intercalados (uno de cada producto antes que el segundo de ninguno).
@@ -505,13 +660,16 @@ export function planDelCiclo({
   const conAngulos = (delPlan.length ? delPlan : productos.filter((p) => angulosDeProducto(aprobado, p.id).length)).slice(0, 3);
   const angulos = intercalar(conAngulos.map((p) => angulosDeProducto(aprobado, p.id).map((a) => ({ ...a, productoId: p.id, producto: p.nombre }))));
   const usoAngulos = new Map();
+  // Las palabras para buscar los INTERESES en Meta: sólo del estudio aprobado (su rubro, los productos del plan con
+  // estudio y su competencia). Sin de dónde sacarlas, se dice que faltan.
+  const intereses = interesesDelEstudio(aprobado, delPlan.length ? delPlan : productos);
   const mm = mesDelPlan(mes);
   const primerDia = mm ? `${mm.texto}-01` : "";
   // Un plan del mes en curso arranca HOY (las campañas no se montan con fecha pasada).
   const desde = mm && /^\d{4}-\d{2}-\d{2}$/.test(hoy) && hoy > primerDia && hoy <= ultimoDia(mm) ? hoy : primerDia;
 
   const campana = ({ id, etapa, nombreEtapa, pct, mensual, inicio, fin = "", contenido = "", lleva = "", artes, niveles, extra = {} }) => {
-    const conjuntos = conjuntosDeEtapa(etapa === "temporada" ? "temporada" : etapa, { nueva: cuenta === "nueva", web, perfiles, rubro: cliente?.rubro ?? "", objetivo: ciclo.objetivo, edadPublico });
+    const conjuntos = conjuntosDeEtapa(etapa === "temporada" ? "temporada" : etapa, { nueva: cuenta === "nueva", web, perfiles, rubro: cliente?.rubro ?? "", objetivo: ciclo.objetivo, edadPublico, generoPublico, juntar, similarDe });
     const en = PRESUPUESTO_EN[etapa] ?? "conjunto";
     const dias = fin ? diasEntre(inicio, fin) + 1 : DIAS_DEL_MES;
     const diario = mensual > 0 ? r2(mensual / dias) : null;
@@ -519,9 +677,12 @@ export function planDelCiclo({
     const nombre = nombreCampana(datosNombre(nombreEtapa));
     const conNombres = conjuntos.map((x) => ({
       ...x,
-      nombre: nombreConPlantilla(m.nomenclatura.conjunto, { tipo: x.nombre, edad: textoEdad(x.edad), lugar: "", etapa: nombreEtapa }) || x.nombre,
+      nombre: nombreConPlantilla(m.nomenclatura.conjunto, { tipo: x.nombre, edad: textoEdad(x.edad), lugar: lugarCorto(lugar.texto), etapa: nombreEtapa }) || x.nombre,
       nombreCorto: x.nombre,
       presupuestoDiario: porConjunto,
+      // Dónde se muestra ("" = falta: no se inventa) y, en los de intereses, las palabras para buscarlos.
+      lugar: lugar.texto, pais: lugar.pais,
+      ...(x.tipo === "intereses" ? { intereses } : {}),
       publico: { ...x.publico, nombres: nombresDe(x.publico.publicos) },
       excluye: { ...x.excluye, nombres: nombresDe(x.excluye.publicos) },
     }));
@@ -530,6 +691,8 @@ export function planDelCiclo({
     const deLaEtapa = limpiarTiposArte(artes);
     const ordenados = [...deLaEtapa.filter((a) => artesMarca.includes(a)), ...deLaEtapa.filter((a) => !artesMarca.includes(a))];
     const porConjuntoAnuncios = anunciosDeEtapa(etapa, anuncios);
+    // Cuántos van ENCENDIDOS: todos, o la mitad «para crecer» (los demás se suben apagados, de reserva).
+    const encendidos = paraCrecer && porConjuntoAnuncios >= MIN_ANUNCIOS_RESERVA ? Math.ceil(porConjuntoAnuncios / 2) : porConjuntoAnuncios;
     return {
       id, etapa, nombreEtapa, nombre, para: PARA_QUE_CAMPANA[id] ?? "", objetivo: ciclo.objetivo, nombreObjetivo: ciclo.nombreObjetivo, objetivoMeta: ciclo.objetivoMeta,
       rendimiento: RENDIMIENTO[ciclo.objetivo] ?? RENDIMIENTO.interaccion,
@@ -543,6 +706,8 @@ export function planDelCiclo({
       // El ÁNGULO DE VENTA que prueba cada anuncio (los del estudio aprobado; vacío sin ángulos).
       angulosHuecos: angulosParaCampana(angulos, etapa, porConjuntoAnuncios, usoAngulos),
       conjuntos: conNombres, anunciosPorConjunto: porConjuntoAnuncios,
+      // Los primeros `encendidos` se suben encendidos; los demás, apagados (de reserva). Sin reserva, todos.
+      encendidos, reservas: Array.from({ length: porConjuntoAnuncios }, (_, i) => i >= encendidos),
       anuncios: [], faltan: null,
       ...extra,
     };
@@ -591,6 +756,19 @@ export function planDelCiclo({
     if (comparten.length) {
       avisos.push({ codigo: "temporada-compite", grave: false, campana: "temporada", texto: `La campaña de temporada le habla a la misma gente que ${lista(comparten)} (quien ya te conoce y tus clientes). Mientras dure, esas personas pueden ver anuncios de las dos campañas y Meta reparte entre ellas: no subas el presupuesto de ${comparten[0]} esos días. Si prefieres no duplicar, pon los anuncios de la oferta dentro de ${comparten[0]} en lugar de una campaña aparte.` });
     }
+  }
+
+  // Los intereses: si un conjunto los pide y el estudio aprobado no da de dónde sacarlos, se dice (no se inventan).
+  if (!intereses.length && campanas.some((c) => c.conjuntos.some((x) => x.tipo === "intereses"))) {
+    avisos.push({ codigo: "sin-intereses", grave: false, texto: FALTAN_INTERESES });
+  }
+  // «Para crecer»: qué se enciende y qué queda de reserva, y un conjunto por idea que funcione.
+  const conReserva = campanas.filter((c) => c.encendidos < c.anunciosPorConjunto);
+  if (paraCrecer && campanas.length) {
+    const reserva = conReserva.length
+      ? ` Al montar, sube todos los anuncios de cada conjunto y deja encendida la mitad (${lista(conReserva.map((c) => `${c.nombreEtapa.toLowerCase()}: ${c.encendidos} de ${c.anunciosPorConjunto}`))}); los demás quedan apagados, de reserva, para relevar al que se canse sin tener que producir uno nuevo. El plan marca cuáles son.`
+      : "";
+    avisos.push({ codigo: "crecer", grave: false, texto: `Con historial y ${dinero(inversion, moneda)} al mes ya se puede montar para crecer: cuando una idea (un ángulo de venta) funcione, dale su propio conjunto con tres anuncios o más de esa misma idea, hechos con piezas distintas.${reserva}` });
   }
 
   // Presupuestos que casi no salen: con poco al día, Meta casi no muestra el conjunto y no sale de la fase de
@@ -644,6 +822,14 @@ export function planDelCiclo({
     // Con poco presupuesto, las campañas que se dejaron para después; y si sus clientes vuelven a comprar ("" = nadie
     // lo dijo: la pantalla lo pregunta una vez cuando el plan lleva ascensión).
     pocas, recompra, preguntaRecompra: !recompra && campanas.some((c) => c.id === "ascension"),
+    // Por qué no se armó ascensión (vacío: se armó, o no le toca a la cuenta); `INVERSION_ASCENSION` es su mínimo.
+    sinAscension,
+    // Dónde se muestran los anuncios ({ texto, de, pais, falta }) y las palabras de los intereses (del estudio aprobado).
+    lugar, intereses,
+    // «Para crecer» (historial e INVERSION_CRECER o más): la mitad de los anuncios de cada conjunto va de reserva.
+    paraCrecer,
+    // En qué nivel de consciencia está su mercado según el estudio APROBADO (de información: el reparto no cambia).
+    nivelMercado: aprobado?.general?.nivel?.dominante ? { nivel: aprobado.general.nivel.dominante, porque: aprobado.general.nivel.porque ?? "" } : null,
     // El reparto de las cuatro etapas (el del cliente a mano o el del Manual): lo que enseña «Repartir a mano».
     repartoBase: delCliente.reparto, repartoAMano: delCliente.aMano,
     total: { ciclo: delCicloMes, temporada: deTemporada, mes: r2(delCicloMes + deTemporada) },
@@ -1025,7 +1211,7 @@ function anuncioDe(x, c, plan, i, { hoy = "", entrada = null, angulo = null } = 
   const slot = idDeHueco(c.id, n);
   const nivelHueco = c.nivelesAnuncios?.[i] ?? NIVEL_POR_ETAPA[c.etapa] ?? "";
   const textosGuardados = entrada?.textos ?? null;
-  const base = { n, slot, origen: x.origen, sugerido: x.origen !== "elegido" && x.origen !== "nuevo", angulo, ...(entrada?.editado ? { editado: true } : {}), ...(entrada?.ia ? { ia: true } : {}) };
+  const base = { n, slot, origen: x.origen, sugerido: x.origen !== "elegido" && x.origen !== "nuevo", angulo, ...(entrada?.editado ? { editado: true } : {}), ...(entrada?.ia ? { ia: true } : {}), ...(c.reservas?.[i] ? { reserva: true } : {}) };
   // El nombre del anuncio, UNA regla: el ángulo de venta que prueba si lo tiene; si no, el título de su pieza (cortado en
   // una palabra); un anuncio nuevo sin ángulo, el nivel. Antes unos iban por el tipo de arte y otros por el título.
   const plantilla = plan.nomenclaturaAnuncio || limpiarManual({}).nomenclatura.anuncio;
@@ -1128,9 +1314,26 @@ export function textoCalendario(c) {
   if (fin) return `Del ${diaCorto(inicio)} al ${diaCorto(fin)} (termina con la fecha)`;
   return inicio ? `Desde el ${diaCorto(inicio)} · sin fecha de fin` : "Sin fecha de fin";
 }
-const textoPublico = (x) => [x.publico.texto, x.edad ? `Edad: ${edadDicha(x.edad)}.` : "", x.publico.nombres.length ? `Públicos: ${x.publico.nombres.join(", ")}.` : ""].filter(Boolean).join(" ");
+const textoPublico = (x) => [
+  x.publico.texto,
+  x.lugar ? `Lugar: ${x.lugar}.` : x.lugar === "" ? FALTA_LUGAR : "",
+  x.edad ? `Edad: ${edadDicha(x.edad)}.` : "",
+  NOMBRE_GENERO[x.genero] ? `Género: ${NOMBRE_GENERO[x.genero].toLowerCase()}.` : "",
+  x.tipo === "intereses" && x.intereses ? (x.intereses.length ? `Intereses para buscar: ${textoIntereses(x.intereses)}.` : "Faltan los intereses (salen del estudio de mercado aprobado).") : "",
+  x.publico.nombres.length ? `Públicos: ${x.publico.nombres.join(", ")}.` : "",
+].filter(Boolean).join(" ");
 /** La edad de un conjunto para la guía: la del perfil o del público del producto, o abierta. Pura. */
 export const textoEdadConjunto = (x) => (x?.edad ? `${edadDicha(x.edad)} (la del público del estudio de mercado)` : "Abierta: de 18 a 65 o más (no se recorta)");
+/** El género de un conjunto para la guía: el que dice el público del estudio, o todos. Pura. */
+export const textoGeneroConjunto = (x) => (NOMBRE_GENERO[x?.genero] ? `${NOMBRE_GENERO[x.genero]} (lo dice el público del estudio de mercado)` : x?.tipo === "intereses" ? "Todos (el estudio no dice un género)" : "Todos (no se recorta)");
+/** El lugar de un conjunto para la guía: el escrito en «Lo esencial», el país de la empresa, o que falta y dónde escribirlo. Pura. */
+export const textoLugarConjunto = (x, plan = null) => (x?.lugar
+  ? `${x.lugar}${plan?.lugar?.de === "pais" ? " (el país de la empresa; si vende sólo en una ciudad, escríbela en Marca → Lo esencial)" : plan?.lugar?.de === "esencial" ? " (lo escrito en «Lo esencial» de la marca)" : ""}`
+  : FALTA_LUGAR);
+/** Los intereses de un conjunto para la guía: las palabras del estudio para buscarlos, o que faltan. Pura. */
+export const textoInteresesConjunto = (x) => (x?.intereses?.length
+  ? `${textoIntereses(x.intereses)}. Son palabras del estudio de mercado para buscarlas en «Segmentación detallada»: Meta no tiene un interés para todas; escoge los que aparezcan.`
+  : FALTAN_INTERESES);
 /** «Ángulo «Sin plancha» (Sofá cama)»: el ángulo de venta de un anuncio en una línea. Pura. */
 export const textoAngulo = (a) => (a?.nombre ? `«${a.nombre}»${a.producto ? ` (${a.producto})` : ""}` : "");
 const textoExcluye = (x) => (x.excluye.nombres.length ? `${x.excluye.nombres.join(", ")}.${x.excluye.nota ? ` ${x.excluye.nota}` : ""}` : x.excluye.nota || "Ninguna.");
@@ -1184,7 +1387,7 @@ function camposDeTextos(a, destino) {
  * el píxel en una web, las etiquetas de WhatsApp Business); y por campaña, la campaña, el primer conjunto, sus anuncios
  * con sus textos y los demás conjuntos (se duplica el primero y se cambia el público). Cada paso: { id, nivel, titulo,
  * campos: [{ etiqueta, valor, copiar }], nota?, ayuda? }. El `id` es estable (lo usa el progreso guardado):
- * «publico:<id>», «antes:pixel», «antes:etiquetas», «<campaña>:campana», «<campaña>:<conjunto>», «<campaña>:a<n>». Pura.
+ * «publico:<id>», «antes:pixel», «antes:etiquetas», «antes:permiso» (el permiso de WhatsApp Business), «<campaña>:campana», «<campaña>:<conjunto>», «<campaña>:a<n>». Pura.
  */
 export function guiaDeMontaje(plan) {
   if (!plan) return [];
@@ -1202,9 +1405,17 @@ export function guiaDeMontaje(plan) {
     pasos.push({ id: "antes:etiquetas", nivel: "antes", grupo: "publicos", titulo: "Usar las etiquetas de WhatsApp Business",
       campos: [
         { etiqueta: "Qué es", valor: "Las etiquetas de WhatsApp Business son para Meta lo que el píxel es para una web: le dicen qué pasó en cada conversación." },
-        { etiqueta: "Cuáles", valor: "Nuevo pedido · Pago pendiente · Pagado · Pedido finalizado (en la app de WhatsApp Business: Herramientas para la empresa → Etiquetas)." },
+        { etiqueta: "Cuáles", valor: `${ETIQUETAS_BASE.map((t) => t.nombre).join(" · ")} (en la app de WhatsApp Business: Herramientas para la empresa → Etiquetas). Son las mismas del kit de WhatsApp del cliente.` },
         { etiqueta: "Cuándo", valor: "Cada vez que avanza una conversación que vino de un anuncio: así Meta aprende quién compra." },
       ] });
+    // Sin este permiso, las etiquetas se quedan en el teléfono: Meta no se entera de quién compró.
+    pasos.push({ id: "antes:permiso", nivel: "antes", grupo: "publicos", titulo: "Encender en WhatsApp Business el permiso de compartir con Meta los datos de los anuncios",
+      campos: [
+        { etiqueta: "Qué es", valor: "Un permiso de la app de WhatsApp Business: deja que lo que pasa en las conversaciones que llegaron por un anuncio (las etiquetas que pones) le llegue a Meta." },
+        { etiqueta: "Por qué", valor: "Sin él, las etiquetas no llegan a Meta: los anuncios siguen corriendo, pero Meta no aprende qué conversaciones acaban en venta." },
+        { etiqueta: "Dónde", valor: "En la app de WhatsApp Business, en los ajustes de la empresa: busca la parte de los anuncios de Meta (Facebook e Instagram) y enciende que se compartan con Meta los datos de las conversaciones. El nombre exacto cambia con la versión de la app." },
+      ],
+      nota: "Se hace una vez, en el teléfono que atiende el WhatsApp de la marca." });
   }
   for (const p of plan.publicos) {
     pasos.push({ id: `publico:${p.id}`, nivel: "publico", grupo: "publicos", titulo: `Crear el público «${p.nombre}»`,
@@ -1231,8 +1442,11 @@ export function guiaDeMontaje(plan) {
       { etiqueta: "Objetivo de rendimiento", valor: c.rendimiento },
       { etiqueta: "Puja", valor: "Automática (control de puja en blanco)" },
       { etiqueta: "Calendario", valor: textoCalendario(c) },
+      { etiqueta: "Lugar", valor: textoLugarConjunto(x, plan), copiar: Boolean(x.lugar) },
       { etiqueta: "Edad", valor: textoEdadConjunto(x) },
-      { etiqueta: "Público", valor: textoPublico(x) },
+      { etiqueta: "Género", valor: textoGeneroConjunto(x) },
+      { etiqueta: "Público", valor: x.publico.nombres.length ? `${x.publico.texto} Públicos: ${x.publico.nombres.join(", ")}.` : x.publico.texto },
+      ...(x.tipo === "intereses" ? [{ etiqueta: "Intereses para buscar", valor: textoInteresesConjunto(x), copiar: Boolean(x.intereses?.length) }] : []),
       ...(x.tipo === "intereses" ? [{ etiqueta: "Segmentación detallada Advantage", valor: "Desactivada si Meta deja (así se prueban esos intereses tal cual); en algunos objetivos va siempre activada." }] : []),
       { etiqueta: "Excluir", valor: textoExcluye(x) },
       { etiqueta: "Público Advantage+", valor: x.publico.advantage ? "Activado" : "Desactivado" },
@@ -1261,9 +1475,15 @@ export function guiaDeMontaje(plan) {
       }
       if (a?.angulo) campos.splice(1, 0, { etiqueta: "Ángulo de venta que prueba", valor: textoAngulo(conProducto(a.angulo, plan)) });
       if (a) campos.push({ etiqueta: "Multianunciante", valor: "Activado" });
+      // «Para crecer»: la mitad se sube apagada, de reserva.
+      if (c.encendidos < c.anunciosPorConjunto) {
+        campos.push({ etiqueta: "Al subirlo", valor: c.reservas?.[i]
+          ? "Apagado: es de RESERVA. Se enciende cuando uno de los encendidos se canse (sube su costo o su frecuencia) o se apague."
+          : "Encendido: es de los que corren desde el primer día." });
+      }
       pasos.push({
         id: `${c.id}:a${i + 1}`, nivel: "anuncio", grupo: c.id,
-        titulo: `Anuncio ${i + 1}${a?.nuevo ? " · anuncio nuevo" : a ? ` · ${a.pieza.titulo}` : " · por producir"}`, campos, pieza: a?.pieza ?? null,
+        titulo: `Anuncio ${i + 1}${a?.nuevo ? " · anuncio nuevo" : a ? ` · ${a.pieza.titulo}` : " · por producir"}${c.reservas?.[i] ? " · de reserva (apagado)" : ""}`, campos, pieza: a?.pieza ?? null,
         nota: a ? "Revisa cómo sale en historias y reels, y las mejoras automáticas de la pieza: activa sólo las que convengan." : "",
       });
     }
@@ -1310,8 +1530,9 @@ function celdaDeAnuncio(c, n) {
   const a = anuncioEn(c, n);
   const ang = c.angulosHuecos?.[n - 1];
   const lineaAngulo = ang ? `\nÁngulo: «${ang.nombre}»` : "";
-  if (!a) return `Falta: producirla o escoger una publicación${lineaAngulo}`;
-  return `${a.nombre}\n${textoDeLaPieza(a)}${lineaAngulo}${faltanTextos(a) ? "\n(faltan sus textos)" : "\n(textos en la hoja «Textos de los anuncios»)"}`;
+  const lineaReserva = c.reservas?.[n - 1] ? "\nDe reserva: se sube apagado" : "";
+  if (!a) return `Falta: producirla o escoger una publicación${lineaAngulo}${lineaReserva}`;
+  return `${a.nombre}\n${textoDeLaPieza(a)}${lineaAngulo}${lineaReserva}${faltanTextos(a) ? "\n(faltan sus textos)" : "\n(textos en la hoja «Textos de los anuncios»)"}`;
 }
 
 /** El ángulo con el nombre de su producto (el del plan). Pura. */
@@ -1444,13 +1665,13 @@ export function planATextoCiclo(plan, { ids = false } = {}) {
     if (c.contenido) l.push(`Qué dicen sus anuncios: ${c.contenido}`);
     l.push(`Tipos de arte: ${c.artes.map((a) => tipoArteDe(a)?.nombre).filter(Boolean).join(", ") || "—"} · niveles: ${c.niveles.map(nombreDeNivel).filter(Boolean).join(", ")}`);
     c.conjuntos.forEach((x, k) => l.push(`  Conjunto ${k + 1} · ${x.nombre}${c.presupuesto.en === "conjunto" ? ` · ${dinero(x.presupuestoDiario, moneda)} al día` : ""}`, `    Público: ${textoPublico(x)}`, `    Excluir: ${textoExcluye(x)}`));
-    l.push(`  Anuncios (${c.anunciosPorConjunto} por conjunto, los mismos en todos):`);
+    l.push(`  Anuncios (${c.anunciosPorConjunto} por conjunto, los mismos en todos${c.encendidos < c.anunciosPorConjunto ? `; ${c.encendidos} encendidos y ${c.anunciosPorConjunto - c.encendidos} de reserva` : ""}):`);
     for (let i = 0; i < c.anunciosPorConjunto; i++) {
       const a = anuncioEn(c, i + 1);
       const ang = a?.angulo ?? c.angulosHuecos?.[i];
       const hueco = ids ? `[hueco ${idDeHueco(c.id, i + 1)}] ` : "";
       const publicacion = ids && a?.pieza?.postId ? ` · publicación ${a.pieza.postId}` : "";
-      l.push(`    ${i + 1}. ${hueco}${a ? `${a.nombre} — ${textoDeLaPieza(a)}${publicacion} · nivel ${nombreDeNivel(a.nivel).toLowerCase()}` : "por producir"}${ang ? ` · ángulo ${textoAngulo(conProducto(ang, plan))}` : ""}`);
+      l.push(`    ${i + 1}. ${hueco}${a ? `${a.nombre} — ${textoDeLaPieza(a)}${publicacion} · nivel ${nombreDeNivel(a.nivel).toLowerCase()}` : "por producir"}${ang ? ` · ángulo ${textoAngulo(conProducto(ang, plan))}` : ""}${c.reservas?.[i] ? " · de reserva (se sube apagado)" : ""}`);
       if (a) {
         const t = textosATexto(a.textos, { conCaption: a.como === "publicacion" ? a.caption || "(el de la publicación)" : "" });
         if (t) l.push(t.split("\n").map((x) => `       ${x}`).join("\n"));

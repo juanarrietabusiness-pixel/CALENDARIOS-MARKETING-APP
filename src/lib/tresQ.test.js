@@ -377,3 +377,47 @@ describe("los umbrales del Manual", () => {
     expect(CAMPOS_UMBRALES_3Q.map((c) => c.id).sort()).toEqual(Object.keys(UMBRALES_3Q).sort());
   });
 });
+
+describe("una campaña de formularios no se lee como conversaciones de WhatsApp", () => {
+  const lead = ({ gasto = 100, leads = 20, unicos = 400 } = {}) => ({
+    spend: String(gasto), impressions: "20000", reach: "9000", clicks: "500", ctr: "2.5", unique_inline_link_clicks: String(unicos),
+    actions: [{ action_type: "lead", value: String(leads) }, { action_type: "onsite_conversion.lead_grouped", value: String(leads) }],
+  });
+  const deFormulario = (i = tres(lead())) => ({
+    id: "850", nombre: "Clínica · Formulario", objetivo: "OUTCOME_LEADS", estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i,
+    conjuntos: [{ id: "851", nombre: "Intereses", estado: "ACTIVE", status: "ACTIVE", presupuestoDiario: 10, creada: "2026-10-01", i }],
+    anuncios: [{ id: "852", nombre: "Uno", conjuntoId: "851", estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i }],
+  });
+  // El número de «cliente» que arma el Worker es, en la práctica, el de WhatsApp (misma tasa de cierre): no vale aquí.
+  const numeros = { ...NUMEROS, cliente: { objetivo: 1, equilibrio: 3, valor: 1 } };
+
+  it("sus cifras: clientes potenciales, qué parte deja sus datos y dónde se llenó el formulario", () => {
+    const c = cifras3q(lead(), "OUTCOME_LEADS");
+    expect(c).toMatchObject({ resultados: 20, clientesPotenciales: 20, pctDatos: 5, formulario: { meta: 20, web: 0 } });
+    expect(tipoDeResultado(lead(), "OUTCOME_LEADS")).toBe("cliente");
+  });
+
+  it("no se compara con el número mágico de WhatsApp: ni «cara» ni «apagar», sino medir cuántos acaban en venta", () => {
+    // 5 $ por cliente potencial con un número mágico de WhatsApp de 1 $: como conversación sería «pierde dinero».
+    expect(referencia({ tipo: "cliente", numeros, c30: cifras3q(lead(), "OUTCOME_LEADS") })).toMatchObject({ ref: 0, formulario: true });
+    const r = revisar([deFormulario()], { ...opciones, numeros });
+    const c = r.campanas[0];
+    expect(c).toMatchObject({ tipoResultado: "cliente", nombreResultado: "clientes potenciales", q1: "sin-numero" });
+    for (const x of [c, c.conjuntos[0], c.anuncios[0]]) {
+      expect(x.veredicto).toMatchObject({ id: "completar", nombre: "Medir cuántos acaban en venta", formulario: true });
+      expect(x.veredicto.motivo).toMatch(/no se compara con el número mágico de WhatsApp/);
+    }
+    expect(c.semaforo.pasos[0]).toMatch(/El recorrido del formulario/);
+    expect(c.semaforo.donde).toMatch(/recorrido del formulario/);
+    // Una de WhatsApp al lado sigue con su número, como siempre.
+    const mixta = revisar([deFormulario(), campana()], { ...opciones, numeros });
+    expect(mixta.campanas.find((x) => x.id === "800").referencia.ref).toBe(1);
+  });
+
+  it("con un número PROPIO de formularios (`propio`), sí se compara", () => {
+    const r = revisar([deFormulario()], { ...opciones, numeros: { ...numeros, cliente: { objetivo: 4, equilibrio: 8, valor: 4, propio: true } } });
+    expect(r.campanas[0].referencia).toMatchObject({ ref: 4, equilibrio: 8 });
+    expect(r.campanas[0].q1).toBe("caro");
+    expect(r.campanas[0].veredicto.formulario).toBeUndefined();
+  });
+});

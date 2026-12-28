@@ -28,6 +28,9 @@ describe("las casillas del lote", () => {
       { tipo: "anuncio", nivel: "decision", deseo: "Tranquilidad", perfil: "Mamá primeriza" },
     ]);
     expect(celdasMatriz({ deseos: ["a", "b", "c"], perfiles: ["x", "y"] })).toHaveLength(30);
+    // El estudio admite hasta cuatro perfiles: entran los cuatro (el quinto no), siempre dentro del tope del lote.
+    expect(new Set(celdasMatriz({ deseos: ["a"], perfiles: ["w", "x", "y", "z", "de más"], niveles: ["decision"] }).map((c) => c.perfil))).toEqual(new Set(["w", "x", "y", "z"]));
+    expect(celdasMatriz({ deseos: ["a", "b", "c"], perfiles: ["w", "x", "y", "z"] })).toHaveLength(MAX_LOTE);
   });
 
   it("por tipos: cuántas de cada tipo, en el orden de los tipos", () => {

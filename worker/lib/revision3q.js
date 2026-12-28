@@ -52,12 +52,15 @@ import { creativoDe } from "../../src/lib/enPauta.js";
 import { fechaEnZona, sumarDias, diasEntre } from "../../src/lib/agenda.js";
 import { deMenores } from "../../src/lib/anuncios.js";
 import { limpiarManual } from "../../src/lib/estratega.js";
-import { limpiarNegocio, numeroMagicoDelCliente, repartoDeCanales, NOMBRE_CANAL } from "../../src/lib/numerosNegocio.js";
+import { limpiarNegocio, numeroMagicoDelCliente, repartoDeCanales, canalesDe, NOMBRE_CANAL } from "../../src/lib/numerosNegocio.js";
+import { desajusteConLaFicha } from "../../src/lib/desajusteFicha.js";
+import { efectosDeCambios } from "../../src/lib/efectoCambio.js";
 import {
   revisar, q1DeCuenta, alertasGraves, comoDiagnostico, pedidoRevisionIA, limpiarEtapas, etapaDeNombre, rankingsDe,
   sumarFilas, cifras3q, agenciaDelInforme, VENTANAS, PRESET_VENTANA, ETAPAS_REVISION, DIAS_PARA_REVISAR,
 } from "../../src/lib/tresQ.js";
-import { alertasDelDia, alertasGravesDiarias, alertasDelPixel, desdeDeLaSerie, DIAS_SERIE } from "../../src/lib/alertas3q.js";
+import { alertasDelDia, alertasGravesDiarias, alertasDelPixel, alertasDeEventosDelPixel, eventosPorSemana, pixelesQueSeMiran, desdeDeLaSerie, DIAS_SERIE } from "../../src/lib/alertas3q.js";
+import { kitVacio } from "../../src/lib/kitWhatsApp.js";
 import { presupuestoDelMes, temporadaDelMes, idDelPlanDelMes } from "../../src/lib/planCiclo.js";
 import { rechazoDelAnuncio } from "../../src/lib/rechazos.js";
 import { planParaCrecer } from "../../src/lib/planCrecer.js";
@@ -205,16 +208,34 @@ async function presupuestoDelCliente(acceso, cliente, fila, manual, hoy) {
 const resultadoDeLaCuenta = (destino) => (destino === "web" ? { tipo: "compra", nombreResultado: "compras" }
   : destino === "ambos" ? { tipo: "ambos", nombreResultado: "conversaciones" } : { tipo: "conversacion", nombreResultado: "conversaciones" });
 
-/** Una lista de lo encendido de la cuenta. Si Meta rechaza algo (#100), otra vez sin el filtro y sin `extra`. */
-async function listaEncendida(env, token, ruta, campos, extra = "") {
-  const params = { fields: extra ? `${campos},${extra}` : campos, limit: 200, effective_status: ENCENDIDO };
+/**
+ * Una lista de lo encendido de la cuenta. Si Meta rechaza algo (#100), otra vez sin el filtro y sin `extra`. `prueba`:
+ * un campo MÁS que se pide sólo en el primer intento (el píxel de cada conjunto): si Meta lo rechaza, se repite sin él
+ * antes de soltar lo demás, para que un campo nuevo no se lleve por delante lo que ya se leía.
+ */
+async function listaEncendida(env, token, ruta, campos, extra = "", prueba = "") {
+  const con = (x) => ({ fields: x ? `${campos},${x}` : campos, limit: 200, effective_status: ENCENDIDO });
+  if (prueba) {
+    try {
+      return (await graph(env, token, ruta, { params: con(extra ? `${extra},${prueba}` : prueba) }))?.data ?? [];
+    } catch (e) {
+      if (!rechazoDeCampo(e)) throw e;
+    }
+  }
   try {
-    return (await graph(env, token, ruta, { params }))?.data ?? [];
+    return (await graph(env, token, ruta, { params: con(extra) }))?.data ?? [];
   } catch (e) {
     if (!rechazoDeCampo(e)) throw e;
     return (await graph(env, token, ruta, { params: { fields: campos, limit: 200 } }))?.data ?? [];
   }
 }
+
+/**
+ * Los píxeles que USAN las campañas: el `promoted_object.pixel_id` de los conjuntos encendidos (viene en la misma lista
+ * de conjuntos: ni una llamada más). Vacío si Meta no lo dio o ningún conjunto lleva píxel (los de WhatsApp no llevan).
+ * SIN PROBAR contra Meta real: el campo se pide como dice su documentación.
+ */
+export const pixelesEnUso = (conjuntos) => [...new Set((conjuntos ?? []).filter(encendido).map((s) => String(s?.promoted_object?.pixel_id ?? "")).filter((id) => /^\d{1,30}$/.test(id)))];
 
 /**
  * Las filas de /insights de la cuenta a un nivel y en una ventana. Baja por la escalera de campos si Meta rechaza
@@ -248,12 +269,17 @@ export async function motivosDeRechazo(env, token, anuncios) {
   const rechazados = (anuncios ?? []).filter((a) => ["DISAPPROVED", "WITH_ISSUES"].includes(String(a?.effective_status ?? "").toUpperCase())).slice(0, MAX_RECHAZADOS);
   if (!rechazados.length) return;
   try {
-    const r = await graph(env, token, "/", { params: { ids: rechazados.map((a) => a.id).join(","), fields: "ad_review_feedback,issues_info" } });
+    // Con el TEXTO del anuncio (para ordenar las causas probables con la frase exacta). Si Meta no acepta pedirlo
+    // junto, se repite sin él: el motivo importa más que el texto.
+    const ids = rechazados.map((a) => a.id).join(",");
+    const r = await graph(env, token, "/", { params: { ids, fields: "ad_review_feedback,issues_info,creative{body,title}" } })
+      .catch((e) => (rechazoDeCampo(e) ? graph(env, token, "/", { params: { ids, fields: "ad_review_feedback,issues_info" } }) : Promise.reject(e)));
     for (const a of rechazados) {
       const de = r?.[String(a.id)];
       if (!de) continue;
       if (de.ad_review_feedback) a.ad_review_feedback = de.ad_review_feedback;
       if (de.issues_info) a.issues_info = de.issues_info;
+      if (de.creative?.body || de.creative?.title) a.textoRechazado = { cuerpo: String(de.creative.body ?? ""), titulo: String(de.creative.title ?? "") };
     }
   } catch (e) {
     console.error("revisión 3Q: el motivo de los rechazados", e?.message ?? e);
@@ -278,7 +304,8 @@ export async function leerCuenta(env, token, cuenta, { hoy = "" } = {}) {
   const ayer = /^\d{4}-\d{2}-\d{2}$/.test(hoy) ? sumarDias(hoy, -1) : "";
   const [campanas, conjuntos, { anuncios, creativo }, fc, fs, fa, diaCampanas, diaAnuncios] = await Promise.all([
     listaEncendida(env, token, `/${act}/campaigns`, CAMPOS_CAMPANA),
-    listaEncendida(env, token, `/${act}/adsets`, CAMPOS_CONJUNTO, "learning_stage_info"),
+    // Con el píxel de cada conjunto (`promoted_object`): con varios píxeles en la cuenta, se mira el que usan las campañas.
+    listaEncendida(env, token, `/${act}/adsets`, CAMPOS_CONJUNTO, "learning_stage_info", "promoted_object"),
     // Con el creativo: qué publicación usa cada anuncio (worker/lib/enPauta.js), en la misma llamada.
     anunciosEncendidos(env, token, act, { filtro: ENCENDIDO }),
     porNivel("campaign"), porNivel("adset"), porNivel("ad"),
@@ -327,6 +354,8 @@ export function campanasParaRevisar(meta, cuenta, etapas = {}) {
           id: String(a.id), nombre: a.name ?? "", conjuntoId: String(a.adset_id ?? ""), estado: a.effective_status ?? a.status ?? "", status: a.status ?? "",
           creada: a.created_time ?? "", actualizada: a.updated_time ?? "",
           titulo: a.creative?.title ?? "", miniatura: miniatura(a.creative?.thumbnail_url), creativo: creativoDe(a.creative),
+          // Lo que dice el anuncio (la tabla de comparar lo enseña junto a sus números); recortado: va en la fila guardada.
+          texto: String(a.creative?.body ?? "").replace(/\s+/g, " ").trim().slice(0, 240),
           rankings: rankingsDe(i[7] ?? i[30]), i,
           ...(rechazoDelAnuncio(a) ? { rechazo: rechazoDelAnuncio(a) } : {}),
         };
@@ -338,16 +367,23 @@ export function campanasParaRevisar(meta, cuenta, etapas = {}) {
 /**
  * Lo que se cambió desde la aplicación en los últimos días (pausar, presupuesto…): `cambios` (id → fecha) y, para el
  * plan para crecer (src/lib/planCrecer.js), el ÚLTIMO cambio de presupuesto de cada conjunto con sus números
- * (`presupuestos`: id → { antes, despues, fecha }; los de antes del 28-dic no llevan número y no cuentan).
+ * (`presupuestos`: id → { antes, despues, fecha }; los de antes del 28-dic no llevan número y no cuentan). Y `lista`:
+ * lo pausado y los presupuestos cambiados, del más nuevo al más viejo, para decir a los 7–14 días si el cambio funcionó
+ * (src/lib/efectoCambio.js). La misma lectura de D1 de siempre: ni una consulta más.
  */
 async function cambiosDesdeLaApp(acceso, clientId, hoy) {
   const desde = sumarDias(hoy, -15);
   const filas = await acceso.leer("historial_anuncios", { client_id: clientId }, "created_at desc", 200);
   const cambios = {};
   const presupuestos = {};
+  const lista = [];
   for (const h of filas) {
     const f = fechaEnZona(new Date(h.created_at));
     if (f < desde || !h.campana_id) continue;
+    if (h.accion === "pausar" || h.accion === "presupuesto") {
+      const d = leerJSON(h.detalle, {});
+      lista.push({ id: String(h.campana_id), accion: h.accion, fecha: f, nombre: String(d?.nombre ?? "").slice(0, 120), antes: Number(d?.antes) || null, despues: Number(d?.despues) || null });
+    }
     if (!cambios[h.campana_id] || cambios[h.campana_id] < f) cambios[h.campana_id] = f;
     // Vienen del más nuevo al más viejo: el primero de cada conjunto es el último cambio.
     if (h.accion === "presupuesto" && !presupuestos[h.campana_id]) {
@@ -355,7 +391,19 @@ async function cambiosDesdeLaApp(acceso, clientId, hoy) {
       if (Number(d?.antes) > 0 && Number(d?.despues) > 0) presupuestos[h.campana_id] = { antes: Number(d.antes), despues: Number(d.despues), fecha: f };
     }
   }
-  return { cambios, presupuestos };
+  return { cambios, presupuestos, lista };
+}
+
+/**
+ * De lo que gastó en 30 días (esté encendido o ya en pausa), quién lo contiene: anuncio → su conjunto y su campaña;
+ * conjunto → su campaña. Sale de las filas de /insights que ya se leyeron: así se sabe dónde mirar el efecto de algo que
+ * se pausó (la lista de lo encendido ya no lo trae).
+ */
+export function padresDe(meta) {
+  const padres = {};
+  for (const f of meta?.filas?.adset?.[30] ?? []) if (f?.adset_id) padres[String(f.adset_id)] = { conjuntoId: "", campanaId: String(f.campaign_id ?? "") };
+  for (const f of meta?.filas?.ad?.[30] ?? []) if (f?.ad_id) padres[String(f.ad_id)] = { conjuntoId: String(f.adset_id ?? ""), campanaId: String(f.campaign_id ?? "") };
+  return padres;
 }
 
 // ------------------------------------------------------------
@@ -373,12 +421,13 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
     throw new ErrorAnuncios(`Faltan los permisos de anuncios (${conexion.faltan.join(", ")}). El administrador tiene que pulsar «Conceder permisos de anuncios».`, 409, { faltan: conexion.faltan });
   }
   const token = await conexion.token();
-  const [fila, manual, { cambios, presupuestos }, meta] = await Promise.all([
+  const [fila, manual, { cambios, presupuestos, lista: cambiosHechos }, meta] = await Promise.all([
     filaDelCliente(acceso, cliente.id), manualDe(acceso), cambiosDesdeLaApp(acceso, cliente.id, hoy), leerCuenta(env, token, cuenta, { hoy }),
   ]);
   const presupuesto = await presupuestoDelCliente(acceso, cliente, fila, manual, hoy);
   const etapas = limpiarEtapas(leerJSON(fila?.etapas, {}));
   const total30 = cifras3q(sumarFilas(meta.filas.campaign[30]));
+  const negocioDelCliente = limpiarNegocio(leerJSON(fila?.negocio, {}));
   const { destino, numeros, numero, canales } = numerosDe(leerJSON(fila?.negocio, {}), {
     tasaDefecto: manual.tasaCierre, gasto: total30?.gasto ?? 0, lectura: { pctMensajes: total30?.pctMensajes ?? null }, nombre: cliente.name ?? "", moneda: cuenta.moneda,
   });
@@ -390,6 +439,14 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
     cliente: { id: cliente.id, nombre: cliente.name ?? "" },
     cuenta: { nombre: cuenta.nombre, externoId: cuenta.externo_id, moneda: cuenta.moneda, zona: cuenta.zona_horaria },
     hoy,
+    // Para «Revisar la página / el WhatsApp» (src/lib/revisarDestino.js): qué clase de negocio es, por dónde vende y si
+    // ya tiene su kit de WhatsApp. Sale de la fila que ya se leyó; no se manda ningún número del negocio de más.
+    negocio: { tipo: negocioDelCliente.tipo ?? "", destino: negocioDelCliente.destino ?? "" },
+    kitWhatsApp: !kitVacio(leerJSON(fila?.kit_whatsapp, null)),
+    // ¿Lo que hacen las campañas coincide con la ficha? (src/lib/desajusteFicha.js). Sólo avisa: no cambia nada.
+    desajuste: desajusteConLaFicha({ canales: canalesDe(negocioDelCliente), campanas: r.campanas }),
+    // ¿Funcionó lo que se cambió desde aquí hace 7–14 días? (src/lib/efectoCambio.js). Con las ventanas ya leídas.
+    efectos: efectosDeCambios({ cambios: cambiosHechos, campanas: r.campanas, padres: padresDe(meta), hoy, moneda: cuenta.moneda }),
     numero,
     numeros,
     q1Cuenta: q1DeCuenta(meta.filas.campaign, { destino: destino === "ambos" ? "whatsapp" : destino, numeros, mixto: destino === "ambos" }),
@@ -428,11 +485,20 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
     const qWeb = destino === "ambos" ? salida.q1Canales?.web : salida.q1Cuenta;
     try {
       const pixeles = await pixelesConSalud(env, token, cuenta);
-      salida.pixel = { pixeles, leido: true };
-      const delPixel = alertasDelPixel({ web: true, pixeles, web7: { gasto: qWeb?.ventanas?.[7]?.gasto ?? 0, compras: qWeb?.ventanas?.[7]?.compras ?? 0 }, costoCompra: numeros.compra?.valor ?? 0, moneda: cuenta.moneda });
+      // Con varios píxeles en la cuenta se mira el que USAN las campañas; si no se sabe cuál es, se dice (`aviso`).
+      const enUso = pixelesEnUso(meta.conjuntos);
+      const mirados = pixelesQueSeMiran({ pixeles, enUso });
+      salida.pixel = { pixeles, leido: true, enUso: mirados.sabe ? mirados.mirados.map((p) => String(p.id)) : [], aviso: mirados.aviso };
+      const delPixel = alertasDelPixel({ web: true, pixeles, enUso, web7: { gasto: qWeb?.ventanas?.[7]?.gasto ?? 0, compras: qWeb?.ventanas?.[7]?.compras ?? 0 }, costoCompra: numeros.compra?.valor ?? 0, moneda: cuenta.moneda });
       salida.alertasDia = [...delPixel, ...salida.alertasDia];
     } catch (e) {
       salida.pixel = { pixeles: [], leido: false, error: mensajeAnuncios(e) };
+    }
+    // El píxel POR EVENTO: los últimos 7 días frente a los 7 anteriores, de la serie diaria por campaña que ya se leyó
+    // (ni una llamada más). Si el píxel no existe o está callado, eso ya lo dice todo.
+    if (!salida.alertasDia.some((a) => a.tipo === "pixel-sin" || a.tipo === "pixel-callado")) {
+      const porEvento = alertasDeEventosDelPixel({ web: true, semanas: eventosPorSemana(meta.diario.campanas, hoy, { desde: desdeDeLaSerie(hoy) }), moneda: cuenta.moneda });
+      salida.alertasDia = [...porEvento, ...salida.alertasDia];
     }
   }
   salida.avisoDia = meta.diario.campanas === null ? "Meta no dio la serie de cada día: sin las alertas del día a día (el ritmo de gasto, el destino, el CPM)." : "";
@@ -621,8 +687,9 @@ export async function alertasDelCliente(env, acceso, clientId, { hoy = fechaEnZo
       graph(env, token, `/${act}/insights`, { params: { level: "campaign", date_preset: "last_7d", fields: "campaign_id,campaign_name,spend,actions", limit: 500 } }),
       manualDe(acceso),
       Promise.allSettled([deAnuncios("last_7d"), deAnuncios("last_30d")]),
-      // La serie diaria por campaña (una llamada): el destino roto y el gasto muy adelantado al plan.
-      serieDiaria(env, token, act, "campaign", desdeDeLaSerie(hoy, 4), ayer),
+      // La serie diaria por campaña (una llamada): el destino roto, el gasto muy adelantado al plan y el píxel por
+      // evento. Va 14 días atrás (antes, 4) para tener los 7 días anteriores SIN otra llamada: la misma, con más filas.
+      serieDiaria(env, token, act, "campaign", desdeDeLaSerie(hoy), ayer),
     ]);
     // El MISMO número mágico de la revisión y la ficha (sin ajuste por etapa: decisión del 14-nov).
     const { destino, numero, numeros } = numerosDe(leerJSON(fila?.negocio, {}), { tasaDefecto: manual.tasaCierre, nombre: cliente.name ?? "", moneda: cuenta.moneda });
@@ -654,12 +721,18 @@ export async function alertasDelCliente(env, acceso, clientId, { hoy = fechaEnZo
     }
     // El píxel que no existe o se calló, si vende por la web (una llamada; si falla, lo demás sigue).
     if (destino === "web" || destino === "ambos") {
+      const aLaCampana = (a) => ({ clave: a.clave, tipo: a.tipo, texto: `${cliente.name ?? "Un cliente"}: ${a.titulo.charAt(0).toLowerCase()}${a.titulo.slice(1)}. ${a.pasos[0]}` });
+      let delPixel = [];
       try {
-        for (const a of alertasDelPixel({ web: true, pixeles: await pixelesConSalud(env, token, cuenta) }).filter((x) => x.grave)) {
-          graves.push({ clave: a.clave, tipo: a.tipo, texto: `${cliente.name ?? "Un cliente"}: ${a.titulo.charAt(0).toLowerCase()}${a.titulo.slice(1)}. ${a.pasos[0]}` });
-        }
+        delPixel = alertasDelPixel({ web: true, pixeles: await pixelesConSalud(env, token, cuenta) }).filter((x) => x.grave);
+        graves.push(...delPixel.map(aLaCampana));
       } catch (e) {
         console.error("revisión 3Q, cron: el píxel", clientId, e?.message ?? e);
+      }
+      // Un evento que se hunde (los 7 días frente a los 7 anteriores), de la misma serie diaria: sin llamadas de más.
+      if (!delPixel.length) {
+        const porEvento = alertasDeEventosDelPixel({ web: true, semanas: eventosPorSemana(diaCampanas, hoy, { desde: desdeDeLaSerie(hoy) }), moneda: cuenta.moneda });
+        graves.push(...porEvento.filter((x) => x.grave).map(aLaCampana));
       }
     }
     // Lo que ya se avisó la última vez no se repite cada día: sigue en la revisión.

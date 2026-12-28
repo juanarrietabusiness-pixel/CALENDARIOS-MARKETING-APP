@@ -106,3 +106,18 @@
 .r3q-alerta-titulo { flex: 1 1 200px; min-width: 0; margin: 0; font-size: var(--fs-sm); line-height: 1.35; overflow-wrap: anywhere; }
 .r3q-ojo { display: flex; align-items: flex-start; gap: var(--sp-1); }
 .r3q-ojo svg { flex: none; margin-top: 2px; }
+
+/* El recorrido de la web de una campaña y el enlace suelto al Ads Manager (consejos que llevan a la acción). */
+.r3q-recorrido { display: grid; gap: var(--sp-2); min-width: 0; }
+.r3q-enlace { align-self: flex-start; }
+
+/* ¿Funcionó lo que se cambió hace una o dos semanas? (lib/efectoCambio.js): un cambio por línea, con su tono al borde. */
+.r3q-efectos { list-style: none; margin: 0 0 var(--sp-2); padding: 0; display: grid; gap: var(--sp-2); }
+.r3q-efectos li { padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--border-strong); background: var(--surface-2); border-radius: var(--radius-sm); min-width: 0; }
+.r3q-efectos li[data-tono="ok"] { border-left-color: var(--success); }
+.r3q-efectos li[data-tono="mal"] { border-left-color: var(--danger); }
+.r3q-efectos p { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+/* «Llegan conversaciones y se cierran pocas ventas»: el aviso con su botón al proceso de venta por WhatsApp. */
+.r3q-pocas-ventas { display: grid; gap: var(--sp-2); }
+.r3q-pocas-ventas p { margin: 0; overflow-wrap: anywhere; }
+.r3q-pocas-ventas .btn { min-height: var(--tap); }

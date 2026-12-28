@@ -698,3 +698,11 @@ flechas y «saltar a la siguiente por revisar» siguen el orden del MES, no el d
   al ensanchar o girar, y la agenda NO pasa por los filtros (no se enseñan ahí). La campaña del mes y el aviso de
   temporada van plegados en «Este mes» y «Primeros pasos» baja al pie de la página. El menú «···» del pie del panel se
   abre hacia arriba: hacia abajo quedaba fuera de la pantalla y Playwright no podía pulsarlo.
+- **La vigencia de una pieza: «solo el 15, 16 y 17 de diciembre» es una ventana CERRADA y el recuento de un evento no
+  vuelve** (`src/lib/vigenciaHistorias.js`, que también decide qué propone el plan de campañas como anuncio). La regla
+  general es «sirve hasta la ÚLTIMA fecha que nombra», y por eso se escapaban dos casos (28-dic): una oferta de tres
+  días cuyo guion decía después «diciembre» a secas (quedaba vigente hasta el 31) y un «Así fue la inauguración…» que
+  cerraba con «quedan sorpresas este diciembre». Ahora «solo/únicamente + días + de <mes>» acota como lo relativo
+  (gana lo más corto) y `RECUENTO` («así fue», «así se vivió», «cierre del evento») es `nunca`. «Hasta el 6 de enero»
+  sigue valiendo hasta el 6 de enero. Los días escritos con letras («quince, dieciséis») no se leen: cuenta el campo
+  que los trae en números.

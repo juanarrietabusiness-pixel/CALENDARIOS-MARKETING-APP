@@ -4,7 +4,7 @@ import { leerCiclo, marcarPasos, guardarAjustesCiclo, guardarAnunciosCiclo, guar
 import { loQueFalta } from "../lib/planCompleto";
 import {
   guiaDeMontaje, hojasDelPlan, planATextoCiclo, textoCalendario, avanceDeGuia, nombreDelMes, diaCorto, publicoDe, textoDelTotal,
-  nombreDeEtapaDelPlan, textoEdadConjunto,
+  nombreDeEtapaDelPlan, textoEdadConjunto, textoGeneroConjunto, textoLugarConjunto, textoInteresesConjunto,
 } from "../lib/planCiclo";
 import { MODOS_PRODUCTOS, CAMPANAS_DEL_PLAN, MAX_LOGRO, limpiarQue, queDeSiempre } from "../lib/anunciosPlan";
 import { TEXTOS_POR_NIVEL } from "../lib/textosNivel";
@@ -704,6 +704,9 @@ function Campana({ c, plan, cliente, dinero, soloLectura, ocupado, armando, onAr
       <QueEs titulo="¿Qué es el nivel de consciencia?">
         <p>Lo que sabe de ti quien ve el anuncio. Cada anuncio se escribe para un nivel:</p>
         <ul>{TEXTOS_POR_NIVEL.map((x) => <li key={x.nivel}><strong>{x.nombre}:</strong> {x.sabe} {x.hablale}</li>)}</ul>
+        {plan.nivelMercado && nombreDeNivel(plan.nivelMercado.nivel) && (
+          <p>Según su estudio de mercado aprobado, su mercado está sobre todo en «{nombreDeNivel(plan.nivelMercado.nivel)}»{plan.nivelMercado.porque ? `: ${plan.nivelMercado.porque}` : "."} Tenlo presente al escoger qué anuncios enciendes primero; el reparto de niveles del plan es el mismo de siempre.</p>
+        )}
       </QueEs>
       <h4 className="plan-mini">Conjuntos (a quién le habla)</h4>
       <ul className="plan-conjuntos">
@@ -712,7 +715,18 @@ function Campana({ c, plan, cliente, dinero, soloLectura, ocupado, armando, onAr
             <strong>{k + 1}. {x.nombreCorto}</strong>{!enCampana && x.presupuestoDiario !== null ? <span className="hint"> · {dinero(x.presupuestoDiario)} al día</span> : null}
             <p>{x.publico.texto}</p>
             {x.publico.nombres.length > 0 && <p className="hint">Públicos: {x.publico.nombres.join(", ")}</p>}
-            <p className="hint">Edad: {textoEdadConjunto(x)}</p>
+            <p className="hint" data-falta={x.lugar === "" || undefined}>Lugar: {textoLugarConjunto(x, plan)}</p>
+            <p className="hint">Edad: {textoEdadConjunto(x)} · Género: {textoGeneroConjunto(x)}</p>
+            {x.tipo === "intereses" && x.intereses && (
+              <p className="hint plan-intereses" data-falta={!x.intereses.length || undefined}>
+                <span>{x.intereses.length ? "Intereses para buscar: " : ""}{textoInteresesConjunto(x)}</span>
+                {x.intereses.length > 0 && (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCopiar(x.intereses.map((i) => i.texto).join(", "))} aria-label={`Copiar los intereses del conjunto ${k + 1}`}>
+                    <Icon name="copy" size={16} />
+                  </button>
+                )}
+              </p>
+            )}
             <p className="hint">Excluir (que no lo vean): {x.excluye.nombres.length ? x.excluye.nombres.join(", ") : "nada"}</p>
             {x.excluye.nota && <p className="hint">{x.excluye.nota}</p>}
             {x.nota && <p className="hint">{x.nota}</p>}
@@ -727,9 +741,15 @@ function Campana({ c, plan, cliente, dinero, soloLectura, ocupado, armando, onAr
         </button>
       )}
       {!soloLectura && (
-        <button type="button" className="btn btn-secondary btn-sm plan-producir" disabled={armando || ocupado} onClick={onArmar}>
-          <Icon name="megaphone" size={16} /> {armando ? "Armando el borrador…" : "Armar en Anuncios → Crear"}
-        </button>
+        <>
+          <button type="button" className="btn btn-secondary btn-sm plan-producir" disabled={armando || ocupado} onClick={onArmar}>
+            <Icon name="megaphone" size={16} /> {armando ? "Armando el borrador…" : "Armar en Anuncios → Crear"}
+          </button>
+          <QueEs titulo="¿Qué lleva el borrador y qué no?">
+            <p>Lleva la campaña, sus conjuntos con el lugar, la edad, el género y los públicos que encuentre en la cuenta, y cada anuncio con su pieza, su primer texto y su primer título.</p>
+            <p>Los intereses van como palabras para buscar (se escogen en el editor). Los textos 2 al 5 de cada anuncio se guardan con el borrador pero el editor crea el anuncio con uno: los demás se añaden en el Ads Manager.{c.encendidos < c.anunciosPorConjunto ? " Los anuncios de reserva llevan «reserva» en el nombre: todo se crea en pausa y ésos se dejan apagados." : ""}</p>
+          </QueEs>
+        </>
       )}
     </article>
   );

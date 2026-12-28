@@ -2,13 +2,13 @@ import { useEffect, useId, useMemo, useState } from "react";
 import Icon from "../Icon";
 import { leerNegocio } from "../../lib/negocioApi";
 import { CAMPOS_SIMULADOR, negocioDelCanal } from "../../lib/numerosNegocio";
-import { simulacionDelPlan } from "../../lib/planCompleto";
+import { simulacionDelPlan, NOMBRE_FRENTE } from "../../lib/planCompleto";
 import { formatoMoneda } from "../../lib/anuncios";
 
 // ============================================================
 // El SIMULADOR dentro del plan de campañas: qué daría el presupuesto DE ESTE PLAN con las métricas de la cuenta (lo que
-// hizo en Meta en 30 días) o las que se escriban, en tres escenarios, y cada uno frente al número mágico y a la meta
-// de ventas. Antes el simulador sólo estaba en Marca → Números del negocio y con el presupuesto escrito allí: había que
+// hizo en Meta en 30 días) o las que se escriban, en tres escenarios, y cada uno frente al número mágico (cumple, casi
+// cumple o no cumple) y a la meta de ventas. Plegado, «¿Qué es cada dato y dónde se ve en Meta?». Antes el simulador sólo estaba en Marca → Números del negocio y con el presupuesto escrito allí: había que
 // ir a otra pantalla y copiar la cifra. Las cuentas son las mismas (lib/planCompleto.js sobre lib/numerosNegocio.js).
 //
 // Se abre a demanda: al abrirlo se LEE Meta (los 30 días de su cuenta; no cambia nada). Nada se guarda.
@@ -62,6 +62,20 @@ export default function SimuladorDelPlan({ clienteId, plan, moneda = "USD" }) {
           );
         })}
       </div>
+      <details className="plan-ayuda">
+        <summary>¿Qué es cada dato y dónde se ve en Meta?</summary>
+        <div>
+          <dl className="plan-sim-ayuda">
+            {[...sim.campos.map((c) => ({ ...c, nombre: CAMPOS_SIMULADOR[c.id].nombre })), ...sim.ayuda].map((c) => (
+              <div key={c.id}>
+                <dt>{c.nombre}</dt>
+                <dd>{c.que} <span className="hint">{c.donde}</span></dd>
+              </div>
+            ))}
+          </dl>
+          <p className="hint">Los nombres de las columnas son los del Ads Manager en español; Meta los cambia de vez en cuando. Si no ves una, búscala en «Columnas → Personalizar columnas».</p>
+        </div>
+      </details>
       {Object.keys(escrito).length > 0 && (
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEscrito({})}><Icon name="undo" size={14} /> Volver a lo de la cuenta</button>
       )}
@@ -77,7 +91,7 @@ export default function SimuladorDelPlan({ clienteId, plan, moneda = "USD" }) {
                 <tr key={f.id}>
                   <th scope="row">{f.nombre}<span className="hint"> · {f.como}</span></th>
                   <td>{entero(f.resultados)}</td>
-                  <td data-frente={f.frente ?? undefined}>{dinero(f.costo)}{f.frente ? <span className="hint"> · {f.frente === "dentro" ? "dentro del número mágico" : "más caro que el número mágico"}</span> : null}</td>
+                  <td data-frente={f.frente ?? undefined}>{dinero(f.costo)}{f.frente ? <span className="hint"> · {NOMBRE_FRENTE[f.frente]}</span> : null}</td>
                   <td data-llega={f.llega === null ? undefined : String(f.llega)}>{dinero(f.ventas)}{f.llega === null ? null : <span className="hint"> · {f.llega ? "llega a la meta" : "no llega a la meta"}</span>}</td>
                 </tr>
               ))}

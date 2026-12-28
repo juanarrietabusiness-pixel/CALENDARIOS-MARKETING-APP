@@ -7,6 +7,8 @@
 // final, entre paréntesis: es lo que sirve para buscar o para pedir ayuda.
 //
 // Se amplía con los que de verdad vayan saliendo (cada uno queda en el historial y en el aviso de la pantalla).
+// Cada explicación dice DÓNDE se arregla (la ruta de clics). Y al crear una campaña, `dondeFallo` dice en qué nivel se
+// quedó (campaña, conjunto o anuncio) y que no quedó nada a medias.
 // SIN PROBAR contra Meta real: los códigos son los de su documentación. PURA.
 // ============================================================
 
@@ -23,13 +25,33 @@ const POR_CODIGO = Object.freeze({
 });
 const POR_SUBCODIGO = Object.freeze({
   1885183: "La aplicación de Meta del calendario está en modo de desarrollo y así no puede crear anuncios. Hay que ponerla «en vivo» en el panel de desarrolladores de Meta.",
+  1359188: "A la cuenta publicitaria le falta una forma de pago válida. Añádela en el Administrador de anuncios → Facturación y pagos → Configuración de pagos.",
+  1870034: "Falta aceptar las condiciones de los públicos personalizados en esta cuenta. Entra al Administrador de anuncios → Públicos: al abrirlo lo pide con un aviso.",
 });
+// El CÓDIGO COMPLETO (código/subcódigo) manda sobre el código a secas: dos errores con el mismo número pueden pedir
+// arreglos distintos (el 100 es «un parámetro no vale» para mil cosas; el subcódigo dice cuál). Se busca primero aquí.
+// Sólo van los pares de los que hay certeza; los demás siguen por el subcódigo, el código o las palabras.
+const POR_CODIGO_COMPLETO = Object.freeze({
+  "100/33": "Meta no encuentra ese objeto (la cuenta, la página, el píxel o el público) o quien conectó Meta ya no tiene permiso sobre él. Revisa en la configuración del negocio de Meta → Usuarios que siga teniendo acceso a la cuenta publicitaria y a la página.",
+  "100/1885183": POR_SUBCODIGO[1885183],
+  "100/1359188": POR_SUBCODIGO[1359188],
+  "2654/1870034": POR_SUBCODIGO[1870034],
+});
+
+// En qué nivel se quedó la creación de una campaña → la primera frase del aviso. La campaña a medias se borra sola.
+const NIVELES = Object.freeze({
+  campana: "Meta no dejó crear la CAMPAÑA (el primer paso), así que no se creó nada. ",
+  conjunto: "Meta aceptó la campaña pero no dejó crear un CONJUNTO (público, presupuesto o fechas). No quedó nada a medias: lo creado se borró. ",
+  anuncio: "Meta aceptó la campaña y sus conjuntos pero no dejó crear un ANUNCIO (la pieza, el texto o el enlace). No quedó nada a medias: lo creado se borró. ",
+});
+/** La frase que dice en qué nivel falló la creación («campana» | «conjunto» | «anuncio»), o "". Pura. */
+export const dondeFallo = (paso) => NIVELES[paso] ?? "";
 
 // Palabras de la frase de Meta (inglés o español, sin tildes) → qué hacer.
 const POR_PALABRAS = Object.freeze([
   [/payment method|billing|forma de pago|metodo de pago|funding source/, "A la cuenta publicitaria le falta una forma de pago válida. Añádela en el Administrador de anuncios → Facturación."],
-  [/account (?:is |has been )?disabled|cuenta (?:publicitaria )?(?:esta |fue )?(?:des|in)habilitada|ad account is closed/, "La cuenta publicitaria está desactivada o cerrada: no puede publicar. Se revisa en la «Calidad de la cuenta» de Meta."],
-  [/budget (?:is )?too low|minimum (?:daily )?budget|presupuesto (?:es )?(?:demasiado|muy) bajo|presupuesto minimo/, "El presupuesto es más bajo que el mínimo que pide Meta para ese objetivo. Súbelo en el paso «Públicos»."],
+  [/account (?:is |has been )?disabled|cuenta (?:publicitaria )?(?:esta |fue )?(?:des|in)habilitada|ad account is closed/, "La cuenta publicitaria está desactivada o cerrada: no puede publicar. Se revisa en Meta Business Suite → Calidad de la cuenta (ahí se pide la revisión). No abras otra cuenta para seguir anunciando: Meta lo toma como saltarse la restricción."],
+  [/budget (?:is )?too low|minimum (?:daily )?budget|presupuesto (?:es )?(?:demasiado|muy) bajo|presupuesto minimo/, "El presupuesto es más bajo que el mínimo que pide Meta para ese objetivo. Súbelo en el paso «Públicos» (el presupuesto de cada conjunto)."],
   [/whatsapp/, "La página no tiene un número de WhatsApp conectado (o no es el correcto). Conéctalo en la página de Facebook → Configuración → WhatsApp."],
   [/instagram (?:account|user|actor)|cuenta de instagram/, "Esa cuenta de Instagram no está conectada a la página o a la cuenta publicitaria. Conéctala en la configuración del negocio de Meta, o quita el Instagram del cliente para que el anuncio salga sólo con la página."],
   [/terms of service|accept the terms|non-?discrimination|terminos|condiciones/, "Falta aceptar unas condiciones de Meta en esta cuenta. Entra al Administrador de anuncios: al abrirlo suele pedirlo con un aviso."],
@@ -38,7 +60,7 @@ const POR_PALABRAS = Object.freeze([
   [/special ad categor|categoria especial/, "Meta pide marcar una categoría especial (crédito, empleo, vivienda o política) para esta campaña. Márcala en el paso «Objetivo»."],
   [/pixel|dataset/, "Hay un problema con el píxel escogido: puede haberse borrado o no estar compartido con esta cuenta. Escoge otro en el paso «Objetivo»."],
   [/custom audience|lookalike|publico personalizado|publico similar/, "Uno de los públicos escogidos ya no existe o no se puede usar. Vuelve a escogerlo en el paso «Públicos»."],
-  [/page (?:is )?(?:not published|unpublished)|pagina no (?:esta )?publicada/, "La página de Facebook no está publicada. Publícala desde su configuración."],
+  [/page (?:is )?(?:not published|unpublished)|pagina no (?:esta )?publicada/, "La página de Facebook no está publicada. Publícala desde la página → Configuración → Privacidad → Visibilidad de la página."],
   [/link|url|enlace/, "Meta no acepta el enlace del anuncio. Revisa que abra, que empiece por https:// y que no esté acortado."],
 ]);
 
@@ -50,7 +72,7 @@ const sinTildes = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036
  */
 export function explicarErrorDeAnuncios({ codigo = 0, subcodigo = 0, mensaje = "", titulo = "", detalle = "" } = {}) {
   const deMeta = [titulo, detalle || mensaje].map((t) => String(t ?? "").trim()).filter(Boolean).join(": ");
-  const conocido = POR_SUBCODIGO[Number(subcodigo)] || POR_CODIGO[Number(codigo)]
+  const conocido = POR_CODIGO_COMPLETO[`${Number(codigo)}/${Number(subcodigo)}`] || POR_SUBCODIGO[Number(subcodigo)] || POR_CODIGO[Number(codigo)]
     || POR_PALABRAS.find(([re]) => re.test(sinTildes(`${titulo} ${detalle} ${mensaje}`)))?.[1] || "";
   if (!conocido) return "";
   return deMeta ? `${conocido} (Meta dijo: «${deMeta.slice(0, 300)}»)` : conocido;

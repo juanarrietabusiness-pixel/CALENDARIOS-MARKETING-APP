@@ -100,6 +100,17 @@ function subidasDe({ diario, desde, hoy, dias, hueco }) {
 }
 
 /**
+ * Crecer hacia los lados: QUÉ público nuevo probar, del más parecido a lo que ya funciona al más distinto. Se prueba
+ * uno a la vez, con el mismo anuncio y el mismo presupuesto del conjunto que funciona: así se sabe qué fue.
+ */
+export const OTROS_PUBLICOS = Object.freeze([
+  "Intereses parecidos a los que ya funcionan: del mismo tema, no del mismo nombre (si funciona «decoración», prueba «muebles» o «mudanzas»).",
+  "El mismo público un poco más abierto: sube la edad máxima o suma otra ciudad (o el país entero).",
+  "Un público similar sacado de OTRA fuente: si el de hoy sale de quienes interactuaron, uno de quienes compraron o de tu lista de clientes (y al revés).",
+  "La misma gente que ya te conoce, con otras fechas: quienes interactuaron en 90 o 180 días en vez de 30.",
+]);
+
+/**
  * El plan para crecer de una cuenta. `campanas`: las de la revisión (`revisar()`), con sus veredictos; `presupuestos`:
  * el último cambio de presupuesto hecho desde la aplicación por objeto ({ id: { antes, despues, fecha } });
  * `presupuestoMes`: el total del plan del mes ({ total }) o null. →
@@ -140,7 +151,10 @@ export function planParaCrecer({ campanas = [], umbrales = UMBRALES_3Q, hoy = ""
       continue;
     }
     if (v === "duplicar") {
-      lados.push({ ...base, texto: "Funciona, pero su público ya lo vio demasiadas veces: en vez de subirle, duplícalo con un público nuevo (otros intereses o un público similar) y deja éste como está." });
+      lados.push({
+        ...base, motivo: "cansado", opciones: OTROS_PUBLICOS,
+        texto: "Funciona, pero su público ya lo vio demasiadas veces. Antes de apagarlo, refréscalo: súbele dos o tres anuncios nuevos (otra pieza, otro arranque) a este mismo conjunto. Si con anuncios nuevos sigue cansado, duplícalo con un público nuevo y deja éste como está.",
+      });
       continue;
     }
     if (v === "escalar") {
@@ -149,7 +163,7 @@ export function planParaCrecer({ campanas = [], umbrales = UMBRALES_3Q, hoy = ""
       const { pasos, corte, tope } = subidasDe({ diario, desde, hoy, dias, hueco });
       if (!pasos.length) {
         lados.push({
-          ...base,
+          ...base, motivo: corte === "mes" ? "mes" : "techo", ...(corte === "mes" ? {} : { opciones: OTROS_PUBLICOS }),
           texto: corte === "mes"
             ? `Está para subir, pero ya no cabe en el presupuesto del mes (${d(presupuestoMes.total)}). Para subirle hay que acordar con el cliente una inversión mayor y cambiarla en el plan.`
             : "Está para subir, pero ya llegó a su techo: crece hacia los lados (duplícalo con un público nuevo).",
@@ -215,6 +229,7 @@ export function textoDelPlanParaCrecer(plan, moneda = "USD") {
     lineas.push(`- SUBIR «${l.nombre}» (${l.campana}), hoy ${d(l.diario)} al día. ${l.estado} ${l.pasos.map((p) => `${diaCorto(p.fecha)}: ${d(p.a)}`).join(" · ")}. Techo: ${d(l.tope)}.`);
   }
   for (const l of plan.lados) lineas.push(`- HACIA LOS LADOS «${l.nombre}»: ${l.texto}`);
+  if (plan.lados.some((l) => l.opciones?.length)) lineas.push(`  Qué público nuevo probar (uno a la vez, con el mismo anuncio y el mismo presupuesto): ${OTROS_PUBLICOS.map((o, i) => `${i + 1}) ${o}`).join(" ")}`);
   if (plan.concentracion) lineas.push(`- OJO: ${plan.concentracion.texto}`);
   lineas.push(`Frenos: ${plan.frenos.join(" ")}`);
   return lineas.join("\n");

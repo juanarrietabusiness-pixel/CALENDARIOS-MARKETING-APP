@@ -1,0 +1,106 @@
+// ============================================================
+// DESPUÉS DE CREAR una campaña: qué quedó en Meta, qué no y qué falta hacer a mano (28 de diciembre)
+//
+// Crear no es «Meta dijo que sí»: lo que se pidió puede haber quedado distinto (un extra que Meta no aceptó y el
+// servidor quitó para no dejar a la agencia sin campaña) y hay cosas que el calendario nunca hace (el saludo de
+// WhatsApp, encender). El servidor vuelve a LEER la campaña recién creada y esto la compara con el borrador:
+//
+//   quedo     lo que se pidió y se comprobó en la lectura
+//   noQuedo   lo que se pidió y Meta no dejó (con dónde se arregla a mano)
+//   aMano     lo que siempre hace una persona
+//
+// PURA. `leido` es la campaña como la da la Graph API ({ status, adsets: { data }, ads: { data } }) o null si no se
+// pudo volver a leer: entonces nada se da por comprobado y se dice.
+//
+// SIN PROBAR contra Meta real: la forma de lo leído es la de su documentación. Lo que no venga, no se afirma.
+// ============================================================
+
+import { normalizarBorrador, destinoDe, etiquetasDelAnuncio, MAX_CONJUNTOS, MAX_ANUNCIOS } from "./anuncios.js";
+
+const lista = (x) => (Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : []);
+const objeto = (x) => {
+  if (x && typeof x === "object") return x;
+  try { return JSON.parse(x) ?? {}; } catch { return {}; }
+};
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+/**
+ * @param borrador  el borrador que se creó
+ * @param leido     la campaña leída de Meta tras crearla, o null
+ * @param avisos    lo que el servidor tuvo que quitar: { retoquesSinApagar, anadidosSinApagar, conWhatsApp }
+ * @returns { leido: boolean, quedo: string[], noQuedo: string[], aMano: string[] }
+ */
+export function comprobarLoCreado({ borrador: entrada = {}, leido = null, avisos = {} } = {}) {
+  const b = normalizarBorrador(entrada);
+  const whatsapp = destinoDe(b) === "whatsapp";
+  const nConjuntos = Math.min(b.conjuntos.length, MAX_CONJUNTOS);
+  const nAnuncios = nConjuntos * Math.min(b.anuncios.length, MAX_ANUNCIOS);
+  const quedo = [];
+  const noQuedo = [];
+  const aMano = [];
+  const hay = leido && typeof leido === "object";
+  const conjuntos = hay ? lista(leido.adsets) : [];
+  const anuncios = hay ? lista(leido.ads) : [];
+
+  if (hay) {
+    const enPausa = String(leido.status ?? "").toUpperCase() === "PAUSED";
+    if (enPausa) quedo.push("La campaña está en pausa: no gasta hasta que la enciendas.");
+    if (conjuntos.length === nConjuntos && anuncios.length === nAnuncios) {
+      quedo.push(`Se crearon ${plural(nConjuntos, "conjunto", "conjuntos")} y ${plural(nAnuncios, "anuncio", "anuncios")}, como en el borrador.`);
+    } else if (conjuntos.length || anuncios.length) {
+      noQuedo.push(`El borrador pedía ${plural(nConjuntos, "conjunto", "conjuntos")} y ${plural(nAnuncios, "anuncio", "anuncios")} y en Meta se leen ${conjuntos.length} y ${anuncios.length}. Ábrela en el Ads Manager y mira qué falta.`);
+    }
+  }
+
+  // Las ubicaciones: todas menos WhatsApp.
+  const plataformas = conjuntos.map((c) => objeto(c?.targeting).publisher_platforms).filter(Array.isArray);
+  const sinWhatsApp = plataformas.length === conjuntos.length && conjuntos.length > 0 && plataformas.every((p) => !p.includes("whatsapp"));
+  if (avisos.conWhatsApp || (hay && conjuntos.length > 0 && !sinWhatsApp)) {
+    noQuedo.push("Las ubicaciones quedaron en automático, con WhatsApp incluido. Quítalo a mano: en cada conjunto → Ubicaciones → Manual → desmarca WhatsApp y deja las demás.");
+  } else if (sinWhatsApp) {
+    quedo.push("Los anuncios salen en todas las ubicaciones menos WhatsApp.");
+  }
+
+  // Los retoques automáticos de Meta.
+  if (b.retoques !== "meta") {
+    const specs = anuncios.map((a) => objeto(objeto(a?.creative).degrees_of_freedom_spec).creative_features_spec).filter((s) => s && typeof s === "object");
+    const apagados = specs.length === anuncios.length && anuncios.length > 0
+      && specs.every((s) => Object.values(s).length > 0 && Object.values(s).every((v) => String(v?.enroll_status ?? "").toUpperCase() === "OPT_OUT"));
+    if (avisos.retoquesSinApagar) {
+      noQuedo.push("Meta no aceptó apagar sus retoques automáticos. Apágalos a mano: en cada anuncio → «Mejoras de Advantage+» → desmarca todo menos «Comentarios relevantes».");
+    } else if (avisos.anadidosSinApagar) {
+      quedo.push("Los retoques automáticos de Meta quedaron apagados (el anuncio sale tal cual).");
+      noQuedo.push("Meta no aceptó apagar lo que añade por su cuenta (artículos del catálogo u otra clase de medio). Míralo a mano: en cada anuncio → «Mejoras de Advantage+».");
+    } else if (apagados) {
+      quedo.push("Los retoques automáticos de Meta quedaron apagados (el anuncio sale tal cual); los comentarios relevantes sí se muestran.");
+    } else if (hay && anuncios.length) {
+      aMano.push("No se pudo comprobar que los retoques automáticos quedaran apagados: míralo en un anuncio → «Mejoras de Advantage+».");
+    }
+  }
+
+  // Las etiquetas de seguimiento de los enlaces (sólo a la web).
+  const pedidas = b.anuncios.some((a, i) => etiquetasDelAnuncio(b, a, i));
+  if (pedidas && hay && anuncios.length) {
+    const conEtiquetas = anuncios.every((a) => String(objeto(a?.creative).url_tags ?? "").includes("utm_"));
+    if (conEtiquetas) quedo.push("Los enlaces llevan sus etiquetas de seguimiento (campaña y anuncio).");
+    else noQuedo.push("Las etiquetas de seguimiento no se leen en los anuncios. Ponlas a mano: en cada anuncio → Seguimiento → «Parámetros de URL».");
+  }
+
+  if (!hay) aMano.push("No se pudo volver a leer la campaña en Meta para comprobarla: ábrela en el Ads Manager y mira que tenga sus conjuntos y sus anuncios.");
+  if (whatsapp) {
+    aMano.push("Revisa el saludo y el mensaje ya escrito del chat: en el Ads Manager, en cada anuncio → «Plantilla de mensaje». Que el mensaje ya escrito nombre el producto, para saber de qué anuncio viene cada conversación.");
+    aMano.push("Las preguntas frecuentes del chat déjalas sólo en campañas para quien ya conoce la marca: a quien llega por primera vez lo distraen de escribir.");
+  }
+  aMano.push("Mira la vista previa de cada anuncio en historias y reels: si la pieza se corta, súbele ahí una versión vertical.");
+  return { leido: Boolean(hay), quedo, noQuedo, aMano };
+}
+
+/** Los campos que se piden a Meta para comprobar la campaña recién creada (una sola petición). */
+export const CAMPOS_COMPROBAR = "status,adsets.limit(20){status,daily_budget,lifetime_budget,targeting},ads.limit(60){status,creative{url_tags,degrees_of_freedom_spec}}";
+
+/** La comprobación, en texto seguido (para Claude y para el historial). Pura. */
+export function textoDeLoCreado(c) {
+  if (!c) return "";
+  const parte = (titulo, items) => (items?.length ? [`${titulo}:`, ...items.map((t) => `· ${t}`)] : []);
+  return [...parte("Quedó", c.quedo), ...parte("NO quedó (se arregla a mano)", c.noQuedo), ...parte("Falta hacer a mano", c.aMano)].join("\n");
+}

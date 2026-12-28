@@ -432,6 +432,20 @@ export default function CalendarView({
     setMetaAviso(aviso);
     abrirCapa("meta");
   };
+  // «?oferta=1» (el consejo «Revisar la oferta del mes» de la revisión de anuncios: lib/consejos3q.js) abre «Editar el
+  // mes» en Ofertas, al llegar o si ya se estaba en el mes; se quita de la dirección en cuanto se lee.
+  const abrirOfertas = useRef(null);
+  abrirOfertas.current = () => abrirMeta("offers", {}, "Vienes de la revisión de anuncios: mira que la oferta del mes esté al día y sea la misma que prometen los anuncios.");
+  useEffect(() => {
+    const leer = () => {
+      if (!new URLSearchParams(window.location.search).get("oferta")) return;
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      abrirOfertas.current();
+    };
+    leer();
+    window.addEventListener("popstate", leer);
+    return () => window.removeEventListener("popstate", leer);
+  }, []);
 
   /** La IA propone el nombre del mes y el de las semanas que no lo tienen; se revisa antes de guardar. */
   const sugerirNombres = async () => {

@@ -43,6 +43,15 @@ export function textoDelPost(post = {}) {
 /** Felicitar un día concreto: nunca vuelve. */
 const FELICITACION = /\b(feliz|felices)\s+(dia|navidad|ano|anos|aniversario|cumple\w*|fiestas|halloween|pascua|carnaval\w*|fin de semana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|independencia|semana santa|black|regreso|inicio|mes)\b|\bfelicidades\b|\bfelicitamos\b|\bfelicitaciones\b|\bte deseamos un\b|\bles deseamos un\b/;
 
+/**
+ * El RECUENTO de algo que ya pasó («Así fue la inauguración», «el cierre del evento»): cuenta un día concreto y no
+ * vuelve, aunque el mismo texto diga que «siguen las sorpresas este mes» (eso es de la marca, no de esta pieza).
+ */
+const RECUENTO = /\basi (fue|fueron|se vivio|lo vivimos|vivimos|celebramos)\b|\b(cierre|resumen|recuento) (del|de la|de nuestro|de nuestra) (evento|inauguracion|fiesta|feria|celebracion|lanzamiento|apertura|jornada|actividad)\b/;
+
+/** «15, 16 y 17», «15 y 16», «del 15 al 17»: varios días escritos juntos antes de «de <mes>». */
+const LISTA_DE_DIAS = "\\d{1,2}(?:(?:\\s*,\\s*|\\s+y\\s+|\\s+e\\s+|\\s+al\\s+|\\s*-\\s*)\\d{1,2})*";
+
 /** Lo que es una PROMOCIÓN (caduca, como tarde, al acabar el mes en que se publicó). */
 const PROMOCION = /\b\d{1,2}\s?%\s?(de\s)?(descuento|dcto|off|menos)\b|-\s?\d{1,2}\s?%|\bdescuentos?\b|\brebajas?\b|\bliquidacion\b|\b[23]\s?x\s?[12]\b|\bcodigo\b|\bcupon\b|\bpromo(cion|ciones)?\b|\bofertas?\b|\bprecio especial\b|\bsolo (por )?(hoy|esta semana|este mes|este fin)|\bhasta agotar\b|\bpor tiempo limitado\b|\bultim[oa]s? (dias|unidades|horas|cupos)\b|\bvalid[oa]s? (hasta|del|por|solo)\b|\baprovecha\b|\benvio gratis\b/;
 
@@ -118,6 +127,7 @@ export function vigenciaPorReglas({ post = {}, publicada = "", fechasDelDia = []
   const mesPub = +publicada.slice(5, 7) - 1;
 
   if (FELICITACION.test(texto)) return { vigencia: "nunca", motivo: "Es una felicitación de un día concreto." };
+  if (RECUENTO.test(texto)) return { vigencia: "nunca", motivo: "Cuenta un evento que ya pasó." };
   // Publicada en un día especial del cliente y lo nombra: era la publicación de ese día.
   for (const f of fechasDelDia ?? []) {
     const palabras = normalizar(f?.nombre).split(/[^a-z]+/).filter((p) => p.length >= 5 && !["mundial", "internacional", "nacional", "contra"].includes(p));
@@ -163,6 +173,17 @@ export function vigenciaPorReglas({ post = {}, publicada = "", fechasDelDia = []
   if (/\beste fin( de semana)?\b|\beste finde\b|\beste (viernes|sabado|domingo)\b/.test(texto)) relativas.push([sumarDias(publicada, 3), "Habla de este fin de semana"]);
   if (/\besta semana\b/.test(texto)) relativas.push([sumarDias(publicada, 6), "Habla de esta semana"]);
   if (/\beste mes\b|\bel mes de\b/.test(texto)) relativas.push([finDeMes(anio, mesPub), "Habla de este mes"]);
+  // «Solo el 15, 16 y 17 de diciembre»: una ventana cerrada. Manda sobre cualquier otra fecha del texto (que más abajo
+  // diga «diciembre» o nombre otra fiesta no la alarga): sirve hasta el ÚLTIMO de esos días.
+  const soloDias = new RegExp(`\\b(?:solo|solamente|unicamente|exclusivamente)\\s+(?:por\\s+)?(?:(?:el|los|este|estos|del)\\s+)?(?:dias?\\s+)?(${LISTA_DE_DIAS})\\s+de\\s+${MES}(?:\\s+(?:de\\s+|del\\s+)?(20\\d\\d))?`, "g");
+  for (const m of texto.matchAll(soloDias)) {
+    const dias = (m[1].match(/\d{1,2}/g) ?? []).map(Number).filter((d) => d >= 1 && d <= 31);
+    if (!dias.length) continue;
+    const mes = indiceMes(m[2]);
+    const a = m[3] ? +m[3] : anioDelMes(mes, publicada);
+    const ultimo = Math.min(Math.max(...dias), +finDeMes(a, mes).slice(8));
+    relativas.push([fechaDe(a, mes, ultimo), `Dice «solo el ${m[1].trim()} de ${m[2]}»`]);
+  }
   const hastaDia = /\bhasta (el )?(\d{1,2})\b(?!\s*(%|de\b|horas|h\b|am|pm|unidades|personas|anos|meses|cuotas))/.exec(texto);
   if (hastaDia) {
     const d = +hastaDia[2];

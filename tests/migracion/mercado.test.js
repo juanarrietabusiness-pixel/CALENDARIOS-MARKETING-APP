@@ -199,6 +199,31 @@ describe("el estudio por pasos", () => {
     expect(db.sqlite.prepare("select sum(busquedas) as b from consumo_ia").get().b).toBe(3);
   });
 
+  it("cada hallazgo guarda sólo la frase que de verdad está en el material; ni la IA ni una corrección a mano meten otra", async () => {
+    const conEvidencia = JSON.stringify({ ...JSON.parse(GENERAL), evidencia: [
+      { hallazgo: "Valoran la puntualidad", frase: "llegaron puntuales y dejaron el sofá impecable", tipo: "reseña" },
+      { hallazgo: "Les parece caro", frase: "Es carísimo para lo que hacen", tipo: "comentario" },
+    ] });
+    anthropic(flujo(conEvidencia));
+    const r = await pedir("/api/mercado/c1/estudio/general", { method: "POST", body: { material: "Reseña: «Llegaron puntuales y dejaron el sofá impecable»" } });
+    const { borrador } = await r.json();
+    expect(borrador.general.evidencia).toEqual([{ hallazgo: "Valoran la puntualidad", frase: "Llegaron puntuales y dejaron el sofá impecable", fuente: "material", tipo: "resena" }]);
+    expect(textoDe(peticiones[0])).toContain("«evidencia»");
+    // Corregir el borrador a mano: se cambia lo que se afirma, pero una frase nueva no entra aunque traiga su fuente.
+    const corregido = structuredClone(borrador);
+    corregido.general.evidencia = [
+      { ...borrador.general.evidencia[0], hallazgo: "La puntualidad pesa" },
+      { hallazgo: "Inventada", frase: "Es lo mejor que he comprado en mi vida", fuente: "material", tipo: "resena" },
+    ];
+    const g = await (await pedir("/api/mercado/c1/estudio/borrador", { method: "PUT", body: { borrador: corregido } })).json();
+    expect(g.borrador.general.evidencia).toEqual([{ hallazgo: "La puntualidad pesa", frase: "Llegaron puntuales y dejaron el sofá impecable", fuente: "material", tipo: "resena" }]);
+    // Sin material ni nota de lenguaje no se pide evidencia, y la que invente la IA no se guarda.
+    anthropic(flujo(conEvidencia));
+    const sin = await (await pedir("/api/mercado/c1/estudio/general", { method: "POST", body: {} })).json();
+    expect(textoDe(peticiones[0])).not.toContain("«evidencia»");
+    expect("evidencia" in sin.borrador.general).toBe(false);
+  });
+
   it("sin búsqueda web en la cuenta, sigue sin ella y lo dice", async () => {
     anthropic(
       Response.json({ type: "error", error: { type: "invalid_request_error", message: "web_search is not enabled for this organization" } }, { status: 400 }),

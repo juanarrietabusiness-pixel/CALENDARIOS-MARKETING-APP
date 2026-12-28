@@ -3,11 +3,15 @@ import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { levantarEspacio, ANA } from "./espacio.js";
-import { fechaEnZona } from "../../src/lib/agenda.js";
+import { fechaEnZona, sumarDias } from "../../src/lib/agenda.js";
 import { slugDeMes } from "../../src/lib/rutas.js";
-import { revisar } from "../../src/lib/tresQ.js";
+import { revisar, q1DeCuenta } from "../../src/lib/tresQ.js";
 import { planParaCrecer } from "../../src/lib/planCrecer.js";
+import { alertasDeEventosDelPixel } from "../../src/lib/alertas3q.js";
 import { ACCION_MENSAJE } from "../../src/lib/anuncios.js";
+import { revisionDelAnuncio } from "../../src/lib/anuncioEnConjunto.js";
+import { desajusteConLaFicha } from "../../src/lib/desajusteFicha.js";
+import { efectosDeCambios } from "../../src/lib/efectoCambio.js";
 
 // ============================================================
 // La prueba de humo EN UN NAVEGADOR: la aplicación de verdad, abierta en Chromium
@@ -674,9 +678,22 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
     // con lo que devolvería el Worker, armado con la misma revisar() que corre en él.
     const fila = (gasto, conv) => ({ spend: String(gasto), impressions: "5000", reach: "2500", clicks: "150", ctr: "3", unique_inline_link_clicks: "100", actions: [{ action_type: ACCION_MENSAJE, value: String(conv) }] });
     const tres = (f) => ({ 30: f, 14: f, 7: f });
-    const numeros = { conversacion: { objetivo: 1, equilibrio: 3, valor: 1 } };
+    const numeros = { conversacion: { objetivo: 1, equilibrio: 3, valor: 1 }, compra: { objetivo: 20, equilibrio: 40, valor: 20 } };
+    // La campaña de la WEB (consejos que llevan a la acción): 420 clics, 300 llegan, 200 ven un producto, 27 agregan al
+    // carrito, 9 empiezan a pagar y Meta no trae ni una compra. Un solo anuncio encendido en su conjunto.
+    const web = { spend: "90", impressions: "9000", reach: "5000", clicks: "500", ctr: "3", unique_inline_link_clicks: "400", actions: Object.entries({ link_click: 420, landing_page_view: 300, view_content: 200, add_to_cart: 27, initiate_checkout: 9 }).map(([action_type, value]) => ({ action_type, value: String(value) })) };
     const revision = {
       numeros,
+      negocio: { tipo: "productos", destino: "ambos" },
+      kitWhatsApp: false,
+      hoy: fechaEnZona(),
+      pixel: { leido: true, pixeles: [{ id: "555", nombre: "Píxel humo", ultimo: null }] },
+      // El aviso del píxel por evento: las compras cayeron de 80 a 20 con el mismo gasto (la alarma de caída pide 50 o
+      // más la semana anterior: con menos, no dice nada).
+      alertasDia: alertasDeEventosDelPixel({ web: true, semanas: {
+        anterior: { eventos: { visita: 300, producto: 200, carrito: 90, pago: 85, compra: 80 }, gasto: 70 },
+        actual: { eventos: { visita: 300, producto: 200, carrito: 90, pago: 85, compra: 20 }, gasto: 70 },
+      } }),
       cuenta: { nombre: "Cuenta humo", externoId: "act_111", moneda: "USD", zona: "America/Panama" },
       ...revisar([{
         id: "800", nombre: "CH · Presentación · Dic", objetivo: "OUTCOME_ENGAGEMENT", estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i: tres(fila(60, 60)),
@@ -685,13 +702,27 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
           { id: "902", nombre: "Gancho humo", conjuntoId: "901", estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i: tres(fila(20, 50)) },
           { id: "903", nombre: "Testimonio humo", conjuntoId: "901", estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i: tres(fila(40, 10)) },
         ],
-      }], { numeros, hoy: fechaEnZona(), cuenta: "act_111" }),
+      }, {
+        id: "820", nombre: "CH · Venta · Web", objetivo: "OUTCOME_SALES", estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i: tres(web),
+        conjuntos: [{ id: "921", nombre: "Compradores humo", estado: "ACTIVE", status: "ACTIVE", presupuestoDiario: 10, creada: "2026-10-01", i: tres(web) }],
+        anuncios: [{ id: "922", nombre: "Carrusel humo", conjuntoId: "921", estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i: tres(web) }],
+      }], { numeros, hoy: fechaEnZona(), cuenta: "act_111", destino: "ambos" }),
+      // Lo que hacen las campañas frente a la ficha (lib/desajusteFicha.js). Aquí se fuerza con una ficha de «sólo
+      // WhatsApp» (la de este fixture dice los dos canales) para ABRIR el aviso: 90 de 150 buscan compras en la web.
+      desajuste: desajusteConLaFicha({ canales: ["whatsapp"], campanas: [
+        { tipoResultado: "conversacion", ventanas: { 30: { gasto: 60 } } }, { tipoResultado: "compra", ventanas: { 30: { gasto: 90 } } },
+      ] }),
+      // ¿Funcionó el cambio? (lib/efectoCambio.js): hace 9 días se subió «Intereses humo» de 8 a 10 al día y el costo bajó.
+      efectos: efectosDeCambios({
+        cambios: [{ id: "901", accion: "presupuesto", fecha: sumarDias(fechaEnZona(), -9), nombre: "Intereses humo", antes: 8, despues: 10 }],
+        campanas: [{ id: "800", nombre: "CH · Presentación · Dic", tipoResultado: "conversacion", conjuntos: [{ id: "901", nombre: "Intereses humo", ventanas: { 30: { gasto: 300, resultados: 150 }, 14: { gasto: 140, resultados: 90 }, 7: { gasto: 70, resultados: 50 } } }] }],
+        hoy: fechaEnZona(), moneda: "USD",
+      }),
       // Lo que el Worker añade a revisar() (worker/lib/revision3q.js): el Q1 de la cuenta y el plan del mes.
-      q1Cuenta: { canal: "whatsapp", valor: 1, equilibrio: 3, ventanas: { 30: { estado: "sano", real: 1, gasto: 60, gastoTotal: 60 } } },
+      q1Cuenta: q1DeCuenta(tres([{ ...fila(60, 60), objective: "OUTCOME_ENGAGEMENT" }]), { destino: "whatsapp", numeros }),
       presupuestoMes: { total: 300 },
       numero: { tasaCierre: 5 },
       // El plan para crecer (src/lib/planCrecer.js), con un conjunto que está para subir.
-      hoy: fechaEnZona(),
       crecer: planParaCrecer({
         campanas: [{ id: "800", nombre: "CH · Presentación · Dic", cbo: false, referencia: { ref: 1 }, conjuntos: [{ id: "901", nombre: "Intereses humo", presupuestoDiario: 10, veredicto: { id: "escalar" }, ventanas: { 7: { gasto: 60, costoPorResultado: 0.5, frecuencia: 1.4 } } }] }],
         hoy: fechaEnZona(),
@@ -702,8 +733,10 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       campanas: [
         { id: "800", nombre: "CH · Presentación · Dic", status: "ACTIVE", objetivo: "OUTCOME_ENGAGEMENT", presupuesto: {}, insights: fila(60, 60) },
         { id: "810", nombre: "CH · Temporada · Navidad", status: "PAUSED", estado: "PAUSED", objetivo: "OUTCOME_ENGAGEMENT", presupuesto: { diario: 6 }, insights: null },
+        { id: "820", nombre: "CH · Venta · Web", status: "ACTIVE", objetivo: "OUTCOME_SALES", presupuesto: {}, insights: web },
       ],
     };
+    const detalleWeb = { conjuntos: [{ id: "921", nombre: "Compradores humo", status: "ACTIVE" }], anuncios: [{ id: "922", nombre: "Carrusel humo", status: "ACTIVE", conjuntoId: "921" }] };
     const detalle = { conjuntos: [{ id: "901", nombre: "Intereses humo", status: "ACTIVE" }], anuncios: [{ id: "902", nombre: "Gancho humo", status: "ACTIVE", conjuntoId: "901" }, { id: "903", nombre: "Testimonio humo", status: "ACTIVE", conjuntoId: "901" }] };
 
     for (const vista of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
@@ -713,8 +746,14 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       const errores = vigilar(pagina, { perdonar: [/status of 503.*\/api\/ia\/modelos/, /status of (404|409|502|503).*\/api\/anuncios\//] });
       await pagina.route((u) => /\/api\/anuncios\/clientes\/[^/]+\/(revision|campanas)(\/\d+)?$/.test(u.pathname), (ruta) => {
         const ruta_ = new URL(ruta.request().url()).pathname;
-        const cuerpo = ruta_.endsWith("/revision") ? revision : /\/campanas\/\d+$/.test(ruta_) ? detalle : lista;
+        const cuerpo = ruta_.endsWith("/revision") ? revision : ruta_.endsWith("/campanas/820") ? detalleWeb : /\/campanas\/\d+$/.test(ruta_) ? detalle : lista;
         return ruta.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(cuerpo) });
+      });
+      // Pausar NO llega a ninguna parte (ni al Worker ni a Meta): se contesta aquí y se cuenta lo que se pidió.
+      const pausados = [];
+      await pagina.route((u) => /\/api\/anuncios\/clientes\/[^/]+\/objetos\/\d+\/pausar$/.test(u.pathname), (ruta) => {
+        pausados.push(new URL(ruta.request().url()).pathname.match(/objetos\/(\d+)/)[1]);
+        return ruta.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
       });
       // Anuncios → Crear: la cuenta asignada, los medios del cliente y subir uno a Meta (los borradores sí van al Worker).
       await pagina.route((u) => u.pathname === "/api/anuncios/estado", (ruta) => ruta.fulfill({
@@ -731,6 +770,26 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       await pagina.route((u) => /\/api\/anuncios\/clientes\/[^/]+\/medio$/.test(u.pathname), (ruta) => ruta.fulfill({
         status: 201, contentType: "application/json", body: JSON.stringify({ clave: "clientes/x/posts/a.png", tipo: "imagen", hash: "h1" }),
       }));
+      // Agregar un anuncio a un conjunto que ya corre (AgregarAnuncio.jsx): lo que contestaría el Worker tras leer el
+      // conjunto en Meta. La revisión sólo lee; crear contesta 409 con el resumen hasta que llega `confirmado`.
+      const pedidosDeAnuncio = [];
+      await pagina.route((u) => /\/api\/anuncios\/clientes\/[^/]+\/conjuntos\/901\/anuncios(\/revisar)?$/.test(u.pathname), (ruta) => {
+        const cuerpo = ruta.request().postDataJSON() ?? {};
+        const responder = (estado, datos) => ruta.fulfill({ status: estado, contentType: "application/json", body: JSON.stringify(datos) });
+        if (ruta.request().url().endsWith("/revisar")) {
+          const hechos = { estadoCuenta: 1, pago: true, pagina: true, instagram: true, whatsapp: true, catalogo: [], enlaces: {} };
+          const contextoConjunto = { conjunto: { id: "901", nombre: "Intereses humo", enPausa: false }, campana: { id: "800", nombre: "CH · Presentación · Dic", enPausa: false }, objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp" };
+          return responder(200, {
+            contexto: { ...contextoConjunto, gasto: "10,00 $ al día", moneda: "USD" }, hoy: fechaEnZona(), hechos, puedeEncender: false,
+            revision: revisionDelAnuncio({ anuncio: cuerpo.anuncio, contexto: contextoConjunto, revisados: cuerpo.revisados, moneda: "USD", hoy: fechaEnZona(), hechos }),
+          });
+        }
+        pedidosDeAnuncio.push(cuerpo);
+        if (cuerpo.confirmado !== true) {
+          return responder(409, { error: "Confirma lo que se va a crear en Meta.", confirmar: { resumen: "Se crea 1 anuncio en el conjunto «Intereses humo» de la campaña «CH · Presentación · Dic», en pausa. No gasta hasta que lo enciendas.", encender: false, reemplazaA: null } });
+        }
+        return responder(201, { id: "9030", creativoId: "9020", nombre: "Anuncio nuevo", estado: "PAUSED", conjuntoId: "901", reemplazo: null, aviso: "«Anuncio nuevo» quedó creado en pausa en «Intereses humo». No gasta hasta que lo enciendas." });
+      });
       try {
         await pagina.goto(`${espacio.base}/`);
         await pagina.getByLabel("Correo").fill(ANA.email);
@@ -775,6 +834,9 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await pagina.getByRole("button", { name: "CH · Presentación · Dic", exact: true }).waitFor({ timeout: 30_000 });
         await pagina.getByRole("button", { name: "CH · Temporada · Navidad", exact: true }).waitFor();
         await pagina.getByRole("list", { name: "El número mágico y el plan del mes" }).waitFor();
+        // Lo que hacen las campañas no coincide con la ficha: se dice arriba, con su botón a los números del negocio.
+        await pagina.getByText(/Las campañas y la ficha no dicen lo mismo\./).waitFor({ timeout: 20_000 });
+        await pagina.getByRole("button", { name: "Revisar los números del negocio" }).first().waitFor();
         // El plan para crecer: cerrado dice cuántas hay; abierto, las fechas de las subidas, el techo y los frenos.
         const crecer = pagina.getByRole("region", { name: "Plan para crecer" });
         await crecer.getByText("1 lista para subir.").waitFor({ timeout: 20_000 });
@@ -794,17 +856,59 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         const panel = pagina.getByRole("dialog").filter({ has: pagina.getByRole("heading", { name: "Testimonio humo" }) });
         await panel.waitFor({ timeout: 20_000 });
         for (const q of [/Q1/, /Q2/, /Q3/]) await panel.getByRole("heading", { name: q }).waitFor();
+        // En un anuncio la puerta es «Reemplazar por uno nuevo»: abre el diálogo con el viejo nombrado, y se cierra.
+        await panel.getByRole("button", { name: "Reemplazar por uno nuevo" }).click();
+        const reemplazar = pagina.getByRole("dialog").filter({ has: pagina.getByRole("heading", { name: "Reemplazar «Testimonio humo» por uno nuevo" }) });
+        await reemplazar.getByText(/queda en pausa \(no se borra\) sólo cuando el nuevo ya existe/).waitFor({ timeout: 20_000 });
+        await reemplazar.getByRole("button", { name: "Cancelar" }).click();
+        await reemplazar.waitFor({ state: "detached" });
         await panel.getByRole("button", { name: "Cerrar" }).click();
+        await noEnBlanco(pagina);
+
+        // En un conjunto, «Agregar un anuncio»: la pieza, el texto, las luces, el resumen y crear EN PAUSA.
+        await pagina.getByRole("button", { name: "Intereses humo", exact: true }).click();
+        const panelConjunto = pagina.getByRole("dialog").filter({ has: pagina.getByRole("heading", { name: "Intereses humo", exact: true }) });
+        await panelConjunto.getByRole("button", { name: "Agregar un anuncio" }).click({ timeout: 20_000 });
+        const agregar = pagina.getByRole("dialog").filter({ has: pagina.getByRole("heading", { name: "Agregar un anuncio a «Intereses humo»" }) });
+        await agregar.getByText(/lleva a WhatsApp/).waitFor({ timeout: 20_000 });
+        await agregar.getByText(/El anuncio nace en pausa/).waitFor();
+        // Vacío, la revisión lo dice en rojo y no deja crear.
+        const lucesAnuncio = agregar.getByRole("region", { name: "Revisión antes de publicar" });
+        await lucesAnuncio.getByText("Todavía no se puede subir a Meta.").waitFor();
+        expect(await agregar.getByRole("button", { name: "Crear en pausa" }).isDisabled()).toBe(true);
+        // Quien no puede lanzar no ve «Crear y encender».
+        expect(await agregar.getByRole("button", { name: /Crear y encender/ }).count()).toBe(0);
+        // La pieza del calendario trae su texto; a WhatsApp no se pide enlace.
+        await agregar.getByRole("button", { name: "Imagen: Sofá en la sala" }).click();
+        await agregar.getByText("Listo en Meta.").waitFor({ timeout: 10_000 });
+        expect(await agregar.getByLabel("Texto principal").inputValue()).toBe("El sofá que se vuelve cama.");
+        expect(await agregar.getByLabel("Enlace", { exact: true }).count()).toBe(0);
+        await lucesAnuncio.getByText("Se puede subir a Meta.").waitFor();
+        await noEnBlanco(pagina);
+        await agregar.getByRole("button", { name: "Crear en pausa" }).click();
+        // El resumen del servidor, antes de crear nada.
+        await agregar.getByText(/Se crea 1 anuncio en el conjunto «Intereses humo».*en pausa\. No gasta hasta que lo enciendas\./).waitFor({ timeout: 10_000 });
+        expect(pedidosDeAnuncio.at(-1).confirmado).toBeUndefined();
+        await agregar.getByRole("button", { name: "Sí, crear en pausa" }).click();
+        await agregar.getByRole("status").filter({ hasText: "quedó creado en pausa" }).waitFor({ timeout: 10_000 });
+        expect(pedidosDeAnuncio.at(-1)).toMatchObject({ confirmado: true, anuncio: { texto: "El sofá que se vuelve cama.", medio: { hash: "h1" } } });
+        expect(pedidosDeAnuncio.at(-1).encender).toBeUndefined();
+        await agregar.getByRole("button", { name: "Listo" }).click();
+        await agregar.waitFor({ state: "detached" });
+        // El panel se queda con el aviso de lo creado.
+        await panelConjunto.getByRole("status").filter({ hasText: "quedó creado en pausa" }).waitFor();
+        await panelConjunto.getByRole("button", { name: "Cerrar" }).click();
         await noEnBlanco(pagina);
 
         // «Comparar anuncios»: la otra vista, una fila por anuncio encendido con dónde pierde y qué hacer. Abrir una fila
         // abre el MISMO panel 3Q, y volver al árbol lo deja como estaba.
         await pagina.getByRole("button", { name: "Comparar anuncios", exact: true }).click();
         const comparar = pagina.getByRole("region", { name: "Comparar anuncios" });
-        await comparar.getByText(/^De 2 anuncios, /).waitFor({ timeout: 20_000 });
+        // Tres anuncios encendidos: los dos de WhatsApp y el de la campaña de la web.
+        await comparar.getByText(/^De 3 anuncios, /).waitFor({ timeout: 20_000 });
         await comparar.getByRole("table").getByRole("button", { name: "Gancho humo", exact: true }).waitFor();
         await comparar.getByLabel("Formato").selectOption("imagen");
-        await comparar.getByText(/2 anuncios · últimos 30 días/).waitFor();
+        await comparar.getByText(/anuncios · últimos 30 días/).waitFor();
         await comparar.getByRole("table").getByRole("button", { name: "Testimonio humo", exact: true }).click();
         await panel.waitFor({ timeout: 20_000 });
         await panel.getByRole("heading", { name: /Q1/ }).waitFor();
@@ -813,9 +917,71 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await pagina.getByRole("button", { name: "Árbol", exact: true }).click();
         await pagina.getByRole("button", { name: "Desplegar «CH · Temporada · Navidad»" }).waitFor({ timeout: 10_000 });
 
+        // CONSEJOS QUE LLEVAN A LA ACCIÓN. La campaña de la web: su panel trae el recorrido (clic → … → compra), con el
+        // paso donde se pierde más gente, y ANTES de tocar el anuncio ofrece «Revisar la página».
+        await pagina.getByRole("button", { name: "Desplegar «CH · Venta · Web»" }).click();
+        await pagina.getByRole("button", { name: "Desplegar «Compradores humo»" }).click({ timeout: 20_000 });
+        await pagina.getByRole("button", { name: "Carrusel humo", exact: true }).click({ timeout: 20_000 });
+        const panelWeb = pagina.getByRole("dialog").filter({ has: pagina.getByRole("heading", { name: "Carrusel humo" }) });
+        await panelWeb.getByRole("heading", { name: "El recorrido en la web" }).waitFor({ timeout: 20_000 });
+        const recorrido = panelWeb.getByRole("list", { name: /El recorrido en la web/ }).first();
+        await recorrido.getByText("aquí se pierde más gente").waitFor();
+        expect(await recorrido.getByRole("listitem").count()).toBe(6);
+        await recorrido.getByText("sin dato").waitFor(); // la compra: Meta no la trae, y no se inventa un cero
+        // Cada paso por debajo de su referencia, con SU arreglo; y las referencias son de partida, no medidas del negocio.
+        const cortes = panelWeb.getByRole("list", { name: "Qué arreglar en cada paso que queda por debajo de su referencia" }).first();
+        expect(await cortes.getByRole("listitem").count()).toBeGreaterThanOrEqual(2);
+        await cortes.getByText(/De «.*» a «.*»: pasa el .* %, la referencia es .* %\./).first().waitFor();
+        await noEnBlanco(pagina);
+        await panelWeb.getByText(/De cada 100 que llegan a la página, 3 inician el pago y no hay registro de que alguno compre/).first().waitFor();
+        // Ningún consejo sin paso: el de este anuncio acaba en un botón y en el enlace al Administrador de anuncios.
+        await panelWeb.getByRole("link", { name: /Abrir en el Administrador de anuncios/ }).waitFor();
+        await panelWeb.getByRole("button", { name: "Revisar la página" }).first().click();
+        const revisarPagina = pagina.getByRole("dialog", { name: "Revisar la página antes de cambiar el anuncio" });
+        await revisarPagina.waitFor({ timeout: 20_000 });
+        const arreglos = revisarPagina.getByRole("list", { name: "Qué arreglar, de lo más urgente a lo menos" });
+        expect(await arreglos.getByRole("listitem").count()).toBeGreaterThanOrEqual(4);
+        // Lo que los datos ya señalan va arriba: el píxel registra menos compras (el aviso del día a día) y el pago es
+        // donde se pierde más gente.
+        await arreglos.getByRole("listitem").nth(0).getByText("El píxel registra menos compras que la semana anterior.").waitFor();
+        await arreglos.getByRole("listitem").nth(0).getByRole("link", { name: /Abrir el Administrador de eventos/ }).waitFor();
+        await arreglos.getByRole("listitem").nth(1).getByText("Los datos lo señalan: aquí es donde se pierde más gente.").waitFor();
+        await noEnBlanco(pagina);
+        await revisarPagina.getByRole("button", { name: "Listo" }).click();
+        await revisarPagina.waitFor({ state: "detached" });
+        await panelWeb.getByRole("button", { name: "Cerrar" }).click();
+        await panelWeb.waitFor({ state: "detached" });
+
+        // ANTES DE PAUSAR: «Carrusel humo» es el único anuncio encendido de su conjunto → pregunta; «Cancelar» no pausa.
+        await pagina.getByRole("switch", { name: "Pausar anuncio «Carrusel humo»" }).click();
+        const antesDePausar = pagina.getByRole("dialog", { name: "¿Pausar «Carrusel humo»?" });
+        await antesDePausar.getByText("Es el único anuncio encendido de «Compradores humo»: al pausarlo, ese conjunto deja de mostrar anuncios.").waitFor({ timeout: 20_000 });
+        await antesDePausar.getByRole("button", { name: "Cancelar" }).click();
+        await antesDePausar.waitFor({ state: "detached" });
+        expect(pausados).toEqual([]);
+        expect(await pagina.getByRole("switch", { name: "Pausar anuncio «Carrusel humo»" }).getAttribute("aria-checked")).toBe("true");
+        // Con «Pausarlo», sí (la petición se contesta aquí: nada llega a Meta).
+        await pagina.getByRole("switch", { name: "Pausar anuncio «Carrusel humo»" }).click();
+        await antesDePausar.getByRole("button", { name: "Pausarlo" }).click();
+        await pagina.getByText("«Carrusel humo» quedó en pausa en Meta.").waitFor({ timeout: 20_000 });
+        await antesDePausar.waitFor({ state: "detached" });
+        expect(pausados).toEqual(["922"]);
+        await pagina.getByRole("switch", { name: "Encender anuncio «Carrusel humo»" }).waitFor();
+        // El que tiene un compañero encendido en su conjunto se pausa al momento, sin preguntar.
+        await pagina.getByRole("switch", { name: "Pausar anuncio «Testimonio humo»" }).click();
+        await pagina.getByText("«Testimonio humo» quedó en pausa en Meta.").waitFor({ timeout: 20_000 });
+        expect(pausados).toEqual(["922", "903"]);
+        expect(await pagina.getByRole("dialog").count()).toBe(0);
+        // … y ahora «Gancho humo» se quedó solo en su conjunto: ése sí pregunta.
+        await pagina.getByRole("switch", { name: "Pausar anuncio «Gancho humo»" }).click();
+        await pagina.getByRole("dialog", { name: "¿Pausar «Gancho humo»?" }).getByRole("button", { name: "Cancelar" }).click({ timeout: 20_000 });
+        expect(pausados).toEqual(["922", "903"]);
+        await noEnBlanco(pagina);
+
         if (vista.width > 1000) {
           // «Columnas»: otro conjunto de la casa y una métrica propia con su fórmula, que llega a la tabla.
-          await pagina.getByRole("button", { name: /Columnas: 3Q · WhatsApp/ }).click();
+          // Hay campañas de WhatsApp y de la web a la vez: el conjunto inicial es el de todos los canales.
+          await pagina.getByRole("button", { name: /Columnas: 3Q · Todos los canales/ }).click();
           let dialogo = pagina.getByRole("dialog", { name: "Columnas" });
           await dialogo.getByRole("button", { name: "Rendimiento", exact: true }).click();
           await dialogo.getByRole("button", { name: "Aplicar" }).click();
@@ -825,14 +991,70 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
           await dialogo.getByRole("button", { name: /Nueva métrica/ }).click();
           await dialogo.getByLabel("Nombre", { exact: true }).fill("Costo por venta real");
           await dialogo.getByLabel("Fórmula").fill("[Importe gastado] ÷ ([Conversaciones iniciadas] × [Tasa de cierre])");
-          // 60 $ ÷ (60 conversaciones × 0,05) = 20 $ por venta.
-          await dialogo.getByText(/Así daría en «CH · Presentación · Dic»: 20,00/).waitFor({ timeout: 10_000 });
+          // La muestra es la primera campaña revisada, y la peor va arriba: la de la web, que no tiene conversaciones.
+          await dialogo.getByText(/Así daría en «CH · Venta · Web»: .*\(le falta alguna cifra\)/).waitFor({ timeout: 10_000 });
           await dialogo.getByRole("button", { name: "Crear la métrica" }).click();
           await dialogo.getByText(/Costo por venta real» guardada/).waitFor({ timeout: 20_000 });
           await dialogo.getByRole("button", { name: "Aplicar" }).click();
           await pagina.getByRole("columnheader", { name: "Costo por venta real" }).waitFor({ timeout: 10_000 });
+          // En la tabla, la de WhatsApp: 60 $ ÷ (60 conversaciones × 0,05) = 20 $ por venta.
+          await pagina.getByRole("row").filter({ has: pagina.getByRole("button", { name: "CH · Presentación · Dic", exact: true }) }).getByText(/20,00/).first().waitFor({ timeout: 10_000 });
           await pagina.getByRole("button", { name: /Columnas: Rendimiento \(cambiado\)/ }).waitFor();
         }
+
+        // La REVISIÓN 3Q (Resultados → Anuncios) con lo mismo: el aviso del píxel por evento con su paso, el recorrido de
+        // la web en la campaña, «Revisar la página» antes del anuncio y la pausa que pregunta.
+        const pausadosAntes = pausados.length;
+        // Las ventas apuntadas (sólo para esta pantalla): 60 conversaciones y 2 ventas, con cuentas que esperan el 10 %.
+        const esVentas = (u) => /\/api\/ventas\/[^/]+$/.test(u.pathname);
+        await pagina.route(esVentas, (ruta) => ruta.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          meta: { moneda: "USD" }, semanas: [], resumen: { tasa: { tasa: 2 / 60, ventas: 2, conversaciones: 60 }, roas: 1.2, porDefecto: 0.1, costoPorVenta: 30 },
+        }) }));
+        await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/resultados/anuncios`);
+        await pagina.getByRole("heading", { name: "CH · Venta · Web", exact: true }).waitFor({ timeout: 30_000 });
+        await pagina.getByText(/Las campañas y la ficha no dicen lo mismo\./).waitFor();
+        // ¿Funcionó el cambio de hace 9 días? Con el dato de antes y el de ahora.
+        const efectos = pagina.getByRole("region", { name: /Lo que cambiaste hace una o dos semanas/ });
+        await efectos.getByText(/Cambiaste el presupuesto de «Intereses humo» hace 9 días .*: va mejor\./).waitFor();
+        await efectos.getByText(/antes del cambio costaba/).waitFor();
+        // Muchas conversaciones y pocas ventas: el botón abre el proceso de venta por WhatsApp, no el anuncio.
+        const ventas = pagina.getByRole("region", { name: "Las ventas de las últimas semanas" });
+        await ventas.getByText(/Llegan conversaciones y se cierran pocas ventas\./).waitFor({ timeout: 20_000 });
+        await ventas.getByRole("button", { name: /Abrir el proceso de venta por WhatsApp/ }).waitFor();
+        await ventas.getByText("ajustado con tus ventas").first().waitFor();
+        await noEnBlanco(pagina);
+        const diaADia = pagina.getByRole("region", { name: "Lo que se ve día a día" });
+        await diaADia.getByRole("heading", { name: "El píxel registró un 75 % menos de compras que la semana anterior" }).waitFor();
+        await diaADia.getByRole("link", { name: /Abrir el Administrador de eventos/ }).waitFor();
+        const campanaWeb = pagina.getByRole("listitem").filter({ has: pagina.getByRole("heading", { name: "CH · Venta · Web", exact: true }) }).first();
+        await campanaWeb.getByText("El recorrido en la web").first().waitFor();
+        await campanaWeb.getByText("aquí se pierde más gente").first().waitFor();
+        await campanaWeb.getByRole("button", { name: "Revisar la página" }).first().click();
+        const revisarEnRevision = pagina.getByRole("dialog", { name: "Revisar la página antes de cambiar el anuncio" });
+        // Lo que el día a día ya sabe del píxel va marcado en la lista.
+        await revisarEnRevision.getByText("El píxel registra menos compras que la semana anterior.").waitFor({ timeout: 20_000 });
+        await revisarEnRevision.getByRole("button", { name: "Listo" }).click();
+        await revisarEnRevision.waitFor({ state: "detached" });
+        const carrusel = pagina.getByRole("listitem").filter({ has: pagina.getByText("Carrusel humo", { exact: true }) }).last();
+        await carrusel.getByRole("button", { name: /Apagarlo desde aquí/ }).click();
+        const pausarEnRevision = pagina.getByRole("dialog", { name: "¿Pausar «Carrusel humo»?" });
+        await pausarEnRevision.getByText(/Es el único anuncio encendido de «Compradores humo»/).waitFor({ timeout: 20_000 });
+        await pausarEnRevision.getByRole("button", { name: "Cancelar" }).click();
+        await pausarEnRevision.waitFor({ state: "detached" });
+        expect(pausados.length).toBe(pausadosAntes);
+        await noEnBlanco(pagina);
+        await ventas.getByRole("button", { name: /Abrir el proceso de venta por WhatsApp/ }).click();
+        await pagina.waitForURL(new RegExp(`/cliente/${CLIENTE.slug}/marca/whatsapp$`), { timeout: 20_000 });
+        await noEnBlanco(pagina);
+        await pagina.unroute(esVentas);
+
+        // «Revisar la oferta del mes» lleva al mes con `?oferta=1`: abre «Editar el mes» en Ofertas y limpia la dirección.
+        await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/${espacio.mesSlug}?oferta=1`);
+        const editarMes = pagina.getByRole("dialog", { name: "Editar el mes" });
+        await editarMes.getByText(/Vienes de la revisión de anuncios/).waitFor({ timeout: 30_000 });
+        expect(await editarMes.getByRole("button", { name: /Ofertas/ }).getAttribute("aria-pressed")).toBe("true");
+        expect(new URL(pagina.url()).search).toBe("");
+        await editarMes.getByRole("button", { name: "Cerrar" }).click();
 
         await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios/numeros`);
         await pagina.getByRole("tab", { name: /Números y plan/ }).waitFor({ timeout: 30_000 });
@@ -849,6 +1071,128 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await pagina.goto(`${espacio.base}/anuncios`);
         await pagina.getByRole("tab", { name: "Resumen" }).waitFor({ timeout: 30_000 });
         await pagina.getByText(/Ningún cliente tiene cuenta publicitaria|Lo de cada uno, del repaso diario/).waitFor({ timeout: 20_000 });
+        await noEnBlanco(pagina);
+        expect(errores, errores.join("\n")).toEqual([]);
+      } finally {
+        await contexto.close();
+      }
+    }
+  }, 180_000);
+
+  it("Anuncios → Crear → «¿A quién no le estás hablando?»: si rinde, cuánto pesa cada persona, «para todos», las cuentas y la próxima tanda, también en el teléfono", async () => {
+    // Todo sale de D1 (el Worker de verdad arma el cuadro): un estudio aprobado con dos personas, la foto de los anuncios
+    // con sus resultados, los días que llevan y cuánto se leyó, 36 respuestas de la encuesta y una nota de lenguaje con
+    // la duda de quien todavía no compra. Ni Meta ni la IA.
+    const cuadro = { id: "c0ffee00-0000-4000-8000-0000000000cc", nombre: "Cliente Cuadro", slug: "cliente-cuadro" };
+    const sql = (x) => (typeof x === "string" ? x : JSON.stringify(x)).replaceAll("'", "''");
+    const hace = (dias) => fechaEnZona(new Date(Date.now() - dias * 86_400_000));
+    const maletas = { publico: "Familias en apartamento", problema: "No hay donde duerman las visitas", solucion: "Se abre en un gesto" };
+    const estudio = {
+      aprobadoAt: "2026-11-01T00:00:00Z",
+      general: {
+        resumen: "Muebles en Panama.",
+        perfiles: [
+          { nombre: "Mamá práctica", quien: "Mamás con niños pequeños en apartamento", probo: "Un colchón inflable que amanece desinflado", dolor: "Las visitas no tienen dónde dormir", aspiracion: "Una sala ordenada que rinda" },
+          { nombre: "Recién mudado", quien: "Jóvenes que alquilan su primer apartamento", dolor: "Poco presupuesto y poco espacio" },
+        ],
+        // Un hallazgo con la frase de un cliente, ya comprobada (lleva su fuente).
+        evidencia: [{ hallazgo: "Les da pena no tener cama para las visitas", frase: "me da pena cuando llegan visitas a la casa", fuente: "material", tipo: "resena" }],
+      },
+      productos: { sofa: { nombre: "Sofá cama", elementos: maletas, angulos: [
+        { id: "visitas", nombre: "Las visitas", problemaExterno: "No hay dónde duerman las visitas", ganchos: ["¿Dónde duermen tus visitas?"], publico: "frio" },
+        { id: "espacio", nombre: "El espacio", diferencial: "Ocupa lo de un sofá normal", publico: "tibio" },
+      ] } },
+    };
+    const enPauta = {
+      v: 1, leidoAt: new Date().toISOString(), cuenta: "act_111", moneda: "USD", referencia: 4,
+      publicaciones: { "cal1|p1": {
+        calendarId: "cal1", postId: "p1", red: "instagram", activo: true, visto: fechaEnZona(),
+        anuncios: [{ id: "9011", nombre: "Sofá · visitas", campana: "Presentación", creado: hace(20), d30: { gasto: 120, resultados: 40, costo: 3 } }],
+        post: { fecha: hace(25), titulo: "¿Dónde duermen?", angulo: "visitas", productoId: "sofa", perfil: "Mamá práctica" },
+      } },
+      externos: [],
+      sinPublicacion: { nuevo: 1, otra: 0, sinDato: 0, lista: [{ id: "9021", nombre: "Oferta de fin de año", campana: "Evaluación", tipo: "nuevo", gasto30: 30, resultados30: 6, creado: hace(10) }] },
+      leidos: { anuncios: 2, gasto30: 150 },
+    };
+    const respuestas = [
+      ...Array.from({ length: 24 }, (_, i) => ({ problema: `Las visitas dormían en el piso de la sala con los niños, caso ${i}` })),
+      ...Array.from({ length: 12 }, (_, i) => ({ problema: `Con poco presupuesto alquilé mi primer apartamento, caso ${i}` })),
+    ];
+    const nota = "## Sus dudas y objeciones · 4 menciones\n- «no sé si el presupuesto me alcanza para alquilar el primer apartamento» (4)\n";
+    for (const tabla of ["voz_cliente", "cerebro_notas", "anuncios_clientes", "mercado_clientes"]) await espacio.d1(`delete from ${tabla} where client_id = '${cuadro.id}';`);
+    await espacio.d1(`delete from clients where id = '${cuadro.id}';`);
+    await espacio.d1(`insert into clients (id, owner_id, name, industry) values ('${cuadro.id}', '${ANA.id}', '${cuadro.nombre}', 'Muebles');`);
+    await espacio.d1(`insert into mercado_clientes (id, client_id, owner_id, catalogo, estudio) values ('m-cuadro', '${cuadro.id}', '${ANA.id}', '${sql([{ id: "sofa", nombre: "Sofá cama", precio: "$450", activo: true }])}', '${sql(estudio)}');`);
+    await espacio.d1(`insert into anuncios_clientes (id, owner_id, client_id, en_pauta) values ('ac-cuadro', '${ANA.id}', '${cuadro.id}', '${sql(enPauta)}');`);
+    await espacio.d1(`insert into voz_cliente (id, owner_id, client_id, respuestas, nombre, permiso, producto) values ${respuestas.map((r, i) => `('vz-${i}', '${ANA.id}', '${cuadro.id}', '${sql(r)}', '', 0, '')`).join(", ")};`);
+    await espacio.d1(`insert into cerebro_notas (id, owner_id, client_id, ruta, titulo, texto, tipo) values ('n-cuadro', '${ANA.id}', '${cuadro.id}', 'lenguaje-del-cliente', 'Lenguaje del cliente', '${sql(nota)}', 'nota');`);
+
+    for (const vista of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+      const ancha = vista.width >= 720;
+      const contexto = await navegador.newContext({ viewport: vista, locale: "es-PA" });
+      const pagina = await contexto.newPage();
+      // Sin cuenta publicitaria ni llaves de IA aquí: lo que la pantalla pide a Meta por otros bloques no es de esta prueba.
+      const errores = vigilar(pagina, { perdonar: [/status of 503.*\/api\/ia\/modelos/, /status of (404|409|502|503).*\/api\/anuncios\//] });
+      try {
+        await pagina.goto(`${espacio.base}/`);
+        await pagina.getByLabel("Correo").fill(ANA.email);
+        await pagina.getByLabel("Contraseña").fill("contrasena-de-prueba-larga");
+        await pagina.getByRole("button", { name: /Entrar/ }).click();
+        await pagina.getByRole("navigation").first().waitFor({ timeout: 20_000 });
+        await pagina.goto(`${espacio.base}/cliente/${cuadro.slug}/anuncios/crear`);
+        const bloque = pagina.getByRole("region", { name: "¿A quién no le estás hablando?" });
+        await bloque.getByRole("heading", { name: /A quién no le estás hablando \(\d+ huecos?\)/ }).waitFor({ timeout: 30_000 });
+
+        // La casilla con 40 resultados en 20 días, por debajo del número mágico: rinde (y sólo ésa va en verde).
+        const casillas = ancha ? bloque.getByRole("table") : bloque.locator(".cuadro-movil");
+        await casillas.getByText(/^Rinde: .*3[.,]00.* por resultado$/).waitFor();
+        // Cuánto pesa cada persona, como estimación; y la diferencia con su parte del gasto.
+        await bloque.getByText(/El peso de cada una es una estimación por las palabras que comparten/).waitFor();
+
+        // El anuncio que no dice a quién le habla: se marca «para todos» a mano. Pasa a su fila y deja de estar sin asignar.
+        if (ancha) {
+          await bloque.getByRole("heading", { name: "Sin asignar (1)" }).waitFor();
+          await bloque.getByLabel("Persona").selectOption({ label: "Para todos (a nadie en particular)" });
+          await bloque.getByText("Guardado.").waitFor({ timeout: 20_000 });
+        }
+        await bloque.getByRole("heading", { name: "Sin asignar (0)" }).waitFor({ timeout: 20_000 });
+        if (ancha) await bloque.getByRole("rowheader", { name: /^Para todos/ }).getByText(/1 anuncio · .*30[.,]00.* · 20 % del gasto/).waitFor();
+        else await bloque.getByRole("region", { name: "Para todos" }).getByText(/1 anuncio · .*30[.,]00.* · 20 % del gasto/).waitFor();
+        // Las cuentas: casillas + para todos + sin asignar = lo leído.
+        await bloque.getByText(/^Gasto leído en 30 días: .*150[.,]00.* = .*120[.,]00.* en las casillas, .*30[.,]00.* para todos y .*0[.,]00.* sin asignar\.$/).waitFor();
+
+        // «Recién mudado»: pesa un tercio y no recibe nada. Desatendida, con las tres cosas descartadas (plegadas).
+        const mudado = bloque.locator(".cuadro-persona").filter({ has: pagina.getByRole("heading", { name: "Recién mudado" }) });
+        await mudado.getByText(/Desatendida: no le habla ningún anuncio\./).waitFor({ timeout: 20_000 });
+        await mudado.getByText("Las tres cosas que se descartan antes").click();
+        await mudado.getByText(/No consta que ya se haya probado/).last().waitFor();
+        await mudado.getByText(/Hay datos de sobra/).last().waitFor();
+        const mama = bloque.locator(".cuadro-persona").filter({ has: pagina.getByRole("heading", { name: "Mamá práctica" }) });
+        await mama.getByText(/^Rinde: 40 resultados a /).waitFor();
+
+        // La próxima tanda, en piezas: 4 para la desatendida, 4 para la que rinde y 2 de prueba.
+        const tanda = bloque.getByRole("region", { name: /Cómo repartir la próxima tanda \(de cada 10 piezas nuevas\)/ });
+        await tanda.getByText(/4 piezas para «Recién mudado», la desatendida/).waitFor();
+        await tanda.getByText(/4 piezas para «Mamá práctica», la que rinde/).waitFor();
+        await tanda.getByText(/2 piezas de prueba/).waitFor();
+
+        // El estudio de donde salen las personas (Marca → Cerebro): lo que probó antes cada una y en qué frase se apoya.
+        if (ancha) {
+          await pagina.goto(`${espacio.base}/cliente/${cuadro.slug}/marca/cerebro`);
+          await pagina.getByRole("button", { name: "Realizar estudio de mercado" }).first().click({ timeout: 30_000 });
+          const estudioAbierto = pagina.getByRole("dialog");
+          await estudioAbierto.getByText("Qué probó antes").first().waitFor({ timeout: 20_000 });
+          await estudioAbierto.getByText("Un colchón inflable que amanece desinflado").waitFor();
+          await estudioAbierto.getByText("En qué se apoya (1 frase de sus clientes)").click();
+          await estudioAbierto.getByText(/«me da pena cuando llegan visitas a la casa»/).waitFor();
+          await estudioAbierto.getByText(/reseña · material que aportó la agencia/).waitFor();
+        }
+
+        // Nada se sale de la pantalla en el teléfono.
+        if (!ancha) {
+          const sobra = await pagina.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          expect(sobra, "el cuadro desborda el ancho del teléfono").toBeLessThanOrEqual(1);
+        }
         await noEnBlanco(pagina);
         expect(errores, errores.join("\n")).toEqual([]);
       } finally {

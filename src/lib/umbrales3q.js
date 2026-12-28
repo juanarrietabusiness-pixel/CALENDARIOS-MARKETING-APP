@@ -52,3 +52,38 @@ export function limpiarUmbrales3q(x) {
   }
   return salida;
 }
+
+/**
+ * EL RECORRIDO DE LA WEB (lib/recorridoWeb.js): cuánta gente tiene que haber para decir dónde se pierde, y qué parte se
+ * espera que pase de cada paso al siguiente. Son REFERENCIAS DE PARTIDA de la agencia para una tienda que vende por
+ * internet (cuántos de los que dan clic llegan, cuántos de los que ven un producto lo agregan, cuántos carritos llegan al
+ * pago y cuántos pagos se terminan), NO medidas de este negocio: cada rubro y cada precio se mueven distinto, y sirven
+ * para saber por dónde empezar a mirar. «Ver un producto» no tiene referencia de la agencia: la suya es propia y
+ * prudente. No se cambian en el Manual: si se afinan, aquí.
+ */
+export const UMBRALES_RECORRIDO = Object.freeze({
+  /** Con menos gente llegando que esto (en la ventana), aún no se sabe dónde se pierde. */
+  minEntrada: 100,
+  /** Un paso se compara con el siguiente sólo si lo dieron al menos tantas personas. */
+  minPaso: 8,
+  /** Si al paso siguiente no llega nadie, se dice sólo si se esperaban al menos tantos (con 3 carritos, cero pagos no dice nada). */
+  minEsperados: 2,
+  /** De cada 100 que dan un paso, cuántos se espera que den ESTE (cada uno frente al paso anterior). */
+  esperado: Object.freeze({ visita: 70, producto: 25, carrito: 20, pago: 50, compra: 30 }),
+});
+
+/**
+ * EL FORMULARIO (lib/recorridoWeb.js, `recorridoFormulario`): de cada 100 que dan clic, cuántos se espera que dejen sus
+ * datos. Dos referencias de partida, como las del recorrido de la web: el formulario que se llena DENTRO de Meta (sin
+ * salir de la aplicación) convierte más que el de una página web. `minClics`: con menos clics aún no se sabe.
+ */
+export const UMBRALES_FORMULARIO = Object.freeze({ minClics: 100, esperado: Object.freeze({ meta: 30, web: 20 }) });
+
+/**
+ * EL PÍXEL POR EVENTO (lib/alertas3q.js, `alertasDeEventosDelPixel`): cada evento de los últimos 7 días frente a los 7
+ * anteriores. `caida`: a partir de qué % menos se avisa; `minimo`: cuántos tenía que haber la semana anterior para que
+ * una BAJADA diga algo (con menos de 50, pasar de 20 a 12 es ruido, no una caída); `grave`: a partir de qué % va a la
+ * campana; `desaparece`: cuántos bastan la semana anterior para decir que un evento DESAPARECIÓ (cero esta semana): que
+ * algo deje de registrarse del todo se nota con mucho menos volumen que una bajada, y va siempre a la campana.
+ */
+export const UMBRALES_PIXEL = Object.freeze({ caida: 20, minimo: 50, grave: 60, desaparece: 10 });

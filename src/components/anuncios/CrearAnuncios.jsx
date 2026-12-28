@@ -42,6 +42,8 @@ export default function CrearAnuncios({ client, slug = "", yo = {}, pulso = 0, o
   const [editando, setEditando] = useState(null);
   const [borrar, setBorrar] = useState("");
   const [aviso, setAviso] = useState("");
+  // Tras crear una campaña: qué quedó en Meta, qué no y qué falta a mano (lo que volvió a leer el servidor).
+  const [quedo, setQuedo] = useState(null);
   const [fallo, setFallo] = useState("");
 
   const leerBorradores = useCallback(async () => {
@@ -118,9 +120,9 @@ export default function CrearAnuncios({ client, slug = "", yo = {}, pulso = 0, o
           clientId={clientId} cuenta={cuenta} cliente={client?.name ?? ""} inicial={editando.inicial} borradorId={editando.borradorId}
           origen={editando.origen ?? ""} puedeLanzar={puedeLanzar} rutaLoMejor={rutaLoMejor}
           onCerrar={() => { setEditando(null); void leerBorradores(); }}
-          onGuardado={({ cerrar, aviso: texto }) => {
+          onGuardado={({ cerrar, aviso: texto, campana }) => {
             void leerBorradores();
-            if (cerrar) { setEditando(null); if (texto) setAviso(texto); }
+            if (cerrar) { setEditando(null); if (texto) setAviso(texto); setQuedo(campana?.comprobacion ?? null); }
           }}
         />
       </Suspense>
@@ -137,13 +139,29 @@ export default function CrearAnuncios({ client, slug = "", yo = {}, pulso = 0, o
         </p>
       )}
       {aviso && <p role="status" className="notice notice-ok">{aviso}</p>}
+      {quedo && (
+        <section className="crear-quedo" role="region" aria-label="Así quedó en Meta">
+          <h3 className="crear-quedo-titulo">Así quedó en Meta</h3>
+          {[
+            ["quedo", "Quedó como lo pediste", "checkCircle", quedo.quedo],
+            ["no", "No quedó: arréglalo a mano", "alert", quedo.noQuedo],
+            ["mano", "Te falta hacer a mano", "list", quedo.aMano],
+          ].filter(([, , , lista]) => lista?.length).map(([clave, titulo, icono, lista]) => (
+            <div key={clave} className={`crear-quedo-grupo crear-quedo-${clave}`}>
+              <p className="crear-quedo-nombre"><Icon name={icono} size={16} /> {titulo}</p>
+              <ul>{lista.map((t) => <li key={t}>{t}</li>)}</ul>
+            </div>
+          ))}
+          <button type="button" className="btn btn-sm" onClick={() => setQuedo(null)}>Entendido</button>
+        </section>
+      )}
       {fallo && <p role="alert" className="notice notice-error">{fallo}</p>}
 
       <section className="card crear-anuncios-bloque" aria-labelledby="crear-borradores">
         <div className="crear-anuncios-cabeza">
           <h2 id="crear-borradores" className="crear-anuncios-titulo">Borradores</h2>
           {!soloLectura && (
-            <button type="button" className="btn btn-primary btn-sm" disabled={!cuenta} onClick={() => { setAviso(""); setEditando({ inicial: null, borradorId: null }); }}>
+            <button type="button" className="btn btn-primary btn-sm" disabled={!cuenta} onClick={() => { setAviso(""); setQuedo(null); setEditando({ inicial: null, borradorId: null }); }}>
               <Icon name="plus" size={14} /> Nueva campaña
             </button>
           )}

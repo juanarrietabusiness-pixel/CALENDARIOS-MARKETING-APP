@@ -1,19 +1,35 @@
-import { useId } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import Icon from "../Icon";
 import { Interruptor } from "../Interruptor";
 import Semaforo from "./Semaforo";
 import QueEs from "./QueEs";
+import PasosConsejo, { AntesDeCambiar } from "./PasosConsejo";
+import RecorridoWeb from "./RecorridoWeb";
+import OrigenRoas from "./OrigenRoas";
 import { useDialogA11y } from "../../hooks/useDialogA11y";
 import { formatoMoneda } from "../../lib/anuncios";
 import { VENTANAS, METRICAS_Q2, ESTADOS_Q1, valorQ2 } from "../../lib/tresQ";
 import { NIVELES_ARBOL, cifrasDe, vecesElNumero, efectoDelInterruptor, chip3q } from "../../lib/arbolCampanas";
+import { pasosDelConsejo } from "../../lib/consejos3q";
+import { recorridoDeFila } from "../../lib/recorridoWeb";
+import { saludDelPixel } from "../../lib/revisarDestino";
+
+const RevisarDestino = lazy(() => import("./RevisarDestino"));
+
+// Agregar un anuncio al conjunto, o reemplazar uno viejo (lazy: su editor y su galería no pesan en el panel).
+const AgregarAnuncio = lazy(() => import("./AgregarAnuncio"));
 
 // ============================================================
 // El PANEL 3Q de una fila del árbol (pestaña Anuncios → Campañas): lo que el Ads Manager no dice.
 //
 //   Q1 ¿Cuesta lo que debe?  — el costo de 30, 14 y 7 días frente al número mágico y el equilibrio.
 //   Q2 ¿Por qué?             — las métricas que lo explican: qué mide cada una y, si avisa, qué mejorar.
-//   Q3 ¿Qué hago?            — los pasos del método y los botones que lo hacen (pausar, subir el presupuesto, producir).
+//   Q3 ¿Qué hago?            — los pasos del método y, SIEMPRE, cómo se hace desde aquí (lib/consejos3q.js): el botón a
+//                              la pantalla donde se arregla, el enlace al Administrador de anuncios, pausar, subir el
+//                              presupuesto o, si hoy no toca nada, el día en que se vuelve a mirar. Con clics y sin
+//                              resultados, PRIMERO «Revisar la página / el WhatsApp» (RevisarDestino.jsx, en su chunk).
+//   En las filas de la web, entre la Q2 y la Q3, el recorrido: clic → visita → producto → carrito → pago → compra, con
+//   el paso donde se pierde más gente (RecorridoWeb.jsx).
 //
 // Arriba, el interruptor (pausa o enciende en Meta al momento: encender pide confirmar el gasto) y el veredicto en una
 // frase. Lo que está en pausa no tiene veredicto: la revisión sólo juzga lo encendido. Todo sale de la revisión que ya
@@ -21,8 +37,6 @@ import { NIVELES_ARBOL, cifrasDe, vecesElNumero, efectoDelInterruptor, chip3q } 
 // ============================================================
 
 const coma = (n) => String(n).replace(".", ",");
-/** Los botones de producir de la Q3 (los mismos de la revisión). */
-const BOTON_Q3 = { ganchos: ["sparkles", "Mejorar los ganchos"], anuncios: ["sparkles", "Hacer anuncios nuevos"], video: ["video", "Mejorar el guion"] };
 
 function Q1({ fila, moneda }) {
   const d = (n) => (n == null ? "—" : formatoMoneda(n, moneda));
@@ -36,7 +50,7 @@ function Q1({ fila, moneda }) {
           <caption className="sr-only">Lo de {fila.nombre} en 30, 14 y 7 días</caption>
           <thead><tr><th scope="col">Ventana</th>{VENTANAS.map((w) => <th key={w} scope="col">{w} días</th>)}</tr></thead>
           <tbody>
-            <tr><th scope="row">{web ? "ROAS" : "Costo por resultado"}</th>{VENTANAS.map((w) => {
+            <tr><th scope="row">{web ? <>ROAS <OrigenRoas origen="meta" /></> : "Costo por resultado"}</th>{VENTANAS.map((w) => {
               const c = cifrasDe(fila, w);
               return <td key={w}>{web ? (c?.roas > 0 ? `${coma(c.roas)}×` : "—") : d(c?.costoPorResultado)}</td>;
             })}</tr>
@@ -51,6 +65,8 @@ function Q1({ fila, moneda }) {
           {r.equilibrio ? <> · equilibrio <strong>{d(r.equilibrio)}</strong> (a partir de ahí pierdes)</> : null}
           {web && r.roasEquilibrio ? <> · ROAS de equilibrio <strong>{coma(r.roasEquilibrio)}</strong></> : null}.
         </p>
+      ) : r?.formulario ? (
+        <p className="hint">Un cliente potencial no es una venta ni una conversación: no se compara con el número mágico de WhatsApp. Abajo, qué parte de los que dan clic deja sus datos.</p>
       ) : <p className="hint">Sin número mágico: no se sabe si es caro. Complétalo en Marca → Números del negocio.</p>}
       {fila.q1 && ESTADOS_Q1[fila.q1] && <p className="hint">En 30 días: <span className="r3q-estado" data-tono={ESTADOS_Q1[fila.q1].tono}>{ESTADOS_Q1[fila.q1].nombre}</span></p>}
       <QueEs termino="numeroMagico" />
@@ -83,14 +99,16 @@ function Q2({ fila, moneda }) {
   );
 }
 
-function Q3({ fila, campana, ctx }) {
+function Q3({ fila, ctx, pasos, onDestino }) {
   const s = fila.semaforo;
   const v = fila.veredicto ?? {};
-  const producir = [...new Map([...(v.acciones ?? []), ...(v.luego ?? [])].filter((a) => BOTON_Q3[a.ir]).map((a) => [a.ir, a])).values()];
   const subir = v.id === "escalar" && v.sugerencia && fila.nivel === "conjunto";
+  // Con clics y sin resultados, lo primero es mirar a dónde llega la gente (lib/revisarDestino.js).
+  const antes = pasos.find((p) => p.tipo === "destino" && p.primero) ?? null;
   return (
     <section className="p3q-seccion" aria-labelledby="p3q-q3">
       <h3 id="p3q-q3" className="p3q-titulo"><span className="p3q-q">Q3</span> ¿Qué hago?</h3>
+      <AntesDeCambiar paso={antes} onDestino={onDestino} />
       {s?.pasos?.length > 0 && <ol className="r3q-pasos">{s.pasos.map((p, i) => <li key={i}>{p}</li>)}</ol>}
       {s?.donde && <p className="r3q-donde"><Icon name="external" size={14} /> <span>{s.donde}</span></p>}
       {s?.ojo && <p className="hint"><Icon name="info" size={14} /> {s.ojo}</p>}
@@ -115,12 +133,10 @@ function Q3({ fila, campana, ctx }) {
           </button>
         ))}
         {subir && !ctx.puedeLanzar && <span className="hint">Subir el presupuesto lo hace quien tiene permiso para lanzar (Equipo).</span>}
-        {producir.map((a) => (
-          <button key={a.ir} type="button" className="btn btn-secondary btn-sm" onClick={() => ctx.irA(a, campana)}>
-            <Icon name={BOTON_Q3[a.ir][0]} size={14} /> {BOTON_Q3[a.ir][1]}
-          </button>
-        ))}
       </div>
+      {/* Cómo se hace desde aquí: a la pantalla donde se arregla, a Meta o, si hoy no toca nada, cuándo volver. */}
+      <PasosConsejo pasos={pasos} onIr={ctx.ir} onDestino={onDestino} sinDestino={Boolean(antes)}
+        onAgregarAnuncio={ctx.onAgregarAnuncio ? () => ctx.onAgregarAnuncio(fila, { campana: ctx.campana ?? null, conjunto: ctx.conjunto ?? null }) : null} />
     </section>
   );
 }
@@ -128,12 +144,29 @@ function Q3({ fila, campana, ctx }) {
 /**
  * @param hallado  { fila, campana, conjunto } (buscarEnArbol)
  * @param ctx      { moneda, ventana, puedeLanzar, soloLectura, trabajando, onInterruptor(fila, encender), onSubir, onNoSubir,
- *                   confirmarSubir, resumenSubir, aprendizajeSubir, irA, puedeEncender }
+ *                   confirmarSubir, resumenSubir, aprendizajeSubir, puedeEncender, ir(ruta), y lo de la revisión que
+ *                   necesitan los consejos: slug, cuenta, hoy, negocio, kitWhatsApp, alertasDia, pixelId;
+ *                   onAgregarAnuncio(fila, { campana, conjunto }) — opcional: sin él, no sale ese botón }
+ * @param onAgregarAnuncio  lo mismo, como prop (gana a la de `ctx`)
  */
-export default function PanelTresQ({ hallado, ctx, onCerrar }) {
+export default function PanelTresQ({ hallado, ctx: ctxDeFuera, onCerrar, onAgregarAnuncio = null }) {
   const ids = useId();
   const ref = useDialogA11y(onCerrar);
+  const [destino, setDestino] = useState(null);
   const { fila, campana, conjunto } = hallado;
+  // El diálogo de agregar o reemplazar un anuncio: si está abierto, si sólo agrega (viene del consejo: no reemplaza a
+  // nadie) y el aviso de lo que se creó (queda al cerrarlo).
+  const [agregar, setAgregar] = useState({ abierto: false, aviso: "", soloAgregar: false });
+  // «Agregar un anuncio a este conjunto» (el paso del consejo): lo abre quien aloja el panel si trae con qué; si no, el
+  // diálogo del propio panel, cuando hay cuenta y conjunto (y no se está sólo mirando).
+  const conjuntoDeLaFila = fila.nivel === "conjunto" ? fila.id : fila.nivel === "anuncio" ? fila.conjuntoId || conjunto?.id : "";
+  const deFuera = onAgregarAnuncio ?? ctxDeFuera.onAgregarAnuncio ?? null;
+  const abrirAgregar = ctxDeFuera.soloLectura ? null
+    : deFuera ?? (conjuntoDeLaFila && ctxDeFuera.clientId ? () => setAgregar((x) => ({ ...x, abierto: true, soloAgregar: true })) : null);
+  const ctx = { ...ctxDeFuera, onAgregarAnuncio: abrirAgregar, campana, conjunto };
+  // Lo que se puede HACER con su consejo (el mapa único) y, si es de la web, el recorrido hasta la compra.
+  const pasos = fila.revisado ? pasosDelConsejo(fila, { slug: ctx.slug, cuenta: ctx.cuenta, hoy: ctx.hoy, campana, negocio: ctx.negocio, nivel: fila.nivel, agregarAnuncio: Boolean(abrirAgregar) }) : [];
+  const recorrido = recorridoDeFila({ ...fila, tipoResultado: fila.tipoResultado || campana?.tipoResultado }, ctx.ventana);
   const chip = chip3q(fila);
   const veces = vecesElNumero(fila, 30);
   const camino = [campana && campana !== fila ? campana.nombre : "", conjunto && conjunto !== fila ? conjunto.nombre : ""].filter(Boolean);
@@ -171,6 +204,31 @@ export default function PanelTresQ({ hallado, ctx, onCerrar }) {
             )}
           </div>
 
+          {/* Un anuncio nuevo en este conjunto (o en lugar de este anuncio): nace en pausa (AgregarAnuncio.jsx). */}
+          {(() => {
+            const conjuntoId = conjuntoDeLaFila;
+            if (!conjuntoId || ctx.soloLectura) return null;
+            const reemplaza = fila.nivel === "anuncio";
+            const reemplazaAhora = reemplaza && !agregar.soloAgregar;
+            return (
+              <div className="p3q-botones">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAgregar((x) => ({ ...x, abierto: true, soloAgregar: false }))}>
+                  <Icon name={reemplaza ? "refresh" : "plus"} size={14} /> {reemplaza ? "Reemplazar por uno nuevo" : "Agregar un anuncio"}
+                </button>
+                {agregar.aviso && <p className="hint" role="status" style={{ margin: 0 }}>{agregar.aviso}</p>}
+                {agregar.abierto && (
+                  <Suspense fallback={null}>
+                    <AgregarAnuncio clientId={ctx.clientId} cuenta={fila.enlace}
+                      conjunto={{ id: conjuntoId, nombre: (reemplaza ? conjunto?.nombre : fila.nombre) ?? "", campana: campana?.nombre ?? "" }}
+                      reemplazaA={reemplazaAhora ? { id: fila.id, nombre: fila.nombre } : null}
+                      onCerrar={() => setAgregar((x) => ({ ...x, abierto: false }))}
+                      onHecho={(r) => { setAgregar((x) => ({ ...x, aviso: r.aviso })); ctx.onCambio?.(r.aviso); }} />
+                  </Suspense>
+                )}
+              </div>
+            );
+          })()}
+
           {fila.miniatura && <img className="p3q-miniatura" src={fila.miniatura} alt="" loading="lazy" />}
 
           <div className="p3q-veredicto" data-tono={chip.tono}>
@@ -199,7 +257,14 @@ export default function PanelTresQ({ hallado, ctx, onCerrar }) {
             <>
               <Q1 fila={fila} moneda={ctx.moneda} />
               <Q2 fila={fila} moneda={ctx.moneda} />
-              <Q3 fila={fila} campana={campana} ctx={ctx} />
+              {recorrido && (
+                <section className="p3q-seccion" aria-labelledby="p3q-web">
+                  <h3 id="p3q-web" className="p3q-titulo"><Icon name="globe" size={16} /> {recorrido.titulo ?? "El recorrido en la web"}</h3>
+                  <RecorridoWeb recorrido={recorrido} />
+                  <p className="hint">{recorrido.nota ?? `Con los últimos ${recorrido.dias} días. Son los pasos que Meta atribuye a estos anuncios, no todo lo que pasa en la web.`}</p>
+                </section>
+              )}
+              <Q3 fila={fila} ctx={ctx} pasos={pasos} onDestino={setDestino} />
             </>
           ) : c30 || cifrasDe(fila, ctx.ventana) ? (
             <section className="p3q-seccion" aria-labelledby={`${ids}-c`}>
@@ -213,10 +278,23 @@ export default function PanelTresQ({ hallado, ctx, onCerrar }) {
                   </p>
                 );
               })()}
+              {recorrido && <RecorridoWeb recorrido={recorrido} />}
             </section>
           ) : null}
         </div>
       </div>
+      {/* Fuera del panel (no dentro de su trampa de foco) y por encima: es un diálogo de verdad. */}
+      {destino && (
+        <Suspense fallback={null}>
+          <RevisarDestino
+            destino={destino}
+            nombre={fila.nombre}
+            datos={{ slug: ctx.slug, cuenta: ctx.cuenta, pixel: saludDelPixel(ctx.alertasDia), pixelId: ctx.pixelId, kitWhatsApp: ctx.kitWhatsApp ?? null }}
+            onIr={ctx.ir}
+            onClose={() => setDestino(null)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

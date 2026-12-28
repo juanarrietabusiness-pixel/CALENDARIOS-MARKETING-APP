@@ -46,7 +46,7 @@ import { bloqueoPorPresupuesto } from "./configIA.js";
 import { textoPaleta } from "../../src/lib/kitMarca.js";
 import {
   limpiarCatalogo, catalogoATexto, pedidoDeCatalogo, leerCatalogo, fundirCatalogo, productosActivos,
-  pedidoGeneral, leerGeneral, pedidoDeProducto, leerDeProducto, limpiarEstudio, notasDelEstudio,
+  pedidoGeneral, leerGeneral, evidenciaConservada, pedidoDeProducto, leerDeProducto, limpiarEstudio, notasDelEstudio,
   estudioADocumento, limpiarReferencias, pedidoDeReferencia, pedidoDeReferenciaVideo, leerReferencia, notaDeReferencia,
   pedidoDeAdaptacion, leerAdaptacion, lineaDeProducto, pedidoDeAngulos, leerAngulos, estudioConAngulos,
   MAX_MATERIAL, MAX_REFERENCIAS, slugProducto,
@@ -217,19 +217,22 @@ export async function proponerCatalogo(env, acceso, cliente) {
 export async function estudiarGeneral(env, acceso, cliente, { material = "" } = {}) {
   const { catalogo, borrador: enCurso, estudio, referencias } = await leerMercado(acceso, cliente.id);
   const borrador = enCurso ?? (estudio ? { productos: estudio.productos, conWeb: estudio.conWeb } : null);
+  // La voz real del cliente que se le da a la IA: lo que pegó la agencia y la nota «Lenguaje del cliente». Con estos
+  // MISMOS textos se comprueba después la frase de cada hallazgo (la que no esté tal cual, se descarta).
+  const voz = { material: materialDe(material), lenguaje: await lenguajeDe(acceso, cliente.id) };
   const r = await llamarIA(env, acceso, cliente, {
     // Las referencias de la competencia ya analizadas (sin el nombre del competidor) y lo que dicen sus clientes con
     // sus palabras: de ahí salen lo que se repite en el rubro, lo que nadie hace y el problema como lo cuenta el cliente.
     prompt: pedidoGeneral({
       marca: cliente.name, rubro: cliente.industry ?? "", contexto: await contextoDeMarca(env, acceso, cliente),
-      catalogo, material: materialDe(material), conWeb: true, referencias, lenguaje: await lenguajeDe(acceso, cliente.id),
+      catalogo, material: voz.material, conWeb: true, referencias, lenguaje: voz.lenguaje,
     }),
     // Lo general creció con la investigación del curso (problemas, transformación, anuncios del rubro…).
     salida: 9000,
     funcion: "estudio de mercado",
     herramientas: HERRAMIENTAS_WEB,
   });
-  const general = leerGeneral(r.texto);
+  const general = leerGeneral(r.texto, voz);
   if (!general) throw new ErrorMercado("La IA no devolvió el estudio con el formato esperado. Inténtalo otra vez.", 502);
   // Las fuentes: las que la IA apuntó y las que de verdad devolvió la búsqueda.
   general.fuentes = [...new Set([...general.fuentes, ...(r.fuentes ?? [])])].slice(0, 15);
@@ -307,6 +310,13 @@ export async function proponerAngulos(env, acceso, cliente, { productoId } = {})
 export async function guardarBorrador(acceso, cliente, entrada) {
   const borrador = entrada === null ? null : limpiarEstudio(entrada);
   if (entrada !== null && !borrador) throw new ErrorMercado("El borrador está vacío.", 400);
+  // Las frases de clientes en que se apoya el estudio no se escriben a mano: sólo siguen las que ya estaban comprobadas.
+  if (borrador?.general?.evidencia) {
+    const actual = await leerMercado(acceso, cliente.id);
+    const evidencia = evidenciaConservada(borrador.general.evidencia, (actual.borrador ?? actual.estudio)?.general?.evidencia);
+    if (evidencia.length) borrador.general.evidencia = evidencia;
+    else delete borrador.general.evidencia;
+  }
   await escribir(acceso, cliente.id, { borrador: borrador ? JSON.stringify(borrador) : null });
   return borrador;
 }

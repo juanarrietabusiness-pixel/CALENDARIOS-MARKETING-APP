@@ -15,7 +15,7 @@ import { urlBibliotecaWeb } from "../lib/biblioteca";
 import {
   ELEMENTOS_MERCADO, EXTRAS_MERCADO, DESEOS_REISS, NIVELES_CONSCIENCIA, LIMITES_ANUNCIO, MAX_MATERIAL, MAX_PRODUCTOS, MAX_FOTOS_PRODUCTO, NIVELES_STOCK,
   limpiarCatalogo, productosActivos, pasosDelEstudio, nombreDeNivel, fraseActivo, mensajePedirDatos,
-  CAMPOS_ANGULO, MAX_ANGULOS, INTENSIDADES, PARTES_ANUNCIOS_RUBRO,
+  CAMPOS_ANGULO, MAX_ANGULOS, INTENSIDADES, PARTES_ANUNCIOS_RUBRO, textoDeFuente,
 } from "../lib/estudioMercado";
 import { SESGOS, MAX_SESGOS, nombresDeSesgos } from "../lib/tiposArte";
 import { MaletasDeProducto, ResumenMaletas } from "./SemaforoMaletas";
@@ -890,7 +890,8 @@ export function RevisionGeneral({ general: g, editable, onEditar }) {
         {g.perfiles.map((p, i) => (
           <div key={i} className="mercado-ficha">
             <Campo etiqueta="Nombre" valor={p.nombre} editable={editable} filas={1} max={60} onCambio={set((x, v) => { x.perfiles[i].nombre = v; })} />
-            <Campo etiqueta="Quién es" valor={p.quien} editable={editable} max={300} onCambio={set((x, v) => { x.perfiles[i].quien = v; })} />
+            <Campo etiqueta="Quién es (la situación que lo lleva a comprar)" valor={p.quien} editable={editable} max={300} onCambio={set((x, v) => { x.perfiles[i].quien = v; })} />
+            <Campo etiqueta="Qué probó antes" valor={p.probo} editable={editable} max={240} onCambio={set((x, v) => { x.perfiles[i].probo = v; })} />
             <Campo etiqueta="Qué le duele" valor={p.dolor} editable={editable} max={300} onCambio={set((x, v) => { x.perfiles[i].dolor = v; })} />
             <Campo etiqueta="Qué quiere lograr" valor={p.aspiracion} editable={editable} max={300} onCambio={set((x, v) => { x.perfiles[i].aspiracion = v; })} />
             <Campo etiqueta="El trabajo que le encarga al producto («quiero… para…»)" valor={p.trabajo} editable={editable} max={240} onCambio={set((x, v) => { x.perfiles[i].trabajo = v; })} />
@@ -953,6 +954,18 @@ export function RevisionGeneral({ general: g, editable, onEditar }) {
       )}
       {g.oportunidades.length > 0 && <><h4 className="mercado-h4">Oportunidades</h4><ul className="mercado-lista-simple">{g.oportunidades.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
       {g.faltan.length > 0 && <><h4 className="mercado-h4">Falta por confirmar</h4><ul className="mercado-lista-simple mercado-faltan">{g.faltan.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+      {/* En qué se apoya: cada hallazgo con la frase de un cliente y de dónde salió. No se escribe a mano: el servidor
+          sólo guarda las frases que encontró tal cual en la nota de lenguaje o en el material que se pegó. */}
+      {g.evidencia?.length > 0 && (
+        <details className="mercado-fuentes">
+          <summary>En qué se apoya ({g.evidencia.length === 1 ? "1 frase de sus clientes" : `${g.evidencia.length} frases de sus clientes`})</summary>
+          <ul>
+            {g.evidencia.map((x) => (
+              <li key={x.frase}>{x.hallazgo}: «{x.frase}» <span className="hint">— {textoDeFuente(x)}</span></li>
+            ))}
+          </ul>
+        </details>
+      )}
       {g.fuentes.length > 0 && (
         <details className="mercado-fuentes">
           <summary>Fuentes ({g.fuentes.length})</summary>

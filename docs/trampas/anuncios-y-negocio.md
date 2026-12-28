@@ -755,3 +755,153 @@ y la Biblioteca.
   y su valor de antes como condición; un `guardar` de la fila pisaría `en_pauta`, `negocio` y el kit. Lo que propone la IA
   (`…/cuadro/proponer`) no se guarda: sólo el PUT, con `ia: true` si se aceptó tal cual. Las citas de las ideas son frases
   literales de clientes: una fuente nueva de frases no puede pasar por la IA. Sin probar contra la IA real.
+
+- **Crear una campaña tiene TRES extras que Meta puede no aceptar, y ninguno tumba la creación** (28-dic, sin probar
+  contra Meta real). Las ubicaciones «todas menos WhatsApp» (`publisher_platforms` en el conjunto), los retoques
+  apagados (`degrees_of_freedom_spec`) y, dentro de éstos, «lo que Meta añade solo» (una lista aparte, con los nombres
+  de los que hay menos certeza). Cada uno tiene su escalón en `crearCampana`: si Meta rechaza el conjunto o el creativo
+  con esa parte, se repite sin ella (ubicaciones: una vez; retoques: todo → sólo los de siempre → nada) y se AVISA. Un
+  extra nuevo va con su escalón y su aviso, nunca a pelo: sin escalón, un nombre que Meta cambie deja a la agencia sin
+  poder crear campañas. «Comentarios relevantes» (`inline_comment`) NO se apaga a propósito.
+- **Después de crear, el servidor vuelve a LEER la campaña** (una petición más) y contesta `comprobacion` (qué quedó, qué
+  no y qué falta a mano; `src/lib/despuesDeCrear.js`). Si esa lectura falla, la campaña YA está creada: no se lanza
+  nada, sólo se dice que no se pudo comprobar. Nada se da por «quedó» sin haberlo leído. Los tests que cuentan las
+  llamadas a Meta al crear tienen ahora una más (GET de la campaña).
+- **El carrusel sale en el orden escrito** (`multi_share_optimized: false`) salvo con `retoques: "meta"`. Antes Meta
+  ordenaba las tarjetas por rendimiento: un carrusel que cuenta algo (gancho, desarrollo, cierre) salía desordenado.
+- **Las reglas de políticas son de PALABRAS y viven en un solo sitio** (`src/lib/politicasAnuncio.js`): las usan la
+  revisión antes de publicar y la explicación de un rechazo. Se equivocan en los dos sentidos, así que nunca deciden
+  solas: en la revisión van en amarillo (o en un rojo que una persona puede dar por revisado) y en el rechazo se llaman
+  «probables» y siempre se dice que la causa oficial está en Calidad de la cuenta. Las palabras ambiguas («vino», «bar»,
+  «ron») no entran: un falso aviso en cada anuncio enseña a ignorar la revisión. No son la lista oficial de Meta (los
+  archivos de reglas del curso no se pudieron abrir): son las políticas públicas, en palabras de la agencia.
+- **Un rechazo tiene TRES casos, no dos**: políticas (se corrige el anuncio), técnico (se arregla la configuración) y la
+  CUENTA RESTRINGIDA (`tipo: "cuenta"`), que manda sobre los otros dos: no se toca el anuncio ni se abre otra cuenta.
+  El texto del anuncio rechazado se pide en la misma llamada del motivo (`creative{body,title}`); si Meta rechaza ese
+  campo, se repite sin él (una llamada más, sólo en ese caso: el cron la cuenta).
+- **El aviso de un error al crear dice el NIVEL** (campaña, conjunto o anuncio; `e.pasoAlCrear` → `dondeFallo`) y que no
+  quedó nada a medias (la campaña a medio crear se borra). Los errores se buscan por el código COMPLETO primero
+  (`código/subcódigo`): sólo van los pares de los que hay certeza. No añadir pares «de memoria».
+- **El mapa de consejos es único (`src/lib/consejos3q.js`).** Una acción `ir` nueva en `tresQ.js`, un veredicto nuevo o
+  un `tipo` de alerta nuevo en `alertas3q.js` necesita su entrada en `ACCIONES_CONSEJO` / `VEREDICTOS_CONSEJO` /
+  `ALERTAS_CONSEJO`: `consejos3q.test.js` lee las fuentes y falla si alguno queda sin botón ni paso. No se vuelve a
+  poner un `BOTON_Q3` en un componente.
+- **En el recorrido de la web, `null` no es 0.** Meta omite las acciones en cero. Un paso ausente en la ventana pero
+  presente en los 30 días es un 0 real; ausente también en los 30 días es «sin dato» y la pantalla lo dice (y sugiere
+  que quizá no se mide). Nunca se pinta un 0 inventado. Los pasos son los que Meta ATRIBUYE a los anuncios, no todo lo
+  que registra el píxel. Los «esperados» (`UMBRALES_RECORRIDO`) son referencias de partida, no medidas del negocio.
+- **El aviso del píxel por evento no cuesta llamadas.** Sale de la serie diaria por campaña, y por eso la del cron va 14
+  días atrás y no 4. Si la serie llega con 1000 filas o más (`TOPE_SERIE`, una llamada sin paginar) o no cubre los 14
+  días, no se compara. Una caída que explica el menor gasto NO avisa: es deliberado. Tampoco se añade si el píxel ya
+  salió como ausente o callado. Los nombres de las acciones (`view_content`, `initiate_checkout`…) están sin probar
+  contra Meta real.
+- **`?oferta=1` en la dirección de un mes** abre «Editar el mes» en Ofertas y se quita de la dirección al leerse
+  (`CalendarView.jsx`, como `?asistente=1`). Si el mes no tiene cajón, no hay diálogo que abrir.
+- **La pregunta «antes de pausar» es sólo de la pantalla.** Usa lo que el árbol o la revisión ya tienen cargado: si el
+  conjunto no está desplegado, no hay con qué saberlo y pausa sin preguntar. La ruta del servidor y el MCP
+  (`pausar_anuncios`) pausan sin preguntar, como antes.
+- **Un diálogo que se abre desde el panel 3Q se pinta FUERA del nodo del panel** (en el fragmento o en un portal): dentro,
+  las dos trampas de foco de `useDialogA11y` chocan. Y un `.dialog` con `display:flex; flex-direction:column` encoge a
+  sus hijos con `overflow` (un `.segmented` quedó en una raya): `flex-shrink: 0` en los hijos.
+- **El fixture de la revisión en `tests/vivo/navegador.test.js` se arma con `revisar()` y `q1DeCuenta()` de verdad.** Un
+  `q1Cuenta` a mano con una sola ventana revienta `Revision3Q`. `revisar()` ordena por semáforo: la primera campaña es
+  la peor.
+- **El lugar del plan no se inventa, y la agencia no tiene país.** Sale de `clients.esencial.ubicacion` y, si no, del
+  país de la empresa (`localDe(acceso)`, que para la agencia es `null`). Sin ninguno, cada público dice «Falta el
+  lugar…» y `plan.lugar.falta` lo trae: no pongas Panamá por defecto. El código de país se saca buscando el nombre de
+  un país en el texto; si no aparece, el borrador se queda con el país del editor.
+- **Los «intereses» del plan son PALABRAS, no intereses de Meta.** Salen sólo del estudio APROBADO
+  (`interesesDelEstudio`: rubro, productos del plan con estudio, competencia). En el borrador van como texto
+  (`conjunto.delPlan.intereses`); `publico.intereses`, que son ids de Meta, queda vacío a propósito.
+- **Ascensión pide tres cosas que se saben y una que no.** Recompra (sin contestar se arma y se pregunta),
+  `cuenta === "historial"` e inversión MAYOR que `INVERSION_ASCENSION` (1.000 justos no). El tamaño del público no se
+  lee: es un aviso. `que.campanas`, `ajustes.todas` («Armar las cuatro») y un reparto a mano saltan la regla.
+  `plan.sinAscension` lleva los motivos. Los textos guardados de sus huecos no se borran.
+- **Evaluación tiene uno o dos conjuntos según el plan.** Sin conversión ni ascensión, es UN conjunto sin exclusiones
+  («Ya te conocen»): `evaluacion:c2` deja de existir en la guía y lo marcado en ese paso se descarta
+  (`limpiarProgreso`). Pasa al bajar de presupuesto o al escoger campañas a mano.
+- **Públicos nuevos del plan y cómo se reconocen en la cuenta.** `compradores-180`, `similares-clientes`, `producto-30`
+  y `pago-30`. En `publicoDeLaCuenta`, «clientes» ya NO acepta un público con «180» en el nombre, y
+  `similares-clientes` no cae al de interacción si no hay uno de compradores. Un público nuevo necesita su entrada en
+  `PUBLICOS_CICLO` y en `PALABRAS`.
+- **La reserva de anuncios es una indicación, no un estado.** `c.encendidos`, `c.reservas` y `a.reserva` salen con
+  historial e inversión ≥ `INVERSION_CRECER`, sólo en conjuntos de 4 anuncios o más. El borrador crea todo en `PAUSED`:
+  la reserva viaja en el nombre («· reserva») y en `anuncio.delPlan.reserva`. Los textos 2 al 5 de cada anuncio también
+  viajan (`anuncio.delPlan.textos`) pero NO se suben: el editor y Meta usan sólo `texto` y `titulo`.
+- **El simulador: «casi» es un tercer valor de `frente`.** `frenteAlMagico` devuelve `dentro`, `casi` o `fuera`; quien
+  lea `frente` como dos estados tratará «casi» como nada. `CASI_MAGICO` (20) no es una cifra del negocio. Los nombres
+  de columnas de `AYUDA_SIMULADOR` y la ruta del permiso de WhatsApp Business (`antes:permiso`) no se comprobaron
+  contra las pantallas reales. El nivel de consciencia del estudio sólo se ENSEÑA (`plan.nivelMercado`): el reparto
+  de anuncios por nivel sigue con la regla de siempre.
+- **Un anuncio agregado a un conjunto que ya corre no entra en `campanas_anuncios.ids`.**
+  `worker/lib/anuncioEnConjunto.js` crea el creativo y el anuncio sueltos. «Activar» la campaña desde la app no lo
+  enciende: se enciende con su interruptor o con `encender: true` al crearlo (sólo quien puede lanzar). En el historial
+  queda como `crear` con `detalle.que: "anuncio"` (el CHECK de `historial_anuncios.accion` no admite acciones nuevas
+  sin reconstruir la tabla). Sin probar contra Meta real.
+- **El destino del anuncio agregado se LEE del conjunto, no se escoge.** `contextoDelConjunto` saca el objetivo de la
+  campaña y `destination_type` del conjunto; Messenger, formulario o app → 409 y nada creado. Si
+  `promoted_object.page_id` no es la página asignada al cliente en D1, 409. El píxel no se manda ni se revisa (ya está
+  en el conjunto).
+- **Reemplazar un anuncio no es atómico, y el orden es a propósito.** Primero el nuevo (en pausa); sólo entonces se
+  pausa el viejo (nunca se borra). Si pausar falla, 201 con `reemplazo.pausado: false` y el aviso «páusalo tú». Si se
+  pidió encender y falló, el viejo NO se pausa. Si Meta rechaza el anuncio tras crear el creativo, el creativo se borra.
+  La revisión que bloquea el POST es la de D1 (texto, pieza, página); el enlace caído o la cuenta cerrada sólo los ve
+  `…/anuncios/revisar`, que llama el diálogo.
+- **`EditorAnuncio.jsx` es de dos pantallas** (el asistente de campañas y «Agregar un anuncio»), y sus estilos `.anu-*`
+  siguen en `src/pages/Campanas.css`: montar el diálogo fuera de la pestaña Anuncios exige importar ese CSS. En el
+  panel, poner el aviso NO debe desmontar el diálogo (`agregar.abierto`).
+- **«Para todos» vive en el hueco de la persona.** Un anuncio que no le habla a nadie en particular se guarda en
+  `anuncios_clientes.cuadro` con `persona: "*"` (`PARA_TODOS`), no con una columna aparte. No es «sin asignar»: no
+  cuenta para ninguna persona y su gasto va en `genericos`.
+- **Una casilla «activa» no es una casilla que rinde.** `estado: "activa"` sólo dice que se le habla. Si rinde va en
+  `casilla.juicio`, y pide 30 resultados y 7 días. `creado` y `resultados30` sólo existen en fotos de `en_pauta`
+  tomadas después del 28-dic: con una de antes, el juicio es `sin-dato` aunque el anuncio lleve meses.
+- **Las partes del gasto del cuadro desaparecen si las cuentas no cuadran.** `en_pauta.leidos` se cuenta antes de
+  recortar las listas. Si casillas + para todos + sin asignar no dan ese total, `cuentas.cuadra` es `false`,
+  `dinero.parte` es `null` y no hay brecha ni reparto. `cuadra: null` es otra cosa: foto de antes, no se pudo comprobar.
+- **El peso de una persona es una estimación por palabras.** Cada respuesta de la encuesta es una voz; cada frase de la
+  nota de lenguaje cuenta sus menciones. Sin 30 voces afines, `peso.parte` es `null`: no es 0 %. «Sólo opinan los que
+  ya compraron» sale de dónde viene la frase (toda respuesta de «Tu opinión» es de quien ya compró).
+- **El plan de campañas mira el cuadro, pero sólo AVISA** (`avisoDeLoQueYaCorre`, aviso `ya-corren`): dice cuáles de
+  sus mensajes ya tienen anuncios corriendo y cuáles prefiere para lo nuevo; no cambia qué propone. `crucesCubiertos`
+  lee `cuadro.anuncios`, no las casillas, y su `mensaje` es «producto:ángulo», la misma clave del plan. Sin estudio
+  aprobado o sin anuncios asignados en el cuadro, no dice nada.
+- **La evidencia del estudio no se escribe a mano.** `leerGeneral` necesita el mismo material y la misma nota de
+  lenguaje que se le dieron a la IA: sin ellos borra toda la evidencia. `guardarBorrador` sólo deja pasar frases que ya
+  estaban en el estudio guardado. Y hay de dos a cuatro personas en el estudio, pero `planCiclo.js` arma los conjuntos
+  de intereses con las dos primeras.
+- **«Las campañas no coinciden con la ficha» sólo avisa** (`src/lib/desajusteFicha.js`): desde la quinta parte del gasto
+  en campañas que buscan otra cosa que lo que dicen los números del negocio. Alcance y tráfico no se juzgan; los
+  formularios se dicen aparte, sin alarma. Nunca cambia la ficha.
+- **La tabla de comparar enseña lo que DICE cada anuncio** (`creative{body}` en `ESCALERA_CREATIVO`, recortado a 240 al
+  guardarlo en la revisión) y sus fechas (`creada`, `actualizada`). La concentración (`concentracionDeAnuncios`) sólo
+  habla con cuatro anuncios con gasto o más.
+- **Los formularios son un canal sólo de la tabla.** `canalDeTipo("cliente")` da `"formulario"`, pero la ficha sigue con
+  WhatsApp y web. Un formulario no se compara con el número mágico de WhatsApp: sin número propio
+  (`numeros.cliente.propio`) su veredicto es «Medir cuántos acaban en venta». Para darle número hace falta guardar su
+  tasa de cierre en la ficha (no se hizo: los números del negocio los corrige la agencia).
+- **Las referencias del recorrido son de partida, no medidas.** 70 / 25 / 20 / 50 / 30 % en
+  `UMBRALES_RECORRIDO.esperado` y 30 / 20 % en `UMBRALES_FORMULARIO`. La pantalla lo dice; si se cambian, ahí.
+- **Caída y desaparición del píxel son alertas distintas.** Caída: `pixel:evento:<ids>`, sólo con 50 o más la semana
+  anterior. Desaparición: `pixel:desaparece:<ids>`, cero ahora con 10 o más antes, siempre grave. Un fixture con menos
+  de 50 ya no dispara la caída.
+- **`promoted_object` se pide como campo de prueba.** `listaEncendida(..., prueba)` lo manda sólo en el primer intento
+  y lo suelta primero ante un #100, para no perder `learning_stage_info`. El cron no lee conjuntos: con varios píxeles
+  mira todos. Sin probar contra Meta real.
+- **`compras28` en `null` no es cero.** `comprasDelPixel` devuelve `null` si Meta falla, pagina o cambia la forma; sólo
+  un número cuando leyó `Purchase`. Sin probar contra Meta real.
+- **«¿Funcionó el cambio?» usa ventanas fijas.** Antes = días 15 a 30 (la de 30 menos la de 14); después = últimos 7;
+  los días 8 a 14 no se usan. Por eso sólo juzga cambios de 7 a 14 días. Lo pausado se mira en lo que lo contenía; una
+  campaña pausada entera no sale. Los umbrales (15 % de margen, 3 resultados) no están contrastados con cuentas reales.
+- **Un cambio a la vez.** `unoALaVez()` marca el primero y hace esperar al resto `DIAS_PARA_UN_CAMBIO` (7). Si se
+  cambian dos cosas juntas, «¿funcionó?» no sabe cuál fue.
+- **Cada ROAS dice de dónde sale.** `OrigenRoas` con `meta`, `ajustado` o `estimado`. Un ROAS nuevo en pantalla lleva
+  su etiqueta; ninguno es «estimado» hoy.
+- **`conjuntoPorDefecto(canal, canales)` recibe los canales de la tabla.** Con varios y sin escoger da «3Q · Todos los
+  canales»; el selector sólo ofrece los canales que hay.
+- **La velocidad que se mide es la del servidor.** `probarEnlace` da `ms` hasta las cabeceras, desde el Worker, sólo en
+  https y con 6 s de tope. Más de 5 s avisa en amarillo. No es la carga en un teléfono.
+- **«Agregar un anuncio a este conjunto» (el paso del consejo) lo abre el propio panel 3Q** si quien lo aloja no trae
+  `onAgregarAnuncio`: el mismo diálogo de «Reemplazar por uno nuevo», pero sin reemplazar a nadie (`soloAgregar`).
+- **Las etiquetas de WhatsApp tienen UNA lista:** `ETIQUETAS_BASE` (`src/lib/kitWhatsApp.js`). La guía de montaje del
+  plan las lee de ahí; antes nombraba otras cuatro.
