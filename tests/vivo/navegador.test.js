@@ -708,7 +708,6 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       presupuestoMes: { total: 300 },
       numero: { tasaCierre: 5 },
       // El plan para crecer (src/lib/planCrecer.js), con un conjunto que está para subir.
-      hoy: fechaEnZona(),
       crecer: planParaCrecer({
         campanas: [{ id: "800", nombre: "CH · Presentación · Dic", cbo: false, referencia: { ref: 1 }, conjuntos: [{ id: "901", nombre: "Intereses humo", presupuestoDiario: 10, veredicto: { id: "escalar" }, ventanas: { 7: { gasto: 60, costoPorResultado: 0.5, frecuencia: 1.4 } } }] }],
         hoy: fechaEnZona(),
