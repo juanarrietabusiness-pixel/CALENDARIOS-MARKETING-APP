@@ -17,7 +17,11 @@
 //     publicaciones: { "<calendario>|<publicación>": {
 //       calendarId, postId, red, activo, desde, visto, etapa, nombreEtapa, tipoResultado, nombreResultado,
 //       d7: { gasto, resultados, costo }, d30, anuncios: [ … hasta 6 ], post: { fecha, titulo, formato, miniatura,
-//       pilar, composicion, composicionNombre, nivel, tactica, tipoArte, pautaEtapa, productoId } } } }
+//       pilar, composicion, composicionNombre, nivel, tactica, tipoArte, pautaEtapa, productoId, perfil?, deseo? } } } }
+//
+// `perfil` y `deseo` (a quién le habla la pieza: los pone el lote, lib/loteAnuncios.js) y `sinPublicacion.lista[].gasto30`
+// son de después y OPCIONALES: lo guardado antes no los trae y se lee igual. Los usa el cuadro persona × mensaje
+// (lib/cuadroPersonas.js).
 //
 // Lo que deja de correr no se borra en el momento: queda `activo: false` con sus últimas cifras (sus perdedores son lo
 // que más enseña: probar varios y quedarse con lo que funciona) y se olvida a los `DIAS_SIN_PAUTA` días.
@@ -201,19 +205,28 @@ export function fotoDePublicacion(post, fecha = "", { nombreComposicion = null }
     nivel: corto(esObjeto(post.pauta) && post.pauta.nivel ? post.pauta.nivel : post.nivel, 20),
     tactica: corto(post.tactica, 40), tipoArte: corto(post.tipoArte, 40),
     pautaEtapa: etapa, productoId: corto(post.productoId, 80),
+    // A quién le habla (el perfil y el deseo del estudio que le puso el lote): sólo si la pieza los trae.
+    ...(corto(post.perfil, 60) ? { perfil: corto(post.perfil, 60) } : {}),
+    ...(corto(post.deseo, 40) ? { deseo: corto(post.deseo, 40) } : {}),
   };
 }
 
 /**
  * El ÁNGULO DE VENTA de una publicación (`post.angulo`, lo que pone el motor de ideas o el plan de campañas): un objeto
- * { id, productoId?, nombre? } o un texto (su nombre). → { clave, nombre } o null. La clave es «producto:ángulo» si dice
- * de qué producto es (la del plan, lib/planCiclo.js `claveAngulo`); si no, el ángulo sin tildes. Pura.
+ * { id, productoId?, nombre? } o un texto. → { clave, nombre } o null. La clave es «producto:ángulo» si dice de qué
+ * producto es (la del plan, lib/planCiclo.js `claveAngulo`); si no, el ángulo sin tildes.
+ *
+ * El LOTE guarda sólo el ID del ángulo como texto (lib/loteAnuncios.js `publicacionDePieza`), no su nombre: con
+ * `angulos` (los del estudio aprobado: [{ id, productoId, nombre }]) ese texto se resuelve a su ángulo de verdad
+ * (`resolverAngulo`). Sin `angulos`, o si no coincide ninguno, como siempre: el texto es su nombre. Pura.
  */
-export function anguloDePost(post) {
+export function anguloDePost(post, { angulos = null } = {}) {
   const a = post?.angulo;
   if (typeof a === "string") {
     const nombre = corto(a, 80);
-    return nombre ? { clave: claveDeTexto(nombre), nombre } : null;
+    if (!nombre) return null;
+    const del = resolverAngulo(nombre, corto(post?.productoId, 80), angulos);
+    return del ? { clave: `${del.productoId}:${del.id}`, nombre: del.nombre } : { clave: claveDeTexto(nombre), nombre };
   }
   if (!esObjeto(a)) return null;
   const id = corto(a.id, 60);
@@ -221,6 +234,26 @@ export function anguloDePost(post) {
   if (!id && !nombre) return null;
   const productoId = corto(a.productoId, 80);
   return { clave: id && productoId ? `${productoId}:${id}` : claveDeTexto(id || nombre), nombre };
+}
+
+/**
+ * El ángulo del estudio que nombra un texto guardado en una publicación o en su foto: «producto:ángulo», el id del
+ * ángulo (lo que guarda el lote), ese id sin tildes (como queda en `en_pauta`) o su nombre. Con `productoId`, primero
+ * entre los de ese producto; sin él (o si no está ahí), sólo si el texto nombra UNO solo: dos productos con un ángulo
+ * del mismo id no se adivinan. `angulos`: [{ id, productoId, nombre }]. → el ángulo o null. Pura.
+ */
+export function resolverAngulo(texto, productoId = "", angulos = null) {
+  const t = String(texto ?? "").trim();
+  const lista = (Array.isArray(angulos) ? angulos : []).filter((x) => x?.id && x?.productoId);
+  if (!t || !lista.length) return null;
+  const exacto = lista.find((x) => `${x.productoId}:${x.id}` === t);
+  if (exacto) return exacto;
+  const plano = claveDeTexto(t);
+  const nombra = (x) => x.id === t || claveDeTexto(x.id) === plano || (x.nombre && claveDeTexto(x.nombre) === plano);
+  const delProducto = productoId ? lista.filter((x) => x.productoId === productoId && nombra(x)) : [];
+  if (delProducto.length) return delProducto[0];
+  const todos = lista.filter(nombra);
+  return todos.length === 1 ? todos[0] : null;
 }
 const claveDeTexto = (t) => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
@@ -291,7 +324,11 @@ export function juntarEnPauta({ anuncios = [], indice = new Map(), posts = new M
     if (!pub) {
       const tipo = creativo === "sin-dato" ? "sin-dato" : tipoSinCasar(a.creativo);
       sin[tipo === "sin-dato" ? "sinDato" : tipo]++;
-      if (sin.lista.length < MAX_SIN_PUBLICACION) sin.lista.push({ id: String(a.id), nombre: corto(a.nombre, 120), campana: corto(a.campana, 120), tipo });
+      if (sin.lista.length < MAX_SIN_PUBLICACION) {
+        // Su gasto de 30 días (opcional): el cuadro persona × mensaje lo suma cuando alguien lo asigna a mano.
+        const gasto30 = r2(num(a.d30?.gasto));
+        sin.lista.push({ id: String(a.id), nombre: corto(a.nombre, 120), campana: corto(a.campana, 120), tipo, ...(gasto30 > 0 ? { gasto30 } : {}) });
+      }
       porAnuncio.set(String(a.id), { sinPublicacion: { tipo, texto: TEXTO_SIN_PUBLICACION[tipo] } });
       continue;
     }

@@ -101,6 +101,12 @@ export default function EstudioLote({ client, motores, productosConFotos = [], a
   const [porMatriz, setPorMatriz] = useState(() => !inicial?.pauta && !inicial?.cuantas);
   // Lo que va a pauta: la etapa va en el pedido y vuelve en cada idea.
   const pautaLote = inicial?.pauta?.etapa ? inicial.pauta : null;
+  // Del cuadro persona × mensaje (Anuncios → Crear): el mensaje (un ángulo del estudio, mientras el producto siga
+  // siendo el suyo) y la persona (un perfil) para TODAS las piezas. El servidor comprueba que sean del estudio aprobado.
+  const delCuadro = {
+    ...(inicial?.angulo && productoId === inicial.productoId ? { angulo: inicial.angulo } : {}),
+    ...(inicial?.perfil ? { perfil: inicial.perfil } : {}),
+  };
   const [deseosSel, setDeseosSel] = useState(null);
   const [perfilesSel, setPerfilesSel] = useState(null);
   const [nivelesSel, setNivelesSel] = useState(CLAVES_NIVEL);
@@ -373,7 +379,7 @@ export default function EstudioLote({ client, motores, productosConFotos = [], a
         : esMes ? { ...comun, mes, dias, omitir: ocupados, estrategia }
         : alcance === "tipos" ? { ...comun, modo: "tipos", tipos }
           : esMatriz ? { ...comun, modo: "matriz", productoId: productoId || undefined, deseos: deseosElegidos, perfiles: perfilesElegidos, niveles: nivelesSel }
-            : { ...comun, modo: "niveles", productoId: productoId || undefined, cuantas: limpiarCuantas(cuantas), ...(pautaLote ? { pauta: pautaLote } : {}) };
+            : { ...comun, modo: "niveles", productoId: productoId || undefined, cuantas: limpiarCuantas(cuantas), ...(pautaLote ? { pauta: pautaLote } : {}), ...delCuadro };
       let todas = [];
       let usados = titularesUsados(archivos);
       let ultima = null;
@@ -601,6 +607,12 @@ export default function EstudioLote({ client, motores, productosConFotos = [], a
               )}
               {pautaLote && alcance === "anuncios" && (
                 <p className="notice" role="status">Anuncios para la campaña del plan: cada pieza llega al calendario marcada «Va a pauta», con su caption escrito como anuncio y sus textos aparte.</p>
+              )}
+              {(inicial?.angulo || inicial?.perfil) && alcance === "anuncios" && !porMatriz && (
+                <p className="notice" role="status">
+                  Del cuadro de personas y mensajes: {inicial.perfil ? `todas las piezas le hablan a «${inicial.perfil}»` : "todas las piezas llevan el mensaje escogido"}
+                  {inicial.perfil && inicial.angulo ? " con el mensaje escogido" : ""}.{inicial.angulo ? " Si cambias el producto, el mensaje lo escoge el lote." : ""}
+                </p>
               )}
               <div className="est-tipos" role="group" aria-label="Qué lote">
                 {MODOS.map(([id, n]) => <button key={id} type="button" className="filter-chip" aria-pressed={alcance === id} onClick={() => setAlcance(id)}>{n}</button>)}

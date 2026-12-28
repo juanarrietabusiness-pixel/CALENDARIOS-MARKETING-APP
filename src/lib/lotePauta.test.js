@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { loteDeLaDireccion, direccionDelLote } from "./lotePauta";
+import { loteDeLaDireccion, direccionDelLote, busquedaDelCuadro } from "./lotePauta";
 
 describe("el lote abierto por la dirección", () => {
   it("«?lote=mes» abre el mes completo, como siempre", () => {
@@ -24,6 +24,24 @@ describe("el lote abierto por la dirección", () => {
     });
     // Sin niveles ni etapa: el lote de anuncios con la matriz, sin marcar nada.
     expect(loteDeLaDireccion(new URLSearchParams("lote=anuncios"))).toEqual({ alcance: "anuncios", cuantas: null, productoId: "", indicacion: "" });
+  });
+
+  it("del cuadro de personas y mensajes: «angulo» y «perfil» van al lote; sin ellos, todo como antes", () => {
+    const q = busquedaDelCuadro({ niveles: ["problema"], angulo: "sofa:visitas", perfil: "Mamá práctica", pide: "Tres ganchos." });
+    expect(loteDeLaDireccion(new URLSearchParams(q))).toEqual({
+      alcance: "anuncios", cuantas: { problema: 3 }, productoId: "sofa", indicacion: "Tres ganchos.", angulo: "visitas", perfil: "Mamá práctica",
+    });
+    // No lleva etapa: las piezas no se marcan «Va a pauta» solas.
+    expect(new URLSearchParams(q).has("etapa")).toBe(false);
+    // Sólo la persona.
+    expect(loteDeLaDireccion(new URLSearchParams("lote=anuncios&niveles=producto&perfil=Mam%C3%A1"))).toMatchObject({ productoId: "", perfil: "Mamá" });
+    expect("angulo" in loteDeLaDireccion(new URLSearchParams("lote=anuncios&niveles=producto&perfil=Mam%C3%A1"))).toBe(false);
+    // Un ángulo mal escrito no entra.
+    const malo = loteDeLaDireccion(new URLSearchParams("lote=anuncios&niveles=producto&angulo=sin-producto"));
+    expect(malo.productoId).toBe("");
+    expect("angulo" in malo).toBe(false);
+    // En «pauta», el producto del ángulo manda sobre «producto».
+    expect(loteDeLaDireccion(new URLSearchParams("lote=pauta&niveles=problema&producto=otro&angulo=sofa:visitas"))).toMatchObject({ productoId: "sofa", angulo: "visitas" });
   });
 
   it("otra cosa no abre nada", () => {

@@ -10,11 +10,26 @@
 //   ?lote=anuncios&niveles=a,b&etapa=…&pide=…        «Mejorar los ganchos» y «Anuncios nuevos» de la revisión 3Q: los
 //                                                    niveles de la etapa de esa campaña (3 de cada uno) y, con su
 //                                                    etapa, también marcadas «Va a pauta».
+//   …&angulo=<producto>:<ángulo>&perfil=<nombre>     (opcionales, en «anuncios» y «pauta») «Crear estos anuncios» del
+//                                                    cuadro persona × mensaje (Anuncios → Crear): todas las piezas con
+//                                                    ESE ángulo de venta (y su producto) y para ESE perfil, los dos
+//                                                    del estudio aprobado (lo comprueba el servidor). Sin ellos, como
+//                                                    siempre: el lote escoge el ángulo solo.
 //
 // La pantalla del Estudio la lee al montarse (src/components/Estudio.jsx) y quita la búsqueda. Vive aparte porque el
 // chunk del Estudio está en su tope: aquí sólo se lee la dirección; lo que se valida (la etapa, el nivel, el producto)
 // lo valida el lote y el servidor.
 // ============================================================
+
+/**
+ * El ángulo y el perfil pedidos por la dirección (`angulo=<producto>:<ángulo>`, `perfil=<nombre>`): sólo lo que venga
+ * bien formado. → { productoId?, angulo?, perfil? }. Pura.
+ */
+function pedidoDelCuadro(q) {
+  const [, productoId = "", angulo = ""] = /^([\w-]{1,60}):([\w-]{1,60})$/.exec(String(q.get("angulo") ?? "")) ?? [];
+  const perfil = String(q.get("perfil") ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+  return { ...(angulo ? { productoId, angulo } : {}), ...(perfil ? { perfil } : {}) };
+}
 
 /** Lo que el lote abre según la dirección: { alcance, … } o false. Pura. */
 export function loteDeLaDireccion(q) {
@@ -22,14 +37,17 @@ export function loteDeLaDireccion(q) {
   if (lote === "mes") return { alcance: "mes", mes: q.get("mes") ?? "" };
   if (lote !== "anuncios" && lote !== "pauta") return false;
   const etapa = String(q.get("etapa") ?? "").slice(0, 20);
+  // Del cuadro persona × mensaje: el ángulo trae su producto (el lote lo abre con ése escogido).
+  const { productoId: delAngulo = "", ...cuadro } = pedidoDelCuadro(q);
   if (lote === "anuncios") {
     const niveles = String(q.get("niveles") ?? "").split(",").map((n) => n.trim().slice(0, 20)).filter(Boolean).slice(0, 5);
     return {
       alcance: "anuncios",
       ...(etapa ? { pauta: { etapa } } : {}),
       cuantas: niveles.length ? Object.fromEntries(niveles.map((n) => [n, 3])) : null,
-      productoId: "",
+      productoId: delAngulo,
       indicacion: String(q.get("pide") ?? "").slice(0, 400),
+      ...cuadro,
     };
   }
   if (lote !== "pauta") return false;
@@ -44,9 +62,25 @@ export function loteDeLaDireccion(q) {
     alcance: "anuncios",
     pauta: { etapa, ...(nivel && !conVarios ? { nivel } : {}) },
     cuantas: conVarios ? varios : nivel ? { [nivel]: n } : null,
-    productoId: String(q.get("producto") ?? "").slice(0, 60),
+    productoId: delAngulo || String(q.get("producto") ?? "").slice(0, 60),
     indicacion: String(q.get("pide") ?? "").slice(0, 400),
+    ...cuadro,
   };
+}
+
+/**
+ * La búsqueda (`lote=anuncios&…`) que abre el lote de anuncios para un HUECO del cuadro persona × mensaje: los
+ * `niveles` de consciencia (3 piezas de cada uno), el ángulo («<producto>:<ángulo>»), el perfil y la indicación.
+ * Sin etapa: no se marcan «Va a pauta» solas (el cuadro no sabe en qué campaña irán). Pura.
+ */
+export function busquedaDelCuadro({ niveles = [], angulo = "", perfil = "", pide = "" } = {}) {
+  const q = new URLSearchParams({ lote: "anuncios" });
+  const ns = (Array.isArray(niveles) ? niveles : []).filter(Boolean);
+  if (ns.length) q.set("niveles", ns.join(","));
+  if (angulo) q.set("angulo", angulo);
+  if (perfil) q.set("perfil", String(perfil).slice(0, 60));
+  if (pide) q.set("pide", String(pide).slice(0, 400));
+  return q.toString();
 }
 
 /**

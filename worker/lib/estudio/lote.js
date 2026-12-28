@@ -9,7 +9,9 @@
 // cerebro para escribir (nunca lo interno).
 //
 // Cuatro modos, el mismo camino:
-//   · niveles  { productoId?, cuantas: { nivel: n }, pauta? } (pauta: { etapa } del plan de campañas: cada pieza va a pauta)
+//   · niveles  { productoId?, cuantas: { nivel: n }, pauta?, angulo?, perfil? } (pauta: { etapa } del plan de campañas:
+//                cada pieza va a pauta; angulo y perfil: «Crear estos anuncios» del cuadro persona × mensaje, todas las
+//                piezas con ESE ángulo de su producto y para ESE perfil, los dos del estudio aprobado; si no son, se ignoran)
 //   · matriz   { productoId?, deseos: [..], perfiles: [..], niveles: [..] } (los del estudio aprobado)
 //   · tipos    { tipos: { educativo: 3, … } }
 //   · mes      { mes: "AAAA-MM", dias: [0–6], omitir?: ["AAAA-MM-DD"] } (omitir: los días que ya tienen publicación)
@@ -449,6 +451,15 @@ export async function pedidoDelLote(env, acceso, cliente, datos = {}) {
     }
     // Con un producto escogido, también las piezas frías saben de qué producto es el problema (aunque no salga).
     if (producto) celdas = celdas.map((c) => ({ ...c, productoId: producto.id }));
+    // Del cuadro persona × mensaje (Anuncios → Crear): un ángulo PEDIDO (de ese producto, del estudio aprobado; así
+    // `anguloPara` no escoge otro) y un perfil PEDIDO (del estudio aprobado). Lo que no es del estudio no entra.
+    if (modo === "niveles") {
+      const anguloPedido = producto && typeof datos.angulo === "string" ? (forma.angulos[producto.id] ?? []).find((a) => a.id === datos.angulo) : null;
+      const perfilPedido = typeof datos.perfil === "string" ? perfiles.find((x) => x.nombre === corto(datos.perfil, 60))?.nombre ?? "" : "";
+      if (anguloPedido || perfilPedido) {
+        celdas = celdas.map((c) => ({ ...c, ...(anguloPedido ? { angulo: anguloPedido.id } : {}), ...(perfilPedido ? { perfil: perfilPedido } : {}) }));
+      }
+    }
     plan = darForma(celdas, { productos: rotan, semilla: datos.semilla, formato, orden, estructuras, ...forma });
   }
 

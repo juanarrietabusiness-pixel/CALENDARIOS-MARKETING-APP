@@ -14,6 +14,8 @@ import { zonaDelEspacio } from "../../lib/zona";
 //   · Los BORRADORES de campaña («Borrador en el calendario», 0086): seguir o borrar. Los ve todo el equipo.
 //   · «Nueva campaña»: el editor en tres columnas (AsistenteCampana.jsx), que guarda de borrador, en Meta en pausa o
 //     lanzada (sólo quien puede lanzar, y escribiendo ACTIVAR con lo que se gasta delante).
+//   · «¿A quién no le estás hablando?»: el cuadro persona × mensaje (CuadroPersonas.jsx, lazy), con los huecos y sus
+//     ideas. Se arma con D1, así que sale también sin cuenta publicitaria.
 //   · Los MEJORES ANUNCIOS de la cuenta (la revisión 3Q, últimos 30 días): «Recrear» abre el lote de anuncios del
 //     Estudio con lo que hay que hacer y la etapa de su campaña, como los botones del Q3.
 //
@@ -22,6 +24,7 @@ import { zonaDelEspacio } from "../../lib/zona";
 // ============================================================
 
 const AsistenteCampana = lazy(() => import("./AsistenteCampana"));
+const CuadroPersonas = lazy(() => import("./CuadroPersonas"));
 
 const cuando = (iso) => {
   const d = new Date(iso);
@@ -179,6 +182,13 @@ export default function CrearAnuncios({ client, slug = "", yo = {}, pulso = 0, o
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="card crear-anuncios-bloque" aria-labelledby="crear-cuadro">
+        <h2 id="crear-cuadro" className="crear-anuncios-titulo">¿A quién no le estás hablando?</h2>
+        <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
+          <CuadroPersonas key={clientId} clientId={clientId} slug={slug} soloLectura={soloLectura} pulso={pulso} />
+        </Suspense>
       </section>
 
       {cuenta && (

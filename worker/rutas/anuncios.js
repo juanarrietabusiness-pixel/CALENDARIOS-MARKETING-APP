@@ -41,6 +41,9 @@
 //   GET|PUT /clientes/:c/negocio · POST /clientes/:c/negocio/proponer   Los números del negocio (worker/lib/negocio.js)
 //   GET|PUT /clientes/:c/ciclo?mes=                El plan de campañas y su guía de montaje (worker/lib/planCampanas.js)
 //   GET /clientes/:c/en-pauta · GET|POST /clientes/:c/para-pautar   Qué está en pauta y qué pautar (worker/lib/enPauta.js)
+//   GET|PUT /clientes/:c/cuadro · POST /clientes/:c/cuadro/proponer   «¿A quién no le estás hablando?»: el cuadro
+//                                                  persona × mensaje (sólo D1), asignar a mano y que la IA proponga
+//                                                  (worker/lib/cuadroPersonas.js)
 //   (y sin sesión, en worker/index.js: GET /api/publico-informe-anuncios/:testigo)
 //
 // ACTIVAR ES DEL SERVIDOR, NO DE LA PANTALLA. La pantalla enseña un
@@ -74,6 +77,7 @@ import { rutasNegocio } from "../lib/negocio.js";
 import { rutasRevision, rutasRevisionGlobal, rutaDiagnostico } from "../lib/revision3q.js";
 import { rutasCiclo } from "../lib/planCampanas.js";
 import { rutasEnPauta } from "../lib/enPauta.js";
+import { rutasCuadro } from "../lib/cuadroPersonas.js";
 import { COLUMNAS } from "../../src/lib/arbolCampanas.js";
 import { ErrorFormula, limpiarMetrica, limpiarColumnas } from "../../src/lib/columnasAnuncios.js";
 
@@ -215,6 +219,8 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   if (sub === "ciclo") return await rutasCiclo(req, env, { acceso, usuario, clientId: id, metodo });
   // ---- Cerrar el ciclo (worker/lib/enPauta.js): lo que está en pauta (sólo D1) y lo que conviene pautar ----
   if (sub === "en-pauta" || sub === "para-pautar") return await rutasEnPauta(req, env, { acceso, usuario, clientId: id, sub, metodo });
+  // ---- El cuadro persona × mensaje (Anuncios → Crear): con lo que ya hay en D1, sin cuenta ni Meta ----
+  if (sub === "cuadro") return await rutasCuadro(req, env, { acceso, usuario, clientId: id, accion: subId, metodo });
 
   // ---- De un cliente ----
   const { cliente, cuenta } = await clienteYCuenta(acceso, id, { exigirCuenta: sub !== "historial" && sub !== "medios" });
