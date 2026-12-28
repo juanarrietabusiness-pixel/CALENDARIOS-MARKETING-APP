@@ -1,0 +1,12 @@
+/* El diálogo de las fechas especiales (calendario/fechasEspeciales.jsx). */
+.fechas-ia { display: flex; gap: var(--sp-3); align-items: flex-start; flex-wrap: wrap; margin-bottom: var(--sp-2); }
+.fechas-titulo { font-size: var(--fs-xs); font-weight: 700; margin: var(--sp-4) 0 var(--sp-2); }
+.fechas-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.fechas-fila { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-2); background: var(--bg); border-radius: var(--radius-sm); }
+.fechas-fila[data-oculta] { opacity: .55; }
+.fechas-fila .filter-chip { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap-sm); }
+.fechas-fila-dia { flex: 0 0 52px; font-size: var(--fs-xs); font-weight: 700; }
+.fechas-fila-texto { flex: 1 1 180px; display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-xs); }
+.fechas-fila-tipo { font-size: var(--fs-3xs); color: var(--text-dim); }
+.fechas-nueva { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; margin-top: var(--sp-3); }
+.fechas-cada-anio { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-2xs); min-height: var(--tap-sm); }

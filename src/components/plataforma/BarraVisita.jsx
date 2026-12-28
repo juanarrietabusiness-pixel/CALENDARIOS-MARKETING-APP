@@ -2,6 +2,7 @@ import { useState } from "react";
 import Icon from "../Icon";
 import { salirDeVisita, entrarAPrueba, reiniciarPrueba } from "../../lib/plataformaApi";
 import { preguntar } from "../../lib/preguntar";
+import "./BarraVisita.css";
 
 /**
  * Mientras quien lleva la plataforma está en otra empresa: de quién es lo que ve y la salida. Dos casos (0098 y 0099):

@@ -436,3 +436,15 @@
 /* Con la cuarta pestaña (Equipo y cliente) en el teléfono: una fila que desliza, sin partir el nombre en tres líneas. */
 .panel-pestanas { overflow-x: auto; scrollbar-width: none; }
 .panel-pestanas [role="tab"] { white-space: nowrap; flex-shrink: 0; }
+
+/* El panel de una publicación en el teléfono: las pestañas caben enteras y el pie es de un botón principal. */
+@media (max-width: 1023px) {
+  .panel-publicacion .panel-pestanas { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; overflow: visible; }
+  .panel-publicacion .panel-pestanas [role="tab"] { justify-content: center; min-width: 0; padding-left: var(--sp-1); padding-right: var(--sp-1); white-space: nowrap; }
+  .panel-pie-telefono { display: flex; align-items: center; gap: var(--sp-2); }
+  .panel-pie-telefono > .btn { min-height: var(--tap); min-width: var(--tap); justify-content: center; }
+  .panel-pie-principal { flex: 1; min-width: 0; }
+  /* El menú del pie se abre HACIA ARRIBA: hacia abajo quedaba fuera de la pantalla. */
+  .panel-pie-telefono .menu-pop { top: auto; bottom: calc(100% + var(--sp-2)); right: auto; left: 0; }
+  .panel-pie-telefono .menu-wrap > button { min-height: var(--tap); min-width: var(--tap); }
+}

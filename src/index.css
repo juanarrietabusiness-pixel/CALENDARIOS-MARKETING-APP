@@ -1181,19 +1181,6 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
 .campana-fecha[data-destacada] { background: var(--alt-soft); border-color: var(--accent-alt); color: var(--accent-alt); font-weight: 700; }
 .campana-fecha[data-delicada] { font-style: italic; }
 
-/* El diálogo de las fechas especiales (calendario/fechasEspeciales.jsx). */
-.fechas-ia { display: flex; gap: var(--sp-3); align-items: flex-start; flex-wrap: wrap; margin-bottom: var(--sp-2); }
-.fechas-titulo { font-size: var(--fs-xs); font-weight: 700; margin: var(--sp-4) 0 var(--sp-2); }
-.fechas-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
-.fechas-fila { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-2); background: var(--bg); border-radius: var(--radius-sm); }
-.fechas-fila[data-oculta] { opacity: .55; }
-.fechas-fila .filter-chip { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap-sm); }
-.fechas-fila-dia { flex: 0 0 52px; font-size: var(--fs-xs); font-weight: 700; }
-.fechas-fila-texto { flex: 1 1 180px; display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-xs); }
-.fechas-fila-tipo { font-size: var(--fs-3xs); color: var(--text-dim); }
-.fechas-nueva { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; margin-top: var(--sp-3); }
-.fechas-cada-anio { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-2xs); min-height: var(--tap-sm); }
-
 /* El chip de una publicación en la rejilla del mes.
    ES UN BOTÓN, y además arrastrable: medía 24px de alto, por debajo de
    `--tap-sm` (36) y de `--tap` (44). Y metía cinco cosas —punto, icono,
@@ -2714,8 +2701,6 @@ a.btn, a.btn-icon { text-decoration: none; }
 /* Lo de /plataforma (y lo poco que usan Registro y «Tu plan y ayuda») vive en src/pages/Plataforma.css: no pesa en la
    carga inicial. */
 
-/* Quien lleva la plataforma, mirando como una empresa (0098): siempre a la vista, sin tapar la barra de arriba. */
-.barra-visita { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: calc(var(--sp-2) + var(--safe-top)) var(--sp-4) var(--sp-2); background: var(--surface-3); border-bottom: 2px solid var(--accent); font-size: var(--fs-sm); }
 
 
 /* Lo que va plegado bajo el mes de un negocio (A7 de la auditoría de interfaz): el tema y las fechas, a un toque. */
@@ -2735,18 +2720,6 @@ a.btn, a.btn-icon { text-decoration: none; }
   .menu-cuenta-medidor .medidor-ia-texto { display: inline; }
 }
 
-.barra-visita { flex-wrap: wrap; }
-.barra-visita-corto { display: none; }
-/* En el teléfono, una sola línea (docs/auditoria-movil-2026-12.md): con el texto largo se comía 109 px fijos. */
-@media (max-width: 719px) {
-  .barra-visita { flex-wrap: nowrap; gap: var(--sp-2); padding-left: var(--sp-3); padding-right: var(--sp-3); }
-  .barra-visita > span { flex: 1 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .barra-visita-largo { display: none; }
-  .barra-visita-corto { display: inline; }
-  .barra-visita .btn { flex-shrink: 0; }
-}
-/* «Ver en teléfono» sólo tiene sentido desde una pantalla grande. */
-@media (max-width: 719px) { .barra-visita-telefono { display: none; } }
 
 /* La vista por semanas de un mes vacío (CalendarView.jsx). */
 /* La barra del mes de la agencia (B3): «Ver el mes» e «Ideas» sólo a la vista donde caben; si no, en «···». */
@@ -2768,9 +2741,3 @@ a.btn, a.btn-icon { text-decoration: none; }
 .inicio-cliente-frase[data-tono="espera"] { color: var(--text-muted); }
 .inicio-cliente-frase[data-tono="bien"] { color: var(--success); }
 
-/* El teléfono (docs/auditoria-movil-2026-12.md): la cabecera del cliente, más corta. */
-@media (max-width: 1023px) {
-  .plegado-telefono { margin: 0 0 var(--sp-3); }
-  .plegado-telefono > summary { min-height: var(--tap); }
-  .plegado-telefono[open] > summary svg:last-child { transform: rotate(180deg); }
-}

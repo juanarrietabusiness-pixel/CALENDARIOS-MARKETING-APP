@@ -297,6 +297,13 @@ export default function CalendarView({
   const [pasoAsistente, setPasoAsistente] = useState(null);
   const mesAbierto = useMemo(() => ({ year: cal.year, month: cal.month }), [cal.year, cal.month]);
   const abrirAsistente = useCallback((paso = null) => { setPasoAsistente(paso); setCapa("asistente"); }, []);
+  // En el teléfono, la publicación anterior y la siguiente del mes, sin cerrar el panel (que guarda al desmontarse).
+  const otrasDelPanel = (postId) => {
+    const todas = (cal.days || []).flatMap((d) => ordenarPorHora(d.posts).map((post) => ({ post, day: d })));
+    const i = todas.findIndex((x) => x.post.id === postId);
+    const ir = (o) => (o ? () => setSidePanel({ post: o.post, day: o.day }) : null);
+    return { anterior: ir(todas[i - 1]), siguiente: ir(todas[i + 1]) };
+  };
   // Lo que pide «＋ Crear» desde la barra del teléfono (src/lib/pedidoCalendario.js): planear o la campaña de un producto.
   useEffect(() => {
     const tomar = () => {
@@ -1849,6 +1856,7 @@ export default function CalendarView({
             post={sidePanel.post}
             day={sidePanel.day}
             pestanaInicial={sidePanel.pestana ?? null}
+            otras={telefono ? otrasDelPanel(sidePanel.post.id) : null}
             nueva={sidePanel.nueva ?? false}
             onDescartar={removePostFromDay}
             editandoOtros={editandoOtros}

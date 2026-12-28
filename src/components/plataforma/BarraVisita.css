@@ -1,0 +1,15 @@
+/* El aviso de quien mira otra empresa o su negocio de prueba (BarraVisita.jsx): fuera de la carga inicial. */
+/* Quien lleva la plataforma, mirando como una empresa (0098): siempre a la vista, sin tapar la barra de arriba. */
+.barra-visita { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: calc(var(--sp-2) + var(--safe-top)) var(--sp-4) var(--sp-2); background: var(--surface-3); border-bottom: 2px solid var(--accent); font-size: var(--fs-sm); }
+.barra-visita { flex-wrap: wrap; }
+.barra-visita-corto { display: none; }
+/* En el teléfono, una sola línea (docs/auditoria-movil-2026-12.md): con el texto largo se comía 109 px fijos. */
+@media (max-width: 719px) {
+  .barra-visita { flex-wrap: nowrap; gap: var(--sp-2); padding-left: var(--sp-3); padding-right: var(--sp-3); }
+  .barra-visita > span { flex: 1 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .barra-visita-largo { display: none; }
+  .barra-visita-corto { display: inline; }
+  .barra-visita .btn { flex-shrink: 0; }
+}
+/* «Ver en teléfono» sólo tiene sentido desde una pantalla grande. */
+@media (max-width: 719px) { .barra-visita-telefono { display: none; } }
