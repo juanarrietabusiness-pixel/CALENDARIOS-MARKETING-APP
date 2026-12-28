@@ -9,6 +9,10 @@ import "./HojaCrear.css";
 // escoge primero para qué cliente (abre con el último que tocó); el negocio sólo tiene su marca.
 // ============================================================
 
+// ¿Se abrió desde el icono de la pantalla de inicio? (el manifiesto la abre «standalone»; iOS lo dice a su manera)
+const instalada = () => typeof window !== "undefined"
+  && (Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches) || window.navigator?.standalone === true);
+
 export default function HojaCrear({ clientes = [], clienteInicial = null, negocio = false, opciones = [], onCerrar }) {
   const ref = useDialogA11y(onCerrar);
   const [clienteId, setClienteId] = useState(() => clienteInicial ?? clientes[0]?.id ?? "");
@@ -56,6 +60,12 @@ export default function HojaCrear({ clientes = [], clienteInicial = null, negoci
             );
           })}
         </div>
+        <p className="hoja-truco">
+          <Icon name="download" size={14} />
+          {instalada()
+            ? <span><strong>Truco:</strong> en tu galería, Instagram o TikTok toca «Compartir» y elige esta aplicación: llega aquí lista para guardar (en Android).</span>
+            : <span><strong>Instálala en tu teléfono:</strong> en el menú del navegador, «Añadir a pantalla de inicio». Después podrás compartir fotos y enlaces desde tu galería directo aquí (en Android).</span>}
+        </p>
       </div>
     </div>
   );

@@ -147,3 +147,31 @@ agencia y como negocio, y desplegada. Las medidas de arriba se repiten al final 
 Chromium a 390 × 844 con pantalla táctil, sobre el servidor real en local (`tests/vivo/espacio.js`), con un cliente y
 un mes con publicaciones. No se midió en un iPhone ni en un Android reales: el teclado, la barra del navegador y las
 zonas seguras (la muesca, la barra de gestos) pueden mover estas cifras, y se comprobarán al implementar.
+
+## 7. Lo hecho (2026-12-28)
+
+Juan aprobó la propuesta entera («Dale, procede») con las tres decisiones tal cual: barra de cinco botones, agenda por
+defecto en el teléfono y el orden de la tabla. Todo vale sólo por debajo de 1024 px; la computadora no cambió.
+
+| # | Entrega | Qué quedó |
+|---|---|---|
+| 1 | Barra y «＋ Crear» | `BarraInferior.jsx` (Hoy · Calendario · ＋ Crear · Lo mejor/Ideas · Más), `HojaCrear.jsx`, la cabecera de 52 px que se esconde al bajar (`useCabeceraQueSeEsconde`), el aviso de prueba en una línea |
+| 2 | Agenda | `calendario/AgendaMovil.jsx` y `lib/loQueSigue.js`: la semana en una fila, las tarjetas del día con un botón («lo que sigue»), «Lo próximo», «Este mes» plegado, «Primeros pasos» al pie. «Agenda \| Mes» arriba |
+| 3 | La publicación | Pestañas que caben, un botón principal en el pie (lo que sigue, o «Guardar cambios»), «···» con nombre y ‹ › para pasar a la anterior o la siguiente sin cerrar |
+| 4 | Crear en dos toques | «Foto o video» de la hoja abre la galería o la cámara del teléfono y llega a «Subir» con el archivo puesto; en «Crear», el campo para pedir queda a la vista (sin título ni párrafo, aviso del kit en una línea) |
+| 5 | «Lo mejor» e «Ideas» | Las tarjetas primero: los filtros detrás de «Filtros (n)», las cuentas y tendencias detrás de «Mis cuentas» (vacío: «Añadir mis cuentas») |
+| 6 | Limpieza | Las seis pestañas del cliente caben sin deslizar (390 y 360 px), el asistente sin descripción antes del campo, el selector de modelo sin cortar, y el truco de instalarla y compartir desde la galería al pie de «＋ Crear» |
+
+**Lo que se simplificó respecto a la propuesta:**
+
+- La publicación sigue por pestañas (ahora completas), no por bloques con la vista previa arriba; se pasa de una a otra con
+  botones, no deslizando el dedo.
+- Tras escoger la foto se abre «Subir» con el archivo ya puesto y todos sus campos, no una pregunta única «¿para qué día?».
+- El asistente conserva sus dos selectores (cliente y modo); sólo se le quitó el texto de más.
+- «Instálala» y «comparte desde tu galería» se enseñan siempre al pie de «＋ Crear», no una sola vez.
+- Ajustes y Marca ya iban por apartados desde la auditoría de interfaz: se midieron y no se tocaron.
+- Ningún texto visible baja de 11 px en las diez pantallas medidas en Chromium; no quedó como prueba automática de CI.
+
+**Probado** en Chromium a 390 y 360 px (agencia y negocio de prueba) y a 1280 px (sin cambios). **No probado** en un iPhone
+ni un Android reales: el campo de archivo que abre la cámara, la cabecera que se esconde con el rebote de Safari y
+«Compartir» hacia la aplicación instalada son justo lo que un teléfono de verdad puede hacer distinto.

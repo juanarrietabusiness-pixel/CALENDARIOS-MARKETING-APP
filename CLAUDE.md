@@ -502,7 +502,9 @@ no aquí.
 - `docs/auditoria-movil-2026-12.md` — auditoría del TELÉFONO (2026-12-28), con la aplicación abierta a 390 px como agencia y
   como negocio y cada pantalla medida: la barra de abajo sin «crear» ni «Lo mejor», el calendario a una pantalla de
   desplazamiento, el panel de una publicación de 2,4 pantallas, y la propuesta en seis entregas (barra con «＋ Crear», agenda,
-  publicación a pantalla completa, crear en dos toques, «Lo mejor» como contenido, limpieza). Propuesta; nada implementado.
+  publicación a pantalla completa, crear en dos toques, «Lo mejor» como contenido, limpieza). APROBADA y HECHA (las seis, sólo
+  por debajo de 1024 px: `BarraInferior.jsx`, `HojaCrear.jsx`, `calendario/AgendaMovil.jsx`, `lib/loQueSigue.js`,
+  `useEsTelefono`); lo hecho y lo que se simplificó, en su §7. Sin probar en teléfonos reales.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

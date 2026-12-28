@@ -181,3 +181,5 @@
   .chat-incrustado .chat-atajos { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--sp-1); scrollbar-width: none; }
   .chat-incrustado .chat-atajos > * { flex-shrink: 0; }
 }
+/* El asistente a pantalla completa en el teléfono: la descripción sobraba antes del campo (entrega 6). */
+@media (max-width: 1023px) { .chat-cabecera-desc { display: none; } }

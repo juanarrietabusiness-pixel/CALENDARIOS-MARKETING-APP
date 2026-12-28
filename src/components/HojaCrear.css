@@ -18,3 +18,5 @@
 @media (max-width: 359px) { .hoja-opciones { grid-template-columns: 1fr; } }
 .hoja-opcion:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .hoja-opcion-archivo:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hoja-truco { display: flex; gap: var(--sp-2); align-items: flex-start; margin: var(--sp-3) 0 0; font-size: var(--fs-2xs); color: var(--text-dim); line-height: 1.4; }
+.hoja-truco svg { flex-shrink: 0; margin-top: 2px; }
