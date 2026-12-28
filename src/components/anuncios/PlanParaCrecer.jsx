@@ -6,13 +6,16 @@
 // que el botón del panel 3Q. Las fechas se pueden dejar como tareas del cliente.
 // ============================================================
 
-import { useId, useState } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import Icon from "../Icon";
 import { formatoMoneda } from "../../lib/anuncios";
 import { diaCorto, tareaDeSubida } from "../../lib/planCrecer";
 import * as api from "../../lib/anunciosApi";
 import { saveClientTask } from "../../lib/db";
 import "./PlanParaCrecer.css";
+
+// Refrescar un conjunto que cansó a su público: el mismo diálogo del panel de una fila (crea en pausa, confirmando).
+const AgregarAnuncio = lazy(() => import("./AgregarAnuncio"));
 
 /**
  * @param plan      `revision.crecer` (planParaCrecer)
@@ -27,6 +30,7 @@ export default function PlanParaCrecer({ plan, clientId, moneda = "USD", hoy = "
   const [aviso, setAviso] = useState("");
   const [fallo, setFallo] = useState("");
   const [agendadas, setAgendadas] = useState(() => new Set());
+  const [agregar, setAgregar] = useState(null);
   if (!plan?.resumen) return null;
   const d = (n) => formatoMoneda(n, moneda);
 
@@ -157,9 +161,25 @@ export default function PlanParaCrecer({ plan, clientId, moneda = "USD", hoy = "
                   <p className="hint">Uno a la vez, con el mismo anuncio y el mismo presupuesto: así sabes qué fue.</p>
                 </details>
               )}
-              <div className="crecer-botones"><EnElAdsManager unidad={l} /></div>
+              <div className="crecer-botones">
+                {l.motivo === "cansado" && l.aqui && !soloLectura && (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAgregar(l)}>
+                    <Icon name="plus" size={14} /> Agregar un anuncio a este conjunto
+                  </button>
+                )}
+                <EnElAdsManager unidad={l} />
+              </div>
             </article>
           ))}
+          {agregar && (
+            <Suspense fallback={null}>
+              <AgregarAnuncio
+                clientId={clientId} cuenta={agregar.enlace} conjunto={{ id: agregar.id, nombre: agregar.nombre, campana: agregar.campana }}
+                onCerrar={() => setAgregar(null)}
+                onHecho={(r) => { setAviso(r?.aviso || "El anuncio quedó creado en pausa."); onHecho?.(); }}
+              />
+            </Suspense>
+          )}
 
           {plan.concentracion && <p className="notice notice-warn"><Icon name="alert" size={14} /> {plan.concentracion.texto}</p>}
 
