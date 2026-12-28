@@ -25,7 +25,7 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const dos = (n) => String(n).padStart(2, "0");
 const fechaDe = (a, m, d) => `${a}-${dos(m + 1)}-${dos(d)}`;
 const finDeMes = (a, m) => fechaDe(a, m, new Date(Date.UTC(a, m + 1, 0)).getUTCDate());
-const sumarDias = (fecha, n) => {
+export const sumarDias = (fecha, n) => {
   const d = new Date(Date.UTC(+fecha.slice(0, 4), +fecha.slice(5, 7) - 1, +fecha.slice(8, 10) + n));
   return fechaDe(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 };
@@ -94,7 +94,7 @@ export const EVENTOS = Object.freeze([
 ]);
 
 /** La fecha de un evento en el año que le toca a una publicación del día `publicada` (a su alrededor, no un año después). */
-function cuandoDelEvento(evento, publicada) {
+export function cuandoDelEvento(evento, publicada) {
   const anio = +publicada.slice(0, 4);
   if (!evento.cuando) return finDeMes(anio, +publicada.slice(5, 7) - 1);
   const candidatas = [anio - 1, anio, anio + 1].map((a) => evento.cuando(a));

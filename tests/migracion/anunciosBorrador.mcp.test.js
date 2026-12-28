@@ -1,0 +1,259 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { d1EnMemoria } from "../utils/d1Memoria.js";
+import { cifrarMeta } from "../../worker/lib/meta.js";
+import { crearAcceso } from "../../worker/lib/acceso.js";
+import { crearHerramientasMCP } from "../../worker/lib/mcp.js";
+
+// ============================================================
+// El camino completo de una campaña por MCP: plan → borrador → completarlo → revisarlo → crearla en pausa, y agregar un
+// anuncio a un conjunto. Contra una D1 de verdad y una Meta de mentira que es ESTRICTA con los campos: pedirle a un
+// anuncio el presupuesto es un #100, como en la de verdad (así se escapó que pausar_anuncios no pausara anuncios).
+//
+// Lo que importa: nada se escribe en Meta sin confirmado (salvo subir la pieza a la biblioteca, que no gasta), todo nace
+// en PAUSED, y lo de otro cliente o de otra cuenta no existe. SIN PROBAR CONTRA META REAL.
+// ============================================================
+
+const JEFE = "u-jefe";
+const PERFIL = {
+  jefe: { id: JEFE, ownerId: JEFE, rol: "admin", nombre: "Juan", puedeLanzar: true },
+  editor: { id: "u-editor", ownerId: JEFE, rol: "editor", nombre: "Ana", puedeLanzar: false },
+};
+let db;
+let env;
+let llamadas;
+let objetos;
+let videoListo;
+let paginas;
+
+const respuesta = (datos, estado = 200) => new Response(JSON.stringify(datos), { status: estado, headers: { "content-type": "application/json" } });
+const err = (message, code = 100) => respuesta({ error: { message, code } }, 400);
+const CAMPOS = {
+  ad: ["id", "name", "account_id", "status", "effective_status", "adset_id", "adset", "campaign", "creative", "insights"],
+  adset: ["id", "name", "account_id", "status", "effective_status", "daily_budget", "lifetime_budget", "campaign", "destination_type", "promoted_object", "start_time", "end_time"],
+  campaign: null,
+};
+const nombresDeCampos = (f) => f.replace(/\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, "").split(",").filter(Boolean);
+
+async function meta(entrada, init = {}) {
+  const u = new URL(String(entrada));
+  const metodo = init.method ?? "GET";
+  if (!["graph.facebook.com", "graph-video.facebook.com"].includes(u.hostname)) {
+    if (u.hostname === "optica.pa") return new Response("<html></html>", { status: 200 });
+    throw new Error(`Petición a Internet en un test: ${u.href}`);
+  }
+  const cuerpo = init.body instanceof FormData ? {} : init.body ? Object.fromEntries(new URLSearchParams(String(init.body))) : {};
+  const ruta = u.pathname.replace(/^\/v[\d.]+/, "");
+  llamadas.push({ metodo, ruta, cuerpo });
+  if (metodo === "POST") {
+    if (ruta === "/act_111/adimages") return respuesta({ images: { f: { hash: `HASH${llamadas.length}` } } });
+    if (ruta === "/act_111/advideos") return respuesta({ id: "7001" });
+    const creado = { "/act_111/campaigns": "900", "/act_111/adsets": "901", "/act_111/adcreatives": "902", "/act_111/ads": "903" }[ruta];
+    if (creado) { objetos[creado] = { id: creado, clase: "campaign", ...cuerpo }; return respuesta({ id: creado }); }
+    const id = ruta.slice(1);
+    if (objetos[id]) { Object.assign(objetos[id], cuerpo); return respuesta({ success: true }); }
+  }
+  if (ruta === "/act_111/campaigns") return respuesta(paginas(u.searchParams.get("after")));
+  if (/^\/\d+\/(adsets|ads|insights)$/.test(ruta)) return respuesta({ data: [] });
+  if (ruta === "/act_111/customaudiences") return respuesta({ data: [{ id: "6100", name: "Lista de clientes", subtype: "CUSTOM" }, { id: "6200", name: "Similar 1 %", subtype: "LOOKALIKE" }] });
+  if (ruta === "/act_111/adspixels") return respuesta({ data: [{ id: "555", name: "Píxel web" }] });
+  if (ruta === "/act_111") return respuesta({ account_status: 1, funding_source: "1" });
+  if (ruta === "/PAGINA1") return respuesta({ has_whatsapp_number: true });
+  if (ruta === "/search") return respuesta({ data: u.searchParams.get("type") === "adinterest" ? [{ id: "6003", name: "Lentes", path: ["Intereses"] }] : [{ key: "2510", name: "David", region: "Chiriquí", country_code: "PA" }] });
+  if (ruta === "/7001") return respuesta({ status: { video_status: videoListo ? "ready" : "processing" }, picture: "https://scontent.fbcdn.net/t.jpg" });
+  const o = objetos[ruta.slice(1)];
+  if (metodo !== "GET" || !o) return err("Unsupported get request.");
+  const malo = CAMPOS[o.clase] && nombresDeCampos(u.searchParams.get("fields") ?? "").find((c) => !CAMPOS[o.clase].includes(c));
+  return malo ? err(`(#100) Tried accessing nonexisting field (${malo}) on node type (AdgroupStandard)`) : respuesta(o);
+}
+
+const escritas = () => llamadas.filter((l) => l.metodo !== "GET").map((l) => l.ruta);
+async function llamar(nombre, entrada, quien = "jefe") {
+  const r = await crearHerramientasMCP({ env, acceso: crearAcceso(db, JEFE), usuario: PERFIL[quien], origen: "https://c.test" }).llamar(nombre, entrada);
+  return { texto: r.content.map((x) => x.text).join("\n"), error: Boolean(r.isError) };
+}
+const borradores = () => db.sqlite.prepare("select * from anuncios_borradores order by created_at, rowid").all().map((f) => ({ ...f, borrador: JSON.parse(f.borrador) }));
+const NEGOCIO = {
+  v: 1, tipo: "productos", destino: "whatsapp", cuenta: "historial", ticket: { valor: 20, origen: "cliente" }, invertir: { valor: 16, origen: "agencia" },
+  metaVentas: { valor: 1000, origen: "agencia" }, tasaCierre: { valor: 9, origen: "cliente" }, itbms: { valor: 0, origen: "cliente" }, costos: [{ nombre: "Producto", pct: 40, origen: "cliente" }],
+};
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-06T15:00:00.000Z"));
+  db = d1EnMemoria();
+  const archivos = { "clientes/c1/a.png": "image/png", "clientes/c1/b.png": "image/png", "clientes/c1/r.mp4": "video/mp4" };
+  env = {
+    DB: db, META_APP_ID: "app", META_APP_SECRET: "secreto-meta", ASSETS: { fetch: async () => new Response("") },
+    MEDIA: { get: async (k) => (archivos[k] ? { size: 4, httpMetadata: { contentType: archivos[k] }, arrayBuffer: async () => new ArrayBuffer(4) } : null) },
+  };
+  llamadas = [];
+  videoListo = true;
+  objetos = {
+    800: { clase: "campaign", id: "800", name: "Dic", account_id: "111", status: "ACTIVE", objective: "OUTCOME_ENGAGEMENT", daily_budget: "2000" },
+    801: { clase: "adset", id: "801", name: "Intereses", account_id: "111", status: "ACTIVE", destination_type: "WHATSAPP", campaign: { id: "800", name: "Dic", objective: "OUTCOME_ENGAGEMENT", status: "ACTIVE", daily_budget: "2000" } },
+    803: { clase: "ad", id: "803", name: "Viejo", account_id: "111", adset_id: "801", status: "ACTIVE" },
+    853: { clase: "ad", id: "853", name: "Ajeno", account_id: "999", adset_id: "851", status: "ACTIVE" },
+  };
+  paginas = () => ({ data: [] });
+  vi.stubGlobal("fetch", vi.fn(meta));
+  const s = db.sqlite;
+  s.prepare("insert into users (id, email, password_hash, salt) values (?,?,?,?)").run(JEFE, "j@a.com", "x", "x");
+  s.prepare("insert into memberships (user_id, owner_id, rol, nombre, color) values (?,?,?,?,?)").run(JEFE, JEFE, "admin", "Juan", "#1E90FF");
+  for (const [id, n] of [["c1", "Óptica"], ["c2", "Dcasa"]]) s.prepare("insert into clients (id, owner_id, name) values (?,?,?)").run(id, JEFE, n);
+  s.prepare("insert into integracion_meta (id, owner_id, nombre, token_cifrado, origen, permisos) values (?,?,?,?,?,?)")
+    .run(JEFE, JEFE, "Juan", await cifrarMeta(env, "tk"), "https://c.test", JSON.stringify(["ads_read", "ads_management"]));
+  s.prepare("insert into cuentas_sociales (id, owner_id, red, externo_id, client_id) values (?,?,?,?,?)").run("fb1", JEFE, "facebook", "PAGINA1", "c1");
+  s.prepare("insert into cuentas_anuncios (id, owner_id, externo_id, nombre, moneda, zona_horaria, estado, minimo_diario, client_id) values (?,?,?,?,?,?,?,?,?)")
+    .run("ca1", JEFE, "act_111", "Óptica Ads", "USD", "America/Panama", 1, 100, "c1");
+  s.prepare("insert into anuncios_clientes (id, client_id, owner_id, negocio, mostrar_costo) values (?,?,?,?,?)").run("ac1", "c1", JEFE, JSON.stringify(NEGOCIO), 0);
+  const post = (id, src, extra = {}) => ({ id, format: "post", title: id, descripcion: "Lentes listos en 40 minutos. Escríbenos por WhatsApp.", image: `/api/media/clientes/c1/${src}`, ...extra });
+  s.prepare("insert into calendars (id, client_id, owner_id, name, month, year, days) values (?,?,?,?,?,?,?)").run("cal1", "c1", JEFE, "Noviembre", 10, 2026, JSON.stringify([
+    { date: "2026-11-10", posts: ["presentacion", "presentacion", "evaluacion", "conversion"].map((etapa, i) => post(`p${i}`, "a.png", { pauta: { etapa }, anuncio: { textos: ["Lentes hoy mismo."], titulos: ["40 minutos"] } })) },
+  ]));
+  s.prepare("insert into calendars (id, client_id, owner_id, name, month, year, days) values (?,?,?,?,?,?,?)").run("cal2", "c2", JEFE, "Noviembre", 10, 2026, JSON.stringify([
+    { date: "2026-11-10", posts: [{ id: "ajena", format: "post", image: "/api/media/clientes/c2/x.png" }] },
+  ]));
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+const BASE = { cliente: "Óptica", nombre: "Lentes hoy", objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", conjuntos: [{ n: 1, nombre: "David", presupuesto: 8, ciudades: [{ key: "2510", nombre: "David", pais: "PA" }] }] };
+const idDe = (texto) => /\[borrador ([^\]]+)\]/.exec(texto)[1];
+
+describe("lo que fallaba", () => {
+  it("pausar un ANUNCIO de la cuenta: no se le pide el presupuesto, que un anuncio no tiene", async () => {
+    const r = await llamar("pausar_anuncios", { cliente: "Óptica", id: "803", nivel: "anuncio" }, "editor");
+    expect(r).toEqual({ error: false, texto: "Pausado el anuncio «Viejo» de Óptica." });
+    expect(objetos["803"].status).toBe("PAUSED");
+    const ajeno = await llamar("pausar_anuncios", { cliente: "Óptica", id: "853", nivel: "anuncio" });
+    expect(ajeno.texto).toMatch(/no es de la cuenta/);
+    expect(objetos["853"].status).toBe("ACTIVE");
+  });
+
+  it("el nivel equivocado se dice como lo que es, no como «no es de la cuenta»", async () => {
+    expect((await llamar("activar_anuncios", { cliente: "Óptica", id: "803", nivel: "conjunto" })).texto).toMatch(/no es de un conjunto/);
+    expect((await llamar("cambiar_presupuesto_anuncios", { cliente: "Óptica", conjunto: "803", diario: 5 })).texto).toMatch(/no es de un conjunto/);
+  });
+
+  it("el presupuesto que lleva la campaña se cambia en la campaña, con el sí", async () => {
+    expect((await llamar("cambiar_presupuesto_anuncios", { cliente: "Óptica", conjunto: "801", diario: 22 })).texto).toMatch(/lo reparte su campaña/);
+    const sin = await llamar("cambiar_presupuesto_anuncios", { cliente: "Óptica", campana: "800", diario: 30 });
+    expect(sin.texto).toMatch(/NO SE CAMBIÓ NADA[\s\S]*De 20,00.*a 30,00.*sus conjuntos vuelven/);
+    expect(escritas()).toEqual([]);
+    await llamar("cambiar_presupuesto_anuncios", { cliente: "Óptica", campana: "800", diario: 30, confirmado: true });
+    expect(objetos["800"].daily_budget).toBe("3000");
+  });
+
+  it("ver_anuncios lee las páginas siguientes, y sin cuenta dice dónde se asigna", async () => {
+    paginas = (after) => (after ? { data: [{ id: "2", name: "Segunda", status: "PAUSED" }] } : { data: [{ id: "1", name: "Primera", status: "PAUSED" }], paging: { next: "https://x", cursors: { after: "A" } } });
+    expect((await llamar("ver_anuncios", { cliente: "Óptica" })).texto).toMatch(/«Primera»[\s\S]*«Segunda»/);
+    // Una que no cabe en la lista también se abre.
+    expect((await llamar("ver_anuncios", { cliente: "Óptica", campana: "800" })).texto).toMatch(/\[campaña 800\] «Dic»/);
+    const sin = await llamar("ver_anuncios", { cliente: "Dcasa" });
+    expect(sin.texto).toMatch(/Se asigna en Anuncios → Cuentas y campañas/);
+    expect(sin.texto).not.toMatch(/arriba/);
+  });
+});
+
+describe("del plan a la campaña en pausa, sin la pantalla", () => {
+  it("el plan pasa a borrador, no se repite, y con sus piezas subidas se revisa y se crea en pausa", async () => {
+    const r = await llamar("plan_a_borrador_anuncios", { cliente: "Óptica", mes: "2026-11", campana: "presentacion" }, "editor");
+    expect(r.error, r.texto).toBe(false);
+    expect(r.texto).toMatch(/1 borrador nuevo\. No se creó nada en Meta/);
+    const [f] = borradores();
+    expect(f).toMatchObject({ origen: "plan", client_id: "c1", creado_por: "Claude (Ana)" });
+    expect(f.borrador.anuncios.some((a) => a.piezaPostId)).toBe(true);
+    expect((await llamar("plan_a_borrador_anuncios", { cliente: "Óptica", mes: "2026-11", campana: "presentacion" })).texto).toMatch(/ya tiene un borrador/);
+    expect(borradores()).toHaveLength(1);
+    expect(escritas()).toEqual([]);
+
+    // Se deja en un conjunto abierto y los anuncios que tienen pieza; subir las piezas sólo toca la biblioteca.
+    const sobran = f.borrador.conjuntos.slice(1).map((_, i) => ({ n: i + 2, quitar: true }));
+    const sinPieza = f.borrador.anuncios.map((a, i) => (a.piezaPostId ? null : { n: i + 1, quitar: true })).filter(Boolean);
+    const e = await llamar("editar_borrador_anuncios", {
+      cliente: "Óptica", borrador: f.id, objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", subir_piezas: true, anuncios: sinPieza,
+      conjuntos: [{ n: 1, tipo: "abierto", presupuesto: 8, paises: ["PA"], similares: [], intereses: [], personalizados: [] }, ...sobran],
+    }, "editor");
+    expect(e.error, e.texto).toBe(false);
+    expect(e.texto).toMatch(/Está completo/);
+    expect(new Set(escritas())).toEqual(new Set(["/act_111/adimages"]));
+    expect(borradores()[0].borrador.anuncios.every((a) => a.medio.hash)).toBe(true);
+
+    const rev = await llamar("revisar_borrador_anuncios", { cliente: "Óptica", borrador: f.id });
+    expect(rev.texto).toMatch(/Revisión antes de publicar[\s\S]*Se puede crear/);
+    expect((await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: f.id }, "editor")).texto).toMatch(/^NO SE CREÓ NADA/);
+    expect(escritas()).not.toContain("/act_111/campaigns");
+    const si = await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: f.id, confirmado: true }, "editor");
+    expect(si.texto).toMatch(/Creada EN PAUSA/);
+    expect(llamadas.filter((l) => l.cuerpo.status).map((l) => l.cuerpo.status).every((x) => x === "PAUSED")).toBe(true);
+    expect(borradores()).toEqual([]);
+  });
+
+  it("desde cero: lo que se pasa y sólo eso; al poner una ciudad sale su país; un video espera a Meta", async () => {
+    videoListo = false;
+    const r = await llamar("editar_borrador_anuncios", { ...BASE, anuncios: [{ n: 1, clave: "clientes/c1/r.mp4", texto: "Lentes hoy mismo.", titulo: "Hoy" }] });
+    expect(r.texto).toMatch(/Creado el \[borrador .*Meta está procesando un video/s);
+    const id = idDe(r.texto);
+    expect(borradores()[0].borrador.conjuntos[0].publico).toMatchObject({ paises: [], ciudades: [{ key: "2510" }] });
+    expect((await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true })).error).toBe(true);
+    videoListo = true;
+    expect((await llamar("revisar_borrador_anuncios", { cliente: "Óptica", borrador: id })).texto).toMatch(/Se puede crear/);
+    await llamar("editar_borrador_anuncios", { cliente: "Óptica", borrador: id, anuncios: [{ n: 1, titulo: "Mañana" }] });
+    expect(borradores()[0].borrador).toMatchObject({ nombre: "Lentes hoy", anuncios: [{ titulo: "Mañana", texto: "Lentes hoy mismo.", medio: { listo: true } }] });
+    expect((await llamar("editar_borrador_anuncios", { cliente: "Óptica", borrador: id, borrar: true })).texto).toMatch(/^Borrado/);
+    expect(borradores()).toEqual([]);
+  });
+
+  it("un punto en rojo lo da por revisado una persona, y un texto nuevo vuelve a preguntarlo", async () => {
+    const id = idDe((await llamar("editar_borrador_anuncios", { ...BASE, anuncios: [{ n: 1, clave: "clientes/c1/a.png", texto: "¿Tienes sobrepeso? Ven." }] })).texto);
+    expect((await llamar("revisar_borrador_anuncios", { cliente: "Óptica", borrador: id })).texto).toMatch(/\[personal:0\][\s\S]*no deja crearla/);
+    expect((await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true })).error).toBe(true);
+    await llamar("editar_borrador_anuncios", { cliente: "Óptica", borrador: id, dar_por_revisado: ["personal:0"] });
+    expect((await llamar("revisar_borrador_anuncios", { cliente: "Óptica", borrador: id })).texto).toMatch(/Se puede crear/);
+    await llamar("editar_borrador_anuncios", { cliente: "Óptica", borrador: id, anuncios: [{ n: 1, texto: "¿Sufres de sobrepeso? Ven." }] });
+    expect(borradores()[0].borrador.revisados).toEqual([]);
+  });
+
+  it("no toma piezas ni borradores de otro cliente", async () => {
+    expect((await llamar("editar_borrador_anuncios", { ...BASE, anuncios: [{ n: 1, publicacion_id: "ajena" }] })).texto).toMatch(/no es de Óptica/);
+    expect((await llamar("editar_borrador_anuncios", { ...BASE, anuncios: [{ n: 1, clave: "clientes/c2/x.png" }] })).texto).toMatch(/no es un archivo de Óptica/);
+    const id = idDe((await llamar("editar_borrador_anuncios", BASE)).texto);
+    expect((await llamar("editar_borrador_anuncios", { cliente: "Dcasa", borrador: id, borrar: true })).error).toBe(true);
+    expect(borradores()).toHaveLength(1);
+    expect(escritas()).toEqual([]);
+  });
+
+  it("buscar_para_anuncios da los id y sólo lee", async () => {
+    const b = async (que, texto) => (await llamar("buscar_para_anuncios", { cliente: "Óptica", que, texto })).texto;
+    expect(await b("ciudades", "David")).toMatch(/key: "2510"/);
+    expect(await b("intereses", "lentes")).toMatch(/id: "6003"/);
+    expect(await b("publicos")).toMatch(/6100[\s\S]*6200.*similar/);
+    expect(await b("pixeles")).toMatch(/555/);
+    expect(await b("piezas")).toMatch(/\[clientes\/c1\/a\.png\] imagen · publicación p0/);
+    expect((await llamar("buscar_para_anuncios", { cliente: "Óptica", que: "ciudades" })).error).toBe(true);
+    expect(escritas()).toEqual([]);
+  });
+});
+
+describe("agregar o reemplazar un anuncio", () => {
+  const ENTRADA = { cliente: "Óptica", conjunto: "801", reemplaza_a: "803", anuncio: { publicacion_id: "p0", texto: "Lentes hoy mismo.", titulo: "Hoy" } };
+  it("sin confirmado no sube ni crea; con el sí, el nuevo nace en pausa y el viejo se pausa", async () => {
+    const sin = await llamar("agregar_anuncio", ENTRADA, "editor");
+    expect(sin.texto).toMatch(/^NO SE CREÓ NADA\.\nSe crea 1 anuncio.*en pausa[\s\S]*«Viejo»[\s\S]*Lentes hoy mismo/);
+    expect(escritas()).toEqual([]);
+    const si = await llamar("agregar_anuncio", { ...ENTRADA, confirmado: true }, "editor");
+    expect(si.texto).toMatch(/quedó creado en pausa.*\[anuncio 903\]/);
+    expect(escritas()).toEqual(["/act_111/adimages", "/act_111/adcreatives", "/act_111/ads", "/803"]);
+    expect(objetos["903"].status).toBe("PAUSED");
+  });
+  it("encender exige permiso; un video a medio procesar no crea nada y no se sube dos veces", async () => {
+    expect((await llamar("agregar_anuncio", { ...ENTRADA, encender: true, confirmado: true }, "editor")).texto).toMatch(/no tiene permiso/);
+    expect(llamadas).toEqual([]);
+    videoListo = false;
+    const video = { cliente: "Óptica", conjunto: "801", anuncio: { clave: "clientes/c1/r.mp4", texto: "Lentes hoy mismo." }, confirmado: true };
+    expect((await llamar("agregar_anuncio", video)).texto).toMatch(/Todavía no se creó.*video_id: "7001"/);
+    expect(escritas()).toEqual(["/act_111/advideos"]);
+    videoListo = true;
+    expect((await llamar("agregar_anuncio", { ...video, anuncio: { ...video.anuncio, video_id: "7001" } })).error).toBe(false);
+    expect(escritas()).toEqual(["/act_111/advideos", "/act_111/adcreatives", "/act_111/ads"]);
+  });
+});

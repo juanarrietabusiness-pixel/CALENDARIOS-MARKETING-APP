@@ -905,3 +905,21 @@ y la Biblioteca.
   `onAgregarAnuncio`: el mismo diálogo de «Reemplazar por uno nuevo», pero sin reemplazar a nadie (`soloAgregar`).
 - **Las etiquetas de WhatsApp tienen UNA lista:** `ETIQUETAS_BASE` (`src/lib/kitWhatsApp.js`). La guía de montaje del
   plan las lee de ahí; antes nombraba otras cuatro.
+- **Un #100 de Meta no siempre es «no es de esta cuenta».** `objetoDeLaCuenta` pedía `daily_budget` también a los ANUNCIOS, que
+  no lo tienen: Meta contesta #100 «nonexisting field» y se leía como un id ajeno, así que no se podía pausar NINGÚN anuncio
+  (ni por MCP ni con el interruptor de la pantalla). El presupuesto se pide con `conPresupuesto`, y `noEsDeAqui` (lib/anuncios.js)
+  distingue el campo mal pedido (`esCampoQueNoExiste`: se lanza) del id que no se ve (null). Un Meta de mentira que no mira
+  `fields` no ve esto: el de `tests/migracion/anunciosBorrador.mcp.test.js` es estricto.
+- **Vigencia de un anuncio ≠ vigencia de una historia** (`src/lib/vigenciaAnuncio.js`, sólo el plan). Un anuncio corre semanas:
+  se leen también sus `post.anuncio`, un día escrito manda sobre «diciembre» o «fin de año», «por ser su mes» y «regálale a mamá»
+  son el Día de la Madre y «el décimo» caduca a los 7 días de su pago. «Para todo el mes» de un producto no es una vigencia, y
+  «desde el 1 de diciembre» dice cuándo empieza. La oferta del mes que cita la temporada pierde sus frases vencidas (`ofertasVigentes`).
+- **La campaña entera se hace por MCP**: plan_a_borrador_anuncios → editar_borrador_anuncios → revisar_borrador_anuncios →
+  crear_campana_anuncios (en pausa, con `confirmado`), y agregar_anuncio para un conjunto que ya corre. Subir la pieza a la
+  biblioteca de la cuenta es lo único que toca Meta sin `confirmado` (no gasta ni crea anuncios); agregar_anuncio no sube nada
+  hasta el sí. `dar_por_revisado` es la palabra de una persona, y un texto nuevo borra el visto bueno del anterior. Un video tarda
+  en Meta: se guarda sin `listo` y se vuelve a preguntar al revisar y al crear. SIN PROBAR contra Meta real en lo que escribe.
+- **Presupuesto de campaña**: si lo reparte la campaña, su conjunto no tiene `daily_budget`; cambiar_presupuesto_anuncios lo
+  cambia con `campana`.
+- **Los textos de error no hablan de la pantalla en que se escribieron** («Escógela arriba»): el mismo error lo lee Claude. Se
+  dice dónde se arregla (Anuncios → Cuentas y campañas), y `mcpEmpresa.js` traduce esa frase ENTERA: si cambia una, cambia la otra.

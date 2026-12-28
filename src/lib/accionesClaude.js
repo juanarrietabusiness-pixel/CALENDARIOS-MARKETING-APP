@@ -122,7 +122,7 @@ export const ACCIONES_CLAUDE = Object.freeze([
       "3. plan_de_campanas del mes: es el método del calendario. Ajusta con ajustar_plan_campanas lo que la persona diga y explícale en simple cuántas campañas, cuánto va a cada una y qué se espera.",
       "4. Los textos de los anuncios los escribes TÚ con el método del plan; enséñalos antes de guardarlos.",
       "5. ver_anuncios: si no tiene cuenta publicitaria conectada, dilo y explica cómo se conecta (Ajustes → Integraciones). El plan queda guardado igual.",
-      "6. Con cuenta conectada, prepara la campaña con borradores_de_anuncios y crear_campana_anuncios EN PAUSA. Encenderla es otro «sí», aparte, diciendo cuánto gasta al día.",
+      "6. Con cuenta conectada, pásala a borrador con plan_a_borrador_anuncios, complétala con editar_borrador_anuncios, revisar_borrador_anuncios y, con su «sí», crear_campana_anuncios EN PAUSA. Encenderla es otro «sí», aparte, diciendo cuánto gasta al día.",
       SIN_PERMISO, EN_SIMPLE,
     ].join("\n"),
   },

@@ -45,7 +45,7 @@ const FRASES = [
   ["el redactor de contenido de la agencia para ", "el redactor de contenido de "],
   ["Las cuentas de la agencia:", "Las cuentas del calendario:"],
   [" en su biblioteca, y la agencia tampoco.", " en su biblioteca."],
-  ["Este cliente no tiene cuenta publicitaria asignada. Escógela arriba.", "Todavía no tiene una cuenta publicitaria conectada: se pide en Ajustes → Redes."],
+  ["Este cliente no tiene cuenta publicitaria asignada. Se asigna en Anuncios → Cuentas y campañas.", "Todavía no tiene una cuenta publicitaria conectada: se pide en Ajustes → Redes."],
   ["tal como lo guardó la agencia:", "tal como se guardó:"],
 ];
 /** Un texto nuestro, dicho a una empresa. */

@@ -8,10 +8,11 @@
 //   · pausar_anuncios            pausa una campaña, un conjunto o un anuncio. No gasta: no pide confirmación.
 //   · activar_anuncios           enciende una campaña, un conjunto o un anuncio. GASTA: sin `confirmado: true` no
 //                                enciende nada y devuelve lo que va a gastar, para enseñárselo a la persona.
-//   · cambiar_presupuesto_anuncios  el presupuesto diario de un conjunto: lo mismo, sin `confirmado` sólo dice de qué a
+//   · cambiar_presupuesto_anuncios  el presupuesto diario de un conjunto o de una campaña: sin `confirmado` sólo dice de qué a
 //                                qué (y si vuelve a la fase de aprendizaje).
 //   · borradores_de_anuncios     los borradores de campaña del cliente (Anuncios → Crear), o uno entero.
 //   · crear_campana_anuncios     crea en Meta la campaña de un borrador: EN PAUSA o lanzándola. Siempre con `confirmado`.
+//   · y las de worker/lib/herramientasBorradorAnuncios.js: del plan al borrador, completarlo, revisarlo y agregar un anuncio.
 //
 // Lo que gasta (activar, cambiar el presupuesto, lanzar) exige además poder lanzar —el administrador, o quien él dejó en
 // Equipo (`puedeLanzar`)—, igual que las rutas de worker/rutas/anuncios.js: un MCP no se salta lo que la pantalla
@@ -29,6 +30,7 @@ import {
 } from "../../src/lib/anuncios.js";
 import { armarArbol } from "../../src/lib/arbolCampanas.js";
 import { textoDeLoCreado } from "../../src/lib/despuesDeCrear.js";
+import { DEFINICIONES_BORRADOR, crearHerramientasBorrador, COMO_SE_DA_POR_REVISADO } from "./herramientasBorradorAnuncios.js";
 
 /** Un error del pedido: vuelve a Claude con `isError`, no como fallo del servidor. */
 export class ErrorAnunciosMCP extends Error {}
@@ -75,17 +77,18 @@ export const DEFINICIONES_ANUNCIOS = Object.freeze([
   {
     name: "cambiar_presupuesto_anuncios",
     description:
-      "Sube o baja el presupuesto DIARIO de un conjunto (el que lo lleva él; si lo lleva la campaña, se cambia en el Ads Manager). " +
+      "Sube o baja el presupuesto DIARIO de un conjunto (`conjunto`) o, si lo reparte la campaña, el de la campaña (`campana`). " +
       "Es dinero: sin confirmado: true no cambia nada y dice de qué a qué, y si es más del 20 % (el conjunto vuelve a la fase de " +
       "aprendizaje). Enséñaselo a la persona y, con su sí, repite con confirmado: true. Exige poder lanzar.",
     inputSchema: {
       type: "object",
       properties: {
         cliente: clienteP, conjunto: { type: "string", description: "El id del conjunto (ver_anuncios con su campaña)." },
+        campana: { type: "string", description: "O el id de la campaña, si el presupuesto lo lleva ella." },
         diario: { type: "number", description: "El presupuesto diario nuevo, en la moneda de la cuenta (10 = 10 $ al día)." },
         confirmado: confirmadoP,
       },
-      required: ["cliente", "conjunto", "diario"],
+      required: ["cliente", "diario"],
     },
     annotations: escribeMeta,
   },
@@ -100,7 +103,7 @@ export const DEFINICIONES_ANUNCIOS = Object.freeze([
   {
     name: "crear_campana_anuncios",
     description:
-      "Crea en el Ads Manager del cliente la campaña de un borrador de Anuncios → Crear (el borrador se arma en la pantalla). " +
+      "Crea en el Ads Manager del cliente la campaña de un borrador (de plan_a_borrador_anuncios, editar_borrador_anuncios o de la pantalla). " +
       "lanzar: false la crea EN PAUSA (no gasta); lanzar: true la crea y la enciende (GASTA, y exige poder lanzar). Siempre: sin " +
       "confirmado: true no crea nada y devuelve el resumen (y lo que se gasta si se lanza); enséñaselo a la persona y, con su sí, " +
       "repite con confirmado: true. Al crearla, el borrador se borra.",
@@ -115,6 +118,7 @@ export const DEFINICIONES_ANUNCIOS = Object.freeze([
     },
     annotations: escribeMeta,
   },
+  ...DEFINICIONES_BORRADOR,
 ]);
 
 const cifrasEnTexto = (n, moneda) => {
@@ -155,7 +159,7 @@ function resumenDelBorrador(b, moneda) {
   return l;
 }
 
-export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuario = null, por = null }) {
+export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuario = null, por = null, origen = "", buscarPublicacion = null }) {
   const firma = por ?? { userId: usuario?.id ?? "", nombre: `Claude (${usuario?.nombre ?? ""})`, tab: null };
   const quien = { id: usuario?.id ?? "", nombre: firma.nombre };
   const puedeLanzar = usuario?.rol === "admin" || Boolean(usuario?.puedeLanzar);
@@ -181,7 +185,13 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
   };
   const avisar = (c) => difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: c.id, por: firma });
 
+  const { herramientas, conVideosAlDia } = crearHerramientasBorrador({
+    env, acceso, resolverCliente, buscarPublicacion, origen, conMeta, deMeta, avisar, sinPermiso, puedeLanzar, quien, ErrorMCP: ErrorAnunciosMCP, resumenDelBorrador,
+  });
+
   return {
+    ...herramientas,
+
     ver_anuncios: ({ cliente, campana } = {}) => conMeta(async (lib) => {
       const { c, cuenta, token } = await deMeta(lib, cliente);
       const rango = rangoInsights({ rango: 30 });
@@ -190,7 +200,13 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       const lista = { campanas: campanas.map((x) => lib.campanaPublica(x, cuenta.moneda, porId.get(String(x.id)))) };
       let detalles = {};
       if (campana) {
-        const elegida = lista.campanas.find((x) => x.id === String(campana).trim());
+        const id = String(campana).trim();
+        let elegida = lista.campanas.find((x) => x.id === id);
+        if (!elegida) {
+          // Una cuenta con cientos de campañas no cabe en la lista: se le pregunta a Meta por ésta antes de decir que no.
+          const suelta = await lib.campanaDeLaCuenta(env, token, cuenta, id);
+          if (suelta) { elegida = lib.campanaPublica(suelta, cuenta.moneda, porId.get(id)); lista.campanas.push(elegida); }
+        }
         if (!elegida) throw new ErrorAnunciosMCP(`La campaña ${campana} no es de la cuenta de ${c.name}. Llama sin campana para ver sus ids.`);
         detalles = { [elegida.id]: lib.detallePublico(await lib.detalleCampana(env, token, elegida.id, rango), cuenta.moneda) };
       }
@@ -265,27 +281,30 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       return `Encendido ${nivel === "anuncio" ? "el anuncio" : "el conjunto"} «${o.name}» de ${c.name}. ${resumen}.`;
     }),
 
-    cambiar_presupuesto_anuncios: ({ cliente, conjunto, diario, confirmado = false } = {}) => conMeta(async (lib) => {
+    cambiar_presupuesto_anuncios: ({ cliente, conjunto, campana, diario, confirmado = false } = {}) => conMeta(async (lib) => {
       if (!puedeLanzar) throw sinPermiso("cambiar el presupuesto");
       const { c, cuenta, token } = await deMeta(lib, cliente);
-      const o = await lib.objetoDeLaCuenta(env, token, cuenta, conjunto);
-      if (!o) throw new ErrorAnunciosMCP(`El conjunto ${conjunto} no es de la cuenta de ${c.name}.`);
-      const { menores, resumen, antes, nuevo } = lib.cambioDePresupuesto(o, diario, cuenta);
+      if (Boolean(conjunto) === Boolean(campana)) throw new ErrorAnunciosMCP("Di de quién es el presupuesto: conjunto o campana (uno de los dos).");
+      const o = campana ? await lib.campanaDeLaCuenta(env, token, cuenta, campana) : await lib.objetoDeLaCuenta(env, token, cuenta, conjunto, { conPresupuesto: true });
+      const que = campana ? "de la campaña" : "del conjunto";
+      if (!o) throw new ErrorAnunciosMCP(`${campana ? `La campaña ${campana}` : `El conjunto ${conjunto}`} no es de la cuenta de ${c.name}.`);
+      if (conjunto && !o.daily_budget && !o.lifetime_budget) throw new ErrorAnunciosMCP(`El conjunto «${o.name}» no lleva presupuesto propio: lo reparte su campaña. Llama con campana: el id de la campaña (ver_anuncios).`);
+      const { menores, resumen, antes, nuevo } = lib.cambioDePresupuesto(o, diario, cuenta, { que: campana ? "campana" : "conjunto" });
       if (confirmado !== true) {
-        return ["NO SE CAMBIÓ NADA.", `El presupuesto del conjunto «${o.name}» de ${c.name}: ${resumen}.`, "",
+        return ["NO SE CAMBIÓ NADA.", `El presupuesto ${que} «${o.name}» de ${c.name}: ${resumen}.`, "",
           "Enséñaselo a la persona y, sólo con su sí, vuelve a llamar con lo mismo y confirmado: true."].join("\n");
       }
       await lib.presupuestoDeConjunto(env, token, o.id, menores);
       await lib.apuntar(acceso, { clientId: c.id, campanaId: o.id, accion: "presupuesto", usuario: quien, detalle: { nombre: o.name ?? "", resumen, antes, despues: nuevo } });
       avisar(c);
-      return `Cambiado el presupuesto del conjunto «${o.name}» de ${c.name}: ${resumen}.`;
+      return `Cambiado el presupuesto ${que} «${o.name}» de ${c.name}: ${resumen}.`;
     }),
 
     borradores_de_anuncios: async ({ cliente, borrador } = {}) => {
       const c = await resolverCliente(cliente);
       if (!borrador) {
         const filas = await acceso.leer("anuncios_borradores", { client_id: c.id }, "updated_at desc", 100);
-        if (!filas.length) return `${c.name} no tiene borradores de campaña. Se arman en Anuncios → Crear (o desde el plan de campañas, «Armar en Anuncios → Crear»).`;
+        if (!filas.length) return `${c.name} no tiene borradores de campaña. Se arman desde el plan del mes con plan_a_borrador_anuncios, desde cero con editar_borrador_anuncios o en Anuncios → Crear.`;
         return [`Borradores de campaña de ${c.name}:`, ...filas.map((f) =>
           `[borrador ${f.id}] «${f.nombre || "Sin nombre"}»${f.origen === "plan" ? " (del plan de campañas)" : ""} · cambiado ${String(f.updated_at).slice(0, 10)}${f.cambiado_por ? ` por ${f.cambiado_por}` : ""}`)].join("\n");
       }
@@ -300,7 +319,7 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
         `[borrador ${f.id}] de ${c.name}${cuenta ? "" : " (el cliente no tiene cuenta publicitaria asignada: no se puede crear)"}`,
         ...resumenDelBorrador(b, moneda),
         `Si se lanza: ${resumenDeLanzar(b, moneda).texto}`,
-        errores.length ? `Le falta para crearlo (se completa en Anuncios → Crear):\n${errores.map((e) => `  · ${e.mensaje}`).join("\n")}` : "Está completo: se puede crear con crear_campana_anuncios.",
+        errores.length ? `Le falta para crearlo (se completa con editar_borrador_anuncios o en Anuncios → Crear):\n${errores.map((e) => `  · ${e.mensaje}`).join("\n")}` : "Está completo: revísalo con revisar_borrador_anuncios y créalo con crear_campana_anuncios.",
       ].join("\n");
     },
 
@@ -310,11 +329,11 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       const f = await acceso.leerUno("anuncios_borradores", { id: String(borrador), client_id: c.id });
       if (!f) throw new ErrorAnunciosMCP(`El borrador ${borrador} no es de ${c.name}.`);
       const { cuenta } = await lib.clienteYCuenta(acceso, c.id);
-      const b = normalizarBorrador(JSON.parse(f.borrador || "{}"));
+      const b = await conVideosAlDia(lib, c, normalizarBorrador(JSON.parse(f.borrador || "{}")));
       const hoy = fechaEnZona(new Date(), cuenta.zona_horaria || "America/Panama");
       const errores = validarBorrador(b, { moneda: cuenta.moneda, minimoDiario: cuenta.minimo_diario, hoy });
       if (errores.length) {
-        throw new ErrorAnunciosMCP(`El borrador no está listo (se completa en Anuncios → Crear):\n${errores.map((e) => `  · ${e.mensaje}`).join("\n")}`);
+        throw new ErrorAnunciosMCP(`El borrador no está listo (se completa con editar_borrador_anuncios o en Anuncios → Crear):\n${errores.map((e) => `  · ${e.mensaje}`).join("\n")}`);
       }
       const gasto = resumenDeLanzar(b, cuenta.moneda).texto;
       // La revisión antes de publicar, con lo guardado (sin pedir nada a Meta): lo rojo no se crea y lo amarillo se
@@ -322,9 +341,9 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       const { hechosGuardados } = await import("./revisionPrevia.js");
       const { revisionPrevia, NOMBRE_LUZ } = await import("../../src/lib/revisionPrevia.js");
       const revision = revisionPrevia({ borrador: b, moneda: cuenta.moneda, minimoDiario: cuenta.minimo_diario, hoy, hechos: (await hechosGuardados(acceso, { cliente: c, cuenta })).hechos });
-      const avisos = revision.puntos.filter((p) => p.luz === "rojo" || p.luz === "amarillo").map((p) => `  · ${NOMBRE_LUZ[p.luz]}: ${p.titulo}${p.texto ? `. ${p.texto}` : ""}`);
+      const avisos = revision.puntos.filter((p) => p.luz === "rojo" || p.luz === "amarillo").map((p) => `  · ${NOMBRE_LUZ[p.luz]}: ${p.titulo}${p.texto ? ` ${p.texto}` : ""}${p.luz === "rojo" && p.aceptable ? ` [${p.id}]` : ""}`);
       if (!revision.puedeSubir) {
-        throw new ErrorAnunciosMCP(`La revisión antes de publicar tiene algo en rojo y no se puede crear:\n${avisos.join("\n")}\nSe corrige en Anuncios → Crear (paso «Revisar»); si es una frase que el calendario entendió mal, ahí una persona la da por revisada.`);
+        throw new ErrorAnunciosMCP(`La revisión antes de publicar tiene algo en rojo y no se puede crear:\n${avisos.join("\n")}\nSe corrige con editar_borrador_anuncios o en Anuncios → Crear. ${COMO_SE_DA_POR_REVISADO}`);
       }
       if (confirmado !== true) {
         return [
@@ -332,7 +351,7 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
           `Esto se crearía en el Ads Manager de ${c.name} (cuenta «${cuenta.nombre}»):`,
           ...resumenDelBorrador(b, cuenta.moneda),
           lanzar === true ? `Y se ENCENDERÍA: gasta ${gasto}.` : "Se crea EN PAUSA: no gasta hasta encenderla.",
-          ...(avisos.length ? ["La revisión antes de publicar avisa de esto (díselo a la persona):", ...avisos] : ["La revisión antes de publicar no ve nada delicado en los textos (el enlace, el píxel y lo escrito dentro de la pieza se miran en Anuncios → Crear → Revisar)."]),
+          ...(avisos.length ? ["La revisión antes de publicar avisa de esto (díselo a la persona):", ...avisos] : ["La revisión antes de publicar no ve nada delicado en los textos (el enlace, el píxel y lo escrito dentro de la pieza los mira revisar_borrador_anuncios)."]),
           "",
           "Enséñaselo a la persona y, sólo con su sí, vuelve a llamar con lo mismo y confirmado: true.",
         ].join("\n");

@@ -418,7 +418,7 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
   const { cliente, cuenta } = await clienteYCuenta(acceso, clientId);
   const conexion = await conexionMeta(env, acceso);
   if (conexion.faltan?.length) {
-    throw new ErrorAnuncios(`Faltan los permisos de anuncios (${conexion.faltan.join(", ")}). El administrador tiene que pulsar «Conceder permisos de anuncios».`, 409, { faltan: conexion.faltan });
+    throw new ErrorAnuncios(`Faltan los permisos de anuncios (${conexion.faltan.join(", ")}). El administrador lo arregla en Anuncios → Cuentas y campañas, con «Conceder permisos de anuncios».`, 409, { faltan: conexion.faltan });
   }
   const token = await conexion.token();
   const [fila, manual, { cambios, presupuestos, lista: cambiosHechos }, meta] = await Promise.all([
