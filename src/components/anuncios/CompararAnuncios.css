@@ -5,6 +5,13 @@
 
 .cmp { display: flex; flex-direction: column; gap: var(--sp-3); }
 .cmp-resumen { margin: 0; font-weight: 600; }
+/* Cuánto del gasto está en muy pocos anuncios. */
+.cmp-concentracion { margin: 0; font-size: var(--fs-sm); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-2); border-left: 3px solid var(--border); }
+.cmp-concentracion[data-tono="mal"] { border-left-color: var(--danger); }
+.cmp-concentracion[data-tono="ok"] { border-left-color: var(--success); }
+/* Lo que dice el anuncio, bajo su nombre: dos líneas como mucho. */
+.cmp-dice { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 34ch; white-space: normal; }
+.cmp-tabla td[data-col="fechas"] { white-space: nowrap; }
 .cmp-como, .cmp-cuantos { margin: 0; }
 
 .cmp-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
@@ -91,7 +98,10 @@
   .cmp-tabla td[data-col="pierde"] { grid-column: 1 / -1; order: 5; }
   .cmp-tabla td[data-col="hacer"] { grid-column: 1 / -1; order: 6; }
   .cmp-tabla td[data-col="etapa"] { grid-column: span 3; order: 7; }
-  .cmp-tabla td[data-col="formato"] { grid-column: span 3; order: 8; }
+  .cmp-tabla td[data-col="etapa"] { grid-column: span 2; }
+  .cmp-tabla td[data-col="formato"] { grid-column: span 2; order: 8; }
+  .cmp-tabla td[data-col="fechas"] { grid-column: span 2; order: 9; }
+  .cmp-dice { max-width: none; }
   .cmp-tabla td[data-col] { font-size: var(--fs-sm); }
   .cmp-tabla td[data-col]::before { content: attr(data-titulo); display: block; font-size: var(--fs-3xs); color: var(--text-dim); }
 }

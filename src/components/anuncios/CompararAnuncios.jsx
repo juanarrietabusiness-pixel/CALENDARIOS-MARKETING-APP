@@ -5,7 +5,7 @@ import Semaforo from "./Semaforo";
 import { formatoMoneda } from "../../lib/anuncios";
 import { numeroCorto } from "../../lib/resultados";
 import {
-  filasParaComparar, filtrarFilas, ordenarFilas, opcionesDeFiltro, resumenDeComparacion, ORDENES, NOMBRE_FORMATO,
+  filasParaComparar, filtrarFilas, ordenarFilas, opcionesDeFiltro, resumenDeComparacion, concentracionDeAnuncios, diaCorto, ORDENES, NOMBRE_FORMATO,
 } from "../../lib/compararAnuncios";
 
 // ============================================================
@@ -22,7 +22,7 @@ import {
 const coma = (n) => String(n).replace(".", ",");
 const ICONO_FORMATO = { video: "video", carrusel: "formatCarrusel", imagen: "image" };
 /** Las columnas por las que se ordena tocando su cabecera. */
-const ORDENABLES = { gasto: "Gasto", resultados: "Resultados", costo: "Costo por resultado" };
+const ORDENABLES = { creada: "Creado", gasto: "Gasto", resultados: "Resultados", costo: "Costo por resultado" };
 
 /** La cabecera de una columna que ordena: un botón de verdad y `aria-sort` en la celda. */
 function CabeceraOrden({ id, orden, onOrden }) {
@@ -32,7 +32,7 @@ function CabeceraOrden({ id, orden, onOrden }) {
       <button type="button" className="cmp-ordenar" onClick={() => onOrden(id)} data-activa={activa || undefined}>
         {ORDENABLES[id]}
         <Icon name={activa && orden.sentido === "asc" ? "arrowUp" : "arrowDown"} size={14} />
-        <span className="sr-only">{activa ? (orden.sentido === "asc" ? " (de menor a mayor; toca para invertir)" : " (de mayor a menor; toca para invertir)") : " (toca para ordenar)"}</span>
+        <span className="sr-only">{activa ? (orden.sentido === "asc" ? (id === "creada" ? " (del más viejo al más nuevo; toca para invertir)" : " (de menor a mayor; toca para invertir)") : (id === "creada" ? " (del más nuevo al más viejo; toca para invertir)" : " (de mayor a menor; toca para invertir)")) : " (toca para ordenar)"}</span>
       </button>
     </th>
   );
@@ -60,6 +60,7 @@ export default function CompararAnuncios({ arbol = [], umbrales = null, ventana 
     [todas, formatoVale, etapaVale, orden],
   );
   const resumen = useMemo(() => resumenDeComparacion(todas), [todas]);
+  const concentracion = useMemo(() => concentracionDeAnuncios(todas), [todas]);
   const d = (n) => formatoMoneda(n, moneda);
 
   // La misma columna otra vez invierte el orden; otra columna empieza por su sentido de siempre.
@@ -78,6 +79,7 @@ export default function CompararAnuncios({ arbol = [], umbrales = null, ventana 
   return (
     <section className="cmp" aria-label="Comparar anuncios">
       <p className="cmp-resumen">{resumen}</p>
+      {concentracion && <p className="cmp-concentracion" data-tono={concentracion.tono || undefined}>{concentracion.texto}</p>}
       <p className="hint cmp-como">
         Cada fila es un anuncio encendido. «Dónde pierde» dice en qué paso se le va más gente que a los demás anuncios de la cuenta,
         y «Qué hacer» es lo mismo que dice su 3Q. Toca un anuncio para ver el porqué.
@@ -122,6 +124,7 @@ export default function CompararAnuncios({ arbol = [], umbrales = null, ventana 
                 <th scope="col" className="cmp-col-nombre">Anuncio</th>
                 <th scope="col">Etapa</th>
                 <th scope="col">Formato</th>
+                <CabeceraOrden id="creada" orden={orden} onOrden={ordenarPor} />
                 <CabeceraOrden id="gasto" orden={orden} onOrden={ordenarPor} />
                 <CabeceraOrden id="resultados" orden={orden} onOrden={ordenarPor} />
                 <CabeceraOrden id="costo" orden={orden} onOrden={ordenarPor} />
@@ -143,12 +146,21 @@ export default function CompararAnuncios({ arbol = [], umbrales = null, ventana 
                       <span className="cmp-nombre-texto">
                         <button type="button" className="cmp-abrir" aria-haspopup="dialog" onClick={() => onAbrir(f.id)}>{f.nombre}</button>
                         <span className="arbol-sub">{f.campana}{f.pieza?.angulo ? ` · ${f.pieza.angulo}` : ""}</span>
+                        {(f.titulo || f.texto) && (
+                          <span className="arbol-sub cmp-dice">
+                            {f.titulo && f.titulo !== f.nombre && <strong>{f.titulo}</strong>}{f.titulo && f.titulo !== f.nombre && f.texto ? " · " : ""}{f.texto && `«${f.texto}»`}
+                          </span>
+                        )}
                       </span>
                     </div>
                   </th>
                   <td data-col="etapa" data-titulo="Etapa">{f.nombreEtapa || <span className="arbol-vacio">—</span>}</td>
                   <td data-col="formato" data-titulo="Formato">
                     <span className="cmp-formato"><Icon name={ICONO_FORMATO[f.formato] ?? "image"} size={14} /> {NOMBRE_FORMATO[f.formato] ?? f.formato}</span>
+                  </td>
+                  <td data-col="fechas" data-titulo="Creado">
+                    {f.creada ? <span className="arbol-numero">{diaCorto(f.creada)}</span> : <span className="arbol-vacio">—</span>}
+                    {f.actualizada && f.actualizada !== f.creada && <span className="arbol-sub">Cambió el {diaCorto(f.actualizada)}</span>}
                   </td>
                   <td data-col="gasto" data-titulo="Gasto"><span className="arbol-numero">{f.gasto != null ? d(f.gasto) : "—"}</span></td>
                   <td data-col="resultados" data-titulo="Resultados">

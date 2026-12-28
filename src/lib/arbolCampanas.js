@@ -43,6 +43,8 @@ function deRevision(x, nivel, campana) {
     presupuestoDiario: x.presupuestoDiario ?? null, presupuestoTotal: x.presupuestoTotal ?? null, cbo: Boolean(x.cbo),
     aprendizaje: x.aprendizaje ?? "", enlace: x.enlace ?? "", miniatura: x.miniatura ?? "", titulo: x.titulo ?? "",
     publicacion: x.publicacion ?? null, sinPublicacion: x.sinPublicacion ?? null, conjuntoId: x.conjuntoId ?? "",
+    // Para la tabla de comparar: lo que dice el anuncio y sus fechas (si la revisión los trae).
+    texto: x.texto ?? "", creada: x.creada ?? "", actualizada: x.actualizada ?? "",
   };
 }
 
