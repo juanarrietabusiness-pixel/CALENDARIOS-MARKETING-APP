@@ -876,3 +876,32 @@ y la Biblioteca.
 - **La tabla de comparar enseña lo que DICE cada anuncio** (`creative{body}` en `ESCALERA_CREATIVO`, recortado a 240 al
   guardarlo en la revisión) y sus fechas (`creada`, `actualizada`). La concentración (`concentracionDeAnuncios`) sólo
   habla con cuatro anuncios con gasto o más.
+- **Los formularios son un canal sólo de la tabla.** `canalDeTipo("cliente")` da `"formulario"`, pero la ficha sigue con
+  WhatsApp y web. Un formulario no se compara con el número mágico de WhatsApp: sin número propio
+  (`numeros.cliente.propio`) su veredicto es «Medir cuántos acaban en venta». Para darle número hace falta guardar su
+  tasa de cierre en la ficha (no se hizo: los números del negocio los corrige la agencia).
+- **Las referencias del recorrido son de partida, no medidas.** 70 / 25 / 20 / 50 / 30 % en
+  `UMBRALES_RECORRIDO.esperado` y 30 / 20 % en `UMBRALES_FORMULARIO`. La pantalla lo dice; si se cambian, ahí.
+- **Caída y desaparición del píxel son alertas distintas.** Caída: `pixel:evento:<ids>`, sólo con 50 o más la semana
+  anterior. Desaparición: `pixel:desaparece:<ids>`, cero ahora con 10 o más antes, siempre grave. Un fixture con menos
+  de 50 ya no dispara la caída.
+- **`promoted_object` se pide como campo de prueba.** `listaEncendida(..., prueba)` lo manda sólo en el primer intento
+  y lo suelta primero ante un #100, para no perder `learning_stage_info`. El cron no lee conjuntos: con varios píxeles
+  mira todos. Sin probar contra Meta real.
+- **`compras28` en `null` no es cero.** `comprasDelPixel` devuelve `null` si Meta falla, pagina o cambia la forma; sólo
+  un número cuando leyó `Purchase`. Sin probar contra Meta real.
+- **«¿Funcionó el cambio?» usa ventanas fijas.** Antes = días 15 a 30 (la de 30 menos la de 14); después = últimos 7;
+  los días 8 a 14 no se usan. Por eso sólo juzga cambios de 7 a 14 días. Lo pausado se mira en lo que lo contenía; una
+  campaña pausada entera no sale. Los umbrales (15 % de margen, 3 resultados) no están contrastados con cuentas reales.
+- **Un cambio a la vez.** `unoALaVez()` marca el primero y hace esperar al resto `DIAS_PARA_UN_CAMBIO` (7). Si se
+  cambian dos cosas juntas, «¿funcionó?» no sabe cuál fue.
+- **Cada ROAS dice de dónde sale.** `OrigenRoas` con `meta`, `ajustado` o `estimado`. Un ROAS nuevo en pantalla lleva
+  su etiqueta; ninguno es «estimado» hoy.
+- **`conjuntoPorDefecto(canal, canales)` recibe los canales de la tabla.** Con varios y sin escoger da «3Q · Todos los
+  canales»; el selector sólo ofrece los canales que hay.
+- **La velocidad que se mide es la del servidor.** `probarEnlace` da `ms` hasta las cabeceras, desde el Worker, sólo en
+  https y con 6 s de tope. Más de 5 s avisa en amarillo. No es la carga en un teléfono.
+- **«Agregar un anuncio a este conjunto» (el paso del consejo) lo abre el propio panel 3Q** si quien lo aloja no trae
+  `onAgregarAnuncio`: el mismo diálogo de «Reemplazar por uno nuevo», pero sin reemplazar a nadie (`soloAgregar`).
+- **Las etiquetas de WhatsApp tienen UNA lista:** `ETIQUETAS_BASE` (`src/lib/kitWhatsApp.js`). La guía de montaje del
+  plan las lee de ahí; antes nombraba otras cuatro.

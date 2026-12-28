@@ -154,11 +154,18 @@ export default function PanelTresQ({ hallado, ctx: ctxDeFuera, onCerrar, onAgreg
   const ref = useDialogA11y(onCerrar);
   const [destino, setDestino] = useState(null);
   const { fila, campana, conjunto } = hallado;
-  // «Agregar un anuncio a este conjunto»: sólo si quien aloja el panel lo sabe abrir (y no se está sólo mirando).
-  const agregar = ctxDeFuera.soloLectura ? null : onAgregarAnuncio ?? ctxDeFuera.onAgregarAnuncio ?? null;
-  const ctx = { ...ctxDeFuera, onAgregarAnuncio: agregar, campana, conjunto };
+  // El diálogo de agregar o reemplazar un anuncio: si está abierto, si sólo agrega (viene del consejo: no reemplaza a
+  // nadie) y el aviso de lo que se creó (queda al cerrarlo).
+  const [agregar, setAgregar] = useState({ abierto: false, aviso: "", soloAgregar: false });
+  // «Agregar un anuncio a este conjunto» (el paso del consejo): lo abre quien aloja el panel si trae con qué; si no, el
+  // diálogo del propio panel, cuando hay cuenta y conjunto (y no se está sólo mirando).
+  const conjuntoDeLaFila = fila.nivel === "conjunto" ? fila.id : fila.nivel === "anuncio" ? fila.conjuntoId || conjunto?.id : "";
+  const deFuera = onAgregarAnuncio ?? ctxDeFuera.onAgregarAnuncio ?? null;
+  const abrirAgregar = ctxDeFuera.soloLectura ? null
+    : deFuera ?? (conjuntoDeLaFila && ctxDeFuera.clientId ? () => setAgregar((x) => ({ ...x, abierto: true, soloAgregar: true })) : null);
+  const ctx = { ...ctxDeFuera, onAgregarAnuncio: abrirAgregar, campana, conjunto };
   // Lo que se puede HACER con su consejo (el mapa único) y, si es de la web, el recorrido hasta la compra.
-  const pasos = fila.revisado ? pasosDelConsejo(fila, { slug: ctx.slug, cuenta: ctx.cuenta, hoy: ctx.hoy, campana, negocio: ctx.negocio, nivel: fila.nivel, agregarAnuncio: Boolean(agregar) }) : [];
+  const pasos = fila.revisado ? pasosDelConsejo(fila, { slug: ctx.slug, cuenta: ctx.cuenta, hoy: ctx.hoy, campana, negocio: ctx.negocio, nivel: fila.nivel, agregarAnuncio: Boolean(abrirAgregar) }) : [];
   const recorrido = recorridoDeFila({ ...fila, tipoResultado: fila.tipoResultado || campana?.tipoResultado }, ctx.ventana);
   const chip = chip3q(fila);
   const veces = vecesElNumero(fila, 30);
@@ -167,8 +174,6 @@ export default function PanelTresQ({ hallado, ctx: ctxDeFuera, onCerrar, onAgreg
   const d = (n) => formatoMoneda(n, ctx.moneda);
   const c30 = cifrasDe(fila, 30);
   const c7 = cifrasDe(fila, 7);
-  // El diálogo de agregar o reemplazar un anuncio: si está abierto, y el aviso de lo que se creó (queda al cerrarlo).
-  const [agregar, setAgregar] = useState({ abierto: false, aviso: "" });
   return (
     <>
       <div className="p3q-velo" aria-hidden="true" />
@@ -201,12 +206,13 @@ export default function PanelTresQ({ hallado, ctx: ctxDeFuera, onCerrar, onAgreg
 
           {/* Un anuncio nuevo en este conjunto (o en lugar de este anuncio): nace en pausa (AgregarAnuncio.jsx). */}
           {(() => {
-            const conjuntoId = fila.nivel === "conjunto" ? fila.id : fila.nivel === "anuncio" ? fila.conjuntoId || conjunto?.id : "";
+            const conjuntoId = conjuntoDeLaFila;
             if (!conjuntoId || ctx.soloLectura) return null;
             const reemplaza = fila.nivel === "anuncio";
+            const reemplazaAhora = reemplaza && !agregar.soloAgregar;
             return (
               <div className="p3q-botones">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAgregar((x) => ({ ...x, abierto: true }))}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAgregar((x) => ({ ...x, abierto: true, soloAgregar: false }))}>
                   <Icon name={reemplaza ? "refresh" : "plus"} size={14} /> {reemplaza ? "Reemplazar por uno nuevo" : "Agregar un anuncio"}
                 </button>
                 {agregar.aviso && <p className="hint" role="status" style={{ margin: 0 }}>{agregar.aviso}</p>}
@@ -214,7 +220,7 @@ export default function PanelTresQ({ hallado, ctx: ctxDeFuera, onCerrar, onAgreg
                   <Suspense fallback={null}>
                     <AgregarAnuncio clientId={ctx.clientId} cuenta={fila.enlace}
                       conjunto={{ id: conjuntoId, nombre: (reemplaza ? conjunto?.nombre : fila.nombre) ?? "", campana: campana?.nombre ?? "" }}
-                      reemplazaA={reemplaza ? { id: fila.id, nombre: fila.nombre } : null}
+                      reemplazaA={reemplazaAhora ? { id: fila.id, nombre: fila.nombre } : null}
                       onCerrar={() => setAgregar((x) => ({ ...x, abierto: false }))}
                       onHecho={(r) => { setAgregar((x) => ({ ...x, aviso: r.aviso })); ctx.onCambio?.(r.aviso); }} />
                   </Suspense>

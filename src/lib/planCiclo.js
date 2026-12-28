@@ -44,6 +44,7 @@ import { limpiarEstudio, productosActivos, angulosDeProducto } from "./estudioMe
 import { numeroMagicoDelCliente } from "./numerosNegocio.js";
 import { rindesDePropias } from "./loMejor.js";
 import { vigenciaPorReglas } from "./vigenciaHistorias.js";
+import { ETIQUETAS_BASE } from "./kitWhatsApp.js";
 import { PAISES } from "./paises.js";
 
 /** El presupuesto mensual se reparte en 30 días para el diario (como el Excel de la agencia). */
@@ -1404,7 +1405,7 @@ export function guiaDeMontaje(plan) {
     pasos.push({ id: "antes:etiquetas", nivel: "antes", grupo: "publicos", titulo: "Usar las etiquetas de WhatsApp Business",
       campos: [
         { etiqueta: "Qué es", valor: "Las etiquetas de WhatsApp Business son para Meta lo que el píxel es para una web: le dicen qué pasó en cada conversación." },
-        { etiqueta: "Cuáles", valor: "Nuevo pedido · Pago pendiente · Pagado · Pedido finalizado (en la app de WhatsApp Business: Herramientas para la empresa → Etiquetas)." },
+        { etiqueta: "Cuáles", valor: `${ETIQUETAS_BASE.map((t) => t.nombre).join(" · ")} (en la app de WhatsApp Business: Herramientas para la empresa → Etiquetas). Son las mismas del kit de WhatsApp del cliente.` },
         { etiqueta: "Cuándo", valor: "Cada vez que avanza una conversación que vino de un anuncio: así Meta aprende quién compra." },
       ] });
     // Sin este permiso, las etiquetas se quedan en el teléfono: Meta no se entera de quién compró.
