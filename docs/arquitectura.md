@@ -27,6 +27,8 @@ src/
   hooks/useArrastrarOrden.js  Ordenar una lista arrastrando y con flechas (Hoy de Mi día y del panel de tareas)
   hooks/useAjustada.js   La imagen como saldrá en su red (el lienzo de `vistaAjuste`, recordado): la vista previa de cada red y la
                           cuadrícula de «Ver el mes como se verá»
+  hooks/useMediosDelAnuncio.js  Los medios que se pueden poner en un anuncio (calendario, galería, publicadas) y subirlos a
+                          Meta al escoger: el paso «Anuncios» del editor de campañas y AgregarAnuncio.jsx
   lib/
     filas.js              Conversores fila ⇄ aplicación
     auth.js               Sesión, inicio y cierre
@@ -368,6 +370,9 @@ src/
     revisionPrevia.js     La revisión ANTES DE PUBLICAR una campaña: los puntos en verde, amarillo, rojo o «revísalo tú»
                           (campaña, anuncios, destino, cuenta) desde el borrador y los hechos que averigua el servidor; lo
                           rojo no se sube (puro; también el Worker)
+    anuncioEnConjunto.js  Un anuncio nuevo en un conjunto que ya corre, o en lugar de uno viejo: leer del conjunto el
+                          objetivo y el destino, validar y revisar UN anuncio con las reglas de siempre, sus parámetros
+                          para Meta (en pausa), el resumen que se confirma y el aviso final (puro; también el Worker)
     rechazos.js           Un anuncio rechazado, explicado: por políticas (se corrige el anuncio) o técnico (se arregla la
                           cuenta), con el motivo que da Meta y qué hacer (puro; también el Worker)
     erroresMeta.js        Los errores de Meta al crear o cambiar anuncios, en español y con qué hacer, por código COMPLETO
@@ -902,6 +907,12 @@ src/
     anuncios/RecorridoWeb.jsx  El recorrido de la web en pantalla: cada paso con cuántos y qué parte pasa, y dónde se pierde más
     anuncios/RevisarDestino.jsx  El diálogo «Revisar la página / el WhatsApp»: la lista corta de arreglos del destino (lazy)
     anuncios/DialogoPausar.jsx  «Es el único anuncio encendido de este conjunto»: la única pausa que pregunta antes (lazy)
+    anuncios/PanelTresQ.jsx  El panel lateral de una fila del árbol: veredicto, Q1 (30/14/7), Q2 (mide / mejorar), Q3 (lazy)
+    anuncios/AgregarAnuncio.jsx  El diálogo de «Agregar un anuncio» (conjunto) y «Reemplazar por uno nuevo» (anuncio) del
+                          panel de una fila: la pieza y el texto, la revisión en luces, el resumen del servidor y crear en
+                          pausa (lazy, en un portal; + AgregarAnuncio.css)
+    anuncios/EditorAnuncio.jsx  Las piezas de UN anuncio que comparten el editor de campañas y AgregarAnuncio: `Selector`,
+                          `EditorAnuncio` (con `plegado`), `ListaDeRevision` y `VistaPrevia`
     cliente/AnunciosCliente.jsx  La pestaña Anuncios del cliente: Campañas (el árbol), Crear (con cuántos borradores), Números y
                           plan, Informes (lazy)
     anuncios/ManualCiclo.jsx  El reparto por etapa y los anuncios por conjunto en Ajustes → Manual de campañas
@@ -1019,6 +1030,10 @@ worker/
     revisionPrevia.js     POST /api/anuncios/clientes/:c/revision-previa: los hechos de la revisión antes de publicar (lo
                           guardado en D1 y, si se puede, la cuenta, el WhatsApp de la página, el píxel y abrir el enlace);
                           sólo lee
+    anuncioEnConjunto.js  POST /api/anuncios/clientes/:c/conjuntos/:id/anuncios (y …/revisar, que sólo lee): el conjunto
+                          tiene que ser de la cuenta del cliente; lo rojo, 422; sin `confirmado`, 409 con el resumen; crea
+                          el creativo y el anuncio en pausa, enciende sólo quien puede lanzar y pausa el viejo sólo
+                          cuando el nuevo existe (sin probar contra Meta real)
     enPauta.js            La lista de anuncios con su creativo (escalera #100), ponerlo al día desde la revisión y el cron,
                           GET …/en-pauta, GET|POST …/para-pautar y `preferenciasDelCliente` (lote, director y plan)
     cuadroPersonas.js     GET|PUT /api/anuncios/clientes/<c>/cuadro (sólo D1; escribe sólo `anuncios_clientes.cuadro`, 0104) y
@@ -1721,4 +1736,7 @@ tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la fo
 migraciones/d1/0104_cuadro_personas.sql  anuncios_clientes.cuadro: a qué persona y con qué mensaje habla cada anuncio, dicho a mano
 tests/migracion/cuadroPersonas.test.js  El cuadro persona × mensaje contra D1: el GET sin Internet y sólo del estudio aprobado, el
                           PUT que escribe sólo su columna y avisa, la IA de mentira que propone sin guardar, y quién lo ve
+tests/migracion/anuncioEnConjunto.test.js  Agregar o reemplazar un anuncio en un conjunto, con Meta de mentira: 409 sin
+                          confirmar, 422 con algo en rojo, nace en pausa, 403 al encender sin permiso, 404 con un conjunto de
+                          otra cuenta, y el viejo se pausa sólo después de crear el nuevo
 ```

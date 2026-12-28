@@ -58,6 +58,16 @@ export const activarObjeto = (clientId, id, nivel, confirmado = false) =>
 export const presupuestoConjunto = (clientId, id, diario, confirmado = false) =>
   pedir(deCliente(clientId, `/conjuntos/${encodeURIComponent(id)}/presupuesto`), post({ diario, ...(confirmado ? { confirmado: true } : {}) }));
 
+/**
+ * Un anuncio nuevo en un conjunto que ya corre (o en lugar de `reemplazaA`, que queda en pausa). Nace en pausa; `encender`
+ * sólo con permiso de lanzar. Sin `confirmado`, el servidor contesta 409 con `confirmar.resumen`; con algo en rojo, 422
+ * con `puntos`. Con `soloRevisar` no crea nada: devuelve { contexto, revision, hechos, puedeEncender }.
+ */
+export const agregarAnuncio = (clientId, conjuntoId, { anuncio, revisados = [], reemplazaA = "", encender = false, confirmado = false, soloRevisar = false } = {}) =>
+  pedir(deCliente(clientId, `/conjuntos/${encodeURIComponent(conjuntoId)}/anuncios${soloRevisar ? "/revisar" : ""}`), post(soloRevisar
+    ? { anuncio, revisados }
+    : { anuncio, revisados, ...(reemplazaA ? { reemplazaA } : {}), ...(encender ? { encender: true } : {}), ...(confirmado ? { confirmado: true } : {}) }));
+
 // El informe de anuncios (aparte del de redes).
 export const informesAnuncios = (clientId) => pedir(deCliente(clientId, "/informes"));
 export const ajustesInformeAnuncios = (clientId, ajustes) => pedir(deCliente(clientId, "/ajustes-informe"), { method: "PUT", body: JSON.stringify(ajustes) });

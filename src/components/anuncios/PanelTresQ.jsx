@@ -15,6 +15,9 @@ import { saludDelPixel } from "../../lib/revisarDestino";
 
 const RevisarDestino = lazy(() => import("./RevisarDestino"));
 
+// Agregar un anuncio al conjunto, o reemplazar uno viejo (lazy: su editor y su galería no pesan en el panel).
+const AgregarAnuncio = lazy(() => import("./AgregarAnuncio"));
+
 // ============================================================
 // El PANEL 3Q de una fila del árbol (pestaña Anuncios → Campañas): lo que el Ads Manager no dice.
 //
@@ -155,6 +158,8 @@ export default function PanelTresQ({ hallado, ctx, onCerrar }) {
   const d = (n) => formatoMoneda(n, ctx.moneda);
   const c30 = cifrasDe(fila, 30);
   const c7 = cifrasDe(fila, 7);
+  // El diálogo de agregar o reemplazar un anuncio: si está abierto, y el aviso de lo que se creó (queda al cerrarlo).
+  const [agregar, setAgregar] = useState({ abierto: false, aviso: "" });
   return (
     <>
       <div className="p3q-velo" aria-hidden="true" />
@@ -184,6 +189,30 @@ export default function PanelTresQ({ hallado, ctx, onCerrar }) {
               </a>
             )}
           </div>
+
+          {/* Un anuncio nuevo en este conjunto (o en lugar de este anuncio): nace en pausa (AgregarAnuncio.jsx). */}
+          {(() => {
+            const conjuntoId = fila.nivel === "conjunto" ? fila.id : fila.nivel === "anuncio" ? fila.conjuntoId || conjunto?.id : "";
+            if (!conjuntoId || ctx.soloLectura) return null;
+            const reemplaza = fila.nivel === "anuncio";
+            return (
+              <div className="p3q-botones">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAgregar((x) => ({ ...x, abierto: true }))}>
+                  <Icon name={reemplaza ? "refresh" : "plus"} size={14} /> {reemplaza ? "Reemplazar por uno nuevo" : "Agregar un anuncio"}
+                </button>
+                {agregar.aviso && <p className="hint" role="status" style={{ margin: 0 }}>{agregar.aviso}</p>}
+                {agregar.abierto && (
+                  <Suspense fallback={null}>
+                    <AgregarAnuncio clientId={ctx.clientId} cuenta={fila.enlace}
+                      conjunto={{ id: conjuntoId, nombre: (reemplaza ? conjunto?.nombre : fila.nombre) ?? "", campana: campana?.nombre ?? "" }}
+                      reemplazaA={reemplaza ? { id: fila.id, nombre: fila.nombre } : null}
+                      onCerrar={() => setAgregar((x) => ({ ...x, abierto: false }))}
+                      onHecho={(r) => { setAgregar((x) => ({ ...x, aviso: r.aviso })); ctx.onCambio?.(); }} />
+                  </Suspense>
+                )}
+              </div>
+            );
+          })()}
 
           {fila.miniatura && <img className="p3q-miniatura" src={fila.miniatura} alt="" loading="lazy" />}
 

@@ -9,6 +9,7 @@ import { revisar, q1DeCuenta } from "../../src/lib/tresQ.js";
 import { planParaCrecer } from "../../src/lib/planCrecer.js";
 import { alertasDeEventosDelPixel } from "../../src/lib/alertas3q.js";
 import { ACCION_MENSAJE } from "../../src/lib/anuncios.js";
+import { revisionDelAnuncio } from "../../src/lib/anuncioEnConjunto.js";
 
 // ============================================================
 // La prueba de humo EN UN NAVEGADOR: la aplicación de verdad, abierta en Chromium
@@ -755,6 +756,26 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       await pagina.route((u) => /\/api\/anuncios\/clientes\/[^/]+\/medio$/.test(u.pathname), (ruta) => ruta.fulfill({
         status: 201, contentType: "application/json", body: JSON.stringify({ clave: "clientes/x/posts/a.png", tipo: "imagen", hash: "h1" }),
       }));
+      // Agregar un anuncio a un conjunto que ya corre (AgregarAnuncio.jsx): lo que contestaría el Worker tras leer el
+      // conjunto en Meta. La revisión sólo lee; crear contesta 409 con el resumen hasta que llega `confirmado`.
+      const pedidosDeAnuncio = [];
+      await pagina.route((u) => /\/api\/anuncios\/clientes\/[^/]+\/conjuntos\/901\/anuncios(\/revisar)?$/.test(u.pathname), (ruta) => {
+        const cuerpo = ruta.request().postDataJSON() ?? {};
+        const responder = (estado, datos) => ruta.fulfill({ status: estado, contentType: "application/json", body: JSON.stringify(datos) });
+        if (ruta.request().url().endsWith("/revisar")) {
+          const hechos = { estadoCuenta: 1, pago: true, pagina: true, instagram: true, whatsapp: true, catalogo: [], enlaces: {} };
+          const contextoConjunto = { conjunto: { id: "901", nombre: "Intereses humo", enPausa: false }, campana: { id: "800", nombre: "CH · Presentación · Dic", enPausa: false }, objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp" };
+          return responder(200, {
+            contexto: { ...contextoConjunto, gasto: "10,00 $ al día", moneda: "USD" }, hoy: fechaEnZona(), hechos, puedeEncender: false,
+            revision: revisionDelAnuncio({ anuncio: cuerpo.anuncio, contexto: contextoConjunto, revisados: cuerpo.revisados, moneda: "USD", hoy: fechaEnZona(), hechos }),
+          });
+        }
+        pedidosDeAnuncio.push(cuerpo);
+        if (cuerpo.confirmado !== true) {
+          return responder(409, { error: "Confirma lo que se va a crear en Meta.", confirmar: { resumen: "Se crea 1 anuncio en el conjunto «Intereses humo» de la campaña «CH · Presentación · Dic», en pausa. No gasta hasta que lo enciendas.", encender: false, reemplazaA: null } });
+        }
+        return responder(201, { id: "9030", creativoId: "9020", nombre: "Anuncio nuevo", estado: "PAUSED", conjuntoId: "901", reemplazo: null, aviso: "«Anuncio nuevo» quedó creado en pausa en «Intereses humo». No gasta hasta que lo enciendas." });
+      });
       try {
         await pagina.goto(`${espacio.base}/`);
         await pagina.getByLabel("Correo").fill(ANA.email);
@@ -818,7 +839,48 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         const panel = pagina.getByRole("dialog").filter({ has: pagina.getByRole("heading", { name: "Testimonio humo" }) });
         await panel.waitFor({ timeout: 20_000 });
         for (const q of [/Q1/, /Q2/, /Q3/]) await panel.getByRole("heading", { name: q }).waitFor();
+        // En un anuncio la puerta es «Reemplazar por uno nuevo»: abre el diálogo con el viejo nombrado, y se cierra.
+        await panel.getByRole("button", { name: "Reemplazar por uno nuevo" }).click();
+        const reemplazar = pagina.getByRole("dialog").filter({ has: pagina.getByRole("heading", { name: "Reemplazar «Testimonio humo» por uno nuevo" }) });
+        await reemplazar.getByText(/queda en pausa \(no se borra\) sólo cuando el nuevo ya existe/).waitFor({ timeout: 20_000 });
+        await reemplazar.getByRole("button", { name: "Cancelar" }).click();
+        await reemplazar.waitFor({ state: "detached" });
         await panel.getByRole("button", { name: "Cerrar" }).click();
+        await noEnBlanco(pagina);
+
+        // En un conjunto, «Agregar un anuncio»: la pieza, el texto, las luces, el resumen y crear EN PAUSA.
+        await pagina.getByRole("button", { name: "Intereses humo", exact: true }).click();
+        const panelConjunto = pagina.getByRole("dialog").filter({ has: pagina.getByRole("heading", { name: "Intereses humo", exact: true }) });
+        await panelConjunto.getByRole("button", { name: "Agregar un anuncio" }).click({ timeout: 20_000 });
+        const agregar = pagina.getByRole("dialog").filter({ has: pagina.getByRole("heading", { name: "Agregar un anuncio a «Intereses humo»" }) });
+        await agregar.getByText(/lleva a WhatsApp/).waitFor({ timeout: 20_000 });
+        await agregar.getByText(/El anuncio nace en pausa/).waitFor();
+        // Vacío, la revisión lo dice en rojo y no deja crear.
+        const lucesAnuncio = agregar.getByRole("region", { name: "Revisión antes de publicar" });
+        await lucesAnuncio.getByText("Todavía no se puede subir a Meta.").waitFor();
+        expect(await agregar.getByRole("button", { name: "Crear en pausa" }).isDisabled()).toBe(true);
+        // Quien no puede lanzar no ve «Crear y encender».
+        expect(await agregar.getByRole("button", { name: /Crear y encender/ }).count()).toBe(0);
+        // La pieza del calendario trae su texto; a WhatsApp no se pide enlace.
+        await agregar.getByRole("button", { name: "Imagen: Sofá en la sala" }).click();
+        await agregar.getByText("Listo en Meta.").waitFor({ timeout: 10_000 });
+        expect(await agregar.getByLabel("Texto principal").inputValue()).toBe("El sofá que se vuelve cama.");
+        expect(await agregar.getByLabel("Enlace", { exact: true }).count()).toBe(0);
+        await lucesAnuncio.getByText("Se puede subir a Meta.").waitFor();
+        await noEnBlanco(pagina);
+        await agregar.getByRole("button", { name: "Crear en pausa" }).click();
+        // El resumen del servidor, antes de crear nada.
+        await agregar.getByText(/Se crea 1 anuncio en el conjunto «Intereses humo».*en pausa\. No gasta hasta que lo enciendas\./).waitFor({ timeout: 10_000 });
+        expect(pedidosDeAnuncio.at(-1).confirmado).toBeUndefined();
+        await agregar.getByRole("button", { name: "Sí, crear en pausa" }).click();
+        await agregar.getByRole("status").filter({ hasText: "quedó creado en pausa" }).waitFor({ timeout: 10_000 });
+        expect(pedidosDeAnuncio.at(-1)).toMatchObject({ confirmado: true, anuncio: { texto: "El sofá que se vuelve cama.", medio: { hash: "h1" } } });
+        expect(pedidosDeAnuncio.at(-1).encender).toBeUndefined();
+        await agregar.getByRole("button", { name: "Listo" }).click();
+        await agregar.waitFor({ state: "detached" });
+        // El panel se queda con el aviso de lo creado.
+        await panelConjunto.getByRole("status").filter({ hasText: "quedó creado en pausa" }).waitFor();
+        await panelConjunto.getByRole("button", { name: "Cerrar" }).click();
         await noEnBlanco(pagina);
 
         // «Comparar anuncios»: la otra vista, una fila por anuncio encendido con dónde pierde y qué hacer. Abrir una fila

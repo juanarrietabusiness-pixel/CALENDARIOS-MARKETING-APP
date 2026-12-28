@@ -24,6 +24,10 @@
 //   POST /clientes/:c/revision-previa              La revisión antes de publicar un borrador: luces en verde, amarillo y rojo (sólo lee)
 //   POST /clientes/:c/objetos/:id/pausar           Pausar un conjunto o un anuncio de la cuenta del cliente
 //   POST /clientes/:c/conjuntos/:id/presupuesto { diario, confirmado }  Subir o bajar (quien puede lanzar, confirmando)
+//   POST /clientes/:c/conjuntos/:id/anuncios { anuncio, revisados?, reemplazaA?, encender?, confirmado }  Un anuncio nuevo en un
+//                                                  conjunto que ya corre, o en lugar de uno viejo (worker/lib/anuncioEnConjunto.js):
+//                                                  nace en pausa; lo rojo, 422; sin `confirmado`, 409 con el resumen
+//   POST /clientes/:c/conjuntos/:id/anuncios/revisar { anuncio, revisados? }  Su revisión con luces y el destino del conjunto (sólo lee)
 //   GET|POST /clientes/:c/borradores · PUT|DELETE /clientes/:c/borradores/:id   Borradores de campaña (0086)
 //   GET  /columnas · POST /columnas · PUT|DELETE /columnas/:id   Conjuntos de columnas y métricas propias (0085)
 //   GET  /manual · PUT /manual                     El «Manual de campañas de la agencia» (el estratega lo lee)
@@ -80,6 +84,7 @@ import { rutasRevision, rutasRevisionGlobal, rutaDiagnostico } from "../lib/revi
 import { rutasCiclo } from "../lib/planCampanas.js";
 import { recorridoDelCliente } from "../lib/recorridoAnuncios.js";
 import { revisarBorrador } from "../lib/revisionPrevia.js";
+import { agregarAnuncio, revisarAnuncioSuelto } from "../lib/anuncioEnConjunto.js";
 import { rutasEnPauta } from "../lib/enPauta.js";
 import { rutasCuadro } from "../lib/cuadroPersonas.js";
 import { COLUMNAS } from "../../src/lib/arbolCampanas.js";
@@ -359,6 +364,20 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     await apuntar(acceso, { clientId: cliente.id, campanaId: o.id, accion: "presupuesto", usuario, detalle: { nombre: o.name ?? "", resumen, antes, despues: nuevo } });
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
     return json({ ok: true, resumen });
+  }
+
+  // ---- Un anuncio nuevo en un conjunto que ya corre, o en lugar de uno viejo (worker/lib/anuncioEnConjunto.js) ----
+  // Crear en pausa lo hace cualquiera que pueda escribir (no gasta); `encender` pide poder lanzar, y todo pide `confirmado`.
+  if (sub === "conjuntos" && subId && accion === "anuncios" && metodo === "POST") {
+    const b = (await cuerpo(req)) ?? {};
+    const comun = { cliente, cuenta, conjuntoId: subId, anuncio: b.anuncio, revisados: b.revisados, puedeLanzar };
+    if (partes[6] === "revisar") return json(await revisarAnuncioSuelto(env, token, acceso, comun));
+    if (partes[6]) return noEncontrado("Ruta");
+    const creado = await agregarAnuncio(env, token, acceso, {
+      ...comun, reemplazaA: b.reemplazaA || null, encender: b.encender === true, confirmado: b.confirmado === true, usuario,
+    });
+    difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
+    return json(creado, 201);
   }
 
   if (sub === "ciudades" && metodo === "GET") {
