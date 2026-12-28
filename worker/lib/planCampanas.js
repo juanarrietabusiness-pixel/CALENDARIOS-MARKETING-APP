@@ -406,7 +406,7 @@ export async function planDeCampanasEnTexto(env, acceso, cliente, mes, { canal =
 /** El texto de `planDeCampanasEnTexto` de un plan ya armado (con sus huecos e IDs) y su avance. Pura. */
 export function textoDelPlan(plan, avance) {
   return `${planATextoCiclo(plan, { ids: true })}\n\nGuía de montaje: ${avance.hechos} de ${avance.total} pasos marcados (Anuncios → Plan de campañas). ` +
-    "Las campañas se montan en el Ads Manager: esta aplicación no las crea.";
+    "Cada campaña se puede armar como borrador desde la pantalla del plan («Armar en Anuncios → Crear»: nace en pausa, tras la revisión) o montar a mano en el Ads Manager con la guía.";
 }
 
 // ------------------------------------------------------------
