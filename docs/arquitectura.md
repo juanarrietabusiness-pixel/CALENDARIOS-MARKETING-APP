@@ -338,6 +338,9 @@ src/
                           grupos y las MÉTRICAS PROPIAS (la fórmula con su analizador propio, sin eval; limpiar lo guardado)
     arbolCampanas.js      El árbol de Anuncios → Campañas (puro): junta la revisión 3Q con la lista y el detalle (lo que
                           está en pausa), el chip 3Q, el tono del costo frente al número mágico, las columnas y las tarjetas
+    compararAnuncios.js   «Comparar anuncios» de Anuncios → Campañas (puro): una fila por anuncio encendido, en qué paso pierde
+                          gente frente a la mediana de los demás (inicio y mitad del video, clic, página o chat, compra), qué
+                          hacer (el veredicto 3Q traducido, nunca recalculado), ordenar, filtrar y el resumen en una frase
     alertas3q.js          LO QUE SE VE DÍA A DÍA en la revisión 3Q, sobre la serie diaria de Meta: el ritmo de gasto frente al
                           plan del mes, el destino que falla (clics sin conversaciones, o menos por clic con el CTR igual), el CPM
                           fuera de lo normal (de fuera o suyo), el anuncio que se cansa y el formato que se lleva casi todo; lo
@@ -862,6 +865,8 @@ src/
     anuncios/RecorridoAnuncios.jsx  Anuncios → «Paso a paso» del cliente: los cinco pasos con lo que falta y un botón a la
                           pestaña que toca (sólo lo guardado: no pregunta a Meta)
     anuncios/SimuladorDelPlan.jsx  El simulador dentro del plan de campañas: qué daría el presupuesto del plan y si llega a la meta
+    anuncios/CompararAnuncios.jsx  La otra vista de Anuncios → Campañas: los anuncios encendidos en una tabla plana (tarjetas en el
+                          teléfono) con su costo, dónde pierde y qué hacer; filtros por formato y etapa; abre el mismo panel 3Q (lazy)
     anuncios/DialogoColumnas.jsx  «Columnas» de Anuncios → Campañas: los conjuntos (de la casa y guardados), las casillas por
                           grupo, el orden y las métricas propias con su fórmula y «Así daría en…» (lazy)
     anuncios/PanelTresQ.jsx  El panel lateral de una fila del árbol: veredicto, Q1 (30/14/7), Q2 (mide / mejorar), Q3 (lazy)
