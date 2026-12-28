@@ -69,3 +69,30 @@ describe("vigente o no", () => {
     expect(pedidoDeVigencia([{ publicada: "2026-10-01", texto: "hola" }], "2026-11-12")).toMatch(/Hoy es 2026-11-12/);
   });
 });
+
+describe("lo que se le escapaba al filtro (28-dic): varios días juntos y el recuento de un evento", () => {
+  it("«solo el 15, 16 y 17 de diciembre» sirve hasta el 17, aunque el texto nombre «diciembre» o una fiesta más abajo", () => {
+    const post = {
+      descripcion: "La oferta relámpago de Reyes Magos lo hace rendir como oro. Solo el 15, 16 y 17 de diciembre, llévate tu combo cama + colchón.",
+      guion: "Solo el quince, dieciséis y diecisiete de diciembre, lleva tu combo.",
+    };
+    expect(v(post, "2026-12-15")).toMatchObject({ vigencia: "hasta", hasta: "2026-12-17" });
+    expect(v({ descripcion: "Solo este 15 y 16 de diciembre: 2x1. Diciembre es para compartir." }, "2026-12-10")).toMatchObject({ vigencia: "hasta", hasta: "2026-12-16" });
+    expect(v({ descripcion: "Únicamente los días 3, 4 y 5 de enero. Enero llega con todo." }, "2026-12-28")).toMatchObject({ vigencia: "hasta", hasta: "2027-01-05" });
+    expect(v({ descripcion: "Reyes Magos: solo del 2 al 6 de enero, combos con regalo. Todo enero hay sorpresas." }, "2026-12-28")).toMatchObject({ vigencia: "hasta", hasta: "2027-01-06" });
+  });
+
+  it("una oferta que sigue vigente no se quita: «hasta el 6 de enero» vale hasta el 6 de enero", () => {
+    expect(v({ descripcion: "Oferta de Reyes Magos: combo cama + colchón con 2 almohadas, hasta el 6 de enero." }, "2026-12-20")).toMatchObject({ vigencia: "hasta", hasta: "2027-01-06" });
+    expect(v({ descripcion: "Ofertas navideñas hasta el 6 de enero." }, "2026-12-20")).toMatchObject({ vigencia: "hasta", hasta: "2027-01-06" });
+  });
+
+  it("el recuento de un evento no vuelve, aunque diga que siguen las sorpresas este mes", () => {
+    const recuento = { descripcion: "¡Así fue la gran final de nuestra Inauguración de la Navidad! Fue increíble. Pero esto no se acaba: todavía quedan muchas sorpresas para este diciembre." };
+    expect(v(recuento, "2026-12-05")).toEqual({ vigencia: "nunca", motivo: "Cuenta un evento que ya pasó." });
+    expect(v({ idea: "Reel de cierre del evento del 5 de diciembre con tomas reales y aviso de más sorpresas en diciembre." }, "2026-12-05").vigencia).toBe("nunca");
+    expect(v({ descripcion: "Así se vivió nuestra feria de colchones." }, "2026-10-02").vigencia).toBe("nunca");
+    // Lo que NO es un recuento: un producto que «así es» o un agradecimiento suelto.
+    expect(v({ descripcion: "Así es dormir en un colchón nuevo. Gracias por preferirnos." }, "2026-10-02").vigencia).toBeNull();
+  });
+});

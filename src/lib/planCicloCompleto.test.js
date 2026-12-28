@@ -280,6 +280,16 @@ describe("lo que ya venció no se propone", () => {
     expect(venceDePieza({ descripcion: "Feliz Día de las Madres a todas las mamás." }, "2026-12-08")).toMatchObject({ hasta: "2026-12-08", promo: false });
     expect(venceDePieza({ descripcion: "Oferta válida hasta el 15 de noviembre." }, "2026-11-03")).toMatchObject({ hasta: "2026-11-15" });
     expect(venceDePieza({ descripcion: "El sofá cama que se abre en diez segundos." }, "2026-11-03")).toBeNull();
+    // Los dos que se escaparon el 28-dic: varios días escritos juntos y el recuento de un evento.
+    const relampago = { fecha: "2026-12-15", vence: venceDePieza({ descripcion: "Oferta relámpago de Reyes Magos. Solo el 15, 16 y 17 de diciembre.", guion: "Solo el quince, dieciséis y diecisiete de diciembre." }, "2026-12-15") };
+    expect(relampago.vence).toMatchObject({ hasta: "2026-12-17" });
+    expect(piezaVencida(relampago, "2026-12-28")).toBe(true);
+    const recuento = { fecha: "2026-12-05", vence: venceDePieza({ descripcion: "¡Así fue la gran final de nuestra Inauguración de la Navidad! Todavía quedan muchas sorpresas para este diciembre." }, "2026-12-05") };
+    expect(recuento.vence).toMatchObject({ hasta: "2026-12-05", motivo: "Cuenta un evento que ya pasó." });
+    expect(piezaVencida(recuento, "2026-12-28")).toBe(true);
+    // La oferta que sigue vigente se queda.
+    const vigente = { fecha: "2026-12-20", vence: venceDePieza({ descripcion: "Oferta de Reyes Magos: combos con 2 almohadas, hasta el 6 de enero." }, "2026-12-20") };
+    expect(piezaVencida(vigente, "2026-12-28")).toBe(false);
     expect(piezaVencida({ vence: { hasta: "2026-11-15" } }, "2026-12-01")).toBe(true);
     expect(piezaVencida({ vence: { hasta: "2026-12-15" } }, "2026-12-01")).toBe(false);
     expect(piezaVencida({ vence: null }, "2026-12-01")).toBe(false);
