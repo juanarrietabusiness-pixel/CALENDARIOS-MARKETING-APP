@@ -177,7 +177,8 @@ export function celdasPorNiveles(cuantas = {}) {
 export function celdasMatriz({ deseos = [], perfiles = [], niveles = CLAVES_NIVEL } = {}) {
   const ns = CLAVES_NIVEL.filter((n) => niveles.includes(n));
   const ds = deseos.filter(Boolean).slice(0, 3);
-  const ps = perfiles.filter(Boolean).slice(0, 2);
+  // Hasta cuatro perfiles: los que admite el estudio de mercado (`MAX_PERFILES` de lib/estudioMercado.js; antes, dos).
+  const ps = perfiles.filter(Boolean).slice(0, 4);
   const fuera = [];
   for (const deseo of ds.length ? ds : [""]) {
     for (const perfil of ps.length ? ps : [""]) {

@@ -14,6 +14,11 @@ import "./CuadroPersonas.css";
 // los HUECOS: para cada uno, tres ideas con la frase real de un cliente en que se apoyan y «Crear estos anuncios», que
 // abre el lote del Estudio con esa persona y ese mensaje.
 //
+// Lo que NO se afirma con pocos datos va en gris y con su porqué: si una casilla rinde (30 resultados y 7 días), cuánto
+// pesa cada persona en lo que dicen los clientes (30 comentarios o respuestas) y si está desatendida (antes se
+// descartan tres cosas, plegadas en su tarjeta). Los anuncios «para todos» van en su fila, aparte de los sin asignar,
+// y debajo del cuadro se dice si las cuentas cuadran con el gasto leído.
+//
 // Todo lo arma el servidor (worker/lib/cuadroPersonas.js sobre src/lib/cuadroPersonas.js) y sólo con D1: abrir esta
 // sección no pregunta nada a Meta. Aquí se pinta, se asigna a mano (dos listas por anuncio) y se pide a la IA que
 // PROPONGA: lo que propone no se guarda hasta que una persona lo acepta.
@@ -28,12 +33,69 @@ const diaDe = (iso) => {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("es", { day: "numeric", month: "long", timeZone: zonaDelEspacio() });
 };
 
+/** Si una casilla rinde, en corto (lo largo va en `title`). Sin 30 resultados y 7 días, «todavía no se sabe». */
+function notaDeJuicio(c, moneda) {
+  const j = c.juicio?.estado;
+  if (!j) return "";
+  if (j === "rinde") return `Rinde: ${formatoMoneda(c.costo, moneda)} por resultado`;
+  if (j === "caro") return `Sale caro: ${formatoMoneda(c.costo, moneda)} por resultado`;
+  if (j === "pronto") return `Todavía no se sabe si rinde: ${c.resultados === 1 ? "1 resultado" : `${c.resultados} resultados`} en ${c.dias === 1 ? "1 día" : `${c.dias} días`}`;
+  return "Todavía no se sabe si rinde";
+}
+
 /** Lo que dice una casilla: su cifra y, si no se puede afirmar nada, por qué. */
 function textoDeCasilla(c, moneda) {
   if (!c || c.estado === "sin-dato") return { cifra: "Todavía no se sabe", nota: "" };
   if (c.estado === "hueco") return { cifra: "Sin anuncios", nota: "Hueco" };
   const cifra = `${cuantos(c.anuncios)} · ${formatoMoneda(c.gasto, moneda)}`;
-  return c.estado === "poco" ? { cifra, nota: "Todavía no se sabe: ha gastado muy poco" } : { cifra, nota: "" };
+  return c.estado === "poco" ? { cifra, nota: "Todavía no se sabe: ha gastado muy poco" } : { cifra, nota: notaDeJuicio(c, moneda), largo: c.juicio?.texto ?? "" };
+}
+
+/** Lo que recibe una persona: sus anuncios, su gasto y, si las cuentas cuadran, qué parte del gasto es. */
+function reciboDePersona(p, moneda) {
+  if (!p.anuncios) return "Ningún anuncio le habla";
+  return `${cuantos(p.anuncios)} · ${formatoMoneda(p.gasto, moneda)}${p.dinero?.parte != null ? ` · ${p.dinero.parte} % del gasto` : ""}`;
+}
+
+/** Una casilla del cuadro (en la tabla y en la lista del teléfono). */
+function Casilla({ c, moneda }) {
+  const t = textoDeCasilla(c, moneda);
+  return (
+    <>
+      <span className="cuadro-cifra">{t.cifra}</span>
+      {t.nota && <span className="cuadro-nota" title={t.largo || undefined}>{t.nota}</span>}
+    </>
+  );
+}
+
+/** Cuánto pesa una persona, cómo rinden sus anuncios y si está desatendida (con las tres cosas que se descartan, plegadas). */
+function JuicioDePersona({ p }) {
+  const peso = p.brecha?.texto || (p.peso?.parte != null ? p.peso.texto : "");
+  const atencion = p.atencion;
+  if (!peso && !p.juicio && !atencion?.texto) return null;
+  return (
+    <div className="cuadro-juicio">
+      {peso && <p data-brecha={p.brecha?.sentido || undefined}>{peso}</p>}
+      {p.juicio && <p data-juicio={p.juicio.estado}>{p.juicio.texto}</p>}
+      {atencion?.texto && (
+        <p className="cuadro-atencion" data-estado={atencion.estado || undefined}>
+          {atencion.estado === "desatendida" && <><Icon name="alert" size={14} />{" "}</>}{atencion.texto}
+        </p>
+      )}
+      {atencion?.descartes?.length > 0 && (
+        <details className="cuadro-descartes">
+          <summary>Las tres cosas que se descartan antes</summary>
+          <ul>
+            {atencion.descartes.map((d) => (
+              <li key={d.id} data-aplica={d.aplica ? "" : undefined}>
+                <strong>{d.aplica ? "Aplica" : "Descartado"}:</strong> {d.texto}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
 }
 
 function Cita({ cita }) {
@@ -74,6 +136,8 @@ function FilaAnuncio({ a, cuadro, propuesta, ocupado, soloLectura, onAsignar, on
           <select id={`${id}-p`} className="input" value={persona} disabled={soloLectura || ocupado} onChange={(e) => cambiar("persona", e.target.value)}>
             <option value="">Sin asignar</option>
             {cuadro.personas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+            {/* A nadie en particular: no es lo mismo que no saberlo (su gasto va en su fila, «Para todos»). */}
+            {cuadro.paraTodos && <option value={cuadro.paraTodos}>Para todos (a nadie en particular)</option>}
           </select>
         </div>
         <div>
@@ -180,7 +244,7 @@ export default function CuadroPersonas({ clientId, slug = "", soloLectura = fals
     );
   }
 
-  const { personas, mensajes, casillas, moneda } = cuadro;
+  const { personas, mensajes, casillas, moneda, genericos, cuentas, reparto } = cuadro;
   const casilla = (p, m) => casillas[`${p.id}|${m.clave}`];
   const lista = verTodos ? cuadro.anuncios : cuadro.sinAsignar;
   const conPropuesta = cuadro.sinAsignar.filter((a) => propuestas[a.id]).map((a) => a.id);
@@ -218,21 +282,29 @@ export default function CuadroPersonas({ clientId, slug = "", soloLectura = fals
               <tr key={p.id}>
                 <th scope="row">
                   {p.nombre}
-                  <span className="cuadro-th-nota">{p.anuncios ? `${cuantos(p.anuncios)} · ${formatoMoneda(p.gasto, moneda)}` : "Ningún anuncio le habla"}</span>
+                  <span className="cuadro-th-nota">{reciboDePersona(p, moneda)}</span>
                 </th>
                 {mensajes.map((m) => {
                   const c = casilla(p, m);
-                  const t = textoDeCasilla(c, moneda);
-                  return (
-                    <td key={m.clave} data-estado={c?.estado}>
-                      <span className="cuadro-cifra">{t.cifra}</span>
-                      {t.nota && <span className="cuadro-nota">{t.nota}</span>}
-                    </td>
-                  );
+                  return <td key={m.clave} data-estado={c?.estado} data-juicio={c?.juicio?.estado}><Casilla c={c} moneda={moneda} /></td>;
                 })}
               </tr>
             ))}
           </tbody>
+          {genericos?.anuncios > 0 && (
+            <tfoot>
+              <tr>
+                <th scope="row">
+                  Para todos
+                  <span className="cuadro-th-nota">{cuantos(genericos.anuncios)} · {formatoMoneda(genericos.gasto, moneda)}{genericos.parte != null ? ` · ${genericos.parte} % del gasto` : ""}</span>
+                </th>
+                {mensajes.map((m) => {
+                  const x = genericos.porMensaje?.[m.clave];
+                  return <td key={m.clave}>{x ? <span className="cuadro-cifra">{cuantos(x.anuncios)} · {formatoMoneda(x.gasto, moneda)}</span> : <span className="cuadro-nota">—</span>}</td>;
+                })}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
 
@@ -241,25 +313,37 @@ export default function CuadroPersonas({ clientId, slug = "", soloLectura = fals
         {personas.map((p) => (
           <section key={p.id} aria-labelledby={`${base}-m-${p.id}`}>
             <h3 id={`${base}-m-${p.id}`}>{p.nombre}</h3>
-            <p className="hint">{p.anuncios ? `${cuantos(p.anuncios)} · ${formatoMoneda(p.gasto, moneda)}` : "Ningún anuncio le habla"}</p>
+            <p className="hint">{reciboDePersona(p, moneda)}</p>
             <ul>
               {mensajes.map((m) => {
                 const c = casilla(p, m);
-                const t = textoDeCasilla(c, moneda);
                 return (
-                  <li key={m.clave} data-estado={c?.estado}>
+                  <li key={m.clave} data-estado={c?.estado} data-juicio={c?.juicio?.estado}>
                     <span className="cuadro-movil-mensaje">{m.nombre}{m.producto ? <span className="cuadro-th-nota">{m.producto}</span> : null}</span>
-                    <span className="cuadro-movil-cifra">
-                      <span className="cuadro-cifra">{t.cifra}</span>
-                      {t.nota && <span className="cuadro-nota">{t.nota}</span>}
-                    </span>
+                    <span className="cuadro-movil-cifra"><Casilla c={c} moneda={moneda} /></span>
                   </li>
                 );
               })}
             </ul>
           </section>
         ))}
+        {genericos?.anuncios > 0 && (
+          <section aria-labelledby={`${base}-m-todos`}>
+            <h3 id={`${base}-m-todos`}>Para todos</h3>
+            <p className="hint">
+              {cuantos(genericos.anuncios)} · {formatoMoneda(genericos.gasto, moneda)}{genericos.parte != null ? ` · ${genericos.parte} % del gasto` : ""}. No le hablan a nadie en particular.
+            </p>
+          </section>
+        )}
       </div>
+
+      {/* Las cuentas: lo que suma el cuadro frente al gasto leído. Si no cuadran, ya lo dice el aviso de arriba. */}
+      {cuentas?.texto && cuentas.cuadra !== false && (
+        <p className="hint cuadro-cuentas" data-cuadra={cuentas.cuadra === true ? "" : undefined}>
+          {cuentas.texto}
+          {cuentas.fueraDeVista > 0 ? ` De las casillas, ${formatoMoneda(cuentas.fueraDeVista, moneda)} ${todos ? "no se ven" : "están en mensajes que no se ven aquí"}.` : ""}
+        </p>
+      )}
 
       {cuadro.mensajesTotal > cuadro.maxMensajes && (
         <div>
@@ -269,12 +353,16 @@ export default function CuadroPersonas({ clientId, slug = "", soloLectura = fals
         </div>
       )}
 
+      {/* Cuánto pesa cada persona: sólo se dice con comentarios y respuestas de sobra, y siempre como estimación. */}
+      {cuadro.voces?.texto && <p className="hint">{cuadro.voces.texto}</p>}
+
       {/* Cómo habla cada persona: las frases reales de sus clientes. */}
       <div className="cuadro-personas">
         {personas.map((p) => (
           <section key={p.id} className="cuadro-persona" aria-labelledby={`${base}-p-${p.id}`}>
             <h3 id={`${base}-p-${p.id}`}>{p.nombre}</h3>
             {p.quien && <p className="hint">{p.quien}</p>}
+            <JuicioDePersona p={p} />
             <p className="cuadro-voz" data-estado={p.voz.estado}>{p.voz.texto}</p>
             {p.voz.frases.map((f) => <Cita key={f.texto} cita={f} />)}
             {p.voz.paso && (
@@ -329,6 +417,17 @@ export default function CuadroPersonas({ clientId, slug = "", soloLectura = fals
         </section>
       )}
 
+      {/* La próxima tanda: sólo se propone cuando hay datos; si no, se dice qué falta. */}
+      {reparto?.listo && (
+        <section className="cuadro-bloque" aria-labelledby={`${base}-tanda`}>
+          <h3 id={`${base}-tanda`}>Cómo repartir la próxima tanda (de cada {reparto.piezas} piezas nuevas)</h3>
+          <ul className="cuadro-reparto">
+            {reparto.lineas.map((l) => <li key={l.para}><strong>{l.parte} %</strong> {l.texto}</li>)}
+          </ul>
+          <p className="hint">Es una propuesta con lo que se sabe hoy: cámbiala si conoces algo que el cuadro no ve.</p>
+        </section>
+      )}
+
       {/* Los huecos, con sus tres ideas. */}
       {!cuadro.sinLectura && (
         <section className="cuadro-bloque" aria-labelledby={`${base}-huecos`}>
@@ -336,6 +435,12 @@ export default function CuadroPersonas({ clientId, slug = "", soloLectura = fals
             {cuadro.huecosTotal ? `A quién no le estás hablando (${cuadro.huecosTotal === 1 ? "1 hueco" : `${cuadro.huecosTotal} huecos`})` : "No hay huecos"}
           </h3>
           {!cuadro.huecosTotal && <p className="hint">Cada persona tiene al menos un anuncio con cada mensaje del cuadro.</p>}
+          {reparto && !reparto.listo && reparto.texto && (
+            <details className="cuadro-descartes">
+              <summary>¿Cómo repartir la próxima tanda?</summary>
+              <p>{reparto.texto}</p>
+            </details>
+          )}
           {cuadro.huecosTotal > cuadro.huecos.length && (
             <p className="hint">Se detallan los {cuadro.huecos.length} primeros: las personas sin ningún anuncio van antes.</p>
           )}

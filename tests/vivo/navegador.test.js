@@ -1035,6 +1035,128 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
     }
   }, 180_000);
 
+  it("Anuncios → Crear → «¿A quién no le estás hablando?»: si rinde, cuánto pesa cada persona, «para todos», las cuentas y la próxima tanda, también en el teléfono", async () => {
+    // Todo sale de D1 (el Worker de verdad arma el cuadro): un estudio aprobado con dos personas, la foto de los anuncios
+    // con sus resultados, los días que llevan y cuánto se leyó, 36 respuestas de la encuesta y una nota de lenguaje con
+    // la duda de quien todavía no compra. Ni Meta ni la IA.
+    const cuadro = { id: "c0ffee00-0000-4000-8000-0000000000cc", nombre: "Cliente Cuadro", slug: "cliente-cuadro" };
+    const sql = (x) => (typeof x === "string" ? x : JSON.stringify(x)).replaceAll("'", "''");
+    const hace = (dias) => fechaEnZona(new Date(Date.now() - dias * 86_400_000));
+    const maletas = { publico: "Familias en apartamento", problema: "No hay donde duerman las visitas", solucion: "Se abre en un gesto" };
+    const estudio = {
+      aprobadoAt: "2026-11-01T00:00:00Z",
+      general: {
+        resumen: "Muebles en Panama.",
+        perfiles: [
+          { nombre: "Mamá práctica", quien: "Mamás con niños pequeños en apartamento", probo: "Un colchón inflable que amanece desinflado", dolor: "Las visitas no tienen dónde dormir", aspiracion: "Una sala ordenada que rinda" },
+          { nombre: "Recién mudado", quien: "Jóvenes que alquilan su primer apartamento", dolor: "Poco presupuesto y poco espacio" },
+        ],
+        // Un hallazgo con la frase de un cliente, ya comprobada (lleva su fuente).
+        evidencia: [{ hallazgo: "Les da pena no tener cama para las visitas", frase: "me da pena cuando llegan visitas a la casa", fuente: "material", tipo: "resena" }],
+      },
+      productos: { sofa: { nombre: "Sofá cama", elementos: maletas, angulos: [
+        { id: "visitas", nombre: "Las visitas", problemaExterno: "No hay dónde duerman las visitas", ganchos: ["¿Dónde duermen tus visitas?"], publico: "frio" },
+        { id: "espacio", nombre: "El espacio", diferencial: "Ocupa lo de un sofá normal", publico: "tibio" },
+      ] } },
+    };
+    const enPauta = {
+      v: 1, leidoAt: new Date().toISOString(), cuenta: "act_111", moneda: "USD", referencia: 4,
+      publicaciones: { "cal1|p1": {
+        calendarId: "cal1", postId: "p1", red: "instagram", activo: true, visto: fechaEnZona(),
+        anuncios: [{ id: "9011", nombre: "Sofá · visitas", campana: "Presentación", creado: hace(20), d30: { gasto: 120, resultados: 40, costo: 3 } }],
+        post: { fecha: hace(25), titulo: "¿Dónde duermen?", angulo: "visitas", productoId: "sofa", perfil: "Mamá práctica" },
+      } },
+      externos: [],
+      sinPublicacion: { nuevo: 1, otra: 0, sinDato: 0, lista: [{ id: "9021", nombre: "Oferta de fin de año", campana: "Evaluación", tipo: "nuevo", gasto30: 30, resultados30: 6, creado: hace(10) }] },
+      leidos: { anuncios: 2, gasto30: 150 },
+    };
+    const respuestas = [
+      ...Array.from({ length: 24 }, (_, i) => ({ problema: `Las visitas dormían en el piso de la sala con los niños, caso ${i}` })),
+      ...Array.from({ length: 12 }, (_, i) => ({ problema: `Con poco presupuesto alquilé mi primer apartamento, caso ${i}` })),
+    ];
+    const nota = "## Sus dudas y objeciones · 4 menciones\n- «no sé si el presupuesto me alcanza para alquilar el primer apartamento» (4)\n";
+    for (const tabla of ["voz_cliente", "cerebro_notas", "anuncios_clientes", "mercado_clientes"]) await espacio.d1(`delete from ${tabla} where client_id = '${cuadro.id}';`);
+    await espacio.d1(`delete from clients where id = '${cuadro.id}';`);
+    await espacio.d1(`insert into clients (id, owner_id, name, industry) values ('${cuadro.id}', '${ANA.id}', '${cuadro.nombre}', 'Muebles');`);
+    await espacio.d1(`insert into mercado_clientes (id, client_id, owner_id, catalogo, estudio) values ('m-cuadro', '${cuadro.id}', '${ANA.id}', '${sql([{ id: "sofa", nombre: "Sofá cama", precio: "$450", activo: true }])}', '${sql(estudio)}');`);
+    await espacio.d1(`insert into anuncios_clientes (id, owner_id, client_id, en_pauta) values ('ac-cuadro', '${ANA.id}', '${cuadro.id}', '${sql(enPauta)}');`);
+    await espacio.d1(`insert into voz_cliente (id, owner_id, client_id, respuestas, nombre, permiso, producto) values ${respuestas.map((r, i) => `('vz-${i}', '${ANA.id}', '${cuadro.id}', '${sql(r)}', '', 0, '')`).join(", ")};`);
+    await espacio.d1(`insert into cerebro_notas (id, owner_id, client_id, ruta, titulo, texto, tipo) values ('n-cuadro', '${ANA.id}', '${cuadro.id}', 'lenguaje-del-cliente', 'Lenguaje del cliente', '${sql(nota)}', 'nota');`);
+
+    for (const vista of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+      const ancha = vista.width >= 720;
+      const contexto = await navegador.newContext({ viewport: vista, locale: "es-PA" });
+      const pagina = await contexto.newPage();
+      // Sin cuenta publicitaria ni llaves de IA aquí: lo que la pantalla pide a Meta por otros bloques no es de esta prueba.
+      const errores = vigilar(pagina, { perdonar: [/status of 503.*\/api\/ia\/modelos/, /status of (404|409|502|503).*\/api\/anuncios\//] });
+      try {
+        await pagina.goto(`${espacio.base}/`);
+        await pagina.getByLabel("Correo").fill(ANA.email);
+        await pagina.getByLabel("Contraseña").fill("contrasena-de-prueba-larga");
+        await pagina.getByRole("button", { name: /Entrar/ }).click();
+        await pagina.getByRole("navigation").first().waitFor({ timeout: 20_000 });
+        await pagina.goto(`${espacio.base}/cliente/${cuadro.slug}/anuncios/crear`);
+        const bloque = pagina.getByRole("region", { name: "¿A quién no le estás hablando?" });
+        await bloque.getByRole("heading", { name: /A quién no le estás hablando \(\d+ huecos?\)/ }).waitFor({ timeout: 30_000 });
+
+        // La casilla con 40 resultados en 20 días, por debajo del número mágico: rinde (y sólo ésa va en verde).
+        const casillas = ancha ? bloque.getByRole("table") : bloque.locator(".cuadro-movil");
+        await casillas.getByText(/^Rinde: .*3[.,]00.* por resultado$/).waitFor();
+        // Cuánto pesa cada persona, como estimación; y la diferencia con su parte del gasto.
+        await bloque.getByText(/El peso de cada una es una estimación por las palabras que comparten/).waitFor();
+
+        // El anuncio que no dice a quién le habla: se marca «para todos» a mano. Pasa a su fila y deja de estar sin asignar.
+        if (ancha) {
+          await bloque.getByRole("heading", { name: "Sin asignar (1)" }).waitFor();
+          await bloque.getByLabel("Persona").selectOption({ label: "Para todos (a nadie en particular)" });
+          await bloque.getByText("Guardado.").waitFor({ timeout: 20_000 });
+        }
+        await bloque.getByRole("heading", { name: "Sin asignar (0)" }).waitFor({ timeout: 20_000 });
+        if (ancha) await bloque.getByRole("rowheader", { name: /^Para todos/ }).getByText(/1 anuncio · .*30[.,]00.* · 20 % del gasto/).waitFor();
+        else await bloque.getByRole("region", { name: "Para todos" }).getByText(/1 anuncio · .*30[.,]00.* · 20 % del gasto/).waitFor();
+        // Las cuentas: casillas + para todos + sin asignar = lo leído.
+        await bloque.getByText(/^Gasto leído en 30 días: .*150[.,]00.* = .*120[.,]00.* en las casillas, .*30[.,]00.* para todos y .*0[.,]00.* sin asignar\.$/).waitFor();
+
+        // «Recién mudado»: pesa un tercio y no recibe nada. Desatendida, con las tres cosas descartadas (plegadas).
+        const mudado = bloque.locator(".cuadro-persona").filter({ has: pagina.getByRole("heading", { name: "Recién mudado" }) });
+        await mudado.getByText(/Desatendida: no le habla ningún anuncio\./).waitFor({ timeout: 20_000 });
+        await mudado.getByText("Las tres cosas que se descartan antes").click();
+        await mudado.getByText(/No consta que ya se haya probado/).last().waitFor();
+        await mudado.getByText(/Hay datos de sobra/).last().waitFor();
+        const mama = bloque.locator(".cuadro-persona").filter({ has: pagina.getByRole("heading", { name: "Mamá práctica" }) });
+        await mama.getByText(/^Rinde: 40 resultados a /).waitFor();
+
+        // La próxima tanda, en piezas: 4 para la desatendida, 4 para la que rinde y 2 de prueba.
+        const tanda = bloque.getByRole("region", { name: /Cómo repartir la próxima tanda \(de cada 10 piezas nuevas\)/ });
+        await tanda.getByText(/4 piezas para «Recién mudado», la desatendida/).waitFor();
+        await tanda.getByText(/4 piezas para «Mamá práctica», la que rinde/).waitFor();
+        await tanda.getByText(/2 piezas de prueba/).waitFor();
+
+        // El estudio de donde salen las personas (Marca → Cerebro): lo que probó antes cada una y en qué frase se apoya.
+        if (ancha) {
+          await pagina.goto(`${espacio.base}/cliente/${cuadro.slug}/marca/cerebro`);
+          await pagina.getByRole("button", { name: "Realizar estudio de mercado" }).first().click({ timeout: 30_000 });
+          const estudioAbierto = pagina.getByRole("dialog");
+          await estudioAbierto.getByText("Qué probó antes").first().waitFor({ timeout: 20_000 });
+          await estudioAbierto.getByText("Un colchón inflable que amanece desinflado").waitFor();
+          await estudioAbierto.getByText("En qué se apoya (1 frase de sus clientes)").click();
+          await estudioAbierto.getByText(/«me da pena cuando llegan visitas a la casa»/).waitFor();
+          await estudioAbierto.getByText(/reseña · material que aportó la agencia/).waitFor();
+        }
+
+        // Nada se sale de la pantalla en el teléfono.
+        if (!ancha) {
+          const sobra = await pagina.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          expect(sobra, "el cuadro desborda el ancho del teléfono").toBeLessThanOrEqual(1);
+        }
+        await noEnBlanco(pagina);
+        expect(errores, errores.join("\n")).toEqual([]);
+      } finally {
+        await contexto.close();
+      }
+    }
+  }, 180_000);
+
   it("un NEGOCIO en el teléfono: el mes arriba, sus cuatro pestañas, el panel corto y nada vacío guardado (entrega 6)", async () => {
     // La empresa la da de alta Ana (lleva la plataforma) y el dueño abre su cuenta por el enlace.
     await espacio.entrar(ANA);

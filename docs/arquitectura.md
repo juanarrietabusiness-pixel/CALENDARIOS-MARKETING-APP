@@ -84,8 +84,9 @@ src/
                           «No volver a preguntar» (lo enciende el administrador)
     estudioHiggsfield.json  Los modelos de Higgsfield (también los que siguen un video), GENERADOS de su esquema: no se edita a mano
                           (`node scripts/estudio/generar-higgsfield.mjs`)
-    estudioMercado.js     El estudio de mercado: catálogo (productos y precios), lo general (perfiles con el trabajo que le
-                          encargan y cuánto les pesa, deseos de Reiss, nivel de consciencia y, opcional, lo que hay detrás
+    estudioMercado.js     El estudio de mercado: catálogo (productos y precios), lo general (de dos a cuatro perfiles por su
+                          situación de compra, con lo que probaron antes, el trabajo que le encargan y cuánto les pesa; la
+                          evidencia: cada hallazgo con la frase de un cliente comprobada por el código y su fuente; deseos de Reiss, nivel de consciencia y, opcional, lo que hay detrás
                           de la compra: problema por fuera y por dentro, cree/necesita, antes y después, cómo la justifica,
                           lo gastado, la competencia indirecta y los anuncios del rubro), las 7 maletas por producto con
                           sus ÁNGULOS DE VENTA (3–5, con ganchos y público frío o tibio), ganchos por nivel, textos de
@@ -402,14 +403,19 @@ src/
     planCicloApi.js       Cliente de /api/anuncios/clientes/<c>/ciclo
     enPauta.js            «Cerrar el ciclo» (entrega 7): qué publicación del calendario es cada anuncio (el creativo frente al id
                           que guardó la cola), lo que se guarda en `anuncios_clientes.en_pauta`, «En pauta · etapa · costo», y
-                          «Para pautar» (lo orgánico que rindió y no corre) (puro; también el Worker)
+                          «Para pautar» (lo orgánico que rindió y no corre); la foto guarda también cuánto se leyó (`leidos`)
+                          y cuándo se creó cada anuncio (`creado`), para el cuadro de personas (puro; también el Worker)
     aprenderAnuncios.js   Qué tipo de arte, nivel, composición y etapa salen más baratos para un cliente, con muestra mínima
                           (`preferenciasDeAnuncios`: lo leen el motor de ideas, el director y el plan de campañas) (puro)
     enPautaApi.js         Cliente de /api/anuncios/clientes/<c>/en-pauta y /para-pautar (lo de un cliente, 2 min)
     cuadroPersonas.js     «¿A quién no le estás hablando?»: el cuadro PERSONA × MENSAJE de los anuncios de un cliente (personas y
                           mensajes del estudio aprobado, cada casilla con sus anuncios y su gasto de 30 días, lo gris «todavía
                           no se sabe», los huecos con tres ideas apoyadas en frases reales, lo asignado a mano y el pedido a
-                          la IA que propone) (puro; también el Worker)
+                          la IA que propone). Con pocos datos no afirma: una casilla sólo «rinde» con 30 resultados y 7
+                          días, el peso de cada persona en lo que dicen los clientes pide 30 voces y se compara con su
+                          parte del gasto (15 puntos), «desatendida» descarta antes tres cosas, los «para todos» van aparte,
+                          las cuentas se comprueban contra el gasto leído, el reparto de la próxima tanda y
+                          `crucesCubiertos` (para el plan de campañas; todavía nadie lo usa) (puro; también el Worker)
     kitWhatsApp.js        El KIT DE WHATSAPP BUSINESS de un cliente: limpiar (atajos, etapas del ciclo, guiones casados con el
                           catálogo), el pedido a la IA y su lectura, los PRECIOS que pone el código ({precio}, {precios}, {oferta}),
                           los avisos (cifras fuera del catálogo, garantía que el estudio no tiene, «[completar: …]»), volver a
@@ -860,7 +866,9 @@ src/
                           «Recrear» (al lote de anuncios del Estudio) (lazy)
     anuncios/CuadroPersonas.jsx  «¿A quién no le estás hablando?» en Anuncios → Crear: el cuadro persona × mensaje (tabla; en
                           teléfono, lista por persona), las frases reales de cada persona, asignar a mano o aceptar lo que
-                          propone la IA, y los huecos con «Crear estos anuncios» (al lote del Estudio) (lazy, con su CSS)
+                          propone la IA (también «para todos», con su fila), si cada casilla rinde, cuánto pesa cada
+                          persona y si está desatendida (lo descartado, plegado), las cuentas, cómo repartir la próxima
+                          tanda y los huecos con «Crear estos anuncios» (al lote del Estudio) (lazy, con su CSS)
     anuncios/ResumenAnuncios.jsx  «Anuncios» de la agencia (/anuncios): cada cliente con su número mágico, el gasto de 7 días y lo
                           grave del repaso diario (sólo D1, `resumenDeLaAgencia`), lo peor arriba, y el enlace a su pestaña (lazy)
     anuncios/DialogoActivar.jsx    Activar: el presupuesto y las fechas, y escribir ACTIVAR

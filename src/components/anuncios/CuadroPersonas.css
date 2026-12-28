@@ -23,8 +23,12 @@
 .cuadro-cifra { display: block; font-weight: 600; }
 .cuadro-nota { display: block; font-size: var(--fs-3xs); color: var(--text-dim); }
 
-/* Los cuatro estados de una casilla: se le habla, hueco, y los dos grises («todavía no se sabe»). */
-.cuadro [data-estado="activa"] .cuadro-cifra { color: var(--success); }
+/* Los cuatro estados de una casilla: se le habla, hueco, y los dos grises («todavía no se sabe»). El verde es sólo
+   para la que RINDE (30 resultados y 7 días, por debajo del número mágico): con menos, se le habla y nada más. */
+.cuadro [data-juicio="rinde"] .cuadro-cifra { color: var(--success); }
+.cuadro [data-juicio="caro"] .cuadro-nota { color: var(--danger); }
+.cuadro-tabla tfoot th, .cuadro-tabla tfoot td { border-top: 1px solid var(--border); border-bottom: 0; background: var(--surface-2); }
+.cuadro-tabla tfoot .cuadro-cifra { font-weight: 400; }
 .cuadro [data-estado="hueco"] { background: var(--alt-soft); }
 .cuadro [data-estado="hueco"] .cuadro-cifra { font-weight: 400; }
 .cuadro [data-estado="hueco"] .cuadro-nota { color: var(--text); font-weight: 600; }
@@ -42,6 +46,23 @@
   .cuadro-tabla-caja { display: none; }
   .cuadro-movil { display: grid; }
 }
+
+/* ---------- Cuánto pesa cada persona, si rinde y si está desatendida ---------- */
+.cuadro-juicio { display: grid; gap: var(--sp-1); font-size: var(--fs-xs); }
+.cuadro-juicio p { margin: 0; overflow-wrap: anywhere; }
+.cuadro-juicio [data-juicio="rinde"] { color: var(--success); }
+.cuadro-juicio [data-juicio="pronto"], .cuadro-juicio [data-juicio="sin-dato"], .cuadro-juicio [data-juicio="sin-referencia"] { color: var(--text-dim); }
+.cuadro-atencion { padding: var(--sp-2) var(--sp-3); background: var(--surface-2); border-radius: var(--radius-sm); }
+.cuadro-atencion[data-estado="desatendida"] { background: var(--alt-soft); font-weight: 600; }
+.cuadro-atencion > svg { display: inline-block; vertical-align: text-bottom; }
+.cuadro-descartes { font-size: var(--fs-xs); }
+/* `list-item` y no `flex`: con flex, Chromium le quita el triángulo al <summary>. */
+.cuadro-descartes > summary { display: list-item; box-sizing: border-box; min-height: var(--tap); padding-block: var(--sp-3); cursor: pointer; color: var(--text-muted); }
+.cuadro-descartes > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+.cuadro-descartes ul { margin: 0; padding-left: var(--sp-4); display: grid; gap: var(--sp-1); }
+.cuadro-descartes p { margin: 0; color: var(--text-dim); }
+.cuadro-descartes li:not([data-aplica]) { color: var(--text-dim); }
+.cuadro-reparto { margin: 0; padding-left: var(--sp-4); display: grid; gap: var(--sp-1); font-size: var(--fs-xs); }
 
 /* ---------- Cómo habla cada persona ---------- */
 .cuadro-personas { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }

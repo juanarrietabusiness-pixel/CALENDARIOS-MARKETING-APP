@@ -194,6 +194,26 @@ describe("GET /api/anuncios/clientes/:c/cuadro", () => {
     expect((await pedir(COLAB, "/anuncios/clientes/c1/cuadro")).status).toBe(404);
     expect((await pedir(OTRA, "/anuncios/clientes/c1/cuadro")).status).toBe(404);
   });
+
+  it("con pocos datos no afirma: ni si la casilla rinde, ni cuánto pesa cada persona, ni cómo repartir la tanda", async () => {
+    const { cuadro } = await (await pedir(JEFE, "/anuncios/clientes/c1/cuadro")).json();
+    // 10 resultados no son 30, y esta foto (de antes) no guardó cuántos días lleva el anuncio: se le habla (activa),
+    // pero «todavía no se sabe si rinde».
+    const casilla = cuadro.casillas[`${P1}|sofa:visitas`];
+    expect(casilla).toMatchObject({ estado: "activa", resultados: 10, dias: null });
+    expect(casilla.juicio.estado).toBe("sin-dato");
+    expect(casilla.juicio.texto).toMatch(/^Todavía no se sabe si rinde/);
+    // Una respuesta de encuesta no define personas ni da pesos.
+    expect(cuadro.voces).toMatchObject({ total: 1, definidas: false, conPeso: false, minimo: 30 });
+    expect(cuadro.personas.every((p) => p.peso.parte === null && p.brecha === null)).toBe(true);
+    // A «Recién mudado» no le habla nadie, pero no se da por desatendida: faltan datos, y se dice.
+    const mudado = cuadro.personas.find((p) => p.id === P2);
+    expect(mudado.atencion.estado).toBe("por-confirmar");
+    expect(mudado.atencion.descartes.map((d) => [d.id, d.aplica])).toEqual([["probado", false], ["fans", false], ["pocos", true]]);
+    expect(cuadro.reparto.listo).toBe(false);
+    expect(cuadro.reparto.texto).toMatch(/Todavía no se puede proponer/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
 
 describe("PUT /api/anuncios/clientes/:c/cuadro", () => {
@@ -230,6 +250,23 @@ describe("PUT /api/anuncios/clientes/:c/cuadro", () => {
     expect((await put({})).status).toBe(400);
     expect((await pedir(JEFE, "/anuncios/clientes/c1/cuadro", { method: "PUT", body: {} })).status).toBe(400);
     expect(Object.keys(JSON.parse(filaDe().cuadro).asignados)).toEqual(["9022"]);
+  });
+
+  it("«para todos» se marca a mano, va en su fila aparte de los sin asignar y las cuentas siguen sumando", async () => {
+    const r = await pedir(JEFE, "/anuncios/clientes/c1/cuadro", { method: "PUT", body: { asignados: { 9021: { persona: "*", mensaje: "" } } } });
+    expect(r.status).toBe(200);
+    const { cuadro } = await r.json();
+    expect(JSON.parse(filaDe().cuadro).asignados[9021]).toMatchObject({ persona: "*", mensaje: "" });
+    expect(cuadro.paraTodos).toBe("*");
+    expect(cuadro.genericos).toMatchObject({ anuncios: 1, gasto: 12 });
+    expect(cuadro.genericos.lista.map((a) => a.id)).toEqual(["9021"]);
+    // No es de ninguna persona ni está «sin asignar»; el que no dice nada sigue sin asignar.
+    expect(cuadro.sinAsignar.map((a) => a.id)).toEqual(["9022"]);
+    expect(cuadro.personas.map((p) => p.anuncios)).toEqual([1, 0]);
+    // Casillas + para todos + sin asignar = lo leído (40 + 12 + 0).
+    expect(cuadro.cuentas).toMatchObject({ casillas: 40, genericos: 12, sinAsignar: 0, suma: 52, cuadra: true });
+    // «Para todos» no es una persona del estudio: con otro símbolo no entra.
+    expect((await pedir(JEFE, "/anuncios/clientes/c1/cuadro", { method: "PUT", body: { asignados: { 9022: { persona: "todos", mensaje: "" } } } })).status).toBe(409);
   });
 
   it("un cliente sin fila de anuncios todavía: la crea sólo con el cuadro", async () => {
@@ -276,6 +313,19 @@ describe("POST /api/anuncios/clientes/:c/cuadro/proponer", () => {
     // Lo que propone la IA no se guarda solo, y el consumo queda registrado con su función.
     expect(filaDe().cuadro).toBe("{}");
     expect(db.sqlite.prepare("select funcion, client_id from consumo_ia").all()).toEqual([{ funcion: FUNCION_CUADRO, client_id: "c1" }]);
+  });
+
+  it("la IA puede proponer «para todos» (TODOS), que no es lo mismo que no saberlo", async () => {
+    anthropic(JSON.stringify({ anuncios: [
+      { n: 1, persona: "TODOS", mensaje: "M2", porque: "Es la oferta general de la sala." },
+      { n: 2, persona: "", mensaje: "", porque: "El nombre no dice nada." },
+    ] }));
+    const out = await (await pedir(JEFE, "/anuncios/clientes/c1/cuadro/proponer", { method: "POST", body: {} })).json();
+    expect(out.propuestas).toEqual({ 9021: { persona: "*", mensaje: "sofa:espacio", porque: "Es la oferta general de la sala." } });
+    const prompt = pedidos[0].messages[0].content;
+    const texto = typeof prompt === "string" ? prompt : prompt.filter((b) => b.type === "text").map((b) => b.text).join("\n");
+    expect(texto).toMatch(/"TODOS" en persona/);
+    expect(filaDe().cuadro).toBe("{}");
   });
 
   it("si la respuesta no se puede leer, lo dice; sin anuncios por asignar o sin estudio, no llama a la IA", async () => {

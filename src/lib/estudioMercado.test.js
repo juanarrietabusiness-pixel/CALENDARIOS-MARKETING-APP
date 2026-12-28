@@ -7,6 +7,7 @@ import {
   pedidoDeReferenciaVideo, limpiarEstructura, estructuraATexto, pedidoDeAdaptacion, leerAdaptacion, ideaParaRecrear, ideaParaSeguirVideo,
   limpiarReferencia, limpiarProducto, fotosDeProducto, fotosDelCatalogo, ELEMENTOS_MERCADO, elementosConAlias, resumenGeneral,
   pedidoDeReferencia, chipsDeAnalisis,
+  limpiarGeneral, notaGeneral, evidenciaComprobada, evidenciaConservada, textoDeFuente, MIN_PERFILES, MAX_PERFILES, MAX_EVIDENCIA,
 } from "./estudioMercado";
 
 const CATALOGO = [
@@ -119,6 +120,93 @@ describe("lo general", () => {
     expect(g.nivel.dominante).toBe("problema");
     expect(g.fuentes).toEqual(["https://ejemplo.com/a"]);
     expect(leerGeneral('{"nada":1}')).toBeNull();
+  });
+});
+
+describe("las personas por su situación de compra", () => {
+  const perfil = (nombre, extra = {}) => ({ nombre, quien: `La situación de ${nombre}`, dolor: "Algo le pasa", aspiracion: "Algo quiere", ...extra });
+
+  it("el pedido las define por por qué compran y qué probaron antes, no por la edad, y admite de dos a cuatro", () => {
+    const p = pedidoGeneral({ marca: "Dcasa", catalogo: CATALOGO });
+    expect([MIN_PERFILES, MAX_PERFILES]).toEqual([2, 4]);
+    expect(p).toMatch(/de 2 a 4 personas compradoras/);
+    expect(p).toMatch(/SITUACIÓN DE COMPRA, no su edad/);
+    expect(p).toContain("«probo»");
+    expect(p).toContain('"probo":"…"');
+  });
+
+  it("se guardan hasta cuatro, con lo que probó antes; la quinta no entra", () => {
+    const g = limpiarGeneral({ ...GENERAL, perfiles: ["Uno", "Dos", "Tres", "Cuatro", "Cinco"].map((n) => perfil(n, { probo: `Lo que probó ${n}` })) });
+    expect(g.perfiles.map((x) => x.nombre)).toEqual(["Uno", "Dos", "Tres", "Cuatro"]);
+    expect(g.perfiles[0].probo).toBe("Lo que probó Uno");
+    expect(resumenGeneral(g)).toContain("antes probó: Lo que probó Uno");
+    expect(notaGeneral(g)).toContain("Antes probó: Lo que probó Uno");
+  });
+
+  it("un estudio de antes, con dos personas y sin «probo» ni evidencia, se lee igual", () => {
+    const g = limpiarGeneral(GENERAL);
+    expect(g.perfiles).toHaveLength(2);
+    expect(g.perfiles[0]).toEqual({ nombre: "Mamá ocupada", quien: "Madre que trabaja", dolor: "Manchas de los niños", aspiracion: "Casa limpia sin esfuerzo", sesgos: [] });
+    expect("evidencia" in g).toBe(false);
+    expect(notaGeneral(g)).not.toMatch(/Antes probó|En qué se apoya/);
+    // Y limpiarlo otra vez no lo cambia.
+    expect(limpiarGeneral(g)).toEqual(g);
+  });
+});
+
+describe("cada hallazgo con su frase y su fuente", () => {
+  const MATERIAL = "Reseña de Google: «Llegaron puntuales y dejaron el sofá impecable»\nComentario: me daba miedo que dañaran la tela";
+  const LENGUAJE = "## Dudas\n- «¿Y si no sale la mancha?» (4)\n- «cuánto tarda en secar»";
+  const DE_LA_IA = [
+    { hallazgo: "Valoran la puntualidad", frase: "llegaron puntuales y dejaron el sofa impecable", tipo: "reseña" },
+    { hallazgo: "Dudan del resultado", frase: "¿Y si no sale la mancha?", tipo: "encuesta" },
+    { hallazgo: "Temen por el precio", frase: "Es carísimo para lo que hacen", tipo: "comentario" },
+    { hallazgo: "El precio", frase: "la tela", tipo: "comentario" },
+  ];
+
+  it("sólo se pide si hay de dónde copiar la frase", () => {
+    expect(pedidoGeneral({ marca: "Dcasa" })).not.toContain("«evidencia»");
+    const conMaterial = pedidoGeneral({ marca: "Dcasa", material: MATERIAL });
+    expect(conMaterial).toContain("«evidencia»");
+    expect(conMaterial).toContain('"evidencia":[');
+    expect(pedidoGeneral({ marca: "Dcasa", lenguaje: LENGUAJE })).toContain("«evidencia»");
+  });
+
+  it("la frase que no está tal cual se descarta; la que está queda con el trozo original y su fuente la pone el código", () => {
+    const e = evidenciaComprobada(DE_LA_IA, { material: MATERIAL, lenguaje: LENGUAJE });
+    expect(e).toEqual([
+      { hallazgo: "Valoran la puntualidad", frase: "Llegaron puntuales y dejaron el sofá impecable", fuente: "material", tipo: "resena" },
+      // De la nota de lenguaje no se sabe si fue encuesta o comentario: lo que diga la IA no se guarda.
+      { hallazgo: "Dudan del resultado", frase: "¿Y si no sale la mancha?", fuente: "lenguaje" },
+    ]);
+    expect(textoDeFuente(e[0])).toBe("reseña · material que aportó la agencia");
+    expect(textoDeFuente(e[1])).toMatch(/Lenguaje del cliente/);
+    expect(evidenciaComprobada(DE_LA_IA, {})).toEqual([]);
+    expect(evidenciaComprobada(Array.from({ length: 20 }, (_, i) => ({ hallazgo: `H${i}`, frase: "me daba miedo que dañaran la tela" })), { material: MATERIAL })).toHaveLength(1);
+    expect(MAX_EVIDENCIA).toBe(8);
+  });
+
+  it("al leer lo general, la evidencia de la IA pasa por la comprobación; sin material no queda ninguna", () => {
+    const texto = JSON.stringify({ ...GENERAL, evidencia: DE_LA_IA });
+    expect(leerGeneral(texto, { material: MATERIAL, lenguaje: LENGUAJE }).evidencia.map((x) => x.fuente)).toEqual(["material", "lenguaje"]);
+    expect("evidencia" in leerGeneral(texto)).toBe(false);
+    // Ya comprobada (con su fuente), se conserva al limpiar y va a la nota; sin fuente, fuera.
+    const g = limpiarGeneral({ ...GENERAL, evidencia: [{ hallazgo: "Valoran la puntualidad", frase: "Llegaron puntuales", fuente: "material", tipo: "resena" }, { hallazgo: "Inventada", frase: "Nadie dijo esto" }] });
+    expect(g.evidencia).toEqual([{ hallazgo: "Valoran la puntualidad", frase: "Llegaron puntuales", fuente: "material", tipo: "resena" }]);
+    expect(notaGeneral(g)).toContain("- Valoran la puntualidad: «Llegaron puntuales» (reseña · material que aportó la agencia)");
+  });
+
+  it("al corregir a mano sólo siguen las frases que ya estaban comprobadas (se puede quitar o cambiar lo que se afirma)", () => {
+    const guardada = [
+      { hallazgo: "Valoran la puntualidad", frase: "Llegaron puntuales", fuente: "material", tipo: "resena" },
+      { hallazgo: "Dudan del resultado", frase: "¿Y si no sale la mancha?", fuente: "lenguaje" },
+    ];
+    const nueva = [
+      { hallazgo: "La puntualidad es lo primero", frase: "Llegaron puntuales", fuente: "lenguaje" },
+      { hallazgo: "Inventada", frase: "Es lo mejor que he comprado", fuente: "material", tipo: "resena" },
+    ];
+    expect(evidenciaConservada(nueva, guardada)).toEqual([{ hallazgo: "La puntualidad es lo primero", frase: "Llegaron puntuales", fuente: "material", tipo: "resena" }]);
+    expect(evidenciaConservada(nueva, undefined)).toEqual([]);
   });
 });
 

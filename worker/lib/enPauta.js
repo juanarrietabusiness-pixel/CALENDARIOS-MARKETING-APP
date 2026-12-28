@@ -88,6 +88,8 @@ export function anunciosDeRevision(revision) {
     id: a.id, nombre: a.nombre || a.titulo || "", campanaId: c.id, campana: c.nombre, conjuntoId: a.conjuntoId,
     etapa: c.etapa, nombreEtapa: c.nombreEtapa, tipoResultado: c.tipoResultado, nombreResultado: c.nombreResultado, objetivo: c.objetivo,
     enlace: a.enlace, veredicto: a.veredicto?.nombre ?? "", d7: a.ventanas?.[7] ?? null, d30: a.ventanas?.[30] ?? null, creativo: a.creativo ?? null,
+    // Cuándo lo creó Meta (`created_time`): los días que lleva corriendo, para el cuadro persona × mensaje.
+    creado: a.creada ?? "",
   })));
 }
 
@@ -115,6 +117,7 @@ export function anunciosDelCron({ campanas = [], anuncios = [], filas7 = [], fil
         etapa, nombreEtapa: nombreEtapaRevision(etapa), tipoResultado: tipo, nombreResultado: NOMBRE_RESULTADO[tipo] ?? "resultados",
         objetivo: c.objective ?? "", enlace: enlaceAdsManager(cuenta, "anuncio", id),
         d7: cifras3q(de7.get(id) ?? null, c.objective), d30: cifras3q(de30.get(id) ?? null, c.objective), creativo: creativoDe(a.creative),
+        creado: a.created_time ?? "",
       };
     });
 }

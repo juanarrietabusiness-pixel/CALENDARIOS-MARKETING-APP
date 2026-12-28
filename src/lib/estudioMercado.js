@@ -11,8 +11,9 @@
 //     (por cliente, apagado por defecto) cada uno lleva además disponibilidad,
 //     hasta cuándo vale la oferta y su diferenciador; apagado, eso no existe
 //     para nadie: ni la pantalla lo enseña ni la IA lo lee;
-//   · el ESTUDIO: lo general del mercado (rubro, competencia, dos perfiles
-//     de comprador con los sesgos que más los mueven, sus tres deseos
+//   · el ESTUDIO: lo general del mercado (rubro, competencia, de dos a cuatro
+//     perfiles de comprador —cada uno por su SITUACIÓN de compra, no por su
+//     edad— con los sesgos que más los mueven, sus tres deseos
 //     principales, el nivel de consciencia) y, por cada producto, las 7
 //     maletas del curso de campañas (público, problema, solución,
 //     diferenciales, testimonios, objeciones y garantía), las objeciones con
@@ -34,7 +35,7 @@ import { MONTHS } from "../constants";
 import { DESEOS_REISS, NIVELES_CONSCIENCIA, nombreDeNivel } from "./consciencia";
 import { separarHashtags, juntarHashtags } from "./reglasFormato.js";
 import { SESGOS, TIPOS_ARTE, limpiarSesgos, nombresDeSesgos, tipoArteDe, idSesgo, sesgoDe } from "./tiposArte.js";
-import { quitarMarcas } from "./lenguajeCliente.js";
+import { quitarMarcas, fraseEnTexto, frasesDeNota } from "./lenguajeCliente.js";
 import { LIMITES_ANUNCIO } from "./limitesAnuncio.js";
 
 /**
@@ -372,6 +373,31 @@ export const INTENSIDADES = Object.freeze([
   { id: "baja", nombre: "Baja" },
 ]);
 const IDS_INTENSIDAD = INTENSIDADES.map((x) => x.id);
+/**
+ * Cuántos perfiles de comprador lleva un estudio: de dos a cuatro. Antes eran siempre dos; un estudio guardado con dos
+ * se lee igual (el tope sólo deja pasar más).
+ */
+export const MIN_PERFILES = 2;
+export const MAX_PERFILES = 4;
+/** Cuántos hallazgos del estudio llevan la frase de un cliente en que se apoyan, y lo que mide esa frase como mucho. */
+export const MAX_EVIDENCIA = 8;
+export const MAX_FRASE_EVIDENCIA = 240;
+/**
+ * De dónde sale la frase de un hallazgo. Lo pone el CÓDIGO según dónde la encontró, no la IA: «lenguaje» (una frase de
+ * la nota «Lenguaje del cliente») o «material» (lo que pegó la agencia al pedir el estudio).
+ */
+export const FUENTES_EVIDENCIA = Object.freeze([
+  { id: "lenguaje", nombre: "nota «Lenguaje del cliente»" },
+  { id: "material", nombre: "material que aportó la agencia" },
+]);
+/** Qué clase de texto era, si el material lo dejaba claro (lo dice la IA al leerlo; sólo para lo del material). */
+export const TIPOS_EVIDENCIA = Object.freeze([
+  { id: "encuesta", nombre: "encuesta" },
+  { id: "comentario", nombre: "comentario" },
+  { id: "resena", nombre: "reseña" },
+  { id: "conversacion", nombre: "conversación" },
+]);
+const sinTildes = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 /**
  * Las referencias de la competencia YA analizadas, en pocas líneas y SIN el nombre del competidor: de ahí salen lo que
@@ -404,6 +430,7 @@ export function resumenDeReferencias(referencias, max = 2500) {
 export function pedidoGeneral({ marca, rubro = "", contexto = "", catalogo = [], material = "", conWeb = false, pais = "Panamá", referencias = [], lenguaje = "" }) {
   const activos = productosActivos(catalogo);
   const deLaCompetencia = resumenDeReferencias(referencias);
+  const hayVoz = Boolean(String(material ?? "").trim() || String(lenguaje ?? "").trim());
   return [
     `Eres estratega de marketing de una agencia en ${pais}. Haz el estudio de mercado de ${marca}${rubro ? ` (${rubro})` : ""}: su rubro, su competencia y a quién le vende, para escribir sus campañas, anuncios y posts.`,
     conWeb
@@ -421,7 +448,8 @@ export function pedidoGeneral({ marca, rubro = "", contexto = "", catalogo = [],
     "Reglas:",
     ...REGLAS_COMUNES,
     "- Piensa como el cliente, no como un vendedor: lo que le pasa, lo que siente y cómo lo diría él.",
-    "- «perfiles»: exactamente DOS perfiles de comprador distintos (motivaciones o situaciones diferentes aunque compren lo mismo). De cada uno, además, «trabajo»: el trabajo que le encarga al producto, como lo diría él («quiero… para…»), y la «intensidad» de su dolor: alta, media o baja.",
+    `- «perfiles»: de ${MIN_PERFILES} a ${MAX_PERFILES} personas compradoras, sólo las que de verdad sean distintas (ante la duda, menos). A cada una la define su SITUACIÓN DE COMPRA, no su edad, su sexo ni cuánto gana: qué le pasó o qué momento vive para ponerse a buscar esto AHORA, y qué intentó antes. Dos personas de la misma edad que compran por motivos distintos son dos perfiles; dos edades con el mismo motivo, uno solo.`,
+    "- De cada perfil: «nombre», dos o tres palabras que digan su situación (no un dato demográfico); «quien», la situación que lo lleva a comprar y por qué ahora (la edad o el oficio, sólo si cambian el motivo); «probo», qué probó antes para resolverlo y por qué no le bastó (si no se sabe, vacío: no lo inventes); «trabajo», el trabajo que le encarga al producto, como lo diría él («quiero… para…»); y la «intensidad» de su dolor: alta, media o baja.",
     `- «sesgos» de cada perfil: de 3 a 5 de estos, los que más lo mueven a decidir (escritos con su id): ${SESGOS.map((x) => `${x.id} (${x.ayuda.split(":")[0].toLowerCase()})`).join("; ")}.`,
     `- «deseos»: los TRES deseos que más mueven la compra, elegidos de esta lista (escritos igual): ${DESEOS_REISS.join(", ")}. Con el porqué en una frase.`,
     `- «nivel»: el nivel de consciencia dominante del mercado, uno de: ${CLAVES_NIVEL.join(", ")}.`,
@@ -433,9 +461,11 @@ export function pedidoGeneral({ marca, rubro = "", contexto = "", catalogo = [],
     "- «cansados»: hasta 4 mensajes gastados del rubro que el cliente ya no se cree o está cansado de ver.",
     "- «competenciaIndirecta»: hasta 4 OTRAS FORMAS de resolver el mismo problema (hacerlo uno mismo, otro tipo de producto o servicio), cada una con por qué la escogen. Formas, no marcas.",
     "- «anunciosDelRubro»: lo que se repite en los anuncios del rubro (hasta 4 «angulos», 4 «formatos» y 4 «mensajes») y lo que casi nadie hace («nadie»: ángulos o formatos libres, la oportunidad). Sin nombrar marcas. Sácalo de los anuncios ya analizados de arriba y de lo que encuentres buscando; si no tienes de dónde, déjalo vacío y dilo en «faltan».",
+    // La frase de cada hallazgo sólo se pide si hay de dónde copiarla: sin material ni nota de lenguaje, no hay evidencia.
+    ...(hayVoz ? [`- «evidencia»: hasta ${MAX_EVIDENCIA} hallazgos de este estudio (un dolor, una duda, por qué compran, qué probaron antes) que se apoyen en algo que dijo un cliente. De cada uno: «hallazgo», lo que afirmas en pocas palabras; «frase», UNA frase COPIADA letra por letra del MATERIAL o de LO QUE DICEN SUS CLIENTES de arriba, sin arreglarla ni resumirla; y «tipo»: encuesta, comentario, reseña o conversación, sólo si el material lo deja claro (si no, vacío). El sistema comprueba cada frase y descarta la que no esté arriba tal cual: si no hay de dónde copiar, deja la lista vacía.`] : []),
     "",
     "Responde SOLO con JSON, sin texto alrededor:",
-    '{"rubro":"…","resumen":"el panorama del mercado en 4 a 6 frases","competidores":[{"nombre":"…","queHacen":"…","fuerte":"…","debil":"…","enlace":"…"}],"perfiles":[{"nombre":"…","quien":"…","dolor":"…","aspiracion":"…","trabajo":"…","intensidad":"alta|media|baja","sesgos":["…"]}],"deseos":[{"deseo":"…","porque":"…"}],"nivel":{"dominante":"…","porque":"…"},"problemas":{"externos":["…"],"internos":["…"],"principal":"…"},"necesidad":{"cree":"…","real":"…"},"transformacion":{"antes":"…","despues":"…"},"justificacion":"…","cansados":["…"],"competenciaIndirecta":[{"alternativa":"…","porque":"…"}],"anunciosDelRubro":{"angulos":["…"],"formatos":["…"],"mensajes":["…"],"nadie":["…"]},"propuestaValor":"…","diferenciadores":["…"],"tendencias":["…"],"oportunidades":["…"],"faltan":["…"],"fuentes":["https://…"]}',
+    `{"rubro":"…","resumen":"el panorama del mercado en 4 a 6 frases","competidores":[{"nombre":"…","queHacen":"…","fuerte":"…","debil":"…","enlace":"…"}],"perfiles":[{"nombre":"…","quien":"…","probo":"…","dolor":"…","aspiracion":"…","trabajo":"…","intensidad":"alta|media|baja","sesgos":["…"]}],"deseos":[{"deseo":"…","porque":"…"}],"nivel":{"dominante":"…","porque":"…"},"problemas":{"externos":["…"],"internos":["…"],"principal":"…"},"necesidad":{"cree":"…","real":"…"},"transformacion":{"antes":"…","despues":"…"},"justificacion":"…","cansados":["…"],"competenciaIndirecta":[{"alternativa":"…","porque":"…"}],"anunciosDelRubro":{"angulos":["…"],"formatos":["…"],"mensajes":["…"],"nadie":["…"]},"propuestaValor":"…","diferenciadores":["…"],"tendencias":["…"],"oportunidades":["…"],${hayVoz ? '"evidencia":[{"hallazgo":"…","frase":"…","tipo":"…"}],' : ""}"faltan":["…"],"fuentes":["https://…"]}`,
   ].join("\n");
 }
 
@@ -476,7 +506,7 @@ function profundoDeGeneral(d) {
   return salida;
 }
 
-/** Un perfil de comprador, limpio. `trabajo` e `intensidad` sólo si vienen (uno de antes no los trae). */
+/** Un perfil de comprador, limpio. `trabajo`, `intensidad` y `probo` (lo que probó antes) sólo si vienen (uno de antes no los trae). */
 function limpiarPerfil(p) {
   const perfil = {
     nombre: corto(p?.nombre, 60), quien: corto(p?.quien, 300), dolor: corto(p?.dolor, 300), aspiracion: corto(p?.aspiracion, 300),
@@ -486,7 +516,69 @@ function limpiarPerfil(p) {
   const trabajo = corto(p?.trabajo, 240);
   if (trabajo) perfil.trabajo = trabajo;
   if (IDS_INTENSIDAD.includes(p?.intensidad)) perfil.intensidad = p.intensidad;
+  const probo = corto(p?.probo, 240);
+  if (probo) perfil.probo = probo;
   return perfil;
+}
+
+/**
+ * La evidencia YA comprobada, limpia: [{ hallazgo, frase, fuente, tipo? }]. Sólo pasa la que trae su `fuente` (la pone
+ * `evidenciaComprobada` al encontrar la frase): lo que escribe la IA sin comprobar no la trae y se queda fuera. Pura.
+ */
+function limpiarEvidencia(lista) {
+  const fuentes = FUENTES_EVIDENCIA.map((f) => f.id);
+  const tipos = TIPOS_EVIDENCIA.map((t) => t.id);
+  const vistas = new Set();
+  return (Array.isArray(lista) ? lista : []).flatMap((x) => {
+    const hallazgo = corto(x?.hallazgo, 160);
+    const frase = corto(x?.frase, MAX_FRASE_EVIDENCIA);
+    if (!hallazgo || !frase || !fuentes.includes(x?.fuente) || vistas.has(frase)) return [];
+    vistas.add(frase);
+    return [{ hallazgo, frase, fuente: x.fuente, ...(x.fuente === "material" && tipos.includes(x?.tipo) ? { tipo: x.tipo } : {}) }];
+  }).slice(0, MAX_EVIDENCIA);
+}
+
+/**
+ * Lo que la IA dio como evidencia, COMPROBADO: cada frase tiene que estar tal cual (sin contar mayúsculas, tildes,
+ * comillas ni espacios de más) en una frase de la nota «Lenguaje del cliente» o en el material que aportó la agencia.
+ * La que no está se descarta: una frase de cliente no se inventa. Lo que queda es el texto ORIGINAL de donde salió (la
+ * frase entera de la nota, o el trozo del material), y
+ * su `fuente` la pone el código según dónde la encontró. El `tipo` (encuesta, comentario, reseña, conversación) es lo
+ * que la IA leyó en el material: sólo se guarda para lo del material y si es uno de la lista.
+ * → [{ hallazgo, frase, fuente, tipo? }]. Pura.
+ */
+export function evidenciaComprobada(lista, { material = "", lenguaje = "" } = {}) {
+  const deLaNota = frasesDeNota(lenguaje).map((f) => f.texto);
+  const pegado = String(material ?? "");
+  const salida = [];
+  for (const x of Array.isArray(lista) ? lista : []) {
+    const frase = corto(x?.frase, MAX_FRASE_EVIDENCIA);
+    // Una o dos palabras («el precio») están en cualquier texto: no prueban nada.
+    if (frase.split(" ").length < 3 || frase.length < 12) continue;
+    let original = null;
+    // De la nota queda su frase ENTERA (con sus signos): es la que guardó la agencia como dicha por un cliente.
+    for (const f of deLaNota) { if (fraseEnTexto(frase, f)) { original = f; break; } }
+    const fuente = original ? "lenguaje" : "material";
+    if (!original) original = fraseEnTexto(frase, pegado);
+    if (!original) continue;
+    const tipo = TIPOS_EVIDENCIA.find((t) => t.id === sinTildes(x?.tipo))?.id ?? "";
+    salida.push({ hallazgo: x?.hallazgo, frase: original, fuente, tipo });
+  }
+  return limpiarEvidencia(salida);
+}
+
+/**
+ * La evidencia de un borrador corregido a mano: sólo la que YA estaba comprobada en el estudio guardado (misma frase).
+ * Quien corrige puede quitar un hallazgo o cambiar lo que afirma, pero la frase y de dónde salió son las guardadas: por
+ * esa puerta (la pantalla, o Claude por el conector) no entra una frase de cliente que el código no encontró.
+ * → [{ hallazgo, frase, fuente, tipo? }]. Pura.
+ */
+export function evidenciaConservada(nueva, guardada) {
+  const antes = new Map(limpiarEvidencia(guardada).map((x) => [x.frase, x]));
+  return limpiarEvidencia((Array.isArray(nueva) ? nueva : []).flatMap((x) => {
+    const suya = antes.get(corto(x?.frase, MAX_FRASE_EVIDENCIA));
+    return suya ? [{ ...suya, hallazgo: corto(x?.hallazgo, 160) || suya.hallazgo }] : [];
+  }));
 }
 
 const enlaceValido = (u) => (/^https?:\/\/[^\s"<>]+$/i.test(String(u ?? "").trim()) ? String(u).trim().slice(0, 300) : "");
@@ -500,7 +592,7 @@ export function limpiarGeneral(d) {
     competidores: (Array.isArray(d.competidores) ? d.competidores : []).map((c) => ({
       nombre: corto(c?.nombre, 80), queHacen: corto(c?.queHacen, 300), fuerte: corto(c?.fuerte, 240), debil: corto(c?.debil, 240), enlace: enlaceValido(c?.enlace),
     })).filter((c) => c.nombre).slice(0, 8),
-    perfiles: (Array.isArray(d.perfiles) ? d.perfiles : []).map(limpiarPerfil).filter((p) => p.nombre).slice(0, 2),
+    perfiles: (Array.isArray(d.perfiles) ? d.perfiles : []).map(limpiarPerfil).filter((p) => p.nombre).slice(0, MAX_PERFILES),
     deseos: (Array.isArray(d.deseos) ? d.deseos : []).map((x) => ({
       deseo: DESEOS_REISS.find((r) => r.toLowerCase() === String(x?.deseo ?? "").trim().toLowerCase()) ?? "", porque: corto(x?.porque, 300),
     })).filter((x) => x.deseo).filter((x, i, a) => a.findIndex((y) => y.deseo === x.deseo) === i).slice(0, 3),
@@ -516,11 +608,26 @@ export function limpiarGeneral(d) {
     fuentes: (Array.isArray(d.fuentes) ? d.fuentes : []).map(enlaceValido).filter(Boolean).filter((u, i, a) => a.indexOf(u) === i).slice(0, 15),
     ...profundoDeGeneral(d),
   };
+  // La frase de cliente en que se apoya cada hallazgo (opcional: sólo la ya comprobada; un estudio de antes no la trae).
+  const evidencia = limpiarEvidencia(d.evidencia);
+  if (evidencia.length) general.evidencia = evidencia;
   return general.resumen || general.perfiles.length ? general : null;
 }
 
-/** La respuesta de la IA → lo general. Null si no se puede leer. Pura. */
-export const leerGeneral = (texto) => limpiarGeneral(jsonDe(texto));
+/**
+ * La respuesta de la IA → lo general. Null si no se puede leer. La evidencia que escribió la IA NO pasa tal cual: sólo
+ * queda la frase que está de verdad en `material` (lo que pegó la agencia) o en `lenguaje` (la nota «Lenguaje del
+ * cliente»), los mismos textos que se le dieron en el pedido. Sin ellos, no queda ninguna. Pura.
+ */
+export function leerGeneral(texto, { material = "", lenguaje = "" } = {}) {
+  const d = jsonDe(texto);
+  const general = limpiarGeneral(d);
+  if (!general) return null;
+  const evidencia = evidenciaComprobada(d?.evidencia, { material, lenguaje });
+  if (evidencia.length) general.evidencia = evidencia;
+  else delete general.evidencia;
+  return general;
+}
 
 /** Un texto cortado a `n` caracteres en una palabra, con «…» (lo que viaja en el resumen no crece sin control). */
 function breve(t, n) {
@@ -562,7 +669,7 @@ export function resumenGeneral(general) {
   return [
     g.rubro && `Rubro: ${g.rubro}`,
     g.propuestaValor && `Propuesta de valor: ${g.propuestaValor}`,
-    g.perfiles.length && `Perfiles de comprador: ${g.perfiles.map((p) => `${p.nombre} (${p.quien}; le duele: ${p.dolor}${p.intensidad ? ` [${p.intensidad}]` : ""}; quiere: ${p.aspiracion}${p.trabajo ? `; lo contrata para: ${breve(p.trabajo, 120)}` : ""}${p.sesgos.length ? `; lo mueve: ${nombresDeSesgos(p.sesgos).toLowerCase()}` : ""})`).join(" | ")}`,
+    g.perfiles.length && `Perfiles de comprador: ${g.perfiles.map((p) => `${p.nombre} (${p.quien}; le duele: ${p.dolor}${p.intensidad ? ` [${p.intensidad}]` : ""}; quiere: ${p.aspiracion}${p.probo ? `; antes probó: ${breve(p.probo, 120)}` : ""}${p.trabajo ? `; lo contrata para: ${breve(p.trabajo, 120)}` : ""}${p.sesgos.length ? `; lo mueve: ${nombresDeSesgos(p.sesgos).toLowerCase()}` : ""})`).join(" | ")}`,
     g.deseos.length && `Deseos que mueven la compra: ${g.deseos.map((d) => `${d.deseo} (${d.porque})`).join("; ")}`,
     g.nivel.dominante && `Nivel de consciencia dominante: ${nombreDeNivel(g.nivel.dominante)}`,
     ...resumenProfundo(g),
@@ -849,6 +956,13 @@ export function pasosDelEstudio(catalogo, borrador) {
 
 const parrafos = (titulo, items) => (items?.length ? [`## ${titulo}`, ...items.map((x) => `- ${x}`), ""] : []);
 
+/** De dónde salió la frase de un hallazgo, como se dice: «reseña · material que aportó la agencia». Pura. */
+export function textoDeFuente(x) {
+  const fuente = FUENTES_EVIDENCIA.find((f) => f.id === x?.fuente)?.nombre ?? "";
+  const tipo = TIPOS_EVIDENCIA.find((t) => t.id === x?.tipo)?.nombre ?? "";
+  return [tipo, fuente].filter(Boolean).join(" · ");
+}
+
 /** Lo general como nota del cerebro (markdown). Pura. */
 export function notaGeneral(general, { marca = "" } = {}) {
   const g = limpiarGeneral(general);
@@ -859,10 +973,11 @@ export function notaGeneral(general, { marca = "" } = {}) {
     ...(g.rubro ? [`Rubro: ${g.rubro}`, ""] : []),
     ...(g.resumen ? ["## Panorama", g.resumen, ""] : []),
     ...(g.propuestaValor ? ["## Propuesta de valor", g.propuestaValor, ""] : []),
-    ...(g.perfiles.length ? ["## Perfiles de comprador", ...g.perfiles.map((p) => `- **${p.nombre}**: ${p.quien}. Le duele: ${p.dolor}${p.intensidad ? ` (intensidad ${p.intensidad})` : ""}. Quiere: ${p.aspiracion}.${p.trabajo ? ` Lo contrata para: ${p.trabajo}.` : ""}${p.sesgos.length ? ` Lo mueve: ${nombresDeSesgos(p.sesgos).toLowerCase()}.` : ""}`), ""] : []),
+    ...(g.perfiles.length ? ["## Perfiles de comprador", ...g.perfiles.map((p) => `- **${p.nombre}**: ${p.quien}. Le duele: ${p.dolor}${p.intensidad ? ` (intensidad ${p.intensidad})` : ""}. Quiere: ${p.aspiracion}.${p.probo ? ` Antes probó: ${p.probo}.` : ""}${p.trabajo ? ` Lo contrata para: ${p.trabajo}.` : ""}${p.sesgos.length ? ` Lo mueve: ${nombresDeSesgos(p.sesgos).toLowerCase()}.` : ""}`), ""] : []),
     ...(g.deseos.length ? ["## Deseos que mueven la compra", ...g.deseos.map((d) => `- **${d.deseo}**: ${d.porque}`), ""] : []),
     ...(g.nivel.dominante ? ["## Nivel de consciencia dominante", `${nombreDeNivel(g.nivel.dominante)}${g.nivel.porque ? `: ${g.nivel.porque}` : ""}`, ""] : []),
     ...notaProfunda(g),
+    ...(g.evidencia?.length ? ["## En qué se apoya (frases de sus clientes)", ...g.evidencia.map((x) => `- ${x.hallazgo}: «${x.frase}» (${textoDeFuente(x)})`), ""] : []),
     ...parrafos("Diferenciadores", g.diferenciadores),
     ...parrafos("Tendencias", g.tendencias),
     ...parrafos("Oportunidades", g.oportunidades),

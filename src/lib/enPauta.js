@@ -21,7 +21,10 @@
 //
 // `perfil` y `deseo` (a quién le habla la pieza: los pone el lote, lib/loteAnuncios.js) y `sinPublicacion.lista[].gasto30`
 // son de después y OPCIONALES: lo guardado antes no los trae y se lee igual. Los usa el cuadro persona × mensaje
-// (lib/cuadroPersonas.js).
+// (lib/cuadroPersonas.js). También son de después y opcionales, y también para el cuadro: `creado` en cada anuncio (el
+// día en que Meta dice que se creó: de ahí salen los días que lleva corriendo), `resultados30`, `creado` y
+// `tipoResultado` en `sinPublicacion.lista[]`, y `leidos: { anuncios, gasto30 }` (cuántos anuncios encendidos se leyeron
+// y cuánto gastaron entre todos en 30 días, ANTES de recortar las listas: con eso el cuadro comprueba que sus cifras suman).
 //
 // Lo que deja de correr no se borra en el momento: queda `activo: false` con sus últimas cifras (sus perdedores son lo
 // que más enseña: probar varios y quedarse con lo que funciona) y se olvida a los `DIAS_SIN_PAUTA` días.
@@ -60,6 +63,11 @@ const r2 = (n) => Math.round(n * 100) / 100;
 const corto = (t, n) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const esObjeto = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
 const dias = (de, a) => Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / DIA);
+/** El día (AAAA-MM-DD) de una fecha de Meta («2026-12-01T10:00:00-0500») o de las nuestras; "" si no lo es. */
+const diaDe = (x) => {
+  const d = String(x ?? "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "";
+};
 const fechaCorta = (iso) => {
   const t = Date.parse(`${String(iso ?? "").slice(0, 10)}T12:00:00Z`);
   return Number.isFinite(t) ? new Date(t).toLocaleDateString("es-PA", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
@@ -265,6 +273,8 @@ function anuncioGuardado(a) {
     tipoResultado: corto(a.tipoResultado, 20), nombreResultado: corto(a.nombreResultado, 40), objetivo: corto(a.objetivo, 40),
     enlace: /^https:\/\/adsmanager\.facebook\.com\//.test(String(a.enlace ?? "")) ? String(a.enlace) : "",
     ...(a.veredicto ? { veredicto: corto(a.veredicto, 40) } : {}),
+    // El día en que se creó (si Meta lo dijo): los días que lleva corriendo, para el cuadro persona × mensaje.
+    ...(diaDe(a.creado) ? { creado: diaDe(a.creado) } : {}),
     d7: cifraCorta(a.d7), d30: cifraCorta(a.d30),
   };
 }
@@ -301,6 +311,8 @@ export function limpiarEnPauta(x) {
       nuevo: num(sin.nuevo), otra: num(sin.otra), sinDato: num(sin.sinDato),
       lista: (Array.isArray(sin.lista) ? sin.lista : []).slice(0, MAX_SIN_PUBLICACION),
     },
+    // Lo leído entero (opcional: una foto de antes no lo trae): cuántos anuncios y cuánto gastaron en 30 días.
+    ...(esObjeto(d.leidos) ? { leidos: { anuncios: Math.max(0, Math.floor(num(d.leidos.anuncios))), gasto30: r2(Math.max(0, num(d.leidos.gasto30))) } } : {}),
   };
 }
 
@@ -317,8 +329,16 @@ export function juntarEnPauta({ anuncios = [], indice = new Map(), posts = new M
   const porAnuncio = new Map();
   const sin = { nuevo: 0, otra: 0, sinDato: 0, lista: [] };
   const externos = new Set(antes.externos);
+  // Lo leído ENTERO, antes de recortar ninguna lista: el cuadro persona × mensaje comprueba con esto que sus cifras suman.
+  const leidos = { anuncios: 0, centavos: 0 };
+  const yaContado = new Set();
   for (const a of anuncios) {
     if (!a?.id) continue;
+    if (!yaContado.has(String(a.id))) {
+      yaContado.add(String(a.id));
+      leidos.anuncios++;
+      leidos.centavos += Math.round(r2(num(a.d30?.gasto)) * 100);
+    }
     for (const e of externosDe(a.creativo)) externos.add(e);
     const pub = casarCreativo(a.creativo, indice);
     if (!pub) {
@@ -327,7 +347,13 @@ export function juntarEnPauta({ anuncios = [], indice = new Map(), posts = new M
       if (sin.lista.length < MAX_SIN_PUBLICACION) {
         // Su gasto de 30 días (opcional): el cuadro persona × mensaje lo suma cuando alguien lo asigna a mano.
         const gasto30 = r2(num(a.d30?.gasto));
-        sin.lista.push({ id: String(a.id), nombre: corto(a.nombre, 120), campana: corto(a.campana, 120), tipo, ...(gasto30 > 0 ? { gasto30 } : {}) });
+        sin.lista.push({
+          id: String(a.id), nombre: corto(a.nombre, 120), campana: corto(a.campana, 120), tipo, ...(gasto30 > 0 ? { gasto30 } : {}),
+          // Sus resultados de 30 días, qué resultado busca y el día en que se creó (opcionales): para juzgar su casilla.
+          ...(a.d30 ? { resultados30: num(a.d30.resultados) } : {}),
+          ...(corto(a.tipoResultado, 20) ? { tipoResultado: corto(a.tipoResultado, 20) } : {}),
+          ...(diaDe(a.creado) ? { creado: diaDe(a.creado) } : {}),
+        });
       }
       porAnuncio.set(String(a.id), { sinPublicacion: { tipo, texto: TEXTO_SIN_PUBLICACION[tipo] } });
       continue;
@@ -363,6 +389,7 @@ export function juntarEnPauta({ anuncios = [], indice = new Map(), posts = new M
       v: 1, leidoAt: leidoAt || null, cuenta: corto(cuenta, 40), moneda: corto(moneda, 5) || "USD",
       referencia: num(referencia) > 0 ? r2(num(referencia)) : null, creativo,
       publicaciones: Object.fromEntries(lista), externos: [...externos].slice(-MAX_EXTERNOS), sinPublicacion: sin,
+      leidos: { anuncios: leidos.anuncios, gasto30: leidos.centavos / 100 },
     },
     porAnuncio,
   };
