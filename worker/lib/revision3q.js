@@ -59,6 +59,7 @@ import {
 } from "../../src/lib/tresQ.js";
 import { alertasDelDia, alertasGravesDiarias, alertasDelPixel, desdeDeLaSerie, DIAS_SERIE } from "../../src/lib/alertas3q.js";
 import { presupuestoDelMes, temporadaDelMes, idDelPlanDelMes } from "../../src/lib/planCiclo.js";
+import { rechazoDelAnuncio } from "../../src/lib/rechazos.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
 const FIRMA = { userId: "sistema", nombre: "Revisión de campañas", color: "#1E90FF" };
@@ -235,6 +236,29 @@ async function insightsDe(env, token, act, nivel, ventana, estado) {
   return [];
 }
 
+const MAX_RECHAZADOS = 10;
+/**
+ * El MOTIVO de los anuncios rechazados o con problemas (`ad_review_feedback` e `issues_info`), en UNA sola petición y
+ * sólo si hay alguno: se le añade a cada anuncio de la lista (la explicación la arma src/lib/rechazos.js). Va aparte
+ * de la lista de anuncios a propósito: si Meta no acepta esos campos, la lista sigue llegando y el aviso queda como
+ * antes («el motivo está en el Ads Manager»). SIN PROBAR contra Meta real. Nunca lanza.
+ */
+export async function motivosDeRechazo(env, token, anuncios) {
+  const rechazados = (anuncios ?? []).filter((a) => ["DISAPPROVED", "WITH_ISSUES"].includes(String(a?.effective_status ?? "").toUpperCase())).slice(0, MAX_RECHAZADOS);
+  if (!rechazados.length) return;
+  try {
+    const r = await graph(env, token, "/", { params: { ids: rechazados.map((a) => a.id).join(","), fields: "ad_review_feedback,issues_info" } });
+    for (const a of rechazados) {
+      const de = r?.[String(a.id)];
+      if (!de) continue;
+      if (de.ad_review_feedback) a.ad_review_feedback = de.ad_review_feedback;
+      if (de.issues_info) a.issues_info = de.issues_info;
+    }
+  } catch (e) {
+    console.error("revisión 3Q: el motivo de los rechazados", e?.message ?? e);
+  }
+}
+
 /**
  * Lo que necesita la revisión de una cuenta: lo encendido (campañas, conjuntos y anuncios, éstos con su creativo), sus
  * cifras por nivel en 30, 14 y 7 días y, con `hoy`, la serie DIARIA por campaña (desde el 1 del mes o 14 días atrás) y
@@ -260,6 +284,7 @@ export async function leerCuenta(env, token, cuenta, { hoy = "" } = {}) {
     ayer ? serieDiaria(env, token, act, "campaign", desdeDeLaSerie(hoy), ayer) : null,
     ayer ? serieDiaria(env, token, act, "ad", sumarDias(hoy, -DIAS_SERIE), ayer) : null,
   ]);
+  await motivosDeRechazo(env, token, anuncios);
   const leidoCon = estado.campaign === 1 || estado.adset === 1 || estado.ad === 2 ? "basico" : estado.ad === 1 ? "sin-rankings" : "completo";
   return {
     campanas, conjuntos, anuncios, filas: { campaign: fc, adset: fs, ad: fa }, diario: { campanas: diaCampanas, anuncios: diaAnuncios },
@@ -302,6 +327,7 @@ export function campanasParaRevisar(meta, cuenta, etapas = {}) {
           creada: a.created_time ?? "", actualizada: a.updated_time ?? "",
           titulo: a.creative?.title ?? "", miniatura: miniatura(a.creative?.thumbnail_url), creativo: creativoDe(a.creative),
           rankings: rankingsDe(i[7] ?? i[30]), i,
+          ...(rechazoDelAnuncio(a) ? { rechazo: rechazoDelAnuncio(a) } : {}),
         };
       }),
     };
@@ -599,6 +625,8 @@ export async function alertasDelCliente(env, acceso, clientId, { hoy = fechaEnZo
         console.error("revisión 3Q, cron: qué publicación es cada anuncio", clientId, e);
       }
     }
+    // El motivo de lo rechazado (una petición, sólo si hay algún rechazado): el aviso sale ya explicado.
+    await motivosDeRechazo(env, token, anuncios);
     const graves = alertasGraves({
       campanas: (campanas?.data ?? []).map((c) => ({ ...c, ayer: c.insights?.data?.[0]?.spend ?? 0 })),
       anuncios,

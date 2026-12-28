@@ -40,6 +40,8 @@ let env;
 let llamadas;
 let rechazar; // qué campos rechaza Meta con un #100
 let estadoAnuncio;
+/** Lo que Meta contesta al preguntar el motivo de un rechazado (null: no acepta el campo). */
+let motivoRechazo;
 let gastoAyer;
 let peticionesIA;
 let diario; // la serie diaria (`time_increment=1`) por nivel
@@ -107,6 +109,11 @@ async function falso(entrada, init = {}) {
       { id: "902", name: "Abierto", campaign_id: "800", status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "1000", learning_stage_info: { status: "SUCCESS" } },
     ] });
   }
+  // El motivo de los rechazados: una petición con sus ids (worker/lib/revision3q.js → motivosDeRechazo).
+  if (ruta === "/" && params.ids) {
+    if (!motivoRechazo) return respuesta({ error: { message: "(#100) ad_review_feedback is not valid", code: 100 } }, 400);
+    return respuesta(Object.fromEntries(params.ids.split(",").map((id) => [id, { id, ad_review_feedback: { global: motivoRechazo } }])));
+  }
   if (ruta === "/act_111/ads") {
     const todos = [
       { id: "9011", name: "Reel bebé", campaign_id: "800", adset_id: "901", status: "ACTIVE", effective_status: "ACTIVE", creative: { thumbnail_url: "https://scontent.fbcdn.net/t.jpg", title: "Reel" } },
@@ -173,6 +180,7 @@ beforeEach(async () => {
   llamadas = [];
   rechazar = [];
   estadoAnuncio = "ACTIVE";
+  motivoRechazo = null;
   gastoAyer = 5;
   peticionesIA = [];
   diario = { campaign: [], ad: [] };
@@ -320,7 +328,9 @@ describe("el cron: lo grave de cada día", () => {
     expect(await revision3qPendiente(env, a("2026-11-06T14:00:00.000Z"))).toBe(1); // 9:00
     // Las campañas, los anuncios encendidos (con su creativo), lo de 7 días por campaña y, para «En pauta» (entrega 7),
     // lo de cada anuncio en 7 y 30 días, y la serie diaria por campaña (desde 4 días atrás o el 1 del mes).
-    expect(llamadas).toHaveLength(6);
+    // Y, como hay un anuncio rechazado, UNA más: su motivo (aquí Meta no acepta el campo y el aviso queda como antes).
+    expect(llamadas).toHaveLength(7);
+    expect(llamadas.filter((l) => l.params.ids).map((l) => [l.params.ids, l.params.fields])).toEqual([["9021", "ad_review_feedback,issues_info"]]);
     expect(llamadas.find((l) => l.params.time_increment).params.time_range).toBe('{"since":"2026-11-01","until":"2026-11-05"}');
     const lista = avisos();
     // No gastó ayer y un anuncio rechazado (la campaña 700 gasta y tiene conversaciones; nadie con el doble sin una).
@@ -336,6 +346,26 @@ describe("el cron: lo grave de cada día", () => {
     llamadas.length = 0;
     expect(await revision3qPendiente(env, a("2026-11-06T16:00:00.000Z"))).toBe(0);
     expect(llamadas).toEqual([]);
+  });
+
+  it("un rechazado llega con el motivo de Meta y qué corregir; sin rechazados no se pregunta nada de más", async () => {
+    await conNumeros();
+    llamadas.length = 0;
+    estadoAnuncio = "DISAPPROVED";
+    motivoRechazo = { "Personal Attributes": "Ads must not imply personal attributes." };
+    expect(await revision3qPendiente(env, a("2026-11-06T14:00:00.000Z"))).toBe(1);
+    const textos = avisos().map((x) => x.texto);
+    expect(textos.some((t) => /Meta rechazó el anuncio «Foto».*por sus políticas: «Personal Attributes: Ads must not imply personal attributes\.»\. No le digas a quien lee/.test(t))).toBe(true);
+    // La revisión de la pantalla lo trae en el anuncio: el veredicto con el motivo y los pasos.
+    const r = await (await revision(JEFE)).json();
+    const foto = r.campanas.flatMap((c) => c.anuncios ?? []).find((x) => x.id === "9021");
+    expect(foto.veredicto.motivo).toMatch(/rechazó este anuncio por sus políticas.*Personal Attributes/);
+    expect(foto.semaforo.pasos.join(" ")).toMatch(/anuncio NUEVO desde Anuncios → Crear/);
+    // Sin ningún rechazado, ni una petición de motivos.
+    estadoAnuncio = "ACTIVE";
+    llamadas.length = 0;
+    await revision(JEFE);
+    expect(llamadas.some((l) => l.params.ids)).toBe(false);
   });
 
   it("al día siguiente lo mira otra vez, pero lo ya avisado no se repite; lo nuevo, sí", async () => {

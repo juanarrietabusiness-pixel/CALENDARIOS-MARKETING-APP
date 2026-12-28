@@ -701,3 +701,26 @@ y la Biblioteca.
   diario. «Anuncios corriendo» es lo ÚLTIMO que se leyó de Meta, no lo de ahora. La pestaña entra por el recorrido
   hasta que se completa; después por Campañas, recordado en `localStorage` por cliente (otro navegador vuelve a
   empezar por el recorrido). `/cliente/x/anuncios/campanas` abre siempre el árbol.
+- **La revisión antes de publicar es la MISMA en la pantalla, en el servidor y en el MCP** (`src/lib/revisionPrevia.js`):
+  la pantalla la repinta con los hechos que le devuelve `POST …/revision-previa` (que sólo lee) y `crearCampana` la vuelve a
+  correr con lo guardado en D1 antes de tocar Meta, así que saltarse la pantalla no sube nada en rojo. Un dato que no se
+  pudo averiguar NO es rojo: sale «revísalo tú». Lo que contesta Meta con un «no» (WhatsApp de la página, forma de pago)
+  queda en amarillo y no bloquea solo, porque esas lecturas están **sin probar contra Meta real**; bloquean lo que falta,
+  el enlace que devuelve error, la cuenta desactivada y el píxel que ya no está. Un rojo de una regla de texto (hablarle a
+  quien lee de su salud, su dinero…) se puede dar por revisado: el id queda en `borrador.revisados`.
+- **Los retoques automáticos de Meta se apagan al crear el anuncio** (`sinRetoquesDeMeta` en `src/lib/anuncios.js`:
+  `degrees_of_freedom_spec` con cada mejora en `OPT_OUT`), salvo que el borrador diga `retoques: "meta"`. Si Meta rechaza
+  ese bloque, el creativo se crea SIN él (un solo reintento) y la respuesta lleva `retoquesSinApagar`: la pantalla y el MCP
+  dicen que se apaguen a mano en el Ads Manager. Las claves son las de la documentación de la v23; **sin probar contra Meta
+  real**, y lo que Meta hace cuando el bloque no va no está documentado.
+- **El seguimiento del enlace (`url_tags`) lleva valores FIJOS**, no las variables dinámicas de Meta (`{{campaign.name}}`…),
+  que no se pudieron confirmar: fuente, medio, el nombre de la campaña y el del anuncio hechos slug. No se pone en anuncios
+  a WhatsApp ni si el enlace ya trae `utm_`.
+- **El motivo de un rechazo se pide APARTE y sólo si hay rechazados** (`motivosDeRechazo` en `worker/lib/revision3q.js`:
+  una petición `?ids=…&fields=ad_review_feedback,issues_info`, 10 anuncios como mucho). No va en la lista de anuncios a
+  propósito: si Meta no acepta esos campos, la lista sigue llegando y el aviso queda como antes. El repaso diario pasa de 6
+  a 7 llamadas sólo ese día. `DISAPPROVED` es por políticas (se corrige y se sube como anuncio nuevo); `WITH_ISSUES`, un
+  problema de la cuenta (no hace falta crear nada). La forma de esos campos, **sin probar contra Meta real**.
+- **Los errores de Meta se explican por código o por palabras de su frase** (`src/lib/erroresMeta.js`) y la frase original
+  va siempre al final entre paréntesis. El 190 (sesión caducada) y los permisos siguen por `mensajeMeta`. La tabla se amplía
+  con los que de verdad salgan: lo que no reconoce se enseña como lo dice Meta.

@@ -44,6 +44,7 @@ import { mediosDe } from "../../src/lib/publicacion.js";
 import { ahora, uuid } from "./ids.js";
 import { conexionEfectiva, DELEGADA } from "./plataforma.js";
 import { hechosGuardados } from "./revisionPrevia.js";
+import { explicarErrorDeAnuncios } from "../../src/lib/erroresMeta.js";
 import { revisionPrevia, rojosDeRevision } from "../../src/lib/revisionPrevia.js";
 
 export class ErrorAnuncios extends Error {
@@ -64,6 +65,11 @@ export function mensajeAnuncios(e) {
   if (e instanceof ErrorAnuncios) return e.message;
   if (e instanceof ErrorMeta && (e.codigo === 10 || e.codigo === 200 || e.codigo === 294 || (e.codigo >= 200 && e.codigo < 300))) {
     return `Meta no dio permiso para los anuncios: ${e.detalle || e.message}. El administrador tiene que pulsar «Conceder permisos de anuncios» y tener un rol en la cuenta publicitaria.`;
+  }
+  // Los que más salen al publicar, con qué hacer (src/lib/erroresMeta.js); la frase de Meta va al final.
+  if (e instanceof ErrorMeta && e.codigo !== 190) {
+    const explicado = explicarErrorDeAnuncios({ codigo: e.codigo, subcodigo: e.subcodigo, mensaje: e.message, titulo: e.titulo, detalle: e.detalle });
+    if (explicado) return explicado;
   }
   if (e instanceof ErrorMeta && e.titulo) return `${e.titulo}: ${e.detalle || e.message}`;
   return mensajeMeta(e);

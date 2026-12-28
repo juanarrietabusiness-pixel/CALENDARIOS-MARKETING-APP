@@ -354,6 +354,13 @@ src/
                           número mágico y a la meta de ventas)
     recorridoAnuncios.js  El recorrido de cinco pasos de los anuncios de un cliente (números, presupuesto, plan, crear,
                           mejorar): el estado de cada uno desde lo guardado y a qué pestaña lleva
+    revisionPrevia.js     La revisión ANTES DE PUBLICAR una campaña: los puntos en verde, amarillo, rojo o «revísalo tú»
+                          (campaña, anuncios, destino, cuenta) desde el borrador y los hechos que averigua el servidor; lo
+                          rojo no se sube (puro; también el Worker)
+    rechazos.js           Un anuncio rechazado, explicado: por políticas (se corrige el anuncio) o técnico (se arregla la
+                          cuenta), con el motivo que da Meta y qué hacer (puro; también el Worker)
+    erroresMeta.js        Los errores de Meta al crear o cambiar anuncios, en español y con qué hacer, por código o por
+                          palabras de su frase (puro; también el Worker)
     manualCiclo.js        Lo del Manual que lee el plan: el reparto por etapa (60/20/10/10, que sume 100), el de un cliente a
                           mano (`repartoDelCliente`) y los anuncios por conjunto (3–6) (puro)
     anunciosPlan.js       Los ANUNCIOS del plan de campañas: «¿Qué vas a hacer?» (campañas, productos, lo que se quiere lograr), lo
@@ -972,6 +979,9 @@ worker/
     planCampanas.js       El plan de un cliente y un mes (lo que lee de la base, también lo aprendido de sus anuncios), el progreso
                           de la guía (planes_campana con tipo «ciclo») y plan_de_campanas para el asistente y Claude
     recorridoAnuncios.js  GET /api/anuncios/clientes/:c/recorrido: los cinco pasos de sus anuncios, sólo de D1
+    revisionPrevia.js     POST /api/anuncios/clientes/:c/revision-previa: los hechos de la revisión antes de publicar (lo
+                          guardado en D1 y, si se puede, la cuenta, el WhatsApp de la página, el píxel y abrir el enlace);
+                          sólo lee
     enPauta.js            La lista de anuncios con su creativo (escalera #100), ponerlo al día desde la revisión y el cron,
                           GET …/en-pauta, GET|POST …/para-pautar y `preferenciasDelCliente` (lote, director y plan)
     whatsapp.js           El kit de WhatsApp (leer, guardar con `actualizar`, la IA que propone) y la voz del cliente (el testigo

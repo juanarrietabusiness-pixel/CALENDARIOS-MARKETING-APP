@@ -46,6 +46,7 @@ import { evaluar, ACCIONES_DIAGNOSTICO, UMBRALES as UMBRALES_DIAGNOSTICO } from 
 import { ETAPAS_CICLO, idEtapaCiclo } from "./cicloVentas.js";
 import { UMBRALES_3Q, limpiarUmbrales3q } from "./umbrales3q.js";
 import { diasEntre, sumarDias } from "./agenda.js";
+import { rechazoDelAnuncio } from "./rechazos.js";
 
 export { UMBRALES_3Q, limpiarUmbrales3q };
 
@@ -654,7 +655,8 @@ function juzgar(x, nivel, ctx, { hijos = [], subconjuntos = [], conBoton = true 
   const acciones = accionesQ3(q2);
   const con = (veredictoFinal) => ({ q1, q7, tendencia, q2, veredicto: veredictoFinal });
   if (rechazado(x.estado)) {
-    return con(veredicto("revisar", `Meta lo marca como ${estadoAnuncio(x.estado).texto.toLowerCase()}: revísalo en el Ads Manager (el motivo está ahí).`, { acciones: [{ id: "adsmanager", que: "entrega", titulo: "Abrir en el Ads Manager", texto: "", ir: "adsmanager" }] }));
+    // Con el motivo de Meta (src/lib/rechazos.js): rechazado por políticas no es lo mismo que un problema técnico.
+    return con(veredicto("revisar", x.rechazo?.frase || `Meta lo marca como ${estadoAnuncio(x.estado).texto.toLowerCase()}: revísalo en el Ads Manager (el motivo está ahí).`, { ...(x.rechazo ? { rechazo: x.rechazo } : {}), acciones: [{ id: "adsmanager", que: "entrega", titulo: "Abrir en el Ads Manager", texto: "", ir: "adsmanager" }] }));
   }
   const b = base({ ...x, presupuestoDiario: conBoton ? x.presupuestoDiario : null }, nivel, ctx);
   if (b?.accion === "revisar") return con(veredicto("revisar", b.motivo));
@@ -887,7 +889,9 @@ export function semaforoDe(x, nivel, { moneda = "USD", conjunto = "" } = {}) {
       donde = `${aqui} → apagar el interruptor`;
       break;
     case "revisar":
-      pasos = [busca, "Mira la columna «Entrega»: dice si está en revisión, rechazado, sin método de pago o con un público muy chico.", "Si Meta lo rechazó, abre el anuncio y lee el motivo; corrige la pieza o el texto y vuelve a enviarlo."];
+      pasos = v.rechazo
+        ? [...v.rechazo.pasos, ...(v.rechazo.motivos.length > 1 ? [`Meta dio ${v.rechazo.motivos.length} motivos: ${v.rechazo.motivos.map((m) => `«${m}»`).join("; ")}.`] : [])]
+        : [busca, "Mira la columna «Entrega»: dice si está en revisión, rechazado, sin método de pago o con un público muy chico.", "Si Meta lo rechazó, abre el anuncio y lee el motivo; corrige la pieza o el texto y vuelve a enviarlo."];
       donde = `${aqui} → columna «Entrega»`;
       break;
     case "escalar":
@@ -1175,7 +1179,12 @@ export function alertasGraves({ campanas = [], anuncios = [], semana = [], numer
     const c = encendidas.get(String(a.campaign_id ?? ""));
     if (!c || !rechazado(a.effective_status)) continue;
     const como = String(a.effective_status).toUpperCase() === "DISAPPROVED" ? "rechazó" : "marca con problemas";
-    salida.push({ clave: `rechazado:${a.id}`, tipo: "rechazado", texto: `Meta ${como} el anuncio «${a.name ?? a.id}» de «${c.name ?? c.id}»${cliente}: el motivo está en el Ads Manager.` });
+    // Con el motivo de Meta, si se pudo leer: por políticas (se corrige el anuncio) o técnico (se arregla la cuenta).
+    const r = rechazoDelAnuncio(a);
+    const motivo = r?.motivos.length
+      ? `${r.tipo === "politicas" ? "por sus políticas" : "por un problema de la cuenta, no por lo que dice"}: «${r.motivos[0]}». ${r.pasos[0]}`
+      : "el motivo está en el Ads Manager.";
+    salida.push({ clave: `rechazado:${a.id}`, tipo: "rechazado", texto: `Meta ${como} el anuncio «${a.name ?? a.id}» de «${c.name ?? c.id}»${cliente}${r?.motivos.length ? " " : ": "}${motivo}` });
   }
   const mixto = destino === "ambos";
   const web = destino === "web";
