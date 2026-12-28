@@ -38,6 +38,11 @@
 .plan-conjuntos, .plan-anuncios { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
 .plan-conjuntos li { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--fs-xs); min-width: 0; }
 .plan-conjuntos p { margin: var(--sp-1) 0 0; overflow-wrap: anywhere; }
+/* Lo que falta de un público (el lugar, los intereses) y los intereses con su botón de copiar. */
+.plan-conjuntos p[data-falta] { color: var(--text); font-weight: 600; }
+.plan-intereses { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.plan-intereses .btn { min-height: var(--tap-sm); }
+.plan-reserva { background: var(--alt-soft); border: 1px solid var(--alt-line); color: var(--text); }
 
 
 
@@ -136,6 +141,11 @@
 .plan-sim-tabla tr:last-child th, .plan-sim-tabla tr:last-child td { border-bottom: 0; }
 .plan-sim-tabla td[data-frente="fuera"], .plan-sim-tabla td[data-llega="false"] { color: var(--accent-alt); }
 .plan-sim-tabla td[data-frente="dentro"], .plan-sim-tabla td[data-llega="true"] { color: var(--success); }
+/* «Casi cumple»: ni verde ni de aviso; lo dice el texto de al lado. */
+.plan-sim-tabla td[data-frente="casi"] { color: var(--text); font-weight: 600; }
+.plan-sim-ayuda { margin: 0; display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-xs); }
+.plan-sim-ayuda dt { font-weight: 600; }
+.plan-sim-ayuda dd { margin: 0; overflow-wrap: anywhere; }
 .plan-falta { display: flex; flex-direction: column; gap: var(--sp-2); }
 .plan-falta ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
 .plan-falta li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); justify-content: space-between; padding: var(--sp-2); background: var(--surface-2); border-radius: var(--radius-sm); font-size: var(--fs-xs); }

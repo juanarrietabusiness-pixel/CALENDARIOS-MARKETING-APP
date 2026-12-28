@@ -93,7 +93,10 @@ describe("el plan del ciclo", () => {
     expect(eva.conjuntos.map((x) => x.publico.publicos)).toEqual([["interaccion-30"], ["interaccion-90"]]);
     expect(eva.conjuntos[0].excluye.publicos).toEqual(["mensajes-30", "clientes"]);
     expect(con.conjuntos[0].publico.publicos).toEqual(["mensajes-30"]);
-    expect(asc.conjuntos[0].publico.publicos).toEqual(["clientes"]);
+    // Ascensión: los compradores de 180 días y la lista de clientes.
+    expect(asc.conjuntos[0].publico.publicos).toEqual(["compradores-180", "clientes"]);
+    // Presentación excluye también a los compradores de 180 días.
+    expect(pre.conjuntos[0].excluye.publicos).toEqual(["interaccion-90", "clientes", "compradores-180"]);
     // Objetivo de interacción a WhatsApp, maximizar conversaciones, ubicaciones Advantage+.
     expect(pre).toMatchObject({ objetivo: "interaccion", appMensajes: "WhatsApp", rendimiento: "Maximizar el número de conversaciones", ubicaciones: "Advantage+ (automáticas)" });
     expect(pre.anunciosPorConjunto).toBe(4);
@@ -104,7 +107,8 @@ describe("el plan del ciclo", () => {
     // Los de quien ya interactuó van sin edad en el nombre (abierta).
     expect(eva.conjuntos[0].nombre).toBe("Interactuaron · 30 días");
     // Los públicos a crear, sin los de la web.
-    expect(p.publicos.map((x) => x.id)).toEqual(["interaccion-30", "interaccion-90", "mensajes-30", "clientes", "similares-1"]);
+    // Con historial, el similar sale de quienes compraron (no de quien interactuó).
+    expect(p.publicos.map((x) => x.id)).toEqual(["interaccion-30", "interaccion-90", "mensajes-30", "clientes", "compradores-180", "similares-clientes"]);
   });
 
   it("cuenta nueva: presentación y evaluación, 75/25, dos de intereses (uno por perfil) y Advantage+ sólo de prueba", () => {
@@ -128,13 +132,15 @@ describe("el plan del ciclo", () => {
     // En la web, quien visitó la web ya es de conversión: evaluación le habla a quien interactuó y lo excluye.
     expect(eva.conjuntos[0].publico.publicos).toEqual(["interaccion-30"]);
     expect(eva.conjuntos[0].excluye.publicos).toEqual(["visitas-30", "clientes"]);
-    expect(con.conjuntos[0].publico.publicos).toEqual(["carrito-30", "visitas-30"]);
+    // Una tienda en la web: quien empezó a pagar, dejó el carrito, vio un producto o visitó la web.
+    expect(con.conjuntos[0].publico.publicos).toEqual(["pago-30", "carrito-30", "producto-30", "visitas-30"]);
     expect(p.publicos.map((x) => x.id)).toContain("carrito-30");
     // Un servicio que capta por formulario en la web no tiene carrito.
     const servicio = plan({ negocio: { ...NEGOCIO, tipo: "segunda-necesidad", destino: "web" } });
     expect(servicio.objetivo).toBe("clientes");
     expect(servicio.campanas.find((c) => c.id === "conversion").conjuntos[0].publico.publicos).toEqual(["visitas-30"]);
     expect(servicio.publicos.map((x) => x.id)).not.toContain("carrito-30");
+    expect(servicio.publicos.map((x) => x.id)).not.toContain("pago-30");
   });
 
   it("el reparto y los anuncios del Manual mandan", () => {
@@ -326,7 +332,11 @@ describe("la guía de montaje", () => {
     const g = guiaDeMontaje(plan());
     // Antes de empezar: las etiquetas de WhatsApp Business (en una web, el píxel) y los públicos.
     expect(g[0].id).toBe("antes:etiquetas");
-    expect(g.slice(1, 6).every((x) => x.nivel === "publico")).toBe(true);
+    // Y el permiso de WhatsApp Business para que las etiquetas lleguen a Meta (sólo en clientes de WhatsApp).
+    expect(g[1].id).toBe("antes:permiso");
+    expect(g[1].titulo).toMatch(/WhatsApp Business/);
+    expect(g.slice(2, 8).every((x) => x.nivel === "publico")).toBe(true);
+    expect(guiaDeMontaje(plan({ negocio: { ...NEGOCIO, destino: "web" } })).some((x) => x.id === "antes:permiso")).toBe(false);
     expect(guiaDeMontaje(plan({ negocio: { ...NEGOCIO, destino: "web" } }))[0].id).toBe("antes:pixel");
     const pre = g.filter((x) => x.grupo === "presentacion").map((x) => x.id);
     expect(pre).toEqual(["presentacion:campana", "presentacion:c1", "presentacion:a1", "presentacion:a2", "presentacion:a3", "presentacion:a4", "presentacion:c2", "presentacion:c3"]);
@@ -335,8 +345,8 @@ describe("la guía de montaje", () => {
     expect(campana.campos.find((f) => f.etiqueta === "Presupuesto de la campaña Advantage+").valor).toMatch(/Desactivado/);
     expect(g.find((x) => x.id === "evaluacion:campana").campos.find((f) => f.etiqueta === "Presupuesto de la campaña Advantage+").valor).toMatch(/^Activado: \$1\.33 al día/);
     const c1 = g.find((x) => x.id === "presentacion:c1");
-    expect(c1.campos.map((f) => f.etiqueta)).toEqual(["Nombre", "Presupuesto diario", "App de mensajes", "Objetivo de rendimiento", "Puja", "Calendario", "Edad", "Público",
-      "Segmentación detallada Advantage", "Excluir", "Público Advantage+", "Ubicaciones", "Llegar a más personas con más probabilidad de clic"]);
+    expect(c1.campos.map((f) => f.etiqueta)).toEqual(["Nombre", "Presupuesto diario", "App de mensajes", "Objetivo de rendimiento", "Puja", "Calendario", "Lugar", "Edad", "Género", "Público",
+      "Intereses para buscar", "Segmentación detallada Advantage", "Excluir", "Público Advantage+", "Ubicaciones", "Llegar a más personas con más probabilidad de clic"]);
     expect(c1.campos.at(-1).valor).toBe("Desactivado");
     expect(c1.campos.find((f) => f.etiqueta === "Excluir").valor).toMatch(/Interactuaron · 90 días, Lista de clientes/);
     expect(g.find((x) => x.id === "presentacion:c2").nota).toMatch(/Duplica el conjunto 1/);

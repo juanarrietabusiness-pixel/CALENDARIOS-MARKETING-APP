@@ -7,6 +7,7 @@ import { crearAcceso } from "../../worker/lib/acceso.js";
 import { crearEjecutor } from "../../worker/lib/herramientasServidor.js";
 import { crearHerramientasMCP, HERRAMIENTAS_MCP } from "../../worker/lib/mcp.js";
 import { idDelCiclo } from "../../worker/lib/planCampanas.js";
+import { guiaDeMontaje } from "../../src/lib/planCiclo.js";
 
 // ============================================================
 // El plan de campañas contra una D1 de verdad
@@ -407,6 +408,27 @@ describe("el plan que se completa y el recorrido", () => {
     expect((await ciclo(JEFE, "c1", "", { method: "PUT", body: { mes: "2026-11", recompra: "quizá" } })).status).toBe(400);
     // Sólo lectura no la contesta.
     expect((await ciclo(LECTOR, "c1", "", { method: "PUT", body: { mes: "2026-11", recompra: "si" } })).status).toBe(403);
+  });
+
+  it("el lugar sale de «Lo esencial» del cliente; sin él (y siendo la agencia, sin país) el plan dice que falta", async () => {
+    const sin = (await (await ciclo(JEFE)).json()).plan;
+    expect(sin.lugar).toMatchObject({ texto: "", de: "" });
+    expect(sin.lugar.falta).toMatch(/Lo esencial/);
+    expect(sin.avisos.some((a) => a.codigo === "sin-lugar")).toBe(true);
+    expect(sin.campanas[0].conjuntos[0].lugar).toBe("");
+    db.sqlite.prepare("update clients set esencial = ? where id = 'c1'").run(JSON.stringify({ ubicacion: "Ciudad de Panamá, envíos a todo el país" }));
+    const r = await (await ciclo(JEFE)).json();
+    expect(r.plan.lugar).toMatchObject({ texto: "Ciudad de Panamá, envíos a todo el país", de: "esencial", pais: "PA" });
+    expect(r.plan.avisos.some((a) => a.codigo === "sin-lugar")).toBe(false);
+    expect(r.plan.campanas[0].conjuntos[0].nombre).toMatch(/ · Ciudad de Panamá$/);
+    // La guía lo lleva en cada conjunto, con el permiso de WhatsApp Business antes de los públicos.
+    const guia = guiaDeMontaje(r.plan);
+    expect(guia.find((p) => p.id === "presentacion:c1").campos.find((f) => f.etiqueta === "Lugar").valor).toMatch(/^Ciudad de Panamá/);
+    expect(guia.some((p) => p.id === "antes:permiso")).toBe(true);
+    // Los intereses, sólo con lo del estudio aprobado: aquí no trae rubro ni competencia, queda su producto con estudio
+    // (el rubro «Muebles» de la ficha del cliente no es del estudio: no se usa).
+    expect(r.plan.campanas[0].conjuntos[0].intereses).toEqual([{ texto: "Sofá cama", de: "producto" }]);
+    expect(r.plan.avisos.some((a) => a.codigo === "sin-intereses")).toBe(false);
   });
 
   it("el recorrido sale de la base, sin Meta: cinco pasos, por cuál va y a dónde lleva cada uno", async () => {

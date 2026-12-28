@@ -53,6 +53,7 @@ import { productosActivos, lineaDeProducto, lineaDeAngulo } from "../../src/lib/
 import { textoDelCliente } from "../../src/lib/loteAnuncios.js";
 import { tipoArteDe, limpiarTiposArte } from "../../src/lib/tiposArte.js";
 import { numeroMagicoDelCliente } from "../../src/lib/numerosNegocio.js";
+import { limpiarEsencial } from "../../src/lib/esencialMarca.js";
 
 const leerJSON = (t, d) => {
   if (t && typeof t === "object") return t;
@@ -161,7 +162,14 @@ async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = ""
     // Los ángulos de venta de cada hueco salen SÓLO del estudio aprobado (un borrador no se prueba con dinero).
     calendario: delMes, kit: { tiposArte: limpiarTiposArte(kit?.tiposArte) }, estudio, estudioAprobado: mercado.estudio ?? null,
     catalogo: mercado.catalogo, temporada, ajustes: guardado.ajustes,
-    cliente: { nombre: cliente.name, rubro: cliente.industry ?? "" }, moneda: cuenta?.moneda || "USD",
+    // DÓNDE se muestran los anuncios: lo escrito en «Lo esencial» de la marca («Dónde estás o hasta dónde llegas») o,
+    // en una empresa de la plataforma, su país. La agencia no lleva país: sin lo escrito, el plan dice que falta.
+    cliente: {
+      nombre: cliente.name, rubro: cliente.industry ?? "",
+      lugar: limpiarEsencial(leerJSON(cliente.esencial, {})).ubicacion ?? "",
+      pais: local ? { id: local.id, nombre: local.nombre } : null,
+    },
+    moneda: cuenta?.moneda || "USD",
   });
   const candidatas = candidatasDelCalendario({ calendarios, cola, metricas, destino: base.destino, artesMarca: kit?.tiposArte, incluir });
   const plan = conPiezas(base, candidatas, { ofertas: delMes?.offers ?? "", codigo: delMes?.promoCode ?? "", hoy, aprendido, funcionaron, elegidos: guardado.anuncios });

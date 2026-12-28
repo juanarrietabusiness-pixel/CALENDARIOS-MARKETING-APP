@@ -37,7 +37,7 @@ export default function AnunciosDeCampana({ c, plan, cliente, soloLectura, ocupa
   return (
     <>
       <div className="plan-anuncios-cabeza">
-        <h4 className="plan-mini">Anuncios ({c.anunciosPorConjunto} por conjunto{c.conjuntos.length > 1 ? ", los mismos en todos" : ""})</h4>
+        <h4 className="plan-mini">Anuncios ({c.anunciosPorConjunto} por conjunto{c.conjuntos.length > 1 ? ", los mismos en todos" : ""}{c.encendidos < c.anunciosPorConjunto ? `; ${c.encendidos} encendidos y ${c.anunciosPorConjunto - c.encendidos} de reserva` : ""})</h4>
         {!soloLectura && pendientes.length > 0 && (
           <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(ocupado)} aria-busy={escribiendo || undefined}
             onClick={() => onEscribir(pendientes, { clave: `campana:${c.id}` })}>
@@ -78,6 +78,11 @@ function AnuncioDelPlan({ a, n, c, plan, soloLectura, ocupado, onGuardar, onEscr
   const img = a?.pieza?.medios?.find((m) => /^\/api\/media\//.test(m) && !/\.(mp4|mov|webm)$/i.test(m));
   const escribiendo = ocupado === slot;
   const conPublicacion = a?.como === "publicacion";
+  // «Para crecer»: este hueco se sube apagado, de reserva (lo marca el plan: `c.reservas`).
+  const reserva = Boolean(c.reservas?.[n - 1]);
+  const marcaReserva = reserva
+    ? <p className="hint"><span className="badge plan-reserva">De reserva</span> Se sube apagado: se enciende cuando uno de los encendidos se canse.</p>
+    : null;
 
   const guardarTextos = async () => {
     const textos = {
@@ -98,6 +103,7 @@ function AnuncioDelPlan({ a, n, c, plan, soloLectura, ocupado, onGuardar, onEscr
           <div>
             <strong>Anuncio {n} · por escoger o producir</strong>
             <p className="hint">Nivel {nombreNivelTexto(nivel).toLowerCase() || "de su etapa"}{info ? `: ${info.hablale}` : ""}</p>
+            {marcaReserva}
           </div>
         </div>
         <AnguloDelHueco c={c} n={n} plan={plan} slot={slot} soloLectura={soloLectura} onGuardar={onGuardar} />
@@ -123,6 +129,7 @@ function AnuncioDelPlan({ a, n, c, plan, soloLectura, ocupado, onGuardar, onEscr
             {a.pieza?.tipoArte ? ` · ${tipoArteDe(a.pieza.tipoArte)?.nombre ?? ""}` : ""}
           </p>
           <p className="hint">Nivel: <strong>{nombreNivelTexto(nivel) || "—"}</strong>{info ? ` — ${info.hablale}` : ""}</p>
+          {marcaReserva}
           <p className="plan-anuncio-nombre">
             <span className="hint">Nombre en el Ads Manager:</span> <span>{a.nombre}</span>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCopiar(a.nombre)} aria-label={`Copiar el nombre del anuncio ${n}`}><Icon name="copy" size={16} /></button>
