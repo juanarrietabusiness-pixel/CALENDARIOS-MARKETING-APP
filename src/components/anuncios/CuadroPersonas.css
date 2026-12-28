@@ -1,0 +1,82 @@
+/* ============================================================
+   «¿A quién no le estás hablando?»: el cuadro persona × mensaje (Anuncios → Crear).
+   Va con su chunk (lazy): el CSS inicial está en su tope.
+   ============================================================ */
+
+.cuadro { display: grid; gap: var(--sp-3); min-width: 0; }
+.cuadro h3 { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+.cuadro .hint, .cuadro .notice { margin: 0; }
+.cuadro .notice { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.cuadro .notice > svg { flex-shrink: 0; margin-top: 2px; }
+/* Lo pulsable de esta sección mide lo de un dedo, también los botones pequeños y las listas. */
+.cuadro .btn, .cuadro select.input { min-height: var(--tap); }
+
+/* ---------- La tabla (pantalla ancha) ---------- */
+.cuadro-tabla-caja { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.cuadro-tabla { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+.cuadro-tabla th, .cuadro-tabla td { padding: var(--sp-2) var(--sp-3); text-align: left; vertical-align: top; border-bottom: 1px solid var(--border-soft); border-right: 1px solid var(--border-soft); min-width: 132px; }
+.cuadro-tabla tr > :last-child { border-right: 0; }
+.cuadro-tabla tbody tr:last-child > * { border-bottom: 0; }
+.cuadro-tabla thead th { background: var(--surface-2); font-weight: 600; }
+.cuadro-tabla tbody th { background: var(--surface-2); font-weight: 600; }
+.cuadro-th-nota { display: block; font-weight: 400; font-size: var(--fs-3xs); color: var(--text-dim); }
+.cuadro-cifra { display: block; font-weight: 600; }
+.cuadro-nota { display: block; font-size: var(--fs-3xs); color: var(--text-dim); }
+
+/* Los cuatro estados de una casilla: se le habla, hueco, y los dos grises («todavía no se sabe»). */
+.cuadro [data-estado="activa"] .cuadro-cifra { color: var(--success); }
+.cuadro [data-estado="hueco"] { background: var(--alt-soft); }
+.cuadro [data-estado="hueco"] .cuadro-cifra { font-weight: 400; }
+.cuadro [data-estado="hueco"] .cuadro-nota { color: var(--text); font-weight: 600; }
+.cuadro [data-estado="poco"], .cuadro [data-estado="sin-dato"] { background: var(--surface-2); }
+.cuadro [data-estado="poco"] .cuadro-cifra, .cuadro [data-estado="sin-dato"] .cuadro-cifra { color: var(--text-dim); font-weight: 400; }
+
+/* ---------- La lista por persona (teléfono) ---------- */
+.cuadro-movil { display: none; gap: var(--sp-3); }
+.cuadro-movil section { display: grid; gap: var(--sp-1); }
+.cuadro-movil ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
+.cuadro-movil li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border-soft); border-radius: var(--radius-sm); font-size: var(--fs-xs); }
+.cuadro-movil-mensaje { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.cuadro-movil-cifra { text-align: right; flex-shrink: 0; max-width: 55%; }
+@media (max-width: 719px) {
+  .cuadro-tabla-caja { display: none; }
+  .cuadro-movil { display: grid; }
+}
+
+/* ---------- Cómo habla cada persona ---------- */
+.cuadro-personas { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.cuadro-persona { display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 0; }
+.cuadro-voz { margin: 0; font-size: var(--fs-xs); }
+.cuadro-voz[data-estado="sin"], .cuadro-voz[data-estado="poca"] { color: var(--text-dim); padding: var(--sp-2) var(--sp-3); background: var(--surface-2); border-radius: var(--radius-sm); }
+.cuadro-cita { margin: 0; padding-left: var(--sp-3); border-left: 3px solid var(--accent-line); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.cuadro-cita cite { font-style: normal; color: var(--text-dim); font-size: var(--fs-3xs); white-space: nowrap; }
+.cuadro-paso { margin: 0; font-size: var(--fs-xs); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+
+/* ---------- Los anuncios y sus dos listas ---------- */
+.cuadro-bloque { display: grid; gap: var(--sp-2); min-width: 0; }
+.cuadro-cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
+.cuadro-cabeza-botones { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.cuadro-anuncios { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.cuadro-anuncio { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-end; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.cuadro-anuncio[data-propuesto] { border-color: var(--accent-line); background: var(--accent-soft); }
+.cuadro-anuncio-texto { display: grid; gap: 2px; flex: 1 1 220px; min-width: 0; font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.cuadro-propuesto { display: inline-flex; align-items: flex-start; gap: var(--sp-1); font-size: var(--fs-2xs); color: var(--text-muted); }
+.cuadro-anuncio-listas { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: flex-end; flex: 2 1 320px; min-width: 0; }
+.cuadro-anuncio-listas > div { display: grid; gap: 2px; flex: 1 1 150px; min-width: 0; }
+.cuadro-anuncio-listas label { font-size: var(--fs-2xs); color: var(--text-dim); }
+.cuadro-anuncio-listas select { width: 100%; }
+.cuadro-anuncio-listas .cuadro-anuncio-botones { display: flex; gap: var(--sp-1); flex: 0 0 auto; }
+
+/* ---------- Los huecos y sus ideas ---------- */
+.cuadro-huecos { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.cuadro-huecos > li { border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 0; }
+.cuadro-huecos > li[data-tipo="persona"] { border-color: var(--alt-line); }
+.cuadro-hueco-titulo { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--tap); padding: var(--sp-2) var(--sp-3); background: none; border: 0; color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; border-radius: var(--radius-sm); }
+.cuadro-hueco-titulo:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cuadro-hueco-titulo > span { min-width: 0; overflow-wrap: anywhere; }
+.cuadro-hueco-cuerpo { display: grid; gap: var(--sp-3); padding: 0 var(--sp-3) var(--sp-3); }
+.cuadro-hueco-cuerpo[hidden] { display: none; }
+.cuadro-ideas { margin: 0; padding-left: var(--sp-4); display: grid; gap: var(--sp-3); font-size: var(--fs-xs); }
+.cuadro-ideas > li > * { display: block; margin-top: 2px; overflow-wrap: anywhere; }
+.cuadro-gancho { color: var(--text-muted); }
+.cuadro-ideas .cuadro-cita { margin-top: var(--sp-1); }

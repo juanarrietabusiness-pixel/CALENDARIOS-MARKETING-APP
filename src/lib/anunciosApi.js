@@ -88,4 +88,12 @@ export const borrarBorrador = (clientId, id) => pedir(deCliente(clientId, `/borr
 // «Anuncios» de la agencia: cada cliente, su número mágico y lo grave del repaso diario (sólo D1).
 export const resumenAgencia = () => pedir("/anuncios/revision/agencia");
 /** La revisión antes de publicar un borrador: { puntos, cuenta, puedeSubir, resumen }. Sólo lee. */
-export const revisionPrevia = (clientId, borrador) => pedir(deCliente(clientId, "/revision-previa"), { method: "POST", body: { borrador } });
+export const revisionPrevia = (clientId, borrador) => pedir(deCliente(clientId, "/revision-previa"), post({ borrador }));
+
+// «¿A quién no le estás hablando?»: el cuadro persona × mensaje (Anuncios → Crear). Sólo D1: no pregunta a Meta.
+export const cuadroPersonas = (clientId, { todos = false } = {}) => pedir(deCliente(clientId, `/cuadro${todos ? "?todos=1" : ""}`));
+/** `asignados`: { "<id del anuncio>": { persona, mensaje, ia? } | null }. Devuelve el cuadro de después. */
+export const asignarEnCuadro = (clientId, asignados, { todos = false } = {}) =>
+  pedir(deCliente(clientId, `/cuadro${todos ? "?todos=1" : ""}`), { method: "PUT", body: JSON.stringify({ asignados }) });
+/** La IA propone a quién le habla cada anuncio sin asignar. No guarda nada. */
+export const proponerCuadro = (clientId) => pedir(deCliente(clientId, "/cuadro/proponer"), post());

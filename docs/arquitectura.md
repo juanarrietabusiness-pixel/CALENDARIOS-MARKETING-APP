@@ -387,6 +387,10 @@ src/
     aprenderAnuncios.js   Qué tipo de arte, nivel, composición y etapa salen más baratos para un cliente, con muestra mínima
                           (`preferenciasDeAnuncios`: lo leen el motor de ideas, el director y el plan de campañas) (puro)
     enPautaApi.js         Cliente de /api/anuncios/clientes/<c>/en-pauta y /para-pautar (lo de un cliente, 2 min)
+    cuadroPersonas.js     «¿A quién no le estás hablando?»: el cuadro PERSONA × MENSAJE de los anuncios de un cliente (personas y
+                          mensajes del estudio aprobado, cada casilla con sus anuncios y su gasto de 30 días, lo gris «todavía
+                          no se sabe», los huecos con tres ideas apoyadas en frases reales, lo asignado a mano y el pedido a
+                          la IA que propone) (puro; también el Worker)
     kitWhatsApp.js        El KIT DE WHATSAPP BUSINESS de un cliente: limpiar (atajos, etapas del ciclo, guiones casados con el
                           catálogo), el pedido a la IA y su lectura, los PRECIOS que pone el código ({precio}, {precios}, {oferta}),
                           los avisos (cifras fuera del catálogo, garantía que el estudio no tiene, «[completar: …]»), volver a
@@ -835,6 +839,9 @@ src/
                           pausa / lanzar, éste con DialogoActivar ANTES de crear nada) (lazy)
     anuncios/CrearAnuncios.jsx  Anuncios → Crear del cliente: los borradores (0086), «Nueva campaña» y los mejores anuncios con
                           «Recrear» (al lote de anuncios del Estudio) (lazy)
+    anuncios/CuadroPersonas.jsx  «¿A quién no le estás hablando?» en Anuncios → Crear: el cuadro persona × mensaje (tabla; en
+                          teléfono, lista por persona), las frases reales de cada persona, asignar a mano o aceptar lo que
+                          propone la IA, y los huecos con «Crear estos anuncios» (al lote del Estudio) (lazy, con su CSS)
     anuncios/ResumenAnuncios.jsx  «Anuncios» de la agencia (/anuncios): cada cliente con su número mágico, el gasto de 7 días y lo
                           grave del repaso diario (sólo D1, `resumenDeLaAgencia`), lo peor arriba, y el enlace a su pestaña (lazy)
     anuncios/DialogoActivar.jsx    Activar: el presupuesto y las fechas, y escribir ACTIVAR
@@ -994,6 +1001,8 @@ worker/
                           sólo lee
     enPauta.js            La lista de anuncios con su creativo (escalera #100), ponerlo al día desde la revisión y el cron,
                           GET …/en-pauta, GET|POST …/para-pautar y `preferenciasDelCliente` (lote, director y plan)
+    cuadroPersonas.js     GET|PUT /api/anuncios/clientes/<c>/cuadro (sólo D1; escribe sólo `anuncios_clientes.cuadro`, 0104) y
+                          POST …/cuadro/proponer (la IA propone a quién le habla cada anuncio sin asignar; no guarda)
     whatsapp.js           El kit de WhatsApp (leer, guardar con `actualizar`, la IA que propone) y la voz del cliente (el testigo
                           una vez, las respuestas, la encuesta pública, «Llevar al estudio» y aceptar en el borrador)
     esencial.js           Guarda `clients.esencial` (0102) y pone al día su pauta del cerebro «Lo esencial de la marca»
@@ -1689,4 +1698,7 @@ tests/migracion/plataforma.firma.test.js  La firma de cada empresa (su nombre y 
 tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la foto de Ana (yo, espacio, clientes, IA, redes y
                           cuentas publicitarias) igual antes y después de que una empresa abra su cuenta y reciba sus redes por
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
+migraciones/d1/0104_cuadro_personas.sql  anuncios_clientes.cuadro: a qué persona y con qué mensaje habla cada anuncio, dicho a mano
+tests/migracion/cuadroPersonas.test.js  El cuadro persona × mensaje contra D1: el GET sin Internet y sólo del estudio aprobado, el
+                          PUT que escribe sólo su columna y avisa, la IA de mentira que propone sin guardar, y quién lo ve
 ```
