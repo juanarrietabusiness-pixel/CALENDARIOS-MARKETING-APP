@@ -268,6 +268,8 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
   const slug = slugCliente || clientId;
   const ctx = {
     moneda, ventana, puedeLanzar, soloLectura, trabajando, puedeEncender: puedeLanzar, onInterruptor,
+    // «Agregar un anuncio» del panel: de qué cliente es y cómo volver a leer el árbol cuando se crea uno.
+    clientId, onCambio: (texto) => { if (texto) setAviso(texto); void leer(); },
     // Lo que necesitan los consejos del panel (lib/consejos3q.js): a dónde ir y lo que la revisión ya sabe del cliente.
     slug, cuenta: revision?.cuenta?.externoId ?? lista?.cuenta?.externoId ?? "", hoy: revision?.hoy ?? fechaEnZona(),
     negocio: revision?.negocio ?? null, kitWhatsApp: revision?.kitWhatsApp ?? null, alertasDia: revision?.alertasDia ?? [],

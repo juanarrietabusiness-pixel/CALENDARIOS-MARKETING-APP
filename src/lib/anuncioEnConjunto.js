@@ -137,12 +137,12 @@ export const rojosDelAnuncio = (revision) => (revision?.puntos ?? []).filter((p)
  * @param conRetoques  true: no manda la parte que apaga los retoques automáticos de Meta (el reintento del servidor
  *                     si Meta la rechaza), igual que al crear una campaña.
  */
-export function cuerposDelAnuncio(anuncio, contexto, { paginaId, instagramId = null, miniatura = "", conRetoques = false, reemplazaA = null, hoy = "" } = {}) {
+export function cuerposDelAnuncio(anuncio, contexto, { paginaId, instagramId = null, miniatura = "", conRetoques = false, soloBase = false, reemplazaA = null, hoy = "" } = {}) {
   const nombre = nombreDelAnuncio(anuncio, { reemplazaA, hoy });
   const b = borradorDeUnAnuncio({ ...anuncio, nombre }, contexto, { hoy });
   return {
     nombre,
-    creativo: { ...cuerpoCreativo(b, { paginaId, instagramId, miniatura, indice: 0, conRetoques }), name: nombre },
+    creativo: { ...cuerpoCreativo(b, { paginaId, instagramId, miniatura, indice: 0, conRetoques, soloBase }), name: nombre },
     anuncio: (creativoId) => cuerpoAnuncio(b, { conjuntoId: contexto.conjunto.id, creativoId, nombre }),
   };
 }

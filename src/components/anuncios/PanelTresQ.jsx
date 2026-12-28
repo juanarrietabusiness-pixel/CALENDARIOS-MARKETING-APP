@@ -207,7 +207,7 @@ export default function PanelTresQ({ hallado, ctx, onCerrar }) {
                       conjunto={{ id: conjuntoId, nombre: (reemplaza ? conjunto?.nombre : fila.nombre) ?? "", campana: campana?.nombre ?? "" }}
                       reemplazaA={reemplaza ? { id: fila.id, nombre: fila.nombre } : null}
                       onCerrar={() => setAgregar((x) => ({ ...x, abierto: false }))}
-                      onHecho={(r) => { setAgregar((x) => ({ ...x, aviso: r.aviso })); ctx.onCambio?.(); }} />
+                      onHecho={(r) => { setAgregar((x) => ({ ...x, aviso: r.aviso })); ctx.onCambio?.(r.aviso); }} />
                   </Suspense>
                 )}
               </div>

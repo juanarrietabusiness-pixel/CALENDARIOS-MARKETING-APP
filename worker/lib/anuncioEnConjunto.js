@@ -150,17 +150,20 @@ export async function agregarAnuncio(env, token, acceso, {
   const act = cuenta.externo_id;
   const opciones = { paginaId, instagramId: instagram?.externo_id ?? null, miniatura, reemplazaA: viejo, hoy };
   let cuerpos = cuerposDelAnuncio(anuncio, contexto, opciones);
-  // Los retoques automáticos de Meta van apagados. Si Meta rechaza el creativo con esa parte, se crea sin ella y se
-  // AVISA (lo mismo que al crear una campaña: no se deja a la agencia sin anuncio por un extra).
+  // Los retoques automáticos de Meta van apagados. Si Meta rechaza el creativo con esa parte, se baja un escalón (los
+  // mismos tres que al crear una campaña: todo apagado → sólo los retoques de siempre → sin apagar nada) y se AVISA:
+  // no se deja a la agencia sin anuncio por un extra.
   let retoquesSinApagar = false;
   let creativo;
-  try {
-    creativo = await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params: cuerpos.creativo });
-  } catch (e) {
-    if (!cuerpos.creativo.degrees_of_freedom_spec || !(e instanceof ErrorMeta) || e.transitorio || e.codigo === 190) throw e;
-    retoquesSinApagar = true;
-    cuerpos = cuerposDelAnuncio(anuncio, contexto, { ...opciones, conRetoques: true });
-    creativo = await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params: cuerpos.creativo });
+  for (let escalon = 0; ; escalon += 1) {
+    try {
+      creativo = await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params: cuerpos.creativo });
+      break;
+    } catch (e) {
+      if (escalon >= 2 || !cuerpos.creativo.degrees_of_freedom_spec || !(e instanceof ErrorMeta) || e.transitorio || e.codigo === 190) throw e;
+      retoquesSinApagar = escalon >= 1;
+      cuerpos = cuerposDelAnuncio(anuncio, contexto, { ...opciones, ...(escalon === 0 ? { soloBase: true } : { conRetoques: true }) });
+    }
   }
   let nuevo;
   try {

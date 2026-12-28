@@ -238,7 +238,8 @@ describe("agregar un anuncio a un conjunto que ya corre", () => {
     const r = await res.json();
     expect(r.retoquesSinApagar).toBe(true);
     expect(r.aviso).toMatch(/retoques automáticos/);
-    expect(escritas().map((l) => l.ruta)).toEqual(["/act_111/adcreatives", "/act_111/adcreatives", "/act_111/ads"]);
+    // Tres escalones, como al crear una campaña: todo apagado → sólo los retoques de siempre → sin apagar nada.
+    expect(escritas().map((l) => l.ruta)).toEqual(["/act_111/adcreatives", "/act_111/adcreatives", "/act_111/adcreatives", "/act_111/ads"]);
   });
 });
 
