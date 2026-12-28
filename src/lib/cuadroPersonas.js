@@ -709,6 +709,32 @@ export function crucesCubiertos(cuadro) {
     .sort((a, b) => b.gasto - a.gasto || a.persona.localeCompare(b.persona) || a.mensaje.localeCompare(b.mensaje));
 }
 
+/**
+ * El aviso del PLAN DE CAMPAÑAS con lo que ya corre: cuáles de sus mensajes (`angulos`: los del plan, con productoId e
+ * id) ya tienen anuncios con gasto que cuenta (`cruces`: lo de `crucesCubiertos`). null si ninguno o si no hay plan.
+ * No cambia qué propone el plan: avisa, para no gastar lo nuevo repitiendo lo que ya se está probando. Pura.
+ */
+export function avisoDeLoQueYaCorre(angulos = [], cruces = []) {
+  const delPlan = (Array.isArray(angulos) ? angulos : []).filter((a) => a?.productoId && a?.id);
+  if (!delPlan.length) return null;
+  const corriendo = new Set((Array.isArray(cruces) ? cruces : []).filter((c) => c?.cuenta).map((c) => c.mensaje));
+  const nombre = (a) => `«${a.nombre || a.id}»`;
+  const lista = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l.at(-1)}` : l[0]);
+  const ya = delPlan.filter((a) => corriendo.has(`${a.productoId}:${a.id}`));
+  if (!ya.length) return null;
+  const libres = delPlan.filter((a) => !corriendo.has(`${a.productoId}:${a.id}`));
+  const cabeza = ya.length === delPlan.length
+    ? `Los ${delPlan.length === 1 ? "mensaje" : `${delPlan.length} mensajes`} de este plan ya tienen anuncios corriendo`
+    : `${ya.length} de los ${delPlan.length} mensajes de este plan ya ${ya.length === 1 ? "tiene" : "tienen"} anuncios corriendo`;
+  const cola = libres.length
+    ? ` Para los anuncios nuevos, prefiere los que todavía no corren: ${lista(libres.slice(0, 3).map(nombre))}.`
+    : " Lo nuevo sería repetir: mira en «¿A quién no le estás hablando?» (Anuncios → Crear) qué persona falta por atender antes de hacer más de lo mismo.";
+  return {
+    codigo: "ya-corren", grave: false, corren: ya.map((a) => `${a.productoId}:${a.id}`),
+    texto: `${cabeza}: ${lista(ya.slice(0, 3).map(nombre))}${ya.length > 3 ? " y más" : ""}.${cola}`,
+  };
+}
+
 // ------------------------------------------------------------
 // El cuadro
 // ------------------------------------------------------------

@@ -850,3 +850,29 @@ y la Biblioteca.
 - **`EditorAnuncio.jsx` es de dos pantallas** (el asistente de campañas y «Agregar un anuncio»), y sus estilos `.anu-*`
   siguen en `src/pages/Campanas.css`: montar el diálogo fuera de la pestaña Anuncios exige importar ese CSS. En el
   panel, poner el aviso NO debe desmontar el diálogo (`agregar.abierto`).
+- **«Para todos» vive en el hueco de la persona.** Un anuncio que no le habla a nadie en particular se guarda en
+  `anuncios_clientes.cuadro` con `persona: "*"` (`PARA_TODOS`), no con una columna aparte. No es «sin asignar»: no
+  cuenta para ninguna persona y su gasto va en `genericos`.
+- **Una casilla «activa» no es una casilla que rinde.** `estado: "activa"` sólo dice que se le habla. Si rinde va en
+  `casilla.juicio`, y pide 30 resultados y 7 días. `creado` y `resultados30` sólo existen en fotos de `en_pauta`
+  tomadas después del 28-dic: con una de antes, el juicio es `sin-dato` aunque el anuncio lleve meses.
+- **Las partes del gasto del cuadro desaparecen si las cuentas no cuadran.** `en_pauta.leidos` se cuenta antes de
+  recortar las listas. Si casillas + para todos + sin asignar no dan ese total, `cuentas.cuadra` es `false`,
+  `dinero.parte` es `null` y no hay brecha ni reparto. `cuadra: null` es otra cosa: foto de antes, no se pudo comprobar.
+- **El peso de una persona es una estimación por palabras.** Cada respuesta de la encuesta es una voz; cada frase de la
+  nota de lenguaje cuenta sus menciones. Sin 30 voces afines, `peso.parte` es `null`: no es 0 %. «Sólo opinan los que
+  ya compraron» sale de dónde viene la frase (toda respuesta de «Tu opinión» es de quien ya compró).
+- **El plan de campañas mira el cuadro, pero sólo AVISA** (`avisoDeLoQueYaCorre`, aviso `ya-corren`): dice cuáles de
+  sus mensajes ya tienen anuncios corriendo y cuáles prefiere para lo nuevo; no cambia qué propone. `crucesCubiertos`
+  lee `cuadro.anuncios`, no las casillas, y su `mensaje` es «producto:ángulo», la misma clave del plan. Sin estudio
+  aprobado o sin anuncios asignados en el cuadro, no dice nada.
+- **La evidencia del estudio no se escribe a mano.** `leerGeneral` necesita el mismo material y la misma nota de
+  lenguaje que se le dieron a la IA: sin ellos borra toda la evidencia. `guardarBorrador` sólo deja pasar frases que ya
+  estaban en el estudio guardado. Y hay de dos a cuatro personas en el estudio, pero `planCiclo.js` arma los conjuntos
+  de intereses con las dos primeras.
+- **«Las campañas no coinciden con la ficha» sólo avisa** (`src/lib/desajusteFicha.js`): desde la quinta parte del gasto
+  en campañas que buscan otra cosa que lo que dicen los números del negocio. Alcance y tráfico no se juzgan; los
+  formularios se dicen aparte, sin alarma. Nunca cambia la ficha.
+- **La tabla de comparar enseña lo que DICE cada anuncio** (`creative{body}` en `ESCALERA_CREATIVO`, recortado a 240 al
+  guardarlo en la revisión) y sus fechas (`creada`, `actualizada`). La concentración (`concentracionDeAnuncios`) sólo
+  habla con cuatro anuncios con gasto o más.

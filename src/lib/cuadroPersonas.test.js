@@ -813,3 +813,22 @@ describe("de dos a cuatro personas", () => {
     expect(personasDelEstudio(cuatro)[2].probo).toBe("Un sofá cama de oferta que se hundió al mes");
   });
 });
+
+describe("el plan de campañas mira el mismo cuadro", () => {
+  it("avisa cuáles de los mensajes del plan ya corren y cuáles prefiere para lo nuevo", async () => {
+    const { avisoDeLoQueYaCorre } = await import("./cuadroPersonas.js");
+    const angulos = [{ productoId: "p1", id: "a1", nombre: "Ahorra tiempo" }, { productoId: "p1", id: "a2", nombre: "Dura más" }, { productoId: "p2", id: "a1", nombre: "Regalo" }];
+    const cruces = [{ persona: "x", mensaje: "p1:a1", cuenta: true }, { persona: "y", mensaje: "p1:a1", cuenta: true }, { persona: "x", mensaje: "p2:a1", cuenta: false }];
+    const a = avisoDeLoQueYaCorre(angulos, cruces);
+    expect(a).toMatchObject({ codigo: "ya-corren", grave: false, corren: ["p1:a1"] });
+    expect(a.texto).toBe("1 de los 3 mensajes de este plan ya tiene anuncios corriendo: «Ahorra tiempo». Para los anuncios nuevos, prefiere los que todavía no corren: «Dura más» y «Regalo».");
+  });
+
+  it("si nada del plan corre (o lo que corre casi no ha gastado), no dice nada; si corre todo, manda al cuadro", async () => {
+    const { avisoDeLoQueYaCorre } = await import("./cuadroPersonas.js");
+    const angulos = [{ productoId: "p1", id: "a1", nombre: "Ahorra tiempo" }];
+    expect(avisoDeLoQueYaCorre(angulos, [{ mensaje: "p1:a1", cuenta: false }])).toBeNull();
+    expect(avisoDeLoQueYaCorre([], [{ mensaje: "p1:a1", cuenta: true }])).toBeNull();
+    expect(avisoDeLoQueYaCorre(angulos, [{ mensaje: "p1:a1", cuenta: true }]).texto).toMatch(/Lo nuevo sería repetir: mira en «¿A quién no le estás hablando\?»/);
+  });
+});
