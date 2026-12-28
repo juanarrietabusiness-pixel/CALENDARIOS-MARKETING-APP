@@ -160,7 +160,7 @@ defecto en el teléfono y el orden de la tabla. Todo vale sólo por debajo de 10
 | 3 | La publicación | Pestañas que caben, un botón principal en el pie (lo que sigue, o «Guardar cambios»), «···» con nombre y ‹ › para pasar a la anterior o la siguiente sin cerrar |
 | 4 | Crear en dos toques | «Foto o video» de la hoja abre la galería o la cámara del teléfono y llega a «Subir» con el archivo puesto; en «Crear», el campo para pedir queda a la vista (sin título ni párrafo, aviso del kit en una línea) |
 | 5 | «Lo mejor» e «Ideas» | Las tarjetas primero: los filtros detrás de «Filtros (n)», las cuentas y tendencias detrás de «Mis cuentas» (vacío: «Añadir mis cuentas») |
-| 6 | Limpieza | Las seis pestañas del cliente caben sin deslizar (390 y 360 px), el asistente sin descripción antes del campo, el selector de modelo sin cortar, y el truco de instalarla y compartir desde la galería al pie de «＋ Crear» |
+| 6 | Limpieza | Las seis pestañas del cliente caben sin deslizar desde 380 px (en un teléfono de 360 siguen deslizando, con el borde desvanecido), el asistente sin descripción antes del campo, el selector de modelo sin cortar, y el truco de instalarla y compartir desde la galería al pie de «＋ Crear» |
 
 **Lo que se simplificó respecto a la propuesta:**
 
