@@ -40,6 +40,7 @@
 //   DELETE /clientes/:c/informes/:mes
 //   GET|PUT /clientes/:c/negocio · POST /clientes/:c/negocio/proponer   Los números del negocio (worker/lib/negocio.js)
 //   GET|PUT /clientes/:c/ciclo?mes=                El plan de campañas y su guía de montaje (worker/lib/planCampanas.js)
+//   GET  /clientes/:c/recorrido                    Los cinco pasos de sus anuncios y por cuál va (sólo D1; worker/lib/recorridoAnuncios.js)
 //   GET /clientes/:c/en-pauta · GET|POST /clientes/:c/para-pautar   Qué está en pauta y qué pautar (worker/lib/enPauta.js)
 //   (y sin sesión, en worker/index.js: GET /api/publico-informe-anuncios/:testigo)
 //
@@ -73,6 +74,7 @@ import { testigo as nuevoTestigo } from "../lib/ids.js";
 import { rutasNegocio } from "../lib/negocio.js";
 import { rutasRevision, rutasRevisionGlobal, rutaDiagnostico } from "../lib/revision3q.js";
 import { rutasCiclo } from "../lib/planCampanas.js";
+import { recorridoDelCliente } from "../lib/recorridoAnuncios.js";
 import { rutasEnPauta } from "../lib/enPauta.js";
 import { COLUMNAS } from "../../src/lib/arbolCampanas.js";
 import { ErrorFormula, limpiarMetrica, limpiarColumnas } from "../../src/lib/columnasAnuncios.js";
@@ -213,6 +215,11 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   if (sub === "diagnostico" && metodo === "POST") return await rutaDiagnostico(req, env, { acceso, usuario, clientId: id });
   // ---- El plan de campañas: se monta en el Ads Manager, así que tampoco pide cuenta ----
   if (sub === "ciclo") return await rutasCiclo(req, env, { acceso, usuario, clientId: id, metodo });
+  // ---- El recorrido de cinco pasos (worker/lib/recorridoAnuncios.js): sólo D1, tampoco pide cuenta ----
+  if (sub === "recorrido" && metodo === "GET") {
+    const { cliente, cuenta } = await clienteYCuenta(acceso, id, { exigirCuenta: false });
+    return json(await recorridoDelCliente(env, acceso, cliente, cuenta));
+  }
   // ---- Cerrar el ciclo (worker/lib/enPauta.js): lo que está en pauta (sólo D1) y lo que conviene pautar ----
   if (sub === "en-pauta" || sub === "para-pautar") return await rutasEnPauta(req, env, { acceso, usuario, clientId: id, sub, metodo });
 

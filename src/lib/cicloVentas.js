@@ -90,6 +90,15 @@ export const CUENTA_NEGOCIO = Object.freeze([
   { id: "historial", nombre: "Con historial", ayuda: "Ya tiene campañas y públicos: las cuatro etapas." },
 ]);
 
+/**
+ * ¿Sus clientes VUELVEN A COMPRAR? Se pregunta una vez por cliente (el plan de campañas lo pregunta si nadie lo dijo):
+ * si no vuelven (una compra de una sola vez), la campaña de ascensión no se arma, porque no hay a quién venderle otra vez.
+ */
+export const RECOMPRA_NEGOCIO = Object.freeze([
+  { id: "si", nombre: "Sí, vuelven a comprar", ayuda: "Hay a quién venderle otra vez: la campaña de ascensión tiene sentido." },
+  { id: "no", nombre: "No, compran una sola vez", ayuda: "Sin recompra no se arma la campaña de ascensión: ese dinero va a las demás." },
+]);
+
 // Qué pieza va en cada etapa según el negocio y el destino (`CICLO_POR_NEGOCIO`, `cicloDe`, `OBJETIVOS_CICLO`) vive en
 // cicloNegocio.js y se importa DE ALLÍ, no de aquí: este archivo va en la carga inicial (lo lee el embudo del mes) y
 // reexportarla metería la tabla entera en el arranque en cuanto una pantalla diferida la usara.

@@ -349,6 +349,11 @@ src/
                           conjuntos), los conjuntos con públicos y exclusiones, qué pieza va en cada anuncio (ordenada por lo que
                           se aprendió de sus anuncios), la guía de montaje, las 5 hojas del Excel de estrategia y el texto (puro;
                           también el Worker)
+    planCompleto.js       «Un plan que se completa»: lo que le falta al plan (`loQueFalta`: textos, piezas y lo rojo) y el
+                          simulador dentro del plan (`simulacionDelPlan`: el dinero del plan en tres escenarios, frente al
+                          número mágico y a la meta de ventas)
+    recorridoAnuncios.js  El recorrido de cinco pasos de los anuncios de un cliente (números, presupuesto, plan, crear,
+                          mejorar): el estado de cada uno desde lo guardado y a qué pestaña lleva
     manualCiclo.js        Lo del Manual que lee el plan: el reparto por etapa (60/20/10/10, que sume 100), el de un cliente a
                           mano (`repartoDelCliente`) y los anuncios por conjunto (3–6) (puro)
     anunciosPlan.js       Los ANUNCIOS del plan de campañas: «¿Qué vas a hacer?» (campañas, productos, lo que se quiere lograr), lo
@@ -847,6 +852,9 @@ src/
     anuncios/Revision3Q.jsx  La revisión 3Q en pantalla (Resultados → Anuncios y el diálogo de Anuncios → Campañas) (lazy)
     anuncios/ArbolCampanas.jsx  Anuncios → Campañas del cliente: el árbol campaña › conjunto › anuncio del Ads Manager con el 3Q
                           de cada fila, el interruptor (pausar al momento; encender confirma lo que gasta), ventana y canal (lazy)
+    anuncios/RecorridoAnuncios.jsx  Anuncios → «Paso a paso» del cliente: los cinco pasos con lo que falta y un botón a la
+                          pestaña que toca (sólo lo guardado: no pregunta a Meta)
+    anuncios/SimuladorDelPlan.jsx  El simulador dentro del plan de campañas: qué daría el presupuesto del plan y si llega a la meta
     anuncios/DialogoColumnas.jsx  «Columnas» de Anuncios → Campañas: los conjuntos (de la casa y guardados), las casillas por
                           grupo, el orden y las métricas propias con su fórmula y «Así daría en…» (lazy)
     anuncios/PanelTresQ.jsx  El panel lateral de una fila del árbol: veredicto, Q1 (30/14/7), Q2 (mide / mejorar), Q3 (lazy)
@@ -963,6 +971,7 @@ worker/
                           lo grave del cron y lo que ve sólo la agencia en el informe de anuncios
     planCampanas.js       El plan de un cliente y un mes (lo que lee de la base, también lo aprendido de sus anuncios), el progreso
                           de la guía (planes_campana con tipo «ciclo») y plan_de_campanas para el asistente y Claude
+    recorridoAnuncios.js  GET /api/anuncios/clientes/:c/recorrido: los cinco pasos de sus anuncios, sólo de D1
     enPauta.js            La lista de anuncios con su creativo (escalera #100), ponerlo al día desde la revisión y el cron,
                           GET …/en-pauta, GET|POST …/para-pautar y `preferenciasDelCliente` (lote, director y plan)
     whatsapp.js           El kit de WhatsApp (leer, guardar con `actualizar`, la IA que propone) y la voz del cliente (el testigo

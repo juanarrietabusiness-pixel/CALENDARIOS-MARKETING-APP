@@ -11,6 +11,9 @@ import "../../pages/Campanas.css";
 // ============================================================
 // La pestaña «Anuncios» de un cliente: sus anuncios de Meta como el Ads Manager (plan de la agencia, «Anuncios»)
 //
+//   · Paso a paso    — el recorrido de cinco pasos (números, presupuesto, plan, crear, mejorar) con lo que falta en
+//                      cada uno y un botón a la pestaña que toca (anuncios/RecorridoAnuncios.jsx). Es la de ENTRADA
+//                      mientras el recorrido no esté completo; después, Campañas (se recuerda en este navegador).
 //   · Campañas       — el árbol campaña › conjunto › anuncio con el veredicto 3Q de cada fila, el interruptor de pausa
 //                      y el panel 3Q (anuncios/ArbolCampanas.jsx).
 //   · Crear          — borradores, «Nueva campaña» (borrador / en Meta en pausa / lanzar) y los mejores anuncios para
@@ -22,26 +25,35 @@ import "../../pages/Campanas.css";
 // Cada una en su chunk. La cuenta publicitaria se asigna en Anuncios → Campañas (la de la agencia), como siempre.
 // ============================================================
 
+const RecorridoAnuncios = lazy(() => import("../anuncios/RecorridoAnuncios"));
 const ArbolCampanas = lazy(() => import("../anuncios/ArbolCampanas"));
 const CrearAnuncios = lazy(() => import("../anuncios/CrearAnuncios"));
 const PlanCampanas = lazy(() => import("../../pages/PlanCampanas"));
 const InformesAnuncios = lazy(() => import("../anuncios/InformesAnuncios"));
 
 const SUBPESTANAS = Object.freeze([
+  ["pasos", "Paso a paso", "list"],
   ["campanas", "Campañas", "megaphone"],
   ["crear", "Crear", "plus"],
   ["numeros", "Números y plan", "calculator"],
   ["informes", "Informes", "file"],
 ]);
 
+// El recorrido completo de un cliente, recordado en este navegador: con él, la pestaña entra por Campañas.
+const CLAVE_COMPLETO = "anuncios:recorrido:";
+const estaCompleto = (id) => { try { return localStorage.getItem(CLAVE_COMPLETO + id) === "1"; } catch { return false; } };
+const recordarCompleto = (id, si) => { try { if (si) localStorage.setItem(CLAVE_COMPLETO + id, "1"); else localStorage.removeItem(CLAVE_COMPLETO + id); } catch { /* sin almacenamiento: entra por el recorrido */ } };
+
 /**
- * @param seccion  «campanas» | «crear» | «numeros» | «informes» | null (la de entrada: campañas)
+ * @param seccion  «pasos» | «campanas» | «crear» | «numeros» | «informes» | null (la de entrada: el paso a paso
+ *                 mientras no esté completo; después, campañas)
  * @param onIr     (pestaña, sub-sección) → navega
  */
 export default function AnunciosCliente({ client, clients = [], slug = "", seccion = null, pulso = 0, yo = {}, onIr }) {
   const ids = useId();
-  const actual = SUBPESTANAS.some(([id]) => id === seccion) ? seccion : "campanas";
   const clientId = client?.dbId || client?.id;
+  const actual = SUBPESTANAS.some(([id]) => id === seccion) ? seccion : estaCompleto(clientId) ? "campanas" : "pasos";
+  const alCompletar = useCallback((si) => recordarCompleto(clientId, si), [clientId]);
   // Cuántos borradores hay, para la pestaña «Crear» (y al volver de guardar uno, lo dice Crear).
   const [nBorradores, setNBorradores] = useState(0);
   useEffect(() => {
@@ -64,6 +76,9 @@ export default function AnunciosCliente({ client, clients = [], slug = "", secci
       />
       <div role="tabpanel" id={idDelPanel(ids)} aria-labelledby={idDePestana(ids, actual)} className="subseccion-panel">
         <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
+          {actual === "pasos" && (
+            <RecorridoAnuncios key={clientId} client={client} pulso={pulso} onIr={onIr} onCompleto={alCompletar} />
+          )}
           {actual === "campanas" && (
             <ArbolCampanas key={clientId} client={client} slug={slug} yo={yo} onIrACuenta={() => navegar("/campanas")} />
           )}

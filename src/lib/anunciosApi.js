@@ -78,6 +78,8 @@ export const borrarColumnas = (id) => pedir(`/anuncios/columnas/${encodeURICompo
 
 // Borradores de campaña (0086): «Borrador en el calendario», todavía no en Meta.
 export const borradores = (clientId) => pedir(deCliente(clientId, "/borradores"));
+/** El recorrido de cinco pasos de sus anuncios → { mes, pasos, resumen, moneda } (sólo lo guardado: no pregunta a Meta). */
+export const recorrido = (clientId) => pedir(deCliente(clientId, "/recorrido"));
 export const guardarBorrador = (clientId, { borrador, nombre, origen }) => pedir(deCliente(clientId, "/borradores"), post({ borrador, nombre, origen }));
 export const cambiarBorrador = (clientId, id, { borrador, nombre, origen }) =>
   pedir(deCliente(clientId, `/borradores/${encodeURIComponent(id)}`), { method: "PUT", body: JSON.stringify({ borrador, nombre, origen }) });

@@ -676,3 +676,28 @@ y la Biblioteca.
 - **La guía de montaje va en su módulo ligero** (`src/lib/guiaMontaje.js`, sólo importa `cicloVentas`): la enseña el
   panel de una publicación. `campanaProducto.js` arrastra `asistenteMes.js`: no lo importes desde el panel. La guía no
   dice cuánto gastar ni promete resultados (hay una prueba), y el calendario NO monta nada en Meta desde ahí.
+- **«Un plan que se completa» (28-dic): el orden del presupuesto cambió y con poco dinero el plan arma MENOS campañas.**
+  La inversión del plan sale, en este orden, de lo escrito en el plan del mes, del presupuesto ESCRITO en los números
+  del negocio, de lo que pide la meta de ventas y, al final, de lo gastado en Meta (`planDelCiclo`). Antes la meta iba
+  delante del presupuesto escrito: un cliente con 3.000 escritos tenía un plan de 30.000 y un número mágico de 3.000.
+  La meta queda de referencia (`inversionDeLaMeta`). Hasta `INVERSION_DOS_CAMPANAS` (600) el plan arma presentación y
+  evaluación, y hasta `INVERSION_UNA_CAMPANA` (200) sólo presentación, salvo que la agencia escoja las campañas, haya
+  un reparto a mano del cliente o pida «Armar las cuatro» (`ajustes.todas`, del mes). Los tests de antes prueban las
+  cuatro campañas con 200: llevan `ajustes: { todas: true }`. Un plan que se rehace puede perder campañas con su
+  progreso marcado: los pasos marcados se quedan guardados y vuelven si vuelven las campañas.
+- **«¿Vuelven a comprar?» vive en los números del cliente (`negocio.recompra`), no en el plan del mes.** Lo pregunta el
+  plan una vez; con «no» no se arma ascensión. `guardarRecompra` lee la fila EN CRUDO (`leerNegocio` añade el impuesto
+  estimado del país, que no se guarda) y sólo toca esa clave. El formulario de números también lo manda: si una pestaña
+  vieja guarda con `recompra: ""`, la respuesta se pierde (el aviso «anuncios» hace que relea antes).
+- **Lo vencido no se propone como anuncio** (`venceDePieza`, con las reglas de `lib/vigenciaHistorias.js`): una fiesta,
+  una fecha escrita, «este mes» o una promoción de otro mes. Sólo filtra lo SUGERIDO; lo escogido a mano se respeta y
+  sale en rojo (`escogida-vencida`). Una promoción del mes del plan que es la oferta de ese mes sí vale. Las reglas
+  son de texto: un anuncio que diga «Navidad» sin fecha vence el 25; si la marca lo usa todo diciembre, se escoge a mano.
+- **Los escenarios del simulador mueven también el CPM, y un 20 %** (`MOVER_ESCENARIO`; antes sólo CTR y conversión, un
+  25 %). Cambia lo que enseña Marca → Números del negocio. El simulador del plan (`simulacionDelPlan`) usa el dinero
+  del plan y, al abrirlo, LEE Meta (los 30 días de la cuenta, por `/negocio`); sin cuenta se escriben las métricas.
+- **El «Paso a paso» de Anuncios sale sólo de D1** (`worker/lib/recorridoAnuncios.js`): arma el plan del mes (las
+  mismas ~10 lecturas del plan) y mira `en_pauta`, `alertas` y `revisada_at`, que escriben la revisión y el repaso
+  diario. «Anuncios corriendo» es lo ÚLTIMO que se leyó de Meta, no lo de ahora. La pestaña entra por el recorrido
+  hasta que se completa; después por Campañas, recordado en `localStorage` por cliente (otro navegador vuelve a
+  empezar por el recorrido). `/cliente/x/anuncios/campanas` abre siempre el árbol.

@@ -119,7 +119,9 @@ export const SECCIONES_DEL_CLIENTE = Object.freeze({
   referencias: ["ideas", "inspiracion", "competencia"],
   marca: ["ficha", "esencial", "productos", "formulario", "kit", "estilos", "sonido", "negocio", "whatsapp", "cerebro", "plan", "fechas", "drive"],
   resultados: ["redes", "anuncios"],
-  anuncios: ["campanas", "crear", "numeros", "informes"],
+  // «pasos»: el recorrido de cinco pasos. Sin sub-sección en la dirección, la pestaña decide (cliente/AnunciosCliente.jsx):
+  // el recorrido mientras no esté completo, y las campañas después.
+  anuncios: ["pasos", "campanas", "crear", "numeros", "informes"],
 });
 
 /**

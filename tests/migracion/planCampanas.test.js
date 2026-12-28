@@ -111,8 +111,13 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
+/** «Armar las cuatro»: con poco presupuesto el plan arma una o dos campañas; así se piden todas. */
+const cuatro = () => ciclo(JEFE, "c1", "", { method: "PUT", body: { mes: "2026-11", ajustes: { todas: true } } });
+
 describe("el plan de un cliente y un mes", () => {
   it("sale de lo que hay en la base, sin Meta ni cuenta publicitaria: las cuatro etapas y la de temporada", async () => {
+    // Con 200 al mes el plan armaría una sola campaña: aquí se prueban las cuatro («Armar las cuatro»).
+    await cuatro();
     const r = await ciclo(JEFE);
     expect(r.status).toBe(200);
     const { plan, guardado, avance } = await r.json();
@@ -165,13 +170,13 @@ describe("el plan de un cliente y un mes", () => {
   });
 
   it("los ajustes (quitar la temporada, la inversión a mano) rehacen el plan y se guardan", async () => {
-    const r = await ciclo(JEFE, "c1", "", { method: "PUT", body: { mes: "2026-11", ajustes: { temporada: { incluir: false }, inversion: 500 } } });
+    const r = await ciclo(JEFE, "c1", "", { method: "PUT", body: { mes: "2026-11", ajustes: { temporada: { incluir: false }, inversion: 500, todas: true } } });
     expect(r.status).toBe(200);
     const { plan, guardado } = await r.json();
     expect(plan.campanas.some((c) => c.id === "temporada")).toBe(false);
     expect(plan.inversion).toBe(500);
     expect(plan.campanas[0].presupuesto.mensual).toBe(300);
-    expect(guardado.ajustes).toEqual({ temporada: { incluir: false }, inversion: 500, que: { campanas: [], productos: "foco", productoIds: [], logro: "" } });
+    expect(guardado.ajustes).toEqual({ temporada: { incluir: false }, inversion: 500, todas: true, que: { campanas: [], productos: "foco", productoIds: [], logro: "" } });
     // Marcar después no se lleva los ajustes.
     await ciclo(JEFE, "c1", "", { method: "PUT", body: { mes: "2026-11", marcar: { "presentacion:campana": true } } });
     expect((await (await ciclo(JEFE)).json()).plan.inversion).toBe(500);
@@ -264,6 +269,7 @@ describe("la estrategia entera: qué vas a hacer, el reparto a mano y los anunci
       }
       throw new Error(`fetch inesperado a ${u}`);
     });
+    await cuatro();
     const sinPieza = await ciclo(JEFE, "c1", "", { method: "POST", body: { mes: "2026-11", escribir: ["presentacion:a4"] } });
     expect(sinPieza.status).toBe(400);
     const r = await ciclo(JEFE, "c1", "", { method: "POST", body: { mes: "2026-11", escribir: ["presentacion:a1", "evaluacion:a1"] } });
@@ -366,5 +372,60 @@ describe("los ángulos de venta del estudio aprobado en el plan", () => {
   it("sin ángulos en el estudio aprobado, el plan va como antes", async () => {
     const d = await (await ciclo(JEFE)).json();
     expect(d.plan.angulos).toEqual([]);
+  });
+});
+
+// ============================================================
+// «Un plan que se completa» y el recorrido de cinco pasos (28 de diciembre)
+// ============================================================
+describe("el plan que se completa y el recorrido", () => {
+  it("con poco presupuesto arma una sola campaña y lo dice; «Armar las cuatro» lo cambia para ese mes y se puede volver", async () => {
+    const { plan } = await (await ciclo(JEFE)).json();
+    expect(plan.campanas.map((c) => c.id)).toEqual(["presentacion", "temporada"]);
+    expect(plan.pocas).toMatchObject({ n: 1 });
+    expect(plan.campanas[0].presupuesto.mensual).toBe(200);
+    const todas = await (await cuatro()).json();
+    expect(todas.plan.campanas).toHaveLength(5);
+    expect(todas.guardado.ajustes.todas).toBe(true);
+    const vuelta = await (await ciclo(JEFE, "c1", "", { method: "PUT", body: { mes: "2026-11", ajustes: {} } })).json();
+    expect(vuelta.plan.pocas).toMatchObject({ n: 1 });
+    expect(vuelta.guardado.ajustes.todas).toBeUndefined();
+  });
+
+  it("«¿vuelven a comprar?» se guarda en los números del cliente (sólo esa clave) y quita la ascensión", async () => {
+    await cuatro();
+    const antes = await (await ciclo(JEFE)).json();
+    expect(antes.plan.preguntaRecompra).toBe(true);
+    const r = await ciclo(JEFE, "c1", "", { method: "PUT", body: { mes: "2026-11", recompra: "no" } });
+    expect(r.status).toBe(200);
+    const { plan } = await r.json();
+    expect(plan.campanas.some((c) => c.id === "ascension")).toBe(false);
+    expect(plan.preguntaRecompra).toBe(false);
+    const negocio = JSON.parse(db.sqlite.prepare("select negocio from anuncios_clientes where client_id = 'c1'").get().negocio);
+    expect(negocio).toMatchObject({ recompra: "no", ticket: { valor: 50 }, metaVentas: { valor: 1000 } });
+    // Algo que no es «si» ni «no» no guarda nada.
+    expect((await ciclo(JEFE, "c1", "", { method: "PUT", body: { mes: "2026-11", recompra: "quizá" } })).status).toBe(400);
+    // Sólo lectura no la contesta.
+    expect((await ciclo(LECTOR, "c1", "", { method: "PUT", body: { mes: "2026-11", recompra: "si" } })).status).toBe(403);
+  });
+
+  it("el recorrido sale de la base, sin Meta: cinco pasos, por cuál va y a dónde lleva cada uno", async () => {
+    const r = await pedir(JEFE, "/anuncios/clientes/c1/recorrido");
+    expect(r.status).toBe(200);
+    const { pasos, resumen, mes } = await r.json();
+    expect(mes).toBe("2026-11");
+    expect(pasos.map((p) => p.id)).toEqual(["numeros", "presupuesto", "plan", "crear", "mejorar"]);
+    expect(pasos[1]).toMatchObject({ estado: "hecho" });
+    expect(pasos[1].texto).toMatch(/meta de ventas/);
+    expect(pasos[2].estado).toBe("medias");
+    expect(pasos[3]).toMatchObject({ estado: "pendiente" });
+    expect(pasos[3].aviso).toMatch(/cuenta publicitaria/);
+    expect(resumen.total).toBe(5);
+    // Con un borrador guardado, el paso 4 lo sigue.
+    db.sqlite.prepare("insert into anuncios_borradores (id, owner_id, client_id, nombre, borrador) values ('b1', ?, 'c1', 'Borrador', '{}')").run(JEFE);
+    const con = await (await pedir(JEFE, "/anuncios/clientes/c1/recorrido")).json();
+    expect(con.pasos[3]).toMatchObject({ estado: "medias", arreglo: { ir: ["anuncios", "crear"] } });
+    // Otro espacio no lo ve.
+    expect((await pedir(OTRA, "/anuncios/clientes/c1/recorrido")).status).toBe(404);
   });
 });

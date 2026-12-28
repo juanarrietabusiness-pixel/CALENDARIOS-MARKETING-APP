@@ -2,7 +2,7 @@
 // EL PLAN DE CAMPAÑAS de un cliente y un mes: lo que lee de la base, y lo que se guarda de la guía
 //
 //   GET  /api/anuncios/clientes/:c/ciclo?mes=AAAA-MM          El plan (campañas, públicos, anuncios, avisos) y lo guardado
-//   PUT  /api/anuncios/clientes/:c/ciclo { mes, marcar?, ajustes?, anuncios?, reparto? }
+//   PUT  /api/anuncios/clientes/:c/ciclo { mes, marcar?, ajustes?, anuncios?, reparto?, recompra? }
 //        `marcar`: { idDelPaso: true | false } — se FUNDE con lo guardado (dos personas que marcan pasos distintos no
 //        se pisan); `ajustes`: { temporada: { incluir, diario }, inversion, que } — se reemplazan y el plan se rehace
 //        (`que`: «¿Qué vas a hacer?», src/lib/anunciosPlan.js); `anuncios`: { "<campaña>:a<n>": { pieza | nuevo, como,
@@ -36,7 +36,7 @@ import { llamarIA } from "./cerebro/ia.js";
 import { contexto as contextoCerebro, textoParaEscribir } from "./cerebro/cerebro.js";
 import { clienteYCuenta } from "./anuncios.js";
 import { leerMercado } from "./mercado.js";
-import { leerNegocio } from "./negocio.js";
+import { leerNegocio, guardarRecompra } from "./negocio.js";
 import { leerManual } from "./estratega.js";
 import { preferenciasDelCliente } from "./enPauta.js";
 import {
@@ -103,6 +103,8 @@ export function limpiarAjustes(a) {
       ...(diario > 0 && diario < 1e7 ? { diario: Math.round(diario * 100) / 100 } : {}),
     },
     ...(inversion > 0 && inversion < 1e9 ? { inversion: Math.round(inversion * 100) / 100 } : {}),
+    // «Armar las cuatro»: con poco presupuesto el plan arma una o dos campañas; esto lo apaga para ESTE mes.
+    ...(x.todas === true ? { todas: true } : {}),
     que: limpiarQue(x.que),
   };
 }
@@ -425,18 +427,21 @@ export async function rutasCiclo(req, env, { acceso, usuario, clientId, metodo }
     const conAjustes = b.ajustes !== undefined;
     const conAnuncios = b.anuncios && typeof b.anuncios === "object";
     const conReparto = b.reparto !== undefined;
-    if (!conAjustes && !conAnuncios && !conReparto && !(b.marcar && typeof b.marcar === "object")) return error("No hay nada que guardar.");
+    // «¿Vuelven a comprar?»: se contesta una vez y queda en los números del cliente (no en el plan de un mes).
+    const conRecompra = b.recompra === "si" || b.recompra === "no";
+    if (!conAjustes && !conAnuncios && !conReparto && !conRecompra && !(b.marcar && typeof b.marcar === "object")) return error("No hay nada que guardar.");
     if (conReparto) {
       const fallo = errorDeReparto(b.reparto);
       if (fallo) return error(fallo);
     }
     if (conReparto) await guardarReparto(acceso, cliente.id, b.reparto);
+    if (conRecompra) await guardarRecompra(acceso, cliente.id, b.recompra);
     const guardado = conAjustes || conAnuncios || b.marcar
       ? await guardarCiclo(acceso, cliente, mes, { marcar: b.marcar ?? null, ajustes: conAjustes ? b.ajustes : undefined, anuncios: conAnuncios ? b.anuncios : undefined, canal }, usuario)
       : null;
     // Lo marcado lo ve todo el equipo: el aviso «anuncios» sube el pulso de las demás pestañas, que releen.
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
-    if (conAjustes || conAnuncios || conReparto) {
+    if (conAjustes || conAnuncios || conReparto || conRecompra) {
       const r = await cicloDelCliente(env, acceso, cliente, mes, { cuenta, canal });
       // Los textos que escribió una persona van también a su publicación (los reemplaza: los escribió ella).
       const enPublicaciones = conAnuncios ? await textosDePersonaAlPost(env, acceso, cliente, r.plan, b.anuncios, sinPestana).catch(() => 0) : 0;

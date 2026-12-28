@@ -80,6 +80,21 @@ export async function guardarNegocio(acceso, clientId, entrada, usuario) {
 }
 
 /**
+ * «¿Sus clientes vuelven a comprar?» ("si" | "no"): lo pregunta el plan de campañas UNA vez por cliente. Sólo toca esa
+ * clave de los números guardados (lee la fila en crudo: `leerNegocio` añade el impuesto estimado del país y eso no se
+ * guarda). No es un número del negocio: es una respuesta del perfil, como el tipo o el destino.
+ */
+export async function guardarRecompra(acceso, clientId, valor) {
+  if (valor !== "si" && valor !== "no") return null;
+  const t = ahora();
+  const previa = await acceso.leerUno("anuncios_clientes", { client_id: clientId });
+  const negocio = { ...limpiarNegocio(leerJSON(previa?.negocio, {})), recompra: valor };
+  if (previa) await acceso.actualizar("anuncios_clientes", { id: previa.id }, { negocio: JSON.stringify(negocio), updated_at: t });
+  else await acceso.insertar("anuncios_clientes", { id: uuid(), client_id: clientId, negocio: JSON.stringify(negocio), created_at: t, updated_at: t });
+  return valor;
+}
+
+/**
  * Guarda los números SIN PISAR a otra persona: con `antes` (el `actualizado` que se leyó; null si no había nada
  * guardado), si alguien guardó desde entonces no se escribe y se devuelve lo de ahora. Sin `antes` (undefined), guarda
  * sin comprobar. La usan el PUT de la pantalla y `guardar_numeros_negocio` por MCP.

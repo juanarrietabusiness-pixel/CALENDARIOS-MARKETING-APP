@@ -1,0 +1,31 @@
+/* Anuncios → «Paso a paso»: el recorrido de cinco pasos */
+.recorrido { display: flex; flex-direction: column; gap: var(--sp-3); }
+.recorrido-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); }
+.recorrido-titulo { font-size: var(--fs-md); margin: 0 0 var(--sp-1); }
+.recorrido-cuenta { font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; font-weight: 600; }
+.recorrido-barra { width: 100%; height: 6px; accent-color: var(--accent); }
+.recorrido-pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.recorrido-paso {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.recorrido-paso[data-siguiente="si"] { border-color: var(--accent-line); background: var(--surface-2); }
+.recorrido-numero {
+  width: 32px; height: 32px; border-radius: var(--radius-pill); display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface-3); color: var(--text-dim); font-weight: 700; font-size: var(--fs-xs); flex-shrink: 0;
+}
+.recorrido-paso[data-estado="hecho"] .recorrido-numero { background: var(--success); color: var(--bg); }
+.recorrido-paso[data-siguiente="si"] .recorrido-numero { background: var(--accent); color: var(--bg); }
+.recorrido-cuerpo { min-width: 0; }
+.recorrido-cuerpo h3 { font-size: var(--fs-sm); margin: 0 0 var(--sp-1); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.recorrido-cuerpo p { margin: 0; font-size: var(--fs-xs); color: var(--text-dim); }
+.recorrido-estado { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-3xs); font-weight: 600; color: var(--text-faint); }
+.recorrido-estado[data-estado="hecho"] { color: var(--success); }
+.recorrido-estado[data-estado="medias"] { color: var(--accent-alt); }
+.recorrido-aqui { font-size: var(--fs-3xs); font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: var(--radius-pill); padding: 2px var(--sp-2); }
+.recorrido-cuerpo .recorrido-aviso { display: flex; align-items: flex-start; gap: var(--sp-1); margin-top: var(--sp-1); color: var(--accent-alt); }
+.recorrido-paso .btn { min-height: var(--tap); white-space: nowrap; }
+@media (max-width: 720px) {
+  .recorrido-paso { grid-template-columns: auto 1fr; }
+  .recorrido-paso .btn { grid-column: 1 / -1; justify-content: center; }
+}

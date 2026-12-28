@@ -25,3 +25,6 @@ export const guardarRepartoCiclo = (clientId, mes, reparto, canal = "") => pedir
 /** Los textos de unos anuncios por la IA → { escritos, enPublicaciones, plan, guardado, avance }. */
 export const escribirTextosCiclo = (clientId, mes, escribir, { reescribir = false, canal = "" } = {}) =>
   pedir(ruta(clientId), { method: "POST", body: JSON.stringify({ mes, escribir, reescribir, canal }) });
+
+/** «¿Sus clientes vuelven a comprar?» ("si" | "no"): queda en los números del cliente y el plan se rehace → { plan, guardado, avance }. */
+export const guardarRecompraCiclo = (clientId, mes, recompra, canal = "") => pedir(ruta(clientId), { method: "PUT", body: JSON.stringify({ mes, recompra, canal }) });

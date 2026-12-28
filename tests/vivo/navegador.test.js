@@ -750,7 +750,13 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await pagina.getByText(nombreBorrador).waitFor({ timeout: 20_000 });
         await pagina.getByRole("tab", { name: /Crear.*borrador/ }).waitFor({ timeout: 20_000 });
 
+        // La pestaña entra por el «Paso a paso» (los cinco pasos, de lo guardado) y su último paso lleva a las campañas.
         await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios`);
+        await pagina.getByRole("heading", { name: /paso a paso/ }).waitFor({ timeout: 30_000 });
+        await pagina.getByRole("heading", { name: /Los números del negocio/ }).waitFor();
+        await pagina.getByText(/de 5$/).waitFor();
+        await noEnBlanco(pagina);
+        await pagina.getByRole("button", { name: /Ver las campañas/ }).click();
         await pagina.getByRole("button", { name: "CH · Presentación · Dic", exact: true }).waitFor({ timeout: 30_000 });
         await pagina.getByRole("button", { name: "CH · Temporada · Navidad", exact: true }).waitFor();
         await pagina.getByRole("list", { name: "El número mágico y el plan del mes" }).waitFor();
@@ -788,7 +794,9 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
 
         await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios/numeros`);
         await pagina.getByRole("tab", { name: /Números y plan/ }).waitFor({ timeout: 30_000 });
-        await pagina.waitForTimeout(800);
+        // El simulador dentro del plan: se abre a demanda y dice qué falta o qué daría (sin cuenta, sin lo de Meta).
+        await pagina.getByText(/Simular este presupuesto/).click({ timeout: 30_000 });
+        await pagina.getByText(/Es una estimación: nada se guarda/).waitFor({ timeout: 20_000 });
         await noEnBlanco(pagina);
         await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios/informes`);
         await pagina.getByRole("tab", { name: /Informes/ }).waitFor({ timeout: 30_000 });
