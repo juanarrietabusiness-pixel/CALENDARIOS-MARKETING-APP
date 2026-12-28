@@ -724,3 +724,14 @@ y la Biblioteca.
 - **Los errores de Meta se explican por código o por palabras de su frase** (`src/lib/erroresMeta.js`) y la frase original
   va siempre al final entre paréntesis. El 190 (sesión caducada) y los permisos siguen por `mensajeMeta`. La tabla se amplía
   con los que de verdad salgan: lo que no reconoce se enseña como lo dice Meta.
+- **«Comparar anuncios» traduce el veredicto 3Q, no lo recalcula** (`src/lib/compararAnuncios.js`, `CompararAnuncios.jsx`: la
+  otra vista de Anuncios → Campañas). «Qué hacer» es `QUE_HACER[veredicto.id]` (un test exige una palabra por cada
+  veredicto de `VEREDICTOS`: uno nuevo en tresQ.js sin su entrada hace fallar el test); si la tabla juzgara por su cuenta,
+  diría una cosa y el panel 3Q otra. «Dónde pierde» es RELATIVO: cada paso frente a la mediana de los DEMÁS anuncios de la
+  cuenta (videos con videos; la página, con los del mismo tipo de resultado), desde un 20 % de caída y con los mínimos de
+  la 3Q (1000 impresiones, 20 clics); con menos de dos con qué comparar, contra el umbral del Manual («mitad del video»,
+  la página web y la compra no tienen umbral). El canal se filtra DESPUÉS de comparar. Meta omite las acciones en cero: sin
+  `video_view` o sin `landing_page_view` es «sin dato». Perder después del clic (página, chat, compra) no es de la pieza:
+  la fila lo dice y no cambia «Qué hacer». «Poco gasto» es el veredicto `pronto`, o cero resultados SIN haber gastado aún
+  un número mágico entero. La fila se toca (`<tr onClick>`), pero el control es el botón del nombre. Sin probar contra
+  Meta real.

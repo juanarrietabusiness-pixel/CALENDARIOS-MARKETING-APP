@@ -95,7 +95,3 @@
   .cmp-tabla td[data-col] { font-size: var(--fs-sm); }
   .cmp-tabla td[data-col]::before { content: attr(data-titulo); display: block; font-size: var(--fs-3xs); color: var(--text-dim); }
 }
-
-/* La etiqueta de «Qué hacer» es el semáforo de la 3Q: el punto y el texto en una línea. (En la página del cliente
-   también está cargado el `.semaforo` del kit de marca, que apila en columna.) */
-.cmp-tabla .semaforo { flex-direction: row; }
