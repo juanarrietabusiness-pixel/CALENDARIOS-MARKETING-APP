@@ -499,6 +499,10 @@ no aquí.
   precio que no se publica, nota privada; hecha), 3 planear sin repetir preguntas (`src/lib/preguntasPlan.js`, `respuestas` en
   `plan_semanal`; hecha), 4 tendencias del rubro y recrear (la pestaña «Ideas» del negocio, la función `tendencias`; hecha),
   5 contenido para pauta (`esencial.pauta`, «Campaña de un producto»: `src/lib/campanaProducto.js`, `guiaMontaje.js`; hecha).
+- `docs/auditoria-movil-2026-12.md` — auditoría del TELÉFONO (2026-12-28), con la aplicación abierta a 390 px como agencia y
+  como negocio y cada pantalla medida: la barra de abajo sin «crear» ni «Lo mejor», el calendario a una pantalla de
+  desplazamiento, el panel de una publicación de 2,4 pantallas, y la propuesta en seis entregas (barra con «＋ Crear», agenda,
+  publicación a pantalla completa, crear en dos toques, «Lo mejor» como contenido, limpieza). Propuesta; nada implementado.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,
