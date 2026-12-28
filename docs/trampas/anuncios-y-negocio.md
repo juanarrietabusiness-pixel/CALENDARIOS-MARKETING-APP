@@ -744,3 +744,14 @@ y la Biblioteca.
   hoy ya no es el de esa subida no se propone. Con el presupuesto en la campaña (CBO) no hay botón: se sube en el Ads
   Manager. Las fechas como tareas se crean desde el navegador (una tarea por fecha, sin comprobar si ya existía: el botón
   se apaga en esa visita, pero al recargar se pueden duplicar).
+- **El cuadro persona × mensaje no afirma huecos con datos a medias, y su columna es de un solo dueño**
+  (`src/lib/cuadroPersonas.js`, `worker/lib/cuadroPersonas.js`, 0104). `GET /api/anuncios/clientes/:c/cuadro` se arma sólo
+  con D1 (`en_pauta`, el estudio APROBADO, `voz_cliente`, la nota «Lenguaje del cliente»): nunca llama a Meta, así que con
+  `en_pauta` sin `leidoAt` todo va en gris y no hay huecos, y una casilla con menos gasto que el número mágico es «todavía
+  no se sabe», no un hueco. El lote guarda en `post.angulo` el ID del ángulo, no su nombre: se resuelve con
+  `resolverAngulo(angulo, productoId, angulos)` (un id repetido en dos productos sólo casa con el `productoId` de la
+  pieza); comparar por nombre deja todo en «Sin asignar». Una foto de `en_pauta` anterior a esta entrega no trae `perfil`:
+  esos anuncios se asignan a mano hasta que se rehaga la foto. `anuncios_clientes.cuadro` se escribe SÓLO con `actualizar`
+  y su valor de antes como condición; un `guardar` de la fila pisaría `en_pauta`, `negocio` y el kit. Lo que propone la IA
+  (`…/cuadro/proponer`) no se guarda: sólo el PUT, con `ia: true` si se aceptó tal cual. Las citas de las ideas son frases
+  literales de clientes: una fuente nueva de frases no puede pasar por la IA. Sin probar contra la IA real.

@@ -243,6 +243,17 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
 
   if (sub === "medios" && metodo === "GET") return json(await mediosDelCliente(acceso, cliente.id));
 
+  // La revisión antes de publicar (worker/lib/revisionPrevia.js): las luces del borrador. Sólo LEE (D1, Meta y el
+  // enlace del anuncio); no crea ni cambia nada. Meta es opcional: sin conexión o sin permisos, sale con lo guardado
+  // (los precios del catálogo, la página, el enlace) y lo que depende de Meta queda «revísalo tú».
+  if (sub === "revision-previa" && metodo === "POST") {
+    const b = (await cuerpo(req)) ?? {};
+    if (!b.borrador || typeof b.borrador !== "object") return error("Falta el borrador de la campaña");
+    let deMeta = null;
+    try { deMeta = await exigirPermisos(await conexionMeta(env, acceso)); } catch { /* sin Meta: lo guardado basta */ }
+    return json(await revisarBorrador(env, acceso, { cliente, cuenta, borrador: b.borrador, token: deMeta }));
+  }
+
   const conexion = await conexionMeta(env, acceso);
   const token = await exigirPermisos(conexion);
 
@@ -279,14 +290,6 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     const fila = await crearCampana(env, token, acceso, { cliente, cuenta, borrador: b.borrador, usuario });
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
     return json({ id: fila.campana_id, nombre: fila.nombre, estado: fila.estado, ...(fila.retoquesSinApagar ? { retoquesSinApagar: true } : {}) }, 201);
-  }
-
-  // La revisión antes de publicar (worker/lib/revisionPrevia.js): las luces del borrador. Sólo LEE (D1, Meta y el
-  // enlace del anuncio); no crea ni cambia nada.
-  if (sub === "revision-previa" && metodo === "POST") {
-    const b = (await cuerpo(req)) ?? {};
-    if (!b.borrador || typeof b.borrador !== "object") return error("Falta el borrador de la campaña");
-    return json(await revisarBorrador(env, acceso, { cliente, cuenta, borrador: b.borrador, token }));
   }
 
   if (sub === "campanas" && subId && (accion === "activar" || accion === "pausar") && metodo === "POST") {
