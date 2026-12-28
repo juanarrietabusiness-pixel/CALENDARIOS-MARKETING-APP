@@ -2767,3 +2767,10 @@ a.btn, a.btn-icon { text-decoration: none; }
 .inicio-cliente-frase[data-tono="falta"] { color: var(--accent-alt); }
 .inicio-cliente-frase[data-tono="espera"] { color: var(--text-muted); }
 .inicio-cliente-frase[data-tono="bien"] { color: var(--success); }
+
+/* El teléfono (docs/auditoria-movil-2026-12.md): la cabecera del cliente, más corta. */
+@media (max-width: 1023px) {
+  .plegado-telefono { margin: 0 0 var(--sp-3); }
+  .plegado-telefono > summary { min-height: var(--tap); }
+  .plegado-telefono[open] > summary svg:last-child { transform: rotate(180deg); }
+}

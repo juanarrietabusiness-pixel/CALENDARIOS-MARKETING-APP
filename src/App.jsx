@@ -33,6 +33,7 @@ import { textoApagada } from "./lib/funcionesPlataforma";
 import { leerFoco, guardarFoco } from "./lib/foco";
 import { pedirAlCalendario } from "./lib/pedidoCalendario";
 import { useCabeceraQueSeEsconde } from "./hooks/useCabeceraQueSeEsconde";
+import { useEsTelefono } from "./hooks/useEsTelefono";
 import { fechaEnZona } from "./lib/agenda";
 import { resumenCalendario, fraseDelCliente } from "./lib/resumenCliente";
 import { calendarioVirtual, esVirtual, fusionarEnMes, mesDeFecha, mismoMes as esMismoMes } from "./lib/meses";
@@ -101,6 +102,7 @@ const Referencias = lazy(() => import("./components/cliente/Referencias"));
 const Marca = lazy(() => import("./components/cliente/Marca"));
 const Pregunta = lazy(() => import("./components/Pregunta"));
 const Buscador = lazy(() => import("./components/Buscador"));
+const PrimerosPasos = lazy(() => import("./components/PrimerosPasos"));
 const HojaCrear = lazy(() => import("./components/HojaCrear"));
 const SubirRapido = lazy(() => import("./components/SubirRapido"));
 const GuardarReferencia = lazy(() => import("./components/GuardarReferencia"));
@@ -416,6 +418,7 @@ function Workspace({ session, ruta, setSession }) {
   const [showSubir, setShowSubir] = useState(false);
   const [showCrear, setShowCrear] = useState(false);
   useCabeceraQueSeEsconde();
+  const telefono = useEsTelefono();
   // «Guardar referencia»: null cerrado; si no, { clienteId } con el que abre (o null = sin escoger). Lo que llega
   // por «Compartir» (/compartir: el manifiesto en Android, el Atajo en el iPhone) lo abre ya relleno, y la dirección
   // vuelve al inicio para que recargar no lo abra otra vez.
@@ -1826,7 +1829,9 @@ function Workspace({ session, ruta, setSession }) {
                     </div>
                   </div>
 
-                  {!marcaUnica && <ResumenCliente client={client} calendar={calendar} pulso={pulso} onIr={irAPestana} onPrepararMes={abrirAsistenteDelMes} />}
+                  {/* En el teléfono «Primeros pasos» baja al pie de la página (docs/auditoria-movil-2026-12.md): arriba empujaba
+                      el contenido del día. */}
+                  {!marcaUnica && <ResumenCliente client={client} calendar={calendar} pulso={pulso} onIr={irAPestana} onPrepararMes={abrirAsistenteDelMes} pasos={!telefono} />}
 
                   {/* Las CINCO pestañas del cliente (lib/rutas.js). Cada una es una dirección —se recarga, se comparte,
                       atrás funciona— y además una pestaña de verdad (BarraPestanas: role="tab", flechas, foco). Las
@@ -1951,6 +1956,11 @@ function Workspace({ session, ruta, setSession }) {
                   /></Suspense>
                 ) : null)}
                 </div>
+                {telefono && !marcaUnica && (
+                  <div style={{ marginTop: "var(--sp-5)" }}>
+                    <Suspense fallback={null}><PrimerosPasos key={client.id} client={client} pulso={pulso} onIr={irAPestana} onPrepararMes={abrirAsistenteDelMes} /></Suspense>
+                  </div>
+                )}
               </>
             ) : marcaUnica ? (
               <Suspense fallback={<Cargando />}>

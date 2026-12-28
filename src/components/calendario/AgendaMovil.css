@@ -1,0 +1,33 @@
+/* La agenda del teléfono (AgendaMovil.jsx). */
+.agenda { width: 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.agenda-semana { display: flex; align-items: center; gap: var(--sp-1); position: sticky; top: 0; z-index: 2; background: var(--bg); padding: var(--sp-1) 0; }
+.agenda-flecha { flex-shrink: 0; width: 32px; min-width: 32px; }
+.agenda-dias { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.agenda-diaboton { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 60px; padding: var(--sp-1) 0; background: none; border: 1px solid transparent; border-radius: var(--radius); color: var(--text); cursor: pointer; }
+.agenda-diaboton:disabled { opacity: .35; cursor: default; }
+.agenda-diaboton[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.agenda-diaboton[data-hoy]:not([aria-pressed="true"]) { border-color: var(--accent-line); color: var(--accent); }
+.agenda-letra { font-size: var(--fs-3xs); color: inherit; opacity: .75; font-weight: 600; }
+.agenda-numero { font-size: var(--fs-md); font-weight: 700; line-height: 1.1; }
+.agenda-puntos { display: flex; gap: 2px; height: 5px; }
+.agenda-puntos i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .85; }
+.agenda-dia-titulo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); margin: 0 0 var(--sp-2); font-size: var(--fs-sm); font-weight: 700; }
+.agenda-dia-titulo > span:first-child::first-letter { text-transform: uppercase; }
+.agenda-especial { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-3xs); font-weight: 600; color: var(--accent-alt); }
+.agenda-resto { margin: var(--sp-2) 0 0; font-size: var(--fs-3xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+.agenda-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.agenda-tarjeta { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.agenda-tarjeta[data-estado="fallo"] { border-color: var(--danger, var(--border)); }
+.agenda-tarjeta-cuerpo { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); min-height: 64px; padding: 0; background: none; border: none; color: var(--text); text-align: left; cursor: pointer; }
+.agenda-mini { flex-shrink: 0; width: 56px; height: 56px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); background: var(--surface-2); overflow: hidden; }
+.agenda-mini img { width: 100%; height: 100%; object-fit: cover; }
+.agenda-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.agenda-meta { font-size: var(--fs-3xs); font-weight: 700; color: var(--text-dim); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.agenda-pauta { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-alt); }
+.agenda-titulo { font-size: var(--fs-sm); font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.agenda-estado { font-size: var(--fs-3xs); color: var(--text-dim); display: inline-flex; align-items: center; gap: 4px; }
+.agenda-estado[data-estado="fallo"], .agenda-estado[data-estado="cambios"] { color: var(--accent-alt); }
+.agenda-sigue { flex-shrink: 0; min-height: var(--tap); max-width: 112px; white-space: normal; line-height: 1.15; justify-content: center; text-align: center; }
+.agenda-nada { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
+.agenda-anadir { width: 100%; justify-content: center; margin-top: var(--sp-2); min-height: var(--tap); }
+.agenda-proximo { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); width: 100%; min-height: var(--tap); padding: var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: var(--fs-sm); text-align: left; cursor: pointer; }
