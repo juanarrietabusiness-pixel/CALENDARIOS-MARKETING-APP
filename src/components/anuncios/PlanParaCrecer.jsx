@@ -150,6 +150,13 @@ export default function PlanParaCrecer({ plan, clientId, moneda = "USD", hoy = "
             <article key={l.id} className="crecer-unidad" data-tono="lados">
               <h4>Hacia los lados: «{l.nombre}» <span className="hint">· {l.campana}</span></h4>
               <p>{l.texto}</p>
+              {l.opciones?.length > 0 && (
+                <details className="crecer-publicos">
+                  <summary>Qué público nuevo probar</summary>
+                  <ol>{l.opciones.map((o) => <li key={o}>{o}</li>)}</ol>
+                  <p className="hint">Uno a la vez, con el mismo anuncio y el mismo presupuesto: así sabes qué fue.</p>
+                </details>
+              )}
               <div className="crecer-botones"><EnElAdsManager unidad={l} /></div>
             </article>
           ))}
