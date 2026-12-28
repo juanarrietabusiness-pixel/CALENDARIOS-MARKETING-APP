@@ -31,6 +31,8 @@ const ESTUDIO = {
 const plan = (extra = {}) => planDelCiclo({
   negocio: NEGOCIO, manual: {}, mes: "2026-11", calendario: null, kit: { tiposArte: ["producto", "testimonio"] }, estudio: ESTUDIO,
   catalogo: CATALOGO, cliente: { nombre: "Dcasa", rubro: "Muebles" }, ...extra,
+  // Estos planes prueban las CUATRO campañas con poco dinero: «Armar las cuatro» (con poco presupuesto el plan arma menos).
+  ajustes: { todas: true, ...(extra.ajustes ?? {}) },
 });
 
 describe("¿Qué vas a hacer?, el reparto a mano, el total y desde hoy", () => {

@@ -119,6 +119,32 @@ describe("los ángulos del estudio aprobado", () => {
   });
 });
 
+describe("del cuadro persona × mensaje: el mensaje y la persona PEDIDOS", () => {
+  const conPerfiles = { ...ESTUDIO, general: { resumen: "Muebles.", perfiles: [{ nombre: "Mamá práctica", quien: "Mamás con niños", dolor: "Las visitas no caben" }, { nombre: "Recién mudado", quien: "Jóvenes que alquilan", dolor: "Poco espacio" }] } };
+  const tres = JSON.stringify({ ideas: [1, 2, 3].map((n) => ({ n, titular: `Gancho ${n}`, escena: "Una sala" })) });
+
+  it("con un ángulo y un perfil del estudio, TODAS las piezas van con ese mensaje y le hablan a esa persona", async () => {
+    db.sqlite.prepare("update mercado_clientes set estudio = ? where client_id = 'c1'").run(JSON.stringify(conPerfiles));
+    anthropic(tres);
+    // «problema» es un nivel frío: solo, el lote escogería «Las visitas» (público frío). Pedido «El espacio», va ese.
+    const r = await lote({ modo: "niveles", cuantas: { problema: 3 }, productoId: "sofa", angulo: "espacio", perfil: "Recién mudado" });
+    expect(r.status).toBe(200);
+    const { ideas } = await r.json();
+    expect(ideas).toHaveLength(3);
+    for (const idea of ideas) expect(idea).toMatchObject({ angulo: "espacio", anguloNombre: "El espacio", perfil: "Recién mudado", productoId: "sofa" });
+    expect(textoDe(peticiones[0])).toMatch(/ángulo de venta: «El espacio»/);
+    expect(textoDe(peticiones[0])).not.toMatch(/ángulo de venta: «Las visitas»/);
+  });
+
+  it("un ángulo o un perfil que no son del estudio aprobado no entran: el lote escoge como siempre", async () => {
+    db.sqlite.prepare("update mercado_clientes set estudio = ? where client_id = 'c1'").run(JSON.stringify(conPerfiles));
+    anthropic(tres);
+    const { ideas } = await (await lote({ modo: "niveles", cuantas: { problema: 3 }, productoId: "sofa", angulo: "inventado", perfil: "Nadie" })).json();
+    expect(ideas.every((i) => i.angulo === "visitas")).toBe(true);
+    expect(ideas.some((i) => i.perfil === "Nadie")).toBe(false);
+  });
+});
+
 describe("el lenguaje del cliente", () => {
   it("va en TODOS los modos, con su regla; interna, no", async () => {
     await pedir("/api/cerebro/c1/nota", { method: "PUT", body: { titulo: "Lenguaje del cliente", texto: "«Me da pena cuando llegan visitas»", tipo: "nota" } });

@@ -43,6 +43,7 @@ import { sumarDias, diasEntre } from "./agenda.js";
 import { limpiarEstudio, productosActivos, angulosDeProducto } from "./estudioMercado.js";
 import { numeroMagicoDelCliente } from "./numerosNegocio.js";
 import { rindesDePropias } from "./loMejor.js";
+import { vigenciaPorReglas } from "./vigenciaHistorias.js";
 
 /** El presupuesto mensual se reparte en 30 días para el diario (como el Excel de la agencia). */
 export const DIAS_DEL_MES = 30;
@@ -56,6 +57,14 @@ export const DIAS_ANTES_TEMPORADA = 7;
 export const PCT_TEMPORADA = 20;
 /** De cuántos meses atrás se buscan piezas (además del del plan). */
 export const MESES_DE_PIEZAS = 3;
+/**
+ * Con POCO presupuesto el plan arma menos campañas desde el principio (antes sólo lo sugería en un aviso): hasta
+ * `INVERSION_DOS_CAMPANAS` al mes, presentación y evaluación; hasta `INVERSION_UNA_CAMPANA`, sólo presentación. Repartir
+ * poco dinero entre cuatro campañas deja a cada una sin salir de la fase de aprendizaje. Sólo cuando la agencia no
+ * escogió las campañas en «¿Qué vas a hacer?»: escogerlas manda, y «Armar las cuatro» (`ajustes.todas`, guardado con el plan del mes) lo apaga. En la moneda de la cuenta.
+ */
+export const INVERSION_DOS_CAMPANAS = 600;
+export const INVERSION_UNA_CAMPANA = 200;
 /** Sin número mágico, por debajo de esto al día un conjunto rinde muy poco (aviso de presupuesto bajo). */
 export const DIARIO_POCO = 3;
 /** Con número mágico: menos de esto a la semana (uno al día) y Meta casi no aprende. */
@@ -414,15 +423,21 @@ export function planDelCiclo({
   else if (cuenta === "nueva") avisos.push({ codigo: "cuenta-nueva", grave: false, texto: "Cuenta nueva: presentación y evaluación primero. Conversión y ascensión, cuando haya públicos (unas 1.500 personas que interactuaron) y una lista de clientes." });
   if (ciclo.nota) avisos.push({ codigo: "nota-ciclo", grave: false, texto: ciclo.nota });
 
-  // La inversión del mes: la escrita a mano; si no, la de la meta (la calculadora de presupuesto); si no, el
-  // presupuesto del mes de los números (escrito o leído de Meta).
+  // La inversión del mes, en ESTE orden: la escrita a mano en el plan; si no, el presupuesto ESCRITO de los números del
+  // negocio; si no, la que pide la meta de ventas (la calculadora de presupuesto); y al final, lo leído de Meta. Antes
+  // la meta iba delante del presupuesto escrito: un cliente con 3.000 escritos y una meta que pedía 30.000 tenía un
+  // plan de 30.000 y un número mágico de 3.000. Es el mismo orden del número mágico (`base` de numerosNegocio.js).
   const o = objetivoDelNegocio(n, { tasaDefecto: numeros?.tasaDefecto });
   const aMano = numero(numeros?.inversion);
+  const escrito = n.presupuesto?.valor > 0 && n.presupuesto.origen !== "meta" ? n.presupuesto.valor : 0;
   let inversion = null;
   let inversionDe = null;
   if (aMano > 0) { inversion = r2(aMano); inversionDe = "escrita"; }
+  else if (escrito > 0) { inversion = r2(escrito); inversionDe = "presupuesto"; }
   else if (o.inversion > 0) { inversion = r2(o.inversion); inversionDe = "meta"; }
-  else if (n.presupuesto?.valor > 0) { inversion = r2(n.presupuesto.valor); inversionDe = n.presupuesto.origen === "meta" ? "meta-ads" : "presupuesto"; }
+  else if (n.presupuesto?.valor > 0) { inversion = r2(n.presupuesto.valor); inversionDe = "meta-ads"; }
+  // La que pediría la meta de ventas, de referencia cuando el plan usa otra.
+  const inversionDeLaMeta = o.inversion > 0 && inversionDe !== "meta" ? r2(o.inversion) : null;
   if (!inversion) {
     avisos.push({ codigo: "sin-numeros", grave: true, texto: "Sin los números del negocio (la meta de ventas, el ticket y el % a invertir, o el presupuesto del mes) no hay presupuesto: el plan sale sin cifras. Se completan en Marca → Números del negocio." });
   }
@@ -430,13 +445,37 @@ export function planDelCiclo({
   // Qué campañas: las que escogió la agencia («¿Qué vas a hacer?») o las de la cuenta (nueva: presentación y evaluación).
   const escogidas = que.campanas.filter((id) => id !== "temporada");
   const soloTemporada = que.campanas.length > 0 && !escogidas.length;
-  const etapas = que.campanas.length ? ETAPAS_CICLO.filter((e) => escogidas.includes(e.id)) : etapasDeLaCuenta(cuenta);
+  // Sin escoger: las de la cuenta, MENOS la de ascensión si sus clientes no vuelven a comprar, y sólo una o dos si el
+  // presupuesto es poco. `pocas`: lo que se dejó fuera y por qué (la pantalla ofrece «Armar las cuatro»).
+  const deLaCuenta = etapasDeLaCuenta(cuenta);
+  let sinEscoger = deLaCuenta;
+  let pocas = null;
+  const recompra = todo.recompra === "si" || todo.recompra === "no" ? todo.recompra : "";
+  if (!que.campanas.length) {
+    if (recompra === "no") sinEscoger = sinEscoger.filter((e) => e.id !== "ascension");
+    // Un reparto escrito a mano para el cliente ya es una decisión: se respeta.
+    if (inversion > 0 && inversion <= INVERSION_DOS_CAMPANAS && ajustes?.todas !== true && !repartoDelCliente(m.reparto, repartoPropio).aMano) {
+      const quedan = inversion <= INVERSION_UNA_CAMPANA ? ["presentacion"] : ["presentacion", "evaluacion"];
+      const menos = sinEscoger.filter((e) => quedan.includes(e.id));
+      if (menos.length && menos.length < sinEscoger.length) {
+        pocas = { n: menos.length, tope: quedan.length === 1 ? INVERSION_UNA_CAMPANA : INVERSION_DOS_CAMPANAS, fuera: sinEscoger.filter((e) => !quedan.includes(e.id)).map((e) => e.id), todas: sinEscoger.map((e) => e.id) };
+        sinEscoger = menos;
+      }
+    }
+  }
+  const etapas = que.campanas.length ? ETAPAS_CICLO.filter((e) => escogidas.includes(e.id)) : sinEscoger;
+  if (pocas) {
+    avisos.push({ codigo: "pocas-campanas", grave: false, texto: `Con ${dinero(inversion, moneda)} al mes el plan arma ${pocas.n === 1 ? "una sola campaña (presentación)" : "dos campañas (presentación y evaluación)"} en vez de ${pocas.todas.length}: repartido entre más, cada una se queda con tan poco al día que Meta casi no la muestra. Quedan para cuando haya más presupuesto: ${lista(pocas.fuera.map((id) => etapaCiclo(id)?.nombre?.toLowerCase() ?? id))} (o ármalas todas con «Armar las ${pocas.todas.length}»).` });
+  }
+  if (!que.campanas.length && recompra === "no" && deLaCuenta.some((e) => e.id === "ascension")) {
+    avisos.push({ codigo: "sin-recompra", grave: false, texto: "Sus clientes compran una sola vez: el plan no arma la campaña de ascensión (venderle otra vez a quien ya compró) y ese dinero va a las demás. Se cambia en Marca → Números del negocio." });
+  }
   if (cuenta === "nueva" && etapas.some((e) => e.id === "conversion" || e.id === "ascension")) {
     avisos.push({ codigo: "nueva-con-conversion", grave: false, texto: "Escogiste conversión o ascensión con una cuenta nueva: hacen falta públicos de quien ya interactuó o escribió (unas 1.000 personas) y una lista de clientes; si son pequeños, Meta casi no los muestra." });
   }
   // El reparto: el del cliente a mano (se queda para los meses siguientes) o el del Manual.
   const delCliente = repartoDelCliente(m.reparto, repartoPropio);
-  const reparto = soloTemporada ? [] : repartoDelPlan(delCliente.reparto, cuenta, que.campanas.length ? escogidas : null);
+  const reparto = soloTemporada ? [] : repartoDelPlan(delCliente.reparto, cuenta, que.campanas.length ? escogidas : etapas.length < deLaCuenta.length ? etapas.map((e) => e.id) : null);
   const anuncios = limpiarAnunciosPorConjunto(m.anunciosPorConjunto);
   const e = limpiarEstudio(estudio);
   const perfiles = e?.general?.perfiles ?? [];
@@ -601,7 +640,10 @@ export function planDelCiclo({
     tipo: ciclo.tipo, destino: ciclo.destino, cuenta, objetivo: ciclo.objetivo, nombreObjetivo: ciclo.nombreObjetivo,
     // Con los dos canales: de cuál es este ciclo y cuáles hay (la pantalla los ofrece para cambiar de uno a otro).
     dosCanales: Boolean(todo.dosCanales), canal: todo.dosCanales ? n.destino : "", canales: canalesDe(todo),
-    inversion, inversionDe, reparto, anunciosPorConjunto: anuncios, nomenclaturaAnuncio: m.nomenclatura.anuncio,
+    inversion, inversionDe, inversionDeLaMeta, reparto, anunciosPorConjunto: anuncios, nomenclaturaAnuncio: m.nomenclatura.anuncio,
+    // Con poco presupuesto, las campañas que se dejaron para después; y si sus clientes vuelven a comprar ("" = nadie
+    // lo dijo: la pantalla lo pregunta una vez cuando el plan lleva ascensión).
+    pocas, recompra, preguntaRecompra: !recompra && campanas.some((c) => c.id === "ascension"),
     // El reparto de las cuatro etapas (el del cliente a mano o el del Manual): lo que enseña «Repartir a mano».
     repartoBase: delCliente.reparto, repartoAMano: delCliente.aMano,
     total: { ciclo: delCicloMes, temporada: deTemporada, mes: r2(delCicloMes + deTemporada) },
@@ -731,12 +773,32 @@ export function candidatasDelCalendario({ calendarios = [], cola = [], metricas 
           medios, textos: limpiarAnuncio(post.anuncio, { destino }), sirve: !impiden.length, motivo: impiden[0]?.texto ?? "",
           caption: String(post.descripcion || post.script || "").trim().slice(0, 2200),
           deOferta: false, post,
+          // Hasta cuándo sirve lo que DICE (una fiesta, una fecha escrita, «este mes», una promoción): `conPiezas` no
+          // propone lo que ya venció cuando arranca el plan.
+          vence: venceDePieza(post, d.date ?? "", { offers: cal.offers ?? "", promoCode: cal.promoCode ?? "" }),
         });
       }
     }
   }
   return salida;
 }
+
+/**
+ * Hasta cuándo sirve como anuncio lo que dice una publicación del día `fecha`: las mismas reglas que deciden si una
+ * historia vieja se puede volver a subir (lib/vigenciaHistorias.js: fiestas, fechas escritas, «esta semana», «este
+ * mes», promociones). Una felicitación de un día concreto vale sólo ese día. → { hasta: AAAA-MM-DD, motivo, promo } o
+ * null (no dice nada que caduque). `promo`: lo único que la hace caducar es ser una promoción (señal más floja). Pura.
+ */
+export function venceDePieza(post, fecha, oferta = {}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha ?? ""))) return null;
+  const v = vigenciaPorReglas({ post, publicada: fecha, oferta });
+  if (v.vigencia === "nunca") return { hasta: fecha, motivo: v.motivo, promo: false };
+  if (v.vigencia === "hasta" && v.hasta) return { hasta: v.hasta, motivo: v.motivo, promo: v.motivo === "Es una promoción." };
+  return null;
+}
+
+/** ¿Lo que dice la pieza ya venció el día `desde` (cuando arranca el plan o su campaña)? Pura. */
+export const piezaVencida = (p, desde) => Boolean(p?.vence?.hasta && desde && p.vence.hasta < desde);
 
 const claveDiversidad = (p) => (p.tipoArte && p.composicion ? `${p.tipoArte}|${p.composicion}` : "");
 const claveDe = (p) => `${p.calendarId}|${p.postId}`;
@@ -802,10 +864,20 @@ export function conPiezas(plan, candidatas = [], { ofertas = "", codigo = "", ho
   const porClave = new Map(conOferta.map((p) => [claveDe(p), p]));
   const productos = new Set((plan.productos ?? []).map((p) => p.id));
   const delPlan = (p) => !productos.size || !p.productoId || productos.has(p.productoId);
+  // Lo VENCIDO no se propone: lo que dice la pieza (una fiesta, una fecha, «este mes», una promoción de otro mes) ya
+  // pasó cuando arranca su campaña. Una promoción del mes del plan que es la oferta de ESE mes sí vale.
+  const vencidas = new Map();
+  const vencidaEn = (p, c) => {
+    const desde = c?.calendario?.inicio || plan.desde || hoy;
+    if (!piezaVencida(p, desde)) return false;
+    if (p.vence.promo && p.deOferta && p.fecha.startsWith(mes)) return false;
+    return true;
+  };
   const poner = (campanaId, p, origen, extra = {}) => {
     const c = plan.campanas.find((x) => x.id === campanaId);
     const lista = huecos.get(campanaId);
     if (!c || !lista || usadas.has(claveDe(p))) return false;
+    if (vencidaEn(p, c)) { vencidas.set(claveDe(p), p); return false; }
     const libre = lista.indexOf(null);
     if (libre < 0) return false;
     const k = claveDiversidad(p);
@@ -832,6 +904,10 @@ export function conPiezas(plan, candidatas = [], { ofertas = "", codigo = "", ho
       }
       lista[h.n - 1] = { pieza: p, origen: "elegido", entrada: e };
       usadas.add(claveDe(p));
+      // Lo escogido a mano manda aunque esté vencido (el plan sugiere, no limita): se avisa para que no salga así.
+      if (vencidaEn(p, plan.campanas.find((x) => x.id === h.campana))) {
+        avisos.push({ codigo: "escogida-vencida", grave: true, campana: h.campana, texto: `${nombreDeEtapaDelPlan(h.campana)}, anuncio ${h.n}: «${p.titulo}» habla de algo que ya pasó (${String(p.vence.motivo).replace(/\.$/, "").toLowerCase()}; servía hasta el ${diaCorto(p.vence.hasta)}). Cámbiala con «Cambiar» o reescribe su texto.` });
+      }
       continue;
     }
     sueltos.set(slot, e);
@@ -919,6 +995,12 @@ export function conPiezas(plan, candidatas = [], { ofertas = "", codigo = "", ho
     avisos.push({ codigo: "diversidad", grave: false, campana: x.campana.id,
       texto: `${x.campana.nombreEtapa}: «${x.pieza.titulo}» (${diaCorto(x.pieza.fecha)}) tiene el mismo tipo de arte y la misma composición que «${x.igual.titulo}» (${diaCorto(x.igual.fecha)}). Para Meta serían UN solo anuncio: se dejó una y la otra se pide nueva.` });
   }
+  // Lo que se dejó fuera por vencido (y no entró en otra campaña que sí lo admitía).
+  const fuera = [...vencidas.values()].filter((p) => !usadas.has(claveDe(p)));
+  if (fuera.length) {
+    const ej = fuera.slice(0, 2).map((p) => `«${p.titulo}» (${String(p.vence.motivo).replace(/\.$/, "").toLowerCase()})`).join(" y ");
+    avisos.push({ codigo: "vencidas", grave: false, texto: `${fuera.length === 1 ? "Una publicación no se propone" : `${fuera.length} publicaciones no se proponen`} como anuncio porque ${fuera.length === 1 ? "habla" : "hablan"} de algo que ya pasó: ${ej}${fuera.length > 2 ? ` y ${fuera.length - 2} más` : ""}. Si alguna sigue valiendo, escógela con «Cambiar».` });
+  }
   const faltan = campanas.reduce((s, c) => s + (c.faltan?.n ?? 0), 0);
   if (faltan) avisos.push({ codigo: "faltan-piezas", grave: false, texto: `Faltan ${faltan} ${faltan === 1 ? "pieza" : "piezas"} para completar los anuncios: «Producir los anuncios que faltan» las pide al lote ya marcadas «Va a pauta», o escoge una publicación con «Cambiar».` });
   if (faltanTextosTotal) avisos.push({ codigo: "faltan-textos", grave: false, texto: `${faltanTextosTotal === 1 ? "Un anuncio no tiene" : `${faltanTextosTotal} anuncios no tienen`} sus textos (título y descripción, o el texto principal): «Escribir los que faltan» en su campaña.` });
@@ -935,7 +1017,7 @@ export function conPiezas(plan, candidatas = [], { ofertas = "", codigo = "", ho
   return { ...plan, campanas, avisos, aprendido: conclusiones.length ? { mejores: aprendido.mejores ?? [], peores: aprendido.peores ?? [], muestra: aprendido.muestra ?? 0 } : null };
 }
 /** Los avisos que rehace `conPiezas` (rehacer el plan no los repite). */
-const CODIGOS_DE_PIEZAS = new Set(["diversidad", "faltan-piezas", "aprendido", "escogida-perdida", "faltan-textos", "pauta-sin-campana"]);
+const CODIGOS_DE_PIEZAS = new Set(["diversidad", "faltan-piezas", "aprendido", "escogida-perdida", "escogida-vencida", "vencidas", "faltan-textos", "pauta-sin-campana"]);
 
 /** El anuncio de un hueco: en qué hueco y en qué nivel, la pieza (o «anuncio nuevo»), cómo se monta, su nombre y sus textos. */
 function anuncioDe(x, c, plan, i, { hoy = "", entrada = null, angulo = null } = {}) {

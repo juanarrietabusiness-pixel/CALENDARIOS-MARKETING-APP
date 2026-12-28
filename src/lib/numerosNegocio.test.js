@@ -370,15 +370,17 @@ describe("el Simulador de campañas: los 5 modos del Excel", () => {
     expect(simular("conversaciones", { gasto: 100 }).costoConversacion).toBe(null);
   });
 
-  it("tres escenarios moviendo el CTR y el % de conversión un 25 %, y dicho", () => {
+  it("tres escenarios moviendo el CTR, el % de conversión y el CPM un 20 %, y dicho", () => {
     const e = escenarios("conversaciones", { gasto: 1000, cpm: 3, frecuencia: 2, ctrUnico: 3, pctConversion: 20 });
     expect(e.map((x) => x.id)).toEqual(["conservador", "esperado", "optimista"]);
     expect(e[1].conversaciones).toBeCloseTo(2000, 6);
-    expect(e[0].conversaciones).toBeCloseTo(2000 * 0.75 * 0.75, 6);
-    expect(e[2].conversaciones).toBeCloseTo(2000 * 1.25 * 1.25, 6);
-    expect(e[0].como).toMatch(/25 %/);
+    // Conservador: CTR y conversión un 20 % más bajos y el CPM un 20 % más caro; optimista, al revés.
+    expect(e[0].conversaciones).toBeCloseTo((2000 * 0.8 * 0.8) / 1.2, 6);
+    expect(e[2].conversaciones).toBeCloseTo((2000 * 1.2 * 1.2) / 0.8, 6);
+    expect(e[0].como).toMatch(/20 %/);
+    expect(e[0].como).toMatch(/CPM/);
     const w = escenarios("compras", { gasto: 1000, pctCompras: 4, valorPromedio: 100, pctVisitas: 70, ctrSaliente: 2, frecuencia: 2, cpm: 10 });
-    expect(w[2].roas).toBeCloseTo(5.6 * 1.25 * 1.25, 8);
+    expect(w[2].roas).toBeCloseTo((5.6 * 1.2 * 1.2) / 0.8, 8);
     const a = escenarios("alcance", { gasto: 300, costoMil: 0.7, costoThruplay: 0.01, frecuencia: 1.2 });
     expect(a[0].alcance).toBeLessThan(a[1].alcance);
     expect(a[2].alcance).toBeGreaterThan(a[1].alcance);

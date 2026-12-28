@@ -676,3 +676,82 @@ y la Biblioteca.
 - **La guía de montaje va en su módulo ligero** (`src/lib/guiaMontaje.js`, sólo importa `cicloVentas`): la enseña el
   panel de una publicación. `campanaProducto.js` arrastra `asistenteMes.js`: no lo importes desde el panel. La guía no
   dice cuánto gastar ni promete resultados (hay una prueba), y el calendario NO monta nada en Meta desde ahí.
+- **«Un plan que se completa» (28-dic): el orden del presupuesto cambió y con poco dinero el plan arma MENOS campañas.**
+  La inversión del plan sale, en este orden, de lo escrito en el plan del mes, del presupuesto ESCRITO en los números
+  del negocio, de lo que pide la meta de ventas y, al final, de lo gastado en Meta (`planDelCiclo`). Antes la meta iba
+  delante del presupuesto escrito: un cliente con 3.000 escritos tenía un plan de 30.000 y un número mágico de 3.000.
+  La meta queda de referencia (`inversionDeLaMeta`). Hasta `INVERSION_DOS_CAMPANAS` (600) el plan arma presentación y
+  evaluación, y hasta `INVERSION_UNA_CAMPANA` (200) sólo presentación, salvo que la agencia escoja las campañas, haya
+  un reparto a mano del cliente o pida «Armar las cuatro» (`ajustes.todas`, del mes). Los tests de antes prueban las
+  cuatro campañas con 200: llevan `ajustes: { todas: true }`. Un plan que se rehace puede perder campañas con su
+  progreso marcado: los pasos marcados se quedan guardados y vuelven si vuelven las campañas.
+- **«¿Vuelven a comprar?» vive en los números del cliente (`negocio.recompra`), no en el plan del mes.** Lo pregunta el
+  plan una vez; con «no» no se arma ascensión. `guardarRecompra` lee la fila EN CRUDO (`leerNegocio` añade el impuesto
+  estimado del país, que no se guarda) y sólo toca esa clave. El formulario de números también lo manda: si una pestaña
+  vieja guarda con `recompra: ""`, la respuesta se pierde (el aviso «anuncios» hace que relea antes).
+- **Lo vencido no se propone como anuncio** (`venceDePieza`, con las reglas de `lib/vigenciaHistorias.js`): una fiesta,
+  una fecha escrita, «este mes» o una promoción de otro mes. Sólo filtra lo SUGERIDO; lo escogido a mano se respeta y
+  sale en rojo (`escogida-vencida`). Una promoción del mes del plan que es la oferta de ese mes sí vale. Las reglas
+  son de texto: un anuncio que diga «Navidad» sin fecha vence el 25; si la marca lo usa todo diciembre, se escoge a mano.
+- **Los escenarios del simulador mueven también el CPM, y un 20 %** (`MOVER_ESCENARIO`; antes sólo CTR y conversión, un
+  25 %). Cambia lo que enseña Marca → Números del negocio. El simulador del plan (`simulacionDelPlan`) usa el dinero
+  del plan y, al abrirlo, LEE Meta (los 30 días de la cuenta, por `/negocio`); sin cuenta se escriben las métricas.
+- **El «Paso a paso» de Anuncios sale sólo de D1** (`worker/lib/recorridoAnuncios.js`): arma el plan del mes (las
+  mismas ~10 lecturas del plan) y mira `en_pauta`, `alertas` y `revisada_at`, que escriben la revisión y el repaso
+  diario. «Anuncios corriendo» es lo ÚLTIMO que se leyó de Meta, no lo de ahora. La pestaña entra por el recorrido
+  hasta que se completa; después por Campañas, recordado en `localStorage` por cliente (otro navegador vuelve a
+  empezar por el recorrido). `/cliente/x/anuncios/campanas` abre siempre el árbol.
+- **La revisión antes de publicar es la MISMA en la pantalla, en el servidor y en el MCP** (`src/lib/revisionPrevia.js`):
+  la pantalla la repinta con los hechos que le devuelve `POST …/revision-previa` (que sólo lee) y `crearCampana` la vuelve a
+  correr con lo guardado en D1 antes de tocar Meta, así que saltarse la pantalla no sube nada en rojo. Un dato que no se
+  pudo averiguar NO es rojo: sale «revísalo tú». Lo que contesta Meta con un «no» (WhatsApp de la página, forma de pago)
+  queda en amarillo y no bloquea solo, porque esas lecturas están **sin probar contra Meta real**; bloquean lo que falta,
+  el enlace que devuelve error, la cuenta desactivada y el píxel que ya no está. Un rojo de una regla de texto (hablarle a
+  quien lee de su salud, su dinero…) se puede dar por revisado: el id queda en `borrador.revisados`.
+- **Los retoques automáticos de Meta se apagan al crear el anuncio** (`sinRetoquesDeMeta` en `src/lib/anuncios.js`:
+  `degrees_of_freedom_spec` con cada mejora en `OPT_OUT`), salvo que el borrador diga `retoques: "meta"`. Si Meta rechaza
+  ese bloque, el creativo se crea SIN él (un solo reintento) y la respuesta lleva `retoquesSinApagar`: la pantalla y el MCP
+  dicen que se apaguen a mano en el Ads Manager. Las claves son las de la documentación de la v23; **sin probar contra Meta
+  real**, y lo que Meta hace cuando el bloque no va no está documentado.
+- **El seguimiento del enlace (`url_tags`) lleva valores FIJOS**, no las variables dinámicas de Meta (`{{campaign.name}}`…),
+  que no se pudieron confirmar: fuente, medio, el nombre de la campaña y el del anuncio hechos slug. No se pone en anuncios
+  a WhatsApp ni si el enlace ya trae `utm_`.
+- **El motivo de un rechazo se pide APARTE y sólo si hay rechazados** (`motivosDeRechazo` en `worker/lib/revision3q.js`:
+  una petición `?ids=…&fields=ad_review_feedback,issues_info`, 10 anuncios como mucho). No va en la lista de anuncios a
+  propósito: si Meta no acepta esos campos, la lista sigue llegando y el aviso queda como antes. El repaso diario pasa de 6
+  a 7 llamadas sólo ese día. `DISAPPROVED` es por políticas (se corrige y se sube como anuncio nuevo); `WITH_ISSUES`, un
+  problema de la cuenta (no hace falta crear nada). La forma de esos campos, **sin probar contra Meta real**.
+- **Los errores de Meta se explican por código o por palabras de su frase** (`src/lib/erroresMeta.js`) y la frase original
+  va siempre al final entre paréntesis. El 190 (sesión caducada) y los permisos siguen por `mensajeMeta`. La tabla se amplía
+  con los que de verdad salgan: lo que no reconoce se enseña como lo dice Meta.
+- **«Comparar anuncios» traduce el veredicto 3Q, no lo recalcula** (`src/lib/compararAnuncios.js`, `CompararAnuncios.jsx`: la
+  otra vista de Anuncios → Campañas). «Qué hacer» es `QUE_HACER[veredicto.id]` (un test exige una palabra por cada
+  veredicto de `VEREDICTOS`: uno nuevo en tresQ.js sin su entrada hace fallar el test); si la tabla juzgara por su cuenta,
+  diría una cosa y el panel 3Q otra. «Dónde pierde» es RELATIVO: cada paso frente a la mediana de los DEMÁS anuncios de la
+  cuenta (videos con videos; la página, con los del mismo tipo de resultado), desde un 20 % de caída y con los mínimos de
+  la 3Q (1000 impresiones, 20 clics); con menos de dos con qué comparar, contra el umbral del Manual («mitad del video»,
+  la página web y la compra no tienen umbral). El canal se filtra DESPUÉS de comparar. Meta omite las acciones en cero: sin
+  `video_view` o sin `landing_page_view` es «sin dato». Perder después del clic (página, chat, compra) no es de la pieza:
+  la fila lo dice y no cambia «Qué hacer». «Poco gasto» es el veredicto `pronto`, o cero resultados SIN haber gastado aún
+  un número mágico entero. La fila se toca (`<tr onClick>`), pero el control es el botón del nombre. Sin probar contra
+  Meta real.
+- **El plan para crecer sólo ORDENA lo que ya decidió la revisión** (`src/lib/planCrecer.js`, `revision.crecer`): no juzga
+  quién está sano (eso es el veredicto «escalar» de tresQ.js), sólo dice cuándo toca cada subida (20 % cada `diasCambio`
+  días), el techo (el doble de hoy en cuatro semanas y lo que quepa en el presupuesto del mes ÷ 30) y cuándo volver. **Nada
+  sube solo**: el botón pasa por la misma ruta `…/conjuntos/:id/presupuesto` (409 con el resumen, y sólo con `confirmado`
+  cambia). «Volver atrás» necesita los NÚMEROS del cambio: desde el 28-dic `historial_anuncios.detalle` guarda `antes` y
+  `despues` (la ruta y el MCP); los cambios de antes, y los hechos en el Ads Manager, no cuentan, y si el presupuesto de
+  hoy ya no es el de esa subida no se propone. Con el presupuesto en la campaña (CBO) no hay botón: se sube en el Ads
+  Manager. Las fechas como tareas se crean desde el navegador (una tarea por fecha, sin comprobar si ya existía: el botón
+  se apaga en esa visita, pero al recargar se pueden duplicar).
+- **El cuadro persona × mensaje no afirma huecos con datos a medias, y su columna es de un solo dueño**
+  (`src/lib/cuadroPersonas.js`, `worker/lib/cuadroPersonas.js`, 0104). `GET /api/anuncios/clientes/:c/cuadro` se arma sólo
+  con D1 (`en_pauta`, el estudio APROBADO, `voz_cliente`, la nota «Lenguaje del cliente»): nunca llama a Meta, así que con
+  `en_pauta` sin `leidoAt` todo va en gris y no hay huecos, y una casilla con menos gasto que el número mágico es «todavía
+  no se sabe», no un hueco. El lote guarda en `post.angulo` el ID del ángulo, no su nombre: se resuelve con
+  `resolverAngulo(angulo, productoId, angulos)` (un id repetido en dos productos sólo casa con el `productoId` de la
+  pieza); comparar por nombre deja todo en «Sin asignar». Una foto de `en_pauta` anterior a esta entrega no trae `perfil`:
+  esos anuncios se asignan a mano hasta que se rehaga la foto. `anuncios_clientes.cuadro` se escribe SÓLO con `actualizar`
+  y su valor de antes como condición; un `guardar` de la fila pisaría `en_pauta`, `negocio` y el kit. Lo que propone la IA
+  (`…/cuadro/proponer`) no se guarda: sólo el PUT, con `ia: true` si se aceptó tal cual. Las citas de las ideas son frases
+  literales de clientes: una fuente nueva de frases no puede pasar por la IA. Sin probar contra la IA real.

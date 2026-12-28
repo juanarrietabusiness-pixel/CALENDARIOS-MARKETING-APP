@@ -6,6 +6,7 @@ import { levantarEspacio, ANA } from "./espacio.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { slugDeMes } from "../../src/lib/rutas.js";
 import { revisar } from "../../src/lib/tresQ.js";
+import { planParaCrecer } from "../../src/lib/planCrecer.js";
 import { ACCION_MENSAJE } from "../../src/lib/anuncios.js";
 
 // ============================================================
@@ -689,6 +690,12 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       q1Cuenta: { canal: "whatsapp", valor: 1, equilibrio: 3, ventanas: { 30: { estado: "sano", real: 1, gasto: 60, gastoTotal: 60 } } },
       presupuestoMes: { total: 300 },
       numero: { tasaCierre: 5 },
+      // El plan para crecer (src/lib/planCrecer.js), con un conjunto que está para subir.
+      hoy: fechaEnZona(),
+      crecer: planParaCrecer({
+        campanas: [{ id: "800", nombre: "CH · Presentación · Dic", cbo: false, referencia: { ref: 1 }, conjuntos: [{ id: "901", nombre: "Intereses humo", presupuestoDiario: 10, veredicto: { id: "escalar" }, ventanas: { 7: { gasto: 60, costoPorResultado: 0.5, frecuencia: 1.4 } } }] }],
+        hoy: fechaEnZona(),
+      }),
     };
     const lista = {
       cuenta: { externoId: "act_111", moneda: "USD" },
@@ -743,6 +750,14 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await pagina.getByText("Listo en Meta.").waitFor({ timeout: 10_000 });
         await pagina.getByRole("figure", { name: "Vista previa del anuncio" }).getByText("El sofá que se vuelve cama.").waitFor();
         await pagina.getByRole("radio", { name: /Lanzar ya/ }).waitFor();
+        // El paso «Revisar»: la lista en verde, amarillo y rojo (sin Meta conectado, lo que depende de Meta queda
+        // «revísalo tú») y el interruptor de los retoques de Meta.
+        await pagina.getByRole("button", { name: /^Revisar\s*Verde/ }).click();
+        const luces = pagina.getByRole("region", { name: "Revisión antes de publicar" });
+        await luces.getByText("Lo que está escrito dentro de la imagen o del video").waitFor({ timeout: 20_000 });
+        await luces.getByText(/Todavía no se puede subir a Meta|Se puede subir a Meta/).waitFor();
+        await pagina.getByRole("switch", { name: "Dejar que Meta retoque los anuncios" }).waitFor();
+        await noEnBlanco(pagina);
         await pagina.getByRole("button", { name: "Guardar el borrador" }).click();
         await pagina.getByText(/Borrador guardado/).waitFor({ timeout: 20_000 });
         await noEnBlanco(pagina);
@@ -750,10 +765,27 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await pagina.getByText(nombreBorrador).waitFor({ timeout: 20_000 });
         await pagina.getByRole("tab", { name: /Crear.*borrador/ }).waitFor({ timeout: 20_000 });
 
+        // La pestaña entra por el «Paso a paso» (los cinco pasos, de lo guardado) y su último paso lleva a las campañas.
         await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios`);
+        await pagina.getByRole("heading", { name: /paso a paso/ }).waitFor({ timeout: 30_000 });
+        await pagina.getByRole("heading", { name: /Los números del negocio/ }).waitFor();
+        await pagina.getByText(/de 5$/).waitFor();
+        await noEnBlanco(pagina);
+        await pagina.getByRole("button", { name: /Ver las campañas/ }).click();
         await pagina.getByRole("button", { name: "CH · Presentación · Dic", exact: true }).waitFor({ timeout: 30_000 });
         await pagina.getByRole("button", { name: "CH · Temporada · Navidad", exact: true }).waitFor();
         await pagina.getByRole("list", { name: "El número mágico y el plan del mes" }).waitFor();
+        // El plan para crecer: cerrado dice cuántas hay; abierto, las fechas de las subidas, el techo y los frenos.
+        const crecer = pagina.getByRole("region", { name: "Plan para crecer" });
+        await crecer.getByText("1 lista para subir.").waitFor({ timeout: 20_000 });
+        await crecer.getByRole("button", { name: "Ver el plan" }).click();
+        await crecer.getByRole("list", { name: "Las subidas de «Intereses humo»" }).getByText("Hoy").waitFor();
+        await crecer.getByRole("button", { name: /Subir a .* al día: revisar y aplicar/ }).waitFor();
+        await crecer.getByRole("button", { name: "Dejar las fechas como tareas" }).waitFor();
+        await crecer.getByText("Cuándo NO seguir subiendo").click();
+        await crecer.getByText(/se vuelve al presupuesto anterior/).waitFor();
+        await noEnBlanco(pagina);
+        await crecer.getByRole("button", { name: "Ocultar" }).click();
         // Desplegar la campaña y su conjunto: aparecen los anuncios.
         await pagina.getByRole("button", { name: "Desplegar «CH · Presentación · Dic»" }).click();
         await pagina.getByRole("button", { name: "Desplegar «Intereses humo»" }).click({ timeout: 20_000 });
@@ -764,6 +796,22 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         for (const q of [/Q1/, /Q2/, /Q3/]) await panel.getByRole("heading", { name: q }).waitFor();
         await panel.getByRole("button", { name: "Cerrar" }).click();
         await noEnBlanco(pagina);
+
+        // «Comparar anuncios»: la otra vista, una fila por anuncio encendido con dónde pierde y qué hacer. Abrir una fila
+        // abre el MISMO panel 3Q, y volver al árbol lo deja como estaba.
+        await pagina.getByRole("button", { name: "Comparar anuncios", exact: true }).click();
+        const comparar = pagina.getByRole("region", { name: "Comparar anuncios" });
+        await comparar.getByText(/^De 2 anuncios, /).waitFor({ timeout: 20_000 });
+        await comparar.getByRole("table").getByRole("button", { name: "Gancho humo", exact: true }).waitFor();
+        await comparar.getByLabel("Formato").selectOption("imagen");
+        await comparar.getByText(/2 anuncios · últimos 30 días/).waitFor();
+        await comparar.getByRole("table").getByRole("button", { name: "Testimonio humo", exact: true }).click();
+        await panel.waitFor({ timeout: 20_000 });
+        await panel.getByRole("heading", { name: /Q1/ }).waitFor();
+        await panel.getByRole("button", { name: "Cerrar" }).click();
+        await noEnBlanco(pagina);
+        await pagina.getByRole("button", { name: "Árbol", exact: true }).click();
+        await pagina.getByRole("button", { name: "Desplegar «CH · Temporada · Navidad»" }).waitFor({ timeout: 10_000 });
 
         if (vista.width > 1000) {
           // «Columnas»: otro conjunto de la casa y una métrica propia con su fórmula, que llega a la tabla.
@@ -788,7 +836,9 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
 
         await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios/numeros`);
         await pagina.getByRole("tab", { name: /Números y plan/ }).waitFor({ timeout: 30_000 });
-        await pagina.waitForTimeout(800);
+        // El simulador dentro del plan: se abre a demanda y dice qué falta o qué daría (sin cuenta, sin lo de Meta).
+        await pagina.getByText(/Simular este presupuesto/).click({ timeout: 30_000 });
+        await pagina.getByText(/Es una estimación: nada se guarda/).waitFor({ timeout: 20_000 });
         await noEnBlanco(pagina);
         await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/anuncios/informes`);
         await pagina.getByRole("tab", { name: /Informes/ }).waitFor({ timeout: 30_000 });

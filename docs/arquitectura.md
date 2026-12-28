@@ -338,6 +338,9 @@ src/
                           grupos y las MÉTRICAS PROPIAS (la fórmula con su analizador propio, sin eval; limpiar lo guardado)
     arbolCampanas.js      El árbol de Anuncios → Campañas (puro): junta la revisión 3Q con la lista y el detalle (lo que
                           está en pausa), el chip 3Q, el tono del costo frente al número mágico, las columnas y las tarjetas
+    compararAnuncios.js   «Comparar anuncios» de Anuncios → Campañas (puro): una fila por anuncio encendido, en qué paso pierde
+                          gente frente a la mediana de los demás (inicio y mitad del video, clic, página o chat, compra), qué
+                          hacer (el veredicto 3Q traducido, nunca recalculado), ordenar, filtrar y el resumen en una frase
     alertas3q.js          LO QUE SE VE DÍA A DÍA en la revisión 3Q, sobre la serie diaria de Meta: el ritmo de gasto frente al
                           plan del mes, el destino que falla (clics sin conversaciones, o menos por clic con el CTR igual), el CPM
                           fuera de lo normal (de fuera o suyo), el anuncio que se cansa y el formato que se lleva casi todo; lo
@@ -349,6 +352,21 @@ src/
                           conjuntos), los conjuntos con públicos y exclusiones, qué pieza va en cada anuncio (ordenada por lo que
                           se aprendió de sus anuncios), la guía de montaje, las 5 hojas del Excel de estrategia y el texto (puro;
                           también el Worker)
+    planCompleto.js       «Un plan que se completa»: lo que le falta al plan (`loQueFalta`: textos, piezas y lo rojo) y el
+                          simulador dentro del plan (`simulacionDelPlan`: el dinero del plan en tres escenarios, frente al
+                          número mágico y a la meta de ventas)
+    recorridoAnuncios.js  El recorrido de cinco pasos de los anuncios de un cliente (números, presupuesto, plan, crear,
+                          mejorar): el estado de cada uno desde lo guardado y a qué pestaña lleva
+    revisionPrevia.js     La revisión ANTES DE PUBLICAR una campaña: los puntos en verde, amarillo, rojo o «revísalo tú»
+                          (campaña, anuncios, destino, cuenta) desde el borrador y los hechos que averigua el servidor; lo
+                          rojo no se sube (puro; también el Worker)
+    rechazos.js           Un anuncio rechazado, explicado: por políticas (se corrige el anuncio) o técnico (se arregla la
+                          cuenta), con el motivo que da Meta y qué hacer (puro; también el Worker)
+    erroresMeta.js        Los errores de Meta al crear o cambiar anuncios, en español y con qué hacer, por código o por
+                          palabras de su frase (puro; también el Worker)
+    planCrecer.js         El PLAN PARA CRECER: los «súbele un 20 %» de la revisión ordenados en cuatro semanas por conjunto
+                          (cada cuántos días, el techo, los frenos, volver al presupuesto anterior, crecer hacia los lados y
+                          el aviso de depender de un solo conjunto); sólo propone (puro; también el Worker)
     manualCiclo.js        Lo del Manual que lee el plan: el reparto por etapa (60/20/10/10, que sume 100), el de un cliente a
                           mano (`repartoDelCliente`) y los anuncios por conjunto (3–6) (puro)
     anunciosPlan.js       Los ANUNCIOS del plan de campañas: «¿Qué vas a hacer?» (campañas, productos, lo que se quiere lograr), lo
@@ -369,6 +387,10 @@ src/
     aprenderAnuncios.js   Qué tipo de arte, nivel, composición y etapa salen más baratos para un cliente, con muestra mínima
                           (`preferenciasDeAnuncios`: lo leen el motor de ideas, el director y el plan de campañas) (puro)
     enPautaApi.js         Cliente de /api/anuncios/clientes/<c>/en-pauta y /para-pautar (lo de un cliente, 2 min)
+    cuadroPersonas.js     «¿A quién no le estás hablando?»: el cuadro PERSONA × MENSAJE de los anuncios de un cliente (personas y
+                          mensajes del estudio aprobado, cada casilla con sus anuncios y su gasto de 30 días, lo gris «todavía
+                          no se sabe», los huecos con tres ideas apoyadas en frases reales, lo asignado a mano y el pedido a
+                          la IA que propone) (puro; también el Worker)
     kitWhatsApp.js        El KIT DE WHATSAPP BUSINESS de un cliente: limpiar (atajos, etapas del ciclo, guiones casados con el
                           catálogo), el pedido a la IA y su lectura, los PRECIOS que pone el código ({precio}, {precios}, {oferta}),
                           los avisos (cifras fuera del catálogo, garantía que el estudio no tiene, «[completar: …]»), volver a
@@ -817,6 +839,9 @@ src/
                           pausa / lanzar, éste con DialogoActivar ANTES de crear nada) (lazy)
     anuncios/CrearAnuncios.jsx  Anuncios → Crear del cliente: los borradores (0086), «Nueva campaña» y los mejores anuncios con
                           «Recrear» (al lote de anuncios del Estudio) (lazy)
+    anuncios/CuadroPersonas.jsx  «¿A quién no le estás hablando?» en Anuncios → Crear: el cuadro persona × mensaje (tabla; en
+                          teléfono, lista por persona), las frases reales de cada persona, asignar a mano o aceptar lo que
+                          propone la IA, y los huecos con «Crear estos anuncios» (al lote del Estudio) (lazy, con su CSS)
     anuncios/ResumenAnuncios.jsx  «Anuncios» de la agencia (/anuncios): cada cliente con su número mágico, el gasto de 7 días y lo
                           grave del repaso diario (sólo D1, `resumenDeLaAgencia`), lo peor arriba, y el enlace a su pestaña (lazy)
     anuncios/DialogoActivar.jsx    Activar: el presupuesto y las fechas, y escribir ACTIVAR
@@ -847,6 +872,13 @@ src/
     anuncios/Revision3Q.jsx  La revisión 3Q en pantalla (Resultados → Anuncios y el diálogo de Anuncios → Campañas) (lazy)
     anuncios/ArbolCampanas.jsx  Anuncios → Campañas del cliente: el árbol campaña › conjunto › anuncio del Ads Manager con el 3Q
                           de cada fila, el interruptor (pausar al momento; encender confirma lo que gasta), ventana y canal (lazy)
+    anuncios/RecorridoAnuncios.jsx  Anuncios → «Paso a paso» del cliente: los cinco pasos con lo que falta y un botón a la
+                          pestaña que toca (sólo lo guardado: no pregunta a Meta)
+    anuncios/SimuladorDelPlan.jsx  El simulador dentro del plan de campañas: qué daría el presupuesto del plan y si llega a la meta
+    anuncios/PlanParaCrecer.jsx  La tarjeta «Plan para crecer» de Anuncios → Campañas: las fechas de cada subida, el techo, los
+                          frenos, «Volver a…» y «Dejar las fechas como tareas»; cada cambio se enseña y se confirma (lazy)
+    anuncios/CompararAnuncios.jsx  La otra vista de Anuncios → Campañas: los anuncios encendidos en una tabla plana (tarjetas en el
+                          teléfono) con su costo, dónde pierde y qué hacer; filtros por formato y etapa; abre el mismo panel 3Q (lazy)
     anuncios/DialogoColumnas.jsx  «Columnas» de Anuncios → Campañas: los conjuntos (de la casa y guardados), las casillas por
                           grupo, el orden y las métricas propias con su fórmula y «Así daría en…» (lazy)
     anuncios/PanelTresQ.jsx  El panel lateral de una fila del árbol: veredicto, Q1 (30/14/7), Q2 (mide / mejorar), Q3 (lazy)
@@ -963,8 +995,14 @@ worker/
                           lo grave del cron y lo que ve sólo la agencia en el informe de anuncios
     planCampanas.js       El plan de un cliente y un mes (lo que lee de la base, también lo aprendido de sus anuncios), el progreso
                           de la guía (planes_campana con tipo «ciclo») y plan_de_campanas para el asistente y Claude
+    recorridoAnuncios.js  GET /api/anuncios/clientes/:c/recorrido: los cinco pasos de sus anuncios, sólo de D1
+    revisionPrevia.js     POST /api/anuncios/clientes/:c/revision-previa: los hechos de la revisión antes de publicar (lo
+                          guardado en D1 y, si se puede, la cuenta, el WhatsApp de la página, el píxel y abrir el enlace);
+                          sólo lee
     enPauta.js            La lista de anuncios con su creativo (escalera #100), ponerlo al día desde la revisión y el cron,
                           GET …/en-pauta, GET|POST …/para-pautar y `preferenciasDelCliente` (lote, director y plan)
+    cuadroPersonas.js     GET|PUT /api/anuncios/clientes/<c>/cuadro (sólo D1; escribe sólo `anuncios_clientes.cuadro`, 0104) y
+                          POST …/cuadro/proponer (la IA propone a quién le habla cada anuncio sin asignar; no guarda)
     whatsapp.js           El kit de WhatsApp (leer, guardar con `actualizar`, la IA que propone) y la voz del cliente (el testigo
                           una vez, las respuestas, la encuesta pública, «Llevar al estudio» y aceptar en el borrador)
     esencial.js           Guarda `clients.esencial` (0102) y pone al día su pauta del cerebro «Lo esencial de la marca»
@@ -1660,4 +1698,7 @@ tests/migracion/plataforma.firma.test.js  La firma de cada empresa (su nombre y 
 tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la foto de Ana (yo, espacio, clientes, IA, redes y
                           cuentas publicitarias) igual antes y después de que una empresa abra su cuenta y reciba sus redes por
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
+migraciones/d1/0104_cuadro_personas.sql  anuncios_clientes.cuadro: a qué persona y con qué mensaje habla cada anuncio, dicho a mano
+tests/migracion/cuadroPersonas.test.js  El cuadro persona × mensaje contra D1: el GET sin Internet y sólo del estudio aprobado, el
+                          PUT que escribe sólo su columna y avisa, la IA de mentira que propone sin guardar, y quién lo ve
 ```

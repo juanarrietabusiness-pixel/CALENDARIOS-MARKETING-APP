@@ -25,6 +25,8 @@ import { enPautaDelCliente } from "../../lib/enPautaApi";
 const PanelTresQ = lazy(() => import("./PanelTresQ"));
 const DialogoActivar = lazy(() => import("./DialogoActivar"));
 const DialogoColumnas = lazy(() => import("./DialogoColumnas"));
+const CompararAnuncios = lazy(() => import("./CompararAnuncios"));
+const PlanParaCrecer = lazy(() => import("./PlanParaCrecer"));
 
 // ============================================================
 // Anuncios → Campañas de un cliente: el ÁRBOL como el Ads Manager (campaña › conjunto › anuncio) con el veredicto 3Q
@@ -36,6 +38,9 @@ const DialogoColumnas = lazy(() => import("./DialogoColumnas"));
 // El interruptor PAUSA o ENCIENDE en Meta al momento. Pausar lo hace quien puede escribir; encender gasta, así que lo
 // hace el administrador y pasa por el diálogo con el presupuesto a la vista (DialogoActivar, el 409 del servidor).
 // Nada se lee de nuevo con cada aviso del espacio: cada lectura son unas quince llamadas a Meta.
+//
+// La otra vista, «Comparar anuncios» (CompararAnuncios.jsx), es el mismo árbol aplanado: todos los anuncios encendidos en
+// una tabla, con dónde pierde cada uno. No lee nada más, y abrir una fila abre el mismo panel 3Q.
 // ============================================================
 
 const coma = (n) => String(n).replace(".", ",");
@@ -48,6 +53,9 @@ function rangoDeVentana(ventana) {
   }
   return { rango: ventana, fechas: {} };
 }
+
+/** Las dos vistas de la pestaña: el árbol del Ads Manager y los anuncios encendidos en una tabla plana. */
+const VISTAS = [["arbol", "Árbol"], ["comparar", "Comparar anuncios"]];
 
 /** El valor de una celda, con su formato. */
 function Celda({ col, fila, ventana, moneda }) {
@@ -120,6 +128,7 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
   const [estados, setEstados] = useState({});
   const [abiertas, setAbiertas] = useState(() => new Set());
   const [ventana, setVentana] = useState(30);
+  const [vista, setVista] = useState("arbol");
   const [canal, setCanal] = useState("");
   const [abierta, setAbierta] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -178,7 +187,8 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
     return ids.map((id) => [id, columnaDe(id, { metricas, tasaCierre })]).filter(([, col]) => col);
   }, [eleccion, conjuntos, idConjunto, metricas, tasaCierre]);
   // El nivel de consciencia y el ángulo salen de la pieza de cada anuncio: se leen sólo si se ven (lo guardado, sin Meta).
-  const conPieza = columnas.some(([, col]) => col.dePieza);
+  // «Comparar anuncios» también dice el ángulo de cada uno.
+  const conPieza = vista === "comparar" || columnas.some(([, col]) => col.dePieza);
   useEffect(() => {
     if (!conPieza || piezas) return;
     let vivo = true;
@@ -284,6 +294,11 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
       )}
 
       <div className="arbol-barra">
+        <div className="segmented arbol-vistas" role="group" aria-label="Cómo ver los anuncios">
+          {VISTAS.map(([id, nombre]) => (
+            <button key={id} type="button" className={`segmented-btn ${vista === id ? "active" : ""}`} aria-pressed={vista === id} onClick={() => setVista(id)}>{nombre}</button>
+          ))}
+        </div>
         <div className="segmented" role="group" aria-label="Ventana de las cifras">
           {VENTANAS_ARBOL.map((w) => (
             <button key={w} type="button" className={`segmented-btn ${ventana === w ? "active" : ""}`} aria-pressed={ventana === w} onClick={() => setVentana(w)}>{w} días</button>
@@ -296,9 +311,11 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
             ))}
           </div>
         )}
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setVerColumnas(true)} aria-haspopup="dialog">
-          <Icon name="layers" size={14} /> Columnas: <strong>{nombreConjunto}</strong>
-        </button>
+        {vista === "arbol" && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setVerColumnas(true)} aria-haspopup="dialog">
+            <Icon name="layers" size={14} /> Columnas: <strong>{nombreConjunto}</strong>
+          </button>
+        )}
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => void leer()} disabled={cargando}>
           <Icon name="refresh" size={14} /> {cargando ? "Leyendo el Ads Manager…" : "Volver a leer"}
         </button>
@@ -320,12 +337,30 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
         </div>
       ) : <p role="alert" className="notice notice-error">{fallo.texto}</p>)}
       {revision?.resumen?.frase && <p className="arbol-frase">{revision.resumen.frase}</p>}
+      {/* El plan para crecer (src/lib/planCrecer.js): los «súbele un 20 %» ordenados en el tiempo. Nada sube solo. */}
+      {revision?.crecer?.resumen && (
+        <Suspense fallback={null}>
+          <PlanParaCrecer
+            key={revision.hoy} plan={revision.crecer} clientId={clientId} moneda={moneda} hoy={revision.hoy ?? ""}
+            puede={puedeLanzar && !soloLectura} soloLectura={soloLectura} onHecho={() => void leer()}
+          />
+        </Suspense>
+      )}
 
       {!cargando && !fallo && arbol.length === 0 && lista && (
         <p className="hint">Esta cuenta no tiene campañas. Ármalas en «Números y plan» y móntalas en el Ads Manager.</p>
       )}
 
-      {filas.length > 0 && (
+      {vista === "comparar" && arbol.length > 0 && (
+        <Suspense fallback={<p className="hint">Preparando la comparación…</p>}>
+          <CompararAnuncios
+            arbol={arbol} umbrales={revision?.umbrales ?? null} ventana={ventana} canal={canal} moneda={moneda}
+            cliente={client?.name ?? ""} abierta={abierta} onAbrir={setAbierta}
+          />
+        </Suspense>
+      )}
+
+      {vista === "arbol" && filas.length > 0 && (
         <div className="arbol-marco">
           <table className="arbol-tabla">
             <caption className="sr-only">Campañas, conjuntos y anuncios de {client?.name}, con su veredicto 3Q · últimos {ventana} días</caption>
@@ -378,7 +413,7 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
           </table>
         </div>
       )}
-      {filas.length > 0 && (
+      {vista === "arbol" && filas.length > 0 && (
         <p className="hint arbol-pie">
           El interruptor pausa o enciende en Meta al momento: pausar un anuncio no reinicia el aprendizaje de su conjunto; encender
           gasta, así que se confirma con el presupuesto a la vista. Toca un nombre para ver su 3Q: si cuesta lo que debe, por qué y qué hacer.

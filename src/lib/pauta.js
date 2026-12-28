@@ -389,6 +389,13 @@ const SALUDO = /^\s*(?:[¡!]?\s*)?(?:hola|buen(?:os|as)? (?:d[ií]as|tardes|noch
 const LLAMADO_WHATSAPP = /(whats|wasap|wa\.me|escr[ií]b|mensaje|chat|\bdm\b|inbox)/i;
 const LLAMADO_WEB = /(\bweb\b|tienda en l[ií]nea|sitio|p[aá]gina|link|enlace|www\.|https?:|compr[aá]\b|compra (?:en|aqu|ya)|haz tu pedido|pide|ped[ií]|entra|visita|toca)/i;
 
+/** Lo que caduca dicho en un texto («hoy», «este viernes»…) o "". Para la revisión antes de publicar. Pura. */
+export const fraseQueCaduca = (texto) => CADUCA.exec(String(texto ?? ""))?.[1]?.trim() ?? "";
+/** La frase que dice algo de quien lee (atributos personales: Meta la rechaza) o "". Pura. */
+export const fraseSobreQuienLee = (texto) => PERSONAL.exec(String(texto ?? ""))?.[1]?.trim() ?? "";
+/** ¿El texto invita a escribir (WhatsApp) o a entrar (web)? Pura. */
+export const invitaAlDestino = (texto, destino = "") => (destino === "web" ? LLAMADO_WEB : LLAMADO_WHATSAPP).test(String(texto ?? ""));
+
 /** La primera línea de un caption (lo que se ve antes de «más»). Pura. */
 export const primeraLinea = (texto) => String(texto ?? "").trim().split(/\n/)[0].trim();
 

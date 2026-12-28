@@ -40,6 +40,8 @@ let env;
 let llamadas;
 let rechazar; // qué campos rechaza Meta con un #100
 let estadoAnuncio;
+/** Lo que Meta contesta al preguntar el motivo de un rechazado (null: no acepta el campo). */
+let motivoRechazo;
 let gastoAyer;
 let peticionesIA;
 let diario; // la serie diaria (`time_increment=1`) por nivel
@@ -107,6 +109,11 @@ async function falso(entrada, init = {}) {
       { id: "902", name: "Abierto", campaign_id: "800", status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "1000", learning_stage_info: { status: "SUCCESS" } },
     ] });
   }
+  // El motivo de los rechazados: una petición con sus ids (worker/lib/revision3q.js → motivosDeRechazo).
+  if (ruta === "/" && params.ids) {
+    if (!motivoRechazo) return respuesta({ error: { message: "(#100) ad_review_feedback is not valid", code: 100 } }, 400);
+    return respuesta(Object.fromEntries(params.ids.split(",").map((id) => [id, { id, ad_review_feedback: { global: motivoRechazo } }])));
+  }
   if (ruta === "/act_111/ads") {
     const todos = [
       { id: "9011", name: "Reel bebé", campaign_id: "800", adset_id: "901", status: "ACTIVE", effective_status: "ACTIVE", creative: { thumbnail_url: "https://scontent.fbcdn.net/t.jpg", title: "Reel" } },
@@ -173,6 +180,7 @@ beforeEach(async () => {
   llamadas = [];
   rechazar = [];
   estadoAnuncio = "ACTIVE";
+  motivoRechazo = null;
   gastoAyer = 5;
   peticionesIA = [];
   diario = { campaign: [], ad: [] };
@@ -200,6 +208,11 @@ describe("la revisión de un cliente", () => {
     expect(porNivel).toEqual(["ad:last_14d", "ad:last_30d", "ad:last_7d", "adset:last_14d", "adset:last_30d", "adset:last_7d", "campaign:last_14d", "campaign:last_30d", "campaign:last_7d"]);
     expect(llamadas.find((l) => l.params.level === "ad").params.fields).toMatch(/unique_inline_link_clicks.*quality_ranking/);
     expect(d.leidoCon).toBe("completo");
+    // El plan para crecer viaja en la revisión: aquí nada está para subir (uno se mejora, el otro cuesta de más), y lo dice.
+    expect(d.crecer).toMatchObject({ hay: false, resumen: "Nada para subir todavía.", listas: [], volver: [], dias: 5 });
+    expect(d.crecer.noListas.map((x) => [x.nombre, x.porque])).toEqual([
+      ["Intereses", "Primero hay que mejorarlo (mira su panel 3Q)."], ["Abierto", "Cuesta más que el número mágico: no se le sube."],
+    ]);
     // La Q1: el número mágico (0,70: el MISMO de la ficha) frente a lo real de toda la cuenta (también la campaña sin etapa).
     expect(d.numero).toMatchObject({ metrica: "Costo por conversación", objetivo: 0.7, valor: 0.7, equilibrio: 1.2 });
     expect(d.numero.explicacion.join(" ")).toMatch(/Si cierras 10 de cada 100 conversaciones/);
@@ -299,6 +312,20 @@ describe("Mi día: «Revisar las campañas de…»", () => {
     expect(await pendientes()).toEqual([{ clientId: "c1", revisadaAt: "2026-11-06T15:00:00.000Z", dias: 6 }]);
   });
 
+  it("el plan para crecer: tras una subida hecha aquí que sale cara, propone volver al presupuesto de antes", async () => {
+    await conNumeros();
+    // Hace cuatro días alguien subió «Abierto» de 8 a 10 al día desde la aplicación (el historial guarda los números).
+    db.sqlite.prepare("insert into historial_anuncios (id, owner_id, client_id, campana_id, accion, usuario_id, nombre, detalle, created_at) values (?,?,?,?,?,?,?,?,?)")
+      .run("h-sube", JEFE, "c1", "902", "presupuesto", JEFE, "Juan", JSON.stringify({ nombre: "Abierto", resumen: "De 8 a 10", antes: 8, despues: 10 }), "2026-11-02T15:00:00.000Z");
+    const d = await (await revision(JEFE)).json();
+    expect(d.crecer.volver).toHaveLength(1);
+    expect(d.crecer.volver[0]).toMatchObject({ id: "902", nombre: "Abierto", anterior: 8, aqui: true });
+    expect(d.crecer.volver[0].texto).toMatch(/Se subió el 2 nov de 8,00.*a 10,00.*más que tu número mágico.*Vuelve a 8,00/);
+    expect(d.crecer.resumen).toBe("1 para volver atrás.");
+    // Y Claude lo recibe al final de revisar_campanas (el mismo plan, en texto). Sólo lectura: ni un POST a Meta.
+    expect(llamadas.every((l) => l.metodo === "GET")).toBe(true);
+  });
+
   it("un colaborador sólo ve sus clientes, y es una lectura de D1: nada de Meta", async () => {
     expect(await pendientes(COLAB)).toEqual([]);
     expect(llamadas).toEqual([]);
@@ -320,7 +347,9 @@ describe("el cron: lo grave de cada día", () => {
     expect(await revision3qPendiente(env, a("2026-11-06T14:00:00.000Z"))).toBe(1); // 9:00
     // Las campañas, los anuncios encendidos (con su creativo), lo de 7 días por campaña y, para «En pauta» (entrega 7),
     // lo de cada anuncio en 7 y 30 días, y la serie diaria por campaña (desde 4 días atrás o el 1 del mes).
-    expect(llamadas).toHaveLength(6);
+    // Y, como hay un anuncio rechazado, UNA más: su motivo (aquí Meta no acepta el campo y el aviso queda como antes).
+    expect(llamadas).toHaveLength(7);
+    expect(llamadas.filter((l) => l.params.ids).map((l) => [l.params.ids, l.params.fields])).toEqual([["9021", "ad_review_feedback,issues_info"]]);
     expect(llamadas.find((l) => l.params.time_increment).params.time_range).toBe('{"since":"2026-11-01","until":"2026-11-05"}');
     const lista = avisos();
     // No gastó ayer y un anuncio rechazado (la campaña 700 gasta y tiene conversaciones; nadie con el doble sin una).
@@ -336,6 +365,26 @@ describe("el cron: lo grave de cada día", () => {
     llamadas.length = 0;
     expect(await revision3qPendiente(env, a("2026-11-06T16:00:00.000Z"))).toBe(0);
     expect(llamadas).toEqual([]);
+  });
+
+  it("un rechazado llega con el motivo de Meta y qué corregir; sin rechazados no se pregunta nada de más", async () => {
+    await conNumeros();
+    llamadas.length = 0;
+    estadoAnuncio = "DISAPPROVED";
+    motivoRechazo = { "Personal Attributes": "Ads must not imply personal attributes." };
+    expect(await revision3qPendiente(env, a("2026-11-06T14:00:00.000Z"))).toBe(1);
+    const textos = avisos().map((x) => x.texto);
+    expect(textos.some((t) => /Meta rechazó el anuncio «Foto».*por sus políticas: «Personal Attributes: Ads must not imply personal attributes\.»\. No le digas a quien lee/.test(t))).toBe(true);
+    // La revisión de la pantalla lo trae en el anuncio: el veredicto con el motivo y los pasos.
+    const r = await (await revision(JEFE)).json();
+    const foto = r.campanas.flatMap((c) => c.anuncios ?? []).find((x) => x.id === "9021");
+    expect(foto.veredicto.motivo).toMatch(/rechazó este anuncio por sus políticas.*Personal Attributes/);
+    expect(foto.semaforo.pasos.join(" ")).toMatch(/anuncio NUEVO desde Anuncios → Crear/);
+    // Sin ningún rechazado, ni una petición de motivos.
+    estadoAnuncio = "ACTIVE";
+    llamadas.length = 0;
+    await revision(JEFE);
+    expect(llamadas.some((l) => l.params.ids)).toBe(false);
   });
 
   it("al día siguiente lo mira otra vez, pero lo ya avisado no se repite; lo nuevo, sí", async () => {

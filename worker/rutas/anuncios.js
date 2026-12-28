@@ -21,6 +21,7 @@
 //   GET  /revision/agencia                         «Anuncios» de la agencia: cada cliente, su número mágico y lo grave (sólo D1)
 //   POST /clientes/:c/diagnostico { costoMax?, conIA? }   El de antes: la misma revisión con la forma de entonces.
 //                                                  Sin costoMax, el número mágico de los números del negocio
+//   POST /clientes/:c/revision-previa              La revisión antes de publicar un borrador: luces en verde, amarillo y rojo (sólo lee)
 //   POST /clientes/:c/objetos/:id/pausar           Pausar un conjunto o un anuncio de la cuenta del cliente
 //   POST /clientes/:c/conjuntos/:id/presupuesto { diario, confirmado }  Subir o bajar (quien puede lanzar, confirmando)
 //   GET|POST /clientes/:c/borradores · PUT|DELETE /clientes/:c/borradores/:id   Borradores de campaña (0086)
@@ -40,7 +41,11 @@
 //   DELETE /clientes/:c/informes/:mes
 //   GET|PUT /clientes/:c/negocio · POST /clientes/:c/negocio/proponer   Los números del negocio (worker/lib/negocio.js)
 //   GET|PUT /clientes/:c/ciclo?mes=                El plan de campañas y su guía de montaje (worker/lib/planCampanas.js)
+//   GET  /clientes/:c/recorrido                    Los cinco pasos de sus anuncios y por cuál va (sólo D1; worker/lib/recorridoAnuncios.js)
 //   GET /clientes/:c/en-pauta · GET|POST /clientes/:c/para-pautar   Qué está en pauta y qué pautar (worker/lib/enPauta.js)
+//   GET|PUT /clientes/:c/cuadro · POST /clientes/:c/cuadro/proponer   «¿A quién no le estás hablando?»: el cuadro
+//                                                  persona × mensaje (sólo D1), asignar a mano y que la IA proponga
+//                                                  (worker/lib/cuadroPersonas.js)
 //   (y sin sesión, en worker/index.js: GET /api/publico-informe-anuncios/:testigo)
 //
 // ACTIVAR ES DEL SERVIDOR, NO DE LA PANTALLA. La pantalla enseña un
@@ -73,7 +78,10 @@ import { testigo as nuevoTestigo } from "../lib/ids.js";
 import { rutasNegocio } from "../lib/negocio.js";
 import { rutasRevision, rutasRevisionGlobal, rutaDiagnostico } from "../lib/revision3q.js";
 import { rutasCiclo } from "../lib/planCampanas.js";
+import { recorridoDelCliente } from "../lib/recorridoAnuncios.js";
+import { revisarBorrador } from "../lib/revisionPrevia.js";
 import { rutasEnPauta } from "../lib/enPauta.js";
+import { rutasCuadro } from "../lib/cuadroPersonas.js";
 import { COLUMNAS } from "../../src/lib/arbolCampanas.js";
 import { ErrorFormula, limpiarMetrica, limpiarColumnas } from "../../src/lib/columnasAnuncios.js";
 
@@ -213,8 +221,15 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   if (sub === "diagnostico" && metodo === "POST") return await rutaDiagnostico(req, env, { acceso, usuario, clientId: id });
   // ---- El plan de campañas: se monta en el Ads Manager, así que tampoco pide cuenta ----
   if (sub === "ciclo") return await rutasCiclo(req, env, { acceso, usuario, clientId: id, metodo });
+  // ---- El recorrido de cinco pasos (worker/lib/recorridoAnuncios.js): sólo D1, tampoco pide cuenta ----
+  if (sub === "recorrido" && metodo === "GET") {
+    const { cliente, cuenta } = await clienteYCuenta(acceso, id, { exigirCuenta: false });
+    return json(await recorridoDelCliente(env, acceso, cliente, cuenta));
+  }
   // ---- Cerrar el ciclo (worker/lib/enPauta.js): lo que está en pauta (sólo D1) y lo que conviene pautar ----
   if (sub === "en-pauta" || sub === "para-pautar") return await rutasEnPauta(req, env, { acceso, usuario, clientId: id, sub, metodo });
+  // ---- El cuadro persona × mensaje (Anuncios → Crear): con lo que ya hay en D1, sin cuenta ni Meta ----
+  if (sub === "cuadro") return await rutasCuadro(req, env, { acceso, usuario, clientId: id, accion: subId, metodo });
 
   // ---- De un cliente ----
   const { cliente, cuenta } = await clienteYCuenta(acceso, id, { exigirCuenta: sub !== "historial" && sub !== "medios" });
@@ -227,6 +242,17 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   }
 
   if (sub === "medios" && metodo === "GET") return json(await mediosDelCliente(acceso, cliente.id));
+
+  // La revisión antes de publicar (worker/lib/revisionPrevia.js): las luces del borrador. Sólo LEE (D1, Meta y el
+  // enlace del anuncio); no crea ni cambia nada. Meta es opcional: sin conexión o sin permisos, sale con lo guardado
+  // (los precios del catálogo, la página, el enlace) y lo que depende de Meta queda «revísalo tú».
+  if (sub === "revision-previa" && metodo === "POST") {
+    const b = (await cuerpo(req)) ?? {};
+    if (!b.borrador || typeof b.borrador !== "object") return error("Falta el borrador de la campaña");
+    let deMeta = null;
+    try { deMeta = await exigirPermisos(await conexionMeta(env, acceso)); } catch { /* sin Meta: lo guardado basta */ }
+    return json(await revisarBorrador(env, acceso, { cliente, cuenta, borrador: b.borrador, token: deMeta }));
+  }
 
   const conexion = await conexionMeta(env, acceso);
   const token = await exigirPermisos(conexion);
@@ -263,7 +289,7 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     if (!b.borrador || typeof b.borrador !== "object") return error("Falta el borrador de la campaña");
     const fila = await crearCampana(env, token, acceso, { cliente, cuenta, borrador: b.borrador, usuario });
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
-    return json({ id: fila.campana_id, nombre: fila.nombre, estado: fila.estado }, 201);
+    return json({ id: fila.campana_id, nombre: fila.nombre, estado: fila.estado, ...(fila.retoquesSinApagar ? { retoquesSinApagar: true } : {}) }, 201);
   }
 
   if (sub === "campanas" && subId && (accion === "activar" || accion === "pausar") && metodo === "POST") {
@@ -320,12 +346,12 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     const o = await objetoDeLaCuenta(env, token, cuenta, subId);
     if (!o) return noEncontrado("Conjunto");
     const b = (await cuerpo(req)) ?? {};
-    const { menores, resumen, aprendizaje } = cambioDePresupuesto(o, b.diario, cuenta);
+    const { menores, resumen, aprendizaje, antes, nuevo } = cambioDePresupuesto(o, b.diario, cuenta);
     if (b.confirmado !== true) {
       return json({ error: "Cambiar el presupuesto es dinero: confírmalo.", confirmar: { conjunto: o.name ?? "", resumen, moneda: cuenta.moneda, aprendizaje } }, 409);
     }
     await presupuestoDeConjunto(env, token, o.id, menores);
-    await apuntar(acceso, { clientId: cliente.id, campanaId: o.id, accion: "presupuesto", usuario, detalle: { nombre: o.name ?? "", resumen } });
+    await apuntar(acceso, { clientId: cliente.id, campanaId: o.id, accion: "presupuesto", usuario, detalle: { nombre: o.name ?? "", resumen, antes, despues: nuevo } });
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
     return json({ ok: true, resumen });
   }

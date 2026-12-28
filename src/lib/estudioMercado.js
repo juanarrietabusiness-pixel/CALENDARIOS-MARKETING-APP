@@ -1284,7 +1284,7 @@ export function pedidoDeAdaptacion({ marca, referencia, productoLinea = "", form
     pide && `\nLO QUE PIDE LA AGENCIA PARA ESTA VERSIÓN (mándalo sobre todo lo demás): ${corto(pide, 500)}`,
     video && criterio && `\n${String(criterio).trim().slice(0, 4500)}`,
     "",
-    "Reglas: español latino neutro; nada de precios, garantías ni testimonios inventados; la competencia no se nombra.",
+    "Reglas: español latino neutro; nada de precios, garantías ni testimonios inventados, ni urgencia que la marca no haya dado (fechas límite, cupos, «últimas unidades»); la competencia no se nombra.",
     video ? `El video va LIMPIO: sin texto, subtítulos ni logos en pantalla (los modelos de video escriben mal); «textoPantalla» va vacío. Sin voz ni diálogo: música y sonido ambiente.` : "",
     formato === "carrusel"
       ? "En «guion», el texto de cada lámina separado por ---."

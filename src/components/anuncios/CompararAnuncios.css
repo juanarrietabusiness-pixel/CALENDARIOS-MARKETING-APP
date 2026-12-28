@@ -1,0 +1,97 @@
+/* ============================================================
+   Anuncios → Campañas → «Comparar anuncios»: la tabla plana, un anuncio por fila.
+   Las piezas chicas (.arbol-mini, .arbol-sub, .arbol-numero, .arbol-vacio) son las del árbol (ArbolCampanas.css).
+   ============================================================ */
+
+.cmp { display: flex; flex-direction: column; gap: var(--sp-3); }
+.cmp-resumen { margin: 0; font-weight: 600; }
+.cmp-como, .cmp-cuantos { margin: 0; }
+
+.cmp-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
+.cmp-campo { display: flex; flex-direction: column; flex: 1 1 180px; max-width: 320px; min-width: 0; }
+.cmp-campo .label { margin-bottom: var(--sp-1); }
+
+.cmp-marco { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.cmp-tabla { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+.cmp-tabla th, .cmp-tabla td { padding: var(--sp-2); text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.cmp-tabla thead th {
+  font-size: var(--fs-3xs); font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--text-dim);
+  background: var(--surface-2); white-space: nowrap; vertical-align: middle;
+}
+.cmp-tabla tbody th { font-weight: 400; }
+.cmp-tabla tbody tr { cursor: pointer; }
+.cmp-tabla tbody tr:hover > * { background: var(--surface-2); }
+.cmp-tabla tbody tr[aria-current="true"] > * { background: var(--accent-soft); }
+.cmp-tabla tbody tr:last-child > * { border-bottom: 0; }
+.cmp-tabla td[data-col="hacer"] { white-space: nowrap; }
+/* Una tabla reparte el ancho por lo que lleva dentro: las dos celdas de texto largo lo fijan con su caja, para que las
+   ocho columnas quepan en una pantalla de portátil sin que «Qué hacer» se salga. */
+.cmp-nombre { width: 188px; }
+.cmp-caja-costo { display: block; width: 112px; }
+.cmp-caja-pierde { display: block; width: 186px; }
+/* Si aun así no cabe (tableta), la tabla se desliza y el nombre del anuncio se queda quieto a la izquierda. */
+.cmp-tabla .cmp-col-nombre { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.cmp-tabla thead .cmp-col-nombre { background: var(--surface-2); }
+.cmp-tabla tbody tr:hover > .cmp-col-nombre { background: var(--surface-2); }
+.cmp-tabla tbody tr[aria-current="true"] > .cmp-col-nombre { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
+
+/* La cabecera que ordena: un botón con la letra de la cabecera. */
+.cmp-ordenar {
+  display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--tap-sm); padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer;
+}
+.cmp-ordenar:hover, .cmp-ordenar:focus-visible, .cmp-ordenar[data-activa] { color: var(--text); }
+.cmp-ordenar:not([data-activa]) svg { opacity: .45; }
+
+.cmp-nombre { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.cmp-sin-mini { width: 36px; height: 36px; border-radius: var(--radius-sm); background: var(--surface-2); flex-shrink: 0; }
+.cmp-nombre-texto { display: flex; flex-direction: column; min-width: 0; }
+.cmp-abrir {
+  background: none; border: 0; padding: 0; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+  min-height: var(--tap-sm); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px;
+}
+.cmp-abrir:hover, .cmp-abrir:focus-visible { text-decoration-color: currentColor; color: var(--accent); }
+
+.cmp-formato { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
+
+/* El costo frente al número mágico: dentro, por encima sin perder, y perdiendo. Nunca sólo el color: debajo va «× el número mágico». */
+.cmp-costo { display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; border-radius: var(--radius-sm); }
+.cmp-costo[data-tono] { padding: 2px var(--sp-2); }
+.cmp-costo[data-tono="bien"] { color: var(--success); background: var(--surface-2); }
+.cmp-costo[data-tono="caro"] { color: var(--accent-alt); background: var(--alt-soft); }
+.cmp-costo[data-tono="pierde"] { color: var(--danger); background: var(--danger-soft); }
+
+.cmp-pierde { font-weight: 600; }
+.cmp-pierde[data-pierde="ninguno"] { color: var(--success); font-weight: 400; }
+.cmp-pierde[data-pierde="sin-dato"] { color: var(--text-dim); font-weight: 400; }
+/* Lo que se pierde después del clic no es de la pieza: sin el tono de aviso. */
+.cmp-pierde[data-destino] { color: var(--text-muted); }
+.cmp-detalle { margin-top: 2px; line-height: var(--lh-normal); }
+
+/* En el teléfono cada anuncio es una tarjeta: el nombre arriba, las tres cifras en una línea, dónde pierde y qué hacer
+   a todo el ancho, y la etapa y el formato al final. */
+@media (max-width: 719px) {
+  .cmp-campo { flex-basis: 100%; max-width: none; }
+  .cmp-marco { border: 0; background: none; overflow: visible; }
+  .cmp-tabla, .cmp-tabla tbody { display: block; }
+  .cmp-tabla thead { display: none; }
+  .cmp-tabla tbody tr {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-3); padding: var(--sp-3);
+    border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--sp-2); background: var(--surface);
+  }
+  .cmp-tabla tbody tr[aria-current="true"] { border-color: var(--accent-line); }
+  .cmp-tabla tbody tr:hover > *, .cmp-tabla tbody tr[aria-current="true"] > *,
+  .cmp-tabla tbody tr:hover > .cmp-col-nombre, .cmp-tabla tbody tr[aria-current="true"] > .cmp-col-nombre { background: none; }
+  .cmp-tabla th, .cmp-tabla td { border: 0; padding: 0; min-width: 0; }
+  .cmp-tabla .cmp-col-nombre { grid-column: 1 / -1; order: 1; min-width: 0; position: static; background: none; }
+  .cmp-nombre, .cmp-caja-costo, .cmp-caja-pierde { width: auto; }
+  .cmp-tabla td[data-col="costo"] { grid-column: span 2; order: 2; }
+  .cmp-tabla td[data-col="resultados"] { grid-column: span 2; order: 3; }
+  .cmp-tabla td[data-col="gasto"] { grid-column: span 2; order: 4; }
+  .cmp-tabla td[data-col="pierde"] { grid-column: 1 / -1; order: 5; }
+  .cmp-tabla td[data-col="hacer"] { grid-column: 1 / -1; order: 6; }
+  .cmp-tabla td[data-col="etapa"] { grid-column: span 3; order: 7; }
+  .cmp-tabla td[data-col="formato"] { grid-column: span 3; order: 8; }
+  .cmp-tabla td[data-col] { font-size: var(--fs-sm); }
+  .cmp-tabla td[data-col]::before { content: attr(data-titulo); display: block; font-size: var(--fs-3xs); color: var(--text-dim); }
+}

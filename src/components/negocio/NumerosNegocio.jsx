@@ -2,7 +2,7 @@ import { esteCliente } from "../../lib/sesionActual";
 import { enSuPais } from "../../lib/local";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "../Icon";
-import { TIPOS_NEGOCIO, DESTINOS_NEGOCIO, CUENTA_NEGOCIO } from "../../lib/cicloVentas";
+import { TIPOS_NEGOCIO, DESTINOS_NEGOCIO, CUENTA_NEGOCIO, RECOMPRA_NEGOCIO } from "../../lib/cicloVentas";
 import {
   CAMPOS_NEGOCIO, COSTOS_SUGERIDOS, MAX_COSTOS, MODOS_EQUILIBRIO, OBJETIVOS_CAMPANA, MODOS_SIMULADOR, CAMPOS_SIMULADOR,
   ORIGENES_DATO, limpiarNegocio, modoDe, origenDe, objetivo, equilibrio, numeroMagico, aUnRoas, tablaUtilidad,
@@ -82,7 +82,7 @@ function formDe(negocio) {
       resto: { ...(propio.modo ? { modo: propio.modo } : {}), ...(propio.costos?.length ? { costos: propio.costos } : {}) },
     }];
   }));
-  return { tipo: n.tipo, destino: n.destino, cuenta: n.cuenta, modo: n.modo, campos, costos, dosCanales: Boolean(n.dosCanales), canales, repartoFijos: texto(n.repartoFijos) };
+  return { tipo: n.tipo, destino: n.destino, cuenta: n.cuenta, modo: n.modo, recompra: n.recompra ?? "", campos, costos, dosCanales: Boolean(n.dosCanales), canales, repartoFijos: texto(n.repartoFijos) };
 }
 
 function negocioDe(f) {
@@ -90,7 +90,7 @@ function negocioDe(f) {
   for (const [id, c] of Object.entries(f.campos)) datos[id] = c.texto.trim() ? { valor: c.texto, origen: c.origen ?? "agencia", nota: c.nota } : null;
   const dato = (c) => (c?.texto?.trim() ? { valor: c.texto, origen: c.origen ?? "agencia", nota: c.nota } : null);
   return limpiarNegocio({
-    tipo: f.tipo, destino: f.destino, cuenta: f.cuenta, modo: f.modo, ...datos,
+    tipo: f.tipo, destino: f.destino, cuenta: f.cuenta, modo: f.modo, recompra: f.recompra, ...datos,
     costos: f.costos.map((c) => ({ nombre: c.nombre, pct: c.texto, origen: c.origen ?? "agencia", nota: c.nota })),
     dosCanales: Boolean(f.dosCanales),
     canales: Object.fromEntries(CANALES.map((c) => [c, {
@@ -420,6 +420,8 @@ export default function NumerosNegocio({ client, lectura = false, pulso = 0 }) {
             onCambiar={(v) => cambiar({ destino: v })} ayuda={DESTINOS_NEGOCIO.find((d) => d.id === form.destino)?.ayuda} />
           <Opciones legend="La cuenta publicitaria" nombre={`${ids}-cuenta`} opciones={CUENTA_NEGOCIO} valor={form.cuenta} deshabilitado={!puede}
             onCambiar={(v) => cambiar({ cuenta: v })} ayuda={CUENTA_NEGOCIO.find((c) => c.id === form.cuenta)?.ayuda} />
+          <Opciones legend="¿Sus clientes vuelven a comprar?" nombre={`${ids}-recompra`} opciones={RECOMPRA_NEGOCIO} valor={form.recompra} deshabilitado={!puede}
+            onCambiar={(v) => cambiar({ recompra: v })} ayuda={RECOMPRA_NEGOCIO.find((c) => c.id === form.recompra)?.ayuda ?? "Sin contestar, el plan de campañas lo pregunta."} />
           <Opciones legend="Qué se mide en el equilibrio" nombre={`${ids}-modo`}
             opciones={[{ id: "", nombre: `Según el destino (${MODOS_EQUILIBRIO.find((m) => m.id === modoUsado)?.nombre.toLowerCase()})` }, ...MODOS_EQUILIBRIO]}
             valor={form.modo} deshabilitado={!puede} onCambiar={(v) => cambiar({ modo: v })}

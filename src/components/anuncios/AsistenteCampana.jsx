@@ -11,6 +11,8 @@ import {
   formatoMoneda, nombrePais, diasEntre, deMenores, destinoDe, presupuestoDelBorrador, MODOS_GUARDAR, resumenDeLanzar,
 } from "../../lib/anuncios";
 import { fechaEnZona } from "../../lib/agenda";
+import { revisionPrevia, GRUPOS_REVISION, NOMBRE_LUZ, RETOQUES, retoquesDe } from "../../lib/revisionPrevia";
+import FilaInterruptor from "../Interruptor";
 import { zonaDelEspacio } from "../../lib/zona";
 
 // ============================================================
@@ -752,7 +754,63 @@ function PasoAnuncios({ b, poner, ids, clientId, activo, setActivo, onSalir }) {
 // 4. Revisar
 // ------------------------------------------------------------
 
-function PasoRevisar({ b, cuenta }) {
+const ICONO_LUZ = { rojo: "alert", amarillo: "info", manual: "eye", verde: "checkCircle" };
+
+/**
+ * La revisión antes de publicar: las luces por grupo. Lo rojo lleva «Corregir» (abre su paso); un rojo que sale de una
+ * regla de texto se puede dar por revisado. `revisando`: aún se está preguntando a Meta y abriendo el enlace.
+ */
+function ListaDeRevision({ revision, revisando, fallo, onIr, onAceptar, onRevisar }) {
+  const { cuenta } = revision;
+  return (
+    <section className="anu-luces" aria-label="Revisión antes de publicar">
+      <div className="anu-luces-cabeza">
+        <p className={`notice ${cuenta.rojo ? "notice-error" : cuenta.amarillo || cuenta.manual ? "notice-warn" : "notice-ok"}`} role="status">
+          <strong>{cuenta.rojo ? "Todavía no se puede subir a Meta." : "Se puede subir a Meta."}</strong> {revision.resumen}.
+        </p>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onRevisar} disabled={revisando}>
+          <Icon name="refresh" size={14} /> {revisando ? "Revisando…" : "Volver a revisar"}
+        </button>
+      </div>
+      {fallo && <p className="hint" role="status">No se pudo preguntar a Meta ({fallo}): lo que depende de eso queda «revísalo tú».</p>}
+      {GRUPOS_REVISION.map((g) => {
+        const puntos = revision.puntos.filter((p) => p.grupo === g.id);
+        if (!puntos.length) return null;
+        return (
+          <div key={g.id}>
+            <h3 className="anu-revision-titulo">{g.nombre}</h3>
+            <ul className="anu-luces-lista">
+              {puntos.map((p) => (
+                <li key={p.id} data-luz={p.luz}>
+                  <span className="anu-luz" data-luz={p.luz}><Icon name={ICONO_LUZ[p.luz]} size={16} /><span className="sr-only">{NOMBRE_LUZ[p.luz]}: </span></span>
+                  <div>
+                    <strong>{p.titulo}</strong>
+                    {p.texto && <span className="hint">{p.texto}</span>}
+                    {p.aceptado && <span className="hint">Lo diste por revisado.</span>}
+                    {(p.luz === "rojo" || p.luz === "amarillo") && (p.paso || p.aceptable) && (
+                      <span className="anu-luces-acciones">
+                        {p.paso && p.paso < PASOS_CAMPANA.length && (
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onIr(p.paso, p.anuncio)}>Corregir</button>
+                        )}
+                        {p.aceptable && (
+                          <label className="anu-luces-visto">
+                            <input type="checkbox" checked={Boolean(p.aceptado)} onChange={(e) => onAceptar(p.id, e.target.checked)} /> Ya lo revisé: está bien así
+                          </label>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function PasoRevisar({ b, cuenta, poner, revision, revisando, falloRevision, onIr, onAceptar, onRevisar }) {
   const obj = OBJETIVOS[b.objetivo];
   const total = presupuestoDelBorrador(b);
   const lugares = (pub) => [...pub.paises.map(nombrePais), ...pub.ciudades.map((c) => `${c.nombre}${c.radio ? ` (+${c.radio} km)` : ""}`)].join(", ");
@@ -766,6 +824,15 @@ function PasoRevisar({ b, cuenta }) {
   ];
   return (
     <>
+      <ListaDeRevision revision={revision} revisando={revisando} fallo={falloRevision} onIr={onIr} onAceptar={onAceptar} onRevisar={onRevisar} />
+      <FilaInterruptor
+        className="anu-retoques"
+        etiqueta="Dejar que Meta retoque los anuncios"
+        descripcion={RETOQUES[retoquesDe(b)].texto}
+        encendido={retoquesDe(b) === "meta"}
+        onCambiar={(si) => poner({ retoques: si ? "meta" : "apagados" })}
+      />
+      <h3 className="anu-revision-titulo">Lo que se va a crear</h3>
       <dl className="anu-revision">
         {filas.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
@@ -828,6 +895,9 @@ function VistaPrevia({ a, cliente, whatsapp }) {
   );
 }
 
+/** Si Meta no aceptó apagar sus retoques al crear, se dice dónde se apagan a mano. */
+const avisoRetoques = (r) => (r?.retoquesSinApagar ? " Meta no aceptó apagar sus retoques automáticos desde aquí: apágalos en el Ads Manager, en cada anuncio («Mejoras de Advantage+»)." : "");
+
 /** Lo escogido en cada paso, para la columna de la izquierda. */
 function resumenDelPaso(n, b, moneda) {
   if (n === 1) {
@@ -841,7 +911,7 @@ function resumenDelPaso(n, b, moneda) {
     const listos = b.anuncios.filter((a) => (a.formato === "carrusel" ? a.tarjetas.every((t) => t.medio) : a.medio)).length;
     return `${b.anuncios.length} ${b.anuncios.length === 1 ? "anuncio" : "anuncios"}${listos < b.anuncios.length ? ` · ${b.anuncios.length - listos} sin pieza` : ""}`;
   }
-  return "Avisos y costo";
+  return "Verde, amarillo y rojo";
 }
 
 /**
@@ -872,6 +942,27 @@ export default function AsistenteCampana({
   // Estable: el sondeo de los videos depende de ella y no debe reiniciarse con cada tecla.
   const poner = useCallback((cambios) => setB((p) => ({ ...p, ...(typeof cambios === "function" ? cambios(p) : cambios) })), []);
   const errores = validarBorrador(b, { moneda: cuenta.moneda, minimoDiario: cuenta.minimoDiario, hoy });
+  // La revisión antes de publicar: las luces se pintan aquí con los HECHOS que averiguó el servidor (cuenta, página,
+  // WhatsApp, píxel, enlace, precios). Sin hechos todavía, lo que depende de ellos sale «revísalo tú».
+  const [hechos, setHechos] = useState(null);
+  const [revisando, setRevisando] = useState(false);
+  const [falloRevision, setFalloRevision] = useState("");
+  const revision = useMemo(
+    () => revisionPrevia({ borrador: b, moneda: cuenta.moneda, minimoDiario: cuenta.minimoDiario, hoy, hechos: hechos ?? { estadoCuenta: cuenta.estado ?? null }, ahora: new Date() }),
+    [b, hechos, cuenta.moneda, cuenta.minimoDiario, cuenta.estado, hoy],
+  );
+  const bRef = useRef(b);
+  bRef.current = b;
+  /** Pregunta al servidor (sólo lee) y devuelve la revisión con lo que averiguó; null si no se pudo. */
+  const revisar = useCallback(async () => {
+    setRevisando(true);
+    setFalloRevision("");
+    try {
+      const r = await api.revisionPrevia(clientId, bRef.current);
+      setHechos(r.hechos ?? null);
+      return r;
+    } catch (e) { setFalloRevision(e.message); return null; } finally { setRevisando(false); }
+  }, [clientId]);
   const delPaso = paso < PASOS_CAMPANA.length ? erroresDelPaso(errores, paso) : errores;
   const necesitaPixel = destinoDe(b) === "web" && Boolean(OBJETIVOS[b.objetivo]?.pixel);
   const whatsapp = destinoDe(b) === "whatsapp";
@@ -906,6 +997,9 @@ export default function AsistenteCampana({
   }, [clavePendientes, clientId, poner]);
 
   const ir = (n) => { setPaso(n); setIntentado(false); cuerpoRef.current?.scrollIntoView?.({ block: "nearest" }); };
+  // Al llegar a «Revisar» se pregunta una vez; después, con «Volver a revisar».
+  useEffect(() => { if (paso === PASOS_CAMPANA.length) revisar(); }, [paso, revisar]);
+  const aceptar = (id, si) => poner((p) => ({ revisados: si ? [...new Set([...(p.revisados ?? []), id])] : (p.revisados ?? []).filter((x) => x !== id) }));
   const siguiente = () => {
     if (delPaso.length) { setIntentado(true); return; }
     ir(paso + 1);
@@ -935,6 +1029,17 @@ export default function AsistenteCampana({
       setFallo("Falta algo para llevarla a Meta: está en la lista de la revisión. Como borrador sí se puede guardar.");
       return;
     }
+    if (modo !== "borrador") {
+      // Antes de tocar Meta: la revisión con lo de ahora (el enlace, la cuenta). Lo rojo no se sube.
+      setCreando(true);
+      const r = await revisar();
+      setCreando(false);
+      if (!(r ?? revision).puedeSubir) {
+        setPaso(PASOS_CAMPANA.length);
+        setFallo("La revisión tiene algo en rojo: corrígelo antes de llevarla a Meta. Como borrador sí se puede guardar.");
+        return;
+      }
+    }
     if (modo === "lanzar") {
       setConfirmar({ campana: b.nombre || "la campaña", resumen: resumenDeLanzar(b, cuenta.moneda).texto });
       return;
@@ -947,7 +1052,7 @@ export default function AsistenteCampana({
         onGuardado?.({ modo, borrador: r, cerrar: false });
       } else {
         const r = await crearEnMeta();
-        onGuardado?.({ modo, campana: r, cerrar: true, aviso: `«${r.nombre}» está en Meta, en pausa. No gasta hasta activarla.` });
+        onGuardado?.({ modo, campana: r, cerrar: true, aviso: `«${r.nombre}» está en Meta, en pausa. No gasta hasta activarla.${avisoRetoques(r)}` });
       }
     } catch (e) { setFallo(e.message); }
     setCreando(false);
@@ -964,7 +1069,7 @@ export default function AsistenteCampana({
       return;
     }
     setConfirmar(null);
-    onGuardado?.({ modo, campana: r, cerrar: true, aviso: `«${r.nombre}» está lanzada. Meta revisa los anuncios antes de empezar a mostrarlos.` });
+    onGuardado?.({ modo, campana: r, cerrar: true, aviso: `«${r.nombre}» está lanzada. Meta revisa los anuncios antes de empezar a mostrarlos.${avisoRetoques(r)}` });
   };
 
   /** Antes de irse a otra pantalla (Lo mejor, la biblioteca), se guarda lo escrito como borrador. */
@@ -1008,8 +1113,13 @@ export default function AsistenteCampana({
         {paso === 1 && <PasoObjetivo b={b} poner={poner} ids={ids} pixelesCuenta={pixelesCuenta} />}
         {paso === 2 && <PasoPublicos b={b} poner={poner} ids={ids} clientId={clientId} cuenta={cuenta} />}
         {paso === 3 && <PasoAnuncios b={b} poner={poner} ids={ids} clientId={clientId} activo={activo} setActivo={setActivo} onSalir={salir} />}
-        {paso === 4 && <PasoRevisar b={b} cuenta={cuenta} />}
-        {(intentado || paso === PASOS_CAMPANA.length) && <Errores lista={delPaso} />}
+        {paso === 4 && (
+          <PasoRevisar
+            b={b} cuenta={cuenta} poner={poner} revision={revision} revisando={revisando} falloRevision={falloRevision}
+            onIr={(n, anuncio) => { if (anuncio != null) setActivo(anuncio); ir(n); }} onAceptar={aceptar} onRevisar={revisar}
+          />
+        )}
+        {intentado && paso < PASOS_CAMPANA.length && <Errores lista={delPaso} />}
         <div className="anu-crear-navegar">
           <button type="button" className="btn btn-secondary" onClick={() => ir(paso - 1)} disabled={paso === 1}>Atrás</button>
           {paso < PASOS_CAMPANA.length && (

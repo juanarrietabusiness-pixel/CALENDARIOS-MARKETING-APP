@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   creativoDe, codigoInstagram, indiceDeSalidas, casarCreativo, tipoSinCasar, externosDe, juntarEnPauta, limpiarEnPauta,
   lineaEnPauta, textoDePublicacionDeAnuncio, entradaPublica, fotoDePublicacion, paraPautar, fraseParaPautar, mediana,
-  direccionDePublicacion, DIAS_SIN_PAUTA, TEXTO_SIN_PUBLICACION,
+  direccionDePublicacion, DIAS_SIN_PAUTA, TEXTO_SIN_PUBLICACION, anguloDePost, resolverAngulo,
 } from "./enPauta.js";
 import { sumarDias } from "./agenda.js";
 
@@ -153,5 +153,51 @@ describe("«Para pautar»: lo orgánico que rindió y no se ha pautado", () => {
     expect(paraPautar({ medidas: MEDIDAS.slice(0, 2), salidas: SALIDAS, hoy: "2026-11-06" })).toEqual([]);
     expect(mediana([3, 1, 2])).toBe(2);
     expect(mediana([4, 1, 2, 3])).toBe(2.5);
+  });
+});
+
+describe("a quién le habla la pieza y con qué mensaje (para el cuadro persona × mensaje)", () => {
+  const ANGULOS = [
+    { id: "visitas", productoId: "sofa", nombre: "Las visitas" },
+    { id: "espacio", productoId: "sofa", nombre: "El espacio" },
+    { id: "espacio", productoId: "colchon", nombre: "Cabe en cualquier cuarto" },
+  ];
+
+  it("la foto guarda el perfil y el deseo de la pieza si los trae; una pieza de antes queda igual", () => {
+    const foto = fotoDePublicacion({ id: "p1", title: "Sofá", format: "post", angulo: "visitas", productoId: "sofa", perfil: "Mamá práctica", deseo: "descanso" }, "2026-12-01");
+    expect(foto).toMatchObject({ perfil: "Mamá práctica", deseo: "descanso", angulo: "visitas", productoId: "sofa" });
+    const deAntes = fotoDePublicacion({ id: "p1", title: "Sofá", format: "post" }, "2026-12-01");
+    expect("perfil" in deAntes).toBe(false);
+    expect("deseo" in deAntes).toBe(false);
+  });
+
+  it("el lote guarda el ID del ángulo: con los ángulos del estudio se resuelve a su clave y su nombre", () => {
+    // Sin los ángulos, como siempre: el texto es el nombre.
+    expect(anguloDePost({ angulo: "visitas", productoId: "sofa" })).toEqual({ clave: "visitas", nombre: "visitas" });
+    expect(anguloDePost({ angulo: "visitas", productoId: "sofa" }, { angulos: ANGULOS })).toEqual({ clave: "sofa:visitas", nombre: "Las visitas" });
+    // Un texto que no es de ningún ángulo sigue siendo un nombre.
+    expect(anguloDePost({ angulo: "Otra cosa" }, { angulos: ANGULOS })).toEqual({ clave: "otra-cosa", nombre: "Otra cosa" });
+    // El del plan (un objeto) no cambia.
+    expect(anguloDePost({ angulo: { productoId: "sofa", id: "visitas", nombre: "Las visitas" } }, { angulos: ANGULOS })).toEqual({ clave: "sofa:visitas", nombre: "Las visitas" });
+  });
+
+  it("un id que está en dos productos sólo se resuelve con el producto de la pieza", () => {
+    expect(resolverAngulo("espacio", "colchon", ANGULOS)).toMatchObject({ productoId: "colchon" });
+    expect(resolverAngulo("espacio", "", ANGULOS)).toBeNull();
+    expect(resolverAngulo("visitas", "", ANGULOS)).toMatchObject({ productoId: "sofa", id: "visitas" });
+    expect(resolverAngulo("sofa:espacio", "", ANGULOS)).toMatchObject({ productoId: "sofa", id: "espacio" });
+    expect(resolverAngulo("las-visitas", "sofa", ANGULOS)).toMatchObject({ id: "visitas" });
+    expect(resolverAngulo("visitas", "sofa", null)).toBeNull();
+    expect(resolverAngulo("", "sofa", ANGULOS)).toBeNull();
+  });
+
+  it("un anuncio sin publicación guarda su gasto de 30 días si lo tiene", () => {
+    const { enPauta } = juntarEnPauta({
+      anuncios: [anuncio("9021", { effective_object_story_id: "555_000" }), anuncio("9022", { effective_object_story_id: "555_001" }, { d30: null })],
+      indice: indiceDeSalidas(SALIDAS), posts: new Map(), hoy: "2026-11-06", leidoAt: "2026-11-06T15:00:00.000Z", cuenta: "act_111", moneda: "USD",
+    });
+    expect(enPauta.sinPublicacion.lista.map((a) => [a.id, a.gasto30])).toEqual([["9021", 40], ["9022", undefined]]);
+    // Va y vuelve por lo guardado.
+    expect(limpiarEnPauta(JSON.stringify(enPauta)).sinPublicacion.lista[0]).toMatchObject({ id: "9021", gasto30: 40 });
   });
 });

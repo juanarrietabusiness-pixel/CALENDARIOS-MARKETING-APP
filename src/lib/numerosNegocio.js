@@ -26,7 +26,7 @@
 // ============================================================
 
 import { impuestoDe } from "./local.js";
-import { ETAPAS_CICLO, TIPOS_NEGOCIO, DESTINOS_NEGOCIO, CUENTA_NEGOCIO } from "./cicloVentas.js";
+import { ETAPAS_CICLO, TIPOS_NEGOCIO, DESTINOS_NEGOCIO, CUENTA_NEGOCIO, RECOMPRA_NEGOCIO } from "./cicloVentas.js";
 
 /** De cada 100 conversaciones, cuántas compran mientras no se mida la del cliente (decisión 4: lo dice el curso). */
 export const TASA_CIERRE_DEFECTO = 5;
@@ -172,6 +172,8 @@ export function limpiarNegocio(x) {
     cuenta: CUENTA_NEGOCIO.some((c) => c.id === e.cuenta) ? e.cuenta : "",
     modo: MODOS_EQUILIBRIO.some((m) => m.id === e.modo) ? e.modo : "",
   };
+  // ¿Vuelven a comprar? Sólo se guarda si alguien lo contestó, para que lo de antes quede idéntico.
+  if (RECOMPRA_NEGOCIO.some((r) => r.id === e.recompra)) salida.recompra = e.recompra;
   for (const c of CAMPOS_NEGOCIO) {
     const d = limpiarDato(e[c.id], c);
     if (d) salida[c.id] = d;
@@ -994,30 +996,38 @@ export function simular(modo, entradas = {}) {
   return r;
 }
 
+/** Cuánto se mueve cada métrica en los escenarios conservador y optimista (en %). */
+export const MOVER_ESCENARIO = 20;
+
 /**
  * Tres escenarios con las métricas de la cuenta: el esperado tal cual, y el conservador y el optimista moviendo el
- * CTR y el % de conversión un 25 % (abajo y arriba). En alcance no hay CTR: se mueven los costos (un 25 % más caros
- * o más baratos). Cada uno dice cómo se movió. Pura.
+ * CTR, el % de conversión Y EL CPM un 20 % (peor y mejor: en el conservador el CTR y la conversión bajan y mostrar los
+ * anuncios sale más caro). Antes sólo se movían el CTR y la conversión, un 25 %: el costo de mostrar los anuncios
+ * también cambia de un mes a otro, y con los tres el rango es el del simulador del curso. En alcance no hay CTR: se
+ * mueven los costos. Cada uno dice cómo se movió. Pura.
  */
 export function escenarios(modo, entradas = {}) {
   const def = MODO_SIMULADOR[modo] ?? MODO_SIMULADOR.conversaciones;
-  const mover = (factor) => {
+  const f = MOVER_ESCENARIO / 100;
+  // `signo`: -1 el conservador, +1 el optimista.
+  const mover = (signo) => {
     const e = { ...entradas };
     if (def.id === "alcance") {
       // Más caro es peor: el conservador sube los costos.
-      for (const c of ["costoMil", "costoThruplay"]) if (numero(e[c]) > 0) e[c] = numero(e[c]) * (2 - factor);
+      for (const c of ["costoMil", "costoThruplay"]) if (numero(e[c]) > 0) e[c] = numero(e[c]) * (1 - signo * f);
     } else {
-      for (const c of [def.ctr, def.conversion]) if (numero(e[c]) > 0) e[c] = Math.min(100, numero(e[c]) * factor);
+      for (const c of [def.ctr, def.conversion]) if (numero(e[c]) > 0) e[c] = Math.min(100, numero(e[c]) * (1 + signo * f));
+      if (numero(e.cpm) > 0) e.cpm = numero(e.cpm) * (1 - signo * f);
     }
     return e;
   };
   const como = def.id === "alcance"
-    ? { conservador: "Costos un 25 % más caros", optimista: "Costos un 25 % más baratos" }
-    : { conservador: "CTR y % de conversión un 25 % más bajos", optimista: "CTR y % de conversión un 25 % más altos" };
+    ? { conservador: `Costos un ${MOVER_ESCENARIO} % más caros`, optimista: `Costos un ${MOVER_ESCENARIO} % más baratos` }
+    : { conservador: `CTR y % de conversión un ${MOVER_ESCENARIO} % más bajos, y el CPM un ${MOVER_ESCENARIO} % más caro`, optimista: `CTR y % de conversión un ${MOVER_ESCENARIO} % más altos, y el CPM un ${MOVER_ESCENARIO} % más barato` };
   return [
-    { id: "conservador", nombre: "Conservador", como: como.conservador, ...simular(def.id, mover(0.75)) },
+    { id: "conservador", nombre: "Conservador", como: como.conservador, ...simular(def.id, mover(-1)) },
     { id: "esperado", nombre: "Esperado", como: "Con las métricas tal cual", ...simular(def.id, entradas) },
-    { id: "optimista", nombre: "Optimista", como: como.optimista, ...simular(def.id, mover(1.25)) },
+    { id: "optimista", nombre: "Optimista", como: como.optimista, ...simular(def.id, mover(1)) },
   ];
 }
 

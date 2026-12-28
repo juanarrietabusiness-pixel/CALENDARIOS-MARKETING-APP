@@ -1,0 +1,22 @@
+-- ============================================================
+-- «¿A QUIÉN NO LE ESTÁS HABLANDO?»: el cuadro persona × mensaje de Anuncios → Crear
+--
+-- Una columna más en `anuncios_clientes` (0041), la fila de lo que decide la agencia de los anuncios de un cliente
+-- (ya declarada en la capa de acceso con su `client_id`):
+--
+--   cuadro: a qué PERSONA (un perfil del estudio de mercado aprobado) y con qué MENSAJE (un ángulo de venta del
+--   estudio aprobado) habla cada anuncio que corre, cuando lo dijo una persona:
+--     { v: 1, asignados: { "<id del anuncio>": { persona, mensaje, por, at, ia? } }, actualizado }
+--   `persona` es el nombre del perfil sin tildes ni espacios; `mensaje`, «<producto>:<ángulo>». Lo que se DEDUCE (el
+--   perfil y el ángulo que la pieza trae en `en_pauta`, 0073) no se guarda aquí: se calcula al leer. La forma la limpia
+--   src/lib/cuadroPersonas.js (`limpiarCuadro`).
+--
+-- La escribe worker/lib/cuadroPersonas.js (PUT /api/anuncios/clientes/<c>/cuadro) con `actualizar` y SÓLO esta columna
+-- (con su valor de antes como condición: dos personas asignando a la vez no se pisan), así no toca el informe (0041),
+-- los números del negocio (0069), las ventas (0070), la revisión (0071), WhatsApp (0072) ni lo que está en pauta (0073).
+-- Lo que propone la IA no se guarda: sólo lo que una persona acepta.
+--
+-- Nada de lo que hay se toca: una columna con valor por defecto.
+-- ============================================================
+
+alter table anuncios_clientes add column cuadro text not null default '{}' check (json_valid(cuadro));

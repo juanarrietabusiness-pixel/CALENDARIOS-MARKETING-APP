@@ -78,6 +78,8 @@ export const borrarColumnas = (id) => pedir(`/anuncios/columnas/${encodeURICompo
 
 // Borradores de campaña (0086): «Borrador en el calendario», todavía no en Meta.
 export const borradores = (clientId) => pedir(deCliente(clientId, "/borradores"));
+/** El recorrido de cinco pasos de sus anuncios → { mes, pasos, resumen, moneda } (sólo lo guardado: no pregunta a Meta). */
+export const recorrido = (clientId) => pedir(deCliente(clientId, "/recorrido"));
 export const guardarBorrador = (clientId, { borrador, nombre, origen }) => pedir(deCliente(clientId, "/borradores"), post({ borrador, nombre, origen }));
 export const cambiarBorrador = (clientId, id, { borrador, nombre, origen }) =>
   pedir(deCliente(clientId, `/borradores/${encodeURIComponent(id)}`), { method: "PUT", body: JSON.stringify({ borrador, nombre, origen }) });
@@ -85,3 +87,13 @@ export const borrarBorrador = (clientId, id) => pedir(deCliente(clientId, `/borr
 
 // «Anuncios» de la agencia: cada cliente, su número mágico y lo grave del repaso diario (sólo D1).
 export const resumenAgencia = () => pedir("/anuncios/revision/agencia");
+/** La revisión antes de publicar un borrador: { puntos, cuenta, puedeSubir, resumen }. Sólo lee. */
+export const revisionPrevia = (clientId, borrador) => pedir(deCliente(clientId, "/revision-previa"), post({ borrador }));
+
+// «¿A quién no le estás hablando?»: el cuadro persona × mensaje (Anuncios → Crear). Sólo D1: no pregunta a Meta.
+export const cuadroPersonas = (clientId, { todos = false } = {}) => pedir(deCliente(clientId, `/cuadro${todos ? "?todos=1" : ""}`));
+/** `asignados`: { "<id del anuncio>": { persona, mensaje, ia? } | null }. Devuelve el cuadro de después. */
+export const asignarEnCuadro = (clientId, asignados, { todos = false } = {}) =>
+  pedir(deCliente(clientId, `/cuadro${todos ? "?todos=1" : ""}`), { method: "PUT", body: JSON.stringify({ asignados }) });
+/** La IA propone a quién le habla cada anuncio sin asignar. No guarda nada. */
+export const proponerCuadro = (clientId) => pedir(deCliente(clientId, "/cuadro/proponer"), post());

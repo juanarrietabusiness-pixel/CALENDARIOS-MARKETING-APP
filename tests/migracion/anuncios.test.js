@@ -656,6 +656,9 @@ describe("el diagnóstico de las campañas activas", () => {
     expect(llamadas.filter((l) => l.metodo === "POST").map((l) => [l.ruta, l.cuerpo.daily_budget])).toEqual([["/9012", "1200"]]);
     const h = await (await pedir(JEFE, "/clientes/c1/historial")).json();
     expect(h[0]).toMatchObject({ accion: "presupuesto" });
+    // El historial guarda los NÚMEROS de antes y después: con ellos el plan para crecer propone volver atrás.
+    const detalle = JSON.parse(db.sqlite.prepare("select detalle from historial_anuncios where accion = 'presupuesto' order by created_at desc limit 1").get().detalle);
+    expect(detalle).toMatchObject({ antes: 10, despues: 12 });
   });
 
   it("un cambio de presupuesto de más del 20 % avisa de que reinicia el aprendizaje", async () => {
@@ -880,5 +883,104 @@ describe("«Anuncios» de la agencia: el resumen de todos los clientes", () => {
     // El colaborador sólo ve Dcasa; otro espacio, nada.
     expect((await (await pedir(COLAB, "/revision/agencia")).json()).clientes.map((c) => c.nombre)).toEqual(["Dcasa"]);
     expect((await (await pedir(OTRA, "/revision/agencia")).json()).clientes).toEqual([]);
+  });
+});
+
+// ============================================================
+// La revisión antes de publicar (28 de diciembre): lo rojo no se crea, los enlaces con seguimiento y los retoques
+// ============================================================
+describe("la revisión antes de publicar", () => {
+  it("POST /revision-previa da las luces: lee la cuenta de Meta, prueba el enlace y no crea nada", async () => {
+    await conCuenta();
+    const original = globalThis.fetch;
+    const abiertos = [];
+    vi.stubGlobal("fetch", vi.fn(async (e, i) => {
+      const u = new URL(String(e));
+      if (u.hostname === "cafe.pa") { abiertos.push(u.href); return new Response("<html></html>", { status: 404 }); }
+      if (u.pathname.endsWith("/act_111") && (i?.method ?? "GET") === "GET") return respuesta({ account_status: 1, funding_source: "123" });
+      return original(e, i);
+    }));
+    const res = await pedir(EDITOR, "/clientes/c1/revision-previa", { method: "POST", body: { borrador: borrador() } });
+    expect(res.status).toBe(200);
+    const r = await res.json();
+    const punto = (id) => r.puntos.find((p) => p.id === id);
+    expect(abiertos).toEqual(["https://cafe.pa/"]);
+    expect(punto("enlace:0")).toMatchObject({ luz: "rojo" });
+    expect(punto("cuenta").luz).toBe("verde");
+    expect(punto("pago").luz).toBe("verde");
+    expect(punto("pagina").luz).toBe("verde");
+    expect(punto("instagram").luz).toBe("verde");
+    expect(punto("piezas").luz).toBe("manual");
+    expect(r.puedeSubir).toBe(false);
+    // Sólo leyó: ni una escritura en Meta, ni una campaña guardada.
+    expect(llamadas.every((l) => l.metodo === "GET")).toBe(true);
+    expect(db.sqlite.prepare("select count(*) as n from campanas_anuncios").get().n).toBe(0);
+    // Otro espacio no revisa los borradores de este cliente; sin borrador, 400.
+    expect((await pedir(OTRA, "/clientes/c1/revision-previa", { method: "POST", body: { borrador: borrador() } })).status).toBe(404);
+    expect((await pedir(EDITOR, "/clientes/c1/revision-previa", { method: "POST", body: {} })).status).toBe(400);
+  });
+
+  it("lo que Meta no contesta y el enlace que no se puede abrir quedan «revísalo tú», nunca en verde", async () => {
+    await conCuenta();
+    // El doble de Meta de este archivo no conoce /act_111 a secas (contesta 400) y cualquier otra web lanza.
+    const r = await (await pedir(EDITOR, "/clientes/c1/revision-previa", { method: "POST", body: { borrador: borrador() } })).json();
+    const punto = (id) => r.puntos.find((p) => p.id === id);
+    expect(punto("enlace:0").luz).toBe("manual");
+    expect(punto("pago").luz).toBe("manual");
+    // El estado de la cuenta sí se sabe: el guardado al sincronizar.
+    expect(punto("cuenta").luz).toBe("verde");
+    expect(r.puedeSubir).toBe(true);
+  });
+
+  it("una frase que habla de quien lee no se crea; dada por revisada por una persona, sí", async () => {
+    await conCuenta();
+    const mal = borrador();
+    mal.anuncio = { ...mal.anuncio, texto: "¿Tienes insomnio? Ven a probar nuestro café sin cafeína." };
+    const res = await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: mal } });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/en rojo.*parece hablar de quien lee/s);
+    expect(llamadas).toHaveLength(0);
+    const visto = await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: { ...mal, revisados: ["personal:0"] } } });
+    expect(visto.status).toBe(201);
+  });
+
+  it("el creativo lleva las etiquetas de seguimiento del enlace y los retoques de Meta apagados", async () => {
+    await conCuenta();
+    expect((await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: borrador() } })).status).toBe(201);
+    const creativo = llamadas.find((l) => l.ruta === "/act_111/adcreatives");
+    expect(creativo.cuerpo.url_tags).toBe("utm_source=meta&utm_medium=anuncio&utm_campaign=octubre-trafico&utm_content=anuncio-1");
+    const spec = JSON.parse(creativo.cuerpo.degrees_of_freedom_spec).creative_features_spec;
+    expect(spec.image_touchups).toEqual({ enroll_status: "OPT_OUT" });
+    expect(spec.text_optimizations).toEqual({ enroll_status: "OPT_OUT" });
+  });
+
+  it("si Meta rechaza el creativo por los retoques, se crea sin esa parte y se avisa", async () => {
+    await conCuenta();
+    const original = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (e, i) => {
+      const cuerpo = i?.body ? Object.fromEntries(new URLSearchParams(String(i.body))) : {};
+      if (String(e).includes("/adcreatives") && cuerpo.degrees_of_freedom_spec) {
+        llamadas.push({ metodo: "POST", ruta: "/act_111/adcreatives", cuerpo, rechazado: true });
+        return respuesta({ error: { message: "Invalid parameter", code: 100, error_subcode: 1815694 } }, 400);
+      }
+      return original(e, i);
+    }));
+    const res = await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: borrador() } });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ id: "900", estado: "PAUSED", retoquesSinApagar: true });
+    const creativos = llamadas.filter((l) => l.ruta === "/act_111/adcreatives");
+    expect(creativos).toHaveLength(2);
+    expect(creativos[1].cuerpo.degrees_of_freedom_spec).toBeUndefined();
+    expect(creativos[1].cuerpo.url_tags).toMatch(/^utm_source=meta/);
+    // La campaña NO se borró: quedó creada, en pausa.
+    expect(llamadas.some((l) => l.metodo === "DELETE")).toBe(false);
+    const apunte = JSON.parse(db.sqlite.prepare("select detalle from historial_anuncios where accion = 'crear'").get().detalle);
+    expect(apunte.retoquesSinApagar).toBe(true);
+  });
+
+  it("«los que Meta decida»: no se manda nada de retoques", async () => {
+    await conCuenta();
+    expect((await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: { ...borrador(), retoques: "meta" } } })).status).toBe(201);
+    expect(llamadas.find((l) => l.ruta === "/act_111/adcreatives").cuerpo.degrees_of_freedom_spec).toBeUndefined();
   });
 });

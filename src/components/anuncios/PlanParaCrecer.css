@@ -1,0 +1,19 @@
+/* El plan para crecer (Anuncios → Campañas) */
+.crecer { padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+.crecer-cabeza { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.crecer-titulo { display: inline-flex; align-items: center; gap: var(--sp-1); margin: 0; font-size: var(--fs-sm); }
+.crecer-resumen { flex: 1 1 200px; font-size: var(--fs-xs); color: var(--text-dim); }
+.crecer-cuerpo { display: flex; flex-direction: column; gap: var(--sp-3); }
+.crecer-unidad { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-2); border-left: 3px solid var(--border); font-size: var(--fs-xs); min-width: 0; }
+.crecer-unidad[data-tono="ok"] { border-left-color: var(--success); }
+.crecer-unidad[data-tono="mal"] { border-left-color: var(--danger); }
+.crecer-unidad[data-tono="lados"] { border-left-color: var(--accent-alt); }
+.crecer-unidad h4 { margin: 0; font-size: var(--fs-sm); display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+.crecer-unidad p { margin: 0; }
+.crecer-pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.crecer-pasos li { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2); border-radius: var(--radius-sm); background: var(--surface-3); min-width: 120px; }
+.crecer-botones { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
+.crecer-confirmar { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--radius-sm); background: var(--accent-soft); }
+.crecer-frenos { font-size: var(--fs-xs); }
+.crecer-frenos summary { cursor: pointer; min-height: var(--tap-sm); display: flex; align-items: center; font-weight: 600; }
+.crecer-frenos ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-1); }

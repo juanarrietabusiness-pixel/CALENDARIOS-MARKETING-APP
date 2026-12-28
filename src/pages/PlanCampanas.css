@@ -125,3 +125,20 @@
 /* Con los dos canales: el ciclo de WhatsApp y el de la web. */
 .plan-canales { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
 .plan-canales .btn { min-height: var(--tap-sm); }
+
+/* El simulador dentro del plan y «Completar lo que falta» */
+.plan-sim { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
+.plan-sim-entradas { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-2); }
+.plan-sim-entradas .field { margin: 0; min-width: 0; }
+.plan-sim-tabla { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.plan-sim-tabla table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+.plan-sim-tabla th, .plan-sim-tabla td { padding: var(--sp-2); text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+.plan-sim-tabla tr:last-child th, .plan-sim-tabla tr:last-child td { border-bottom: 0; }
+.plan-sim-tabla td[data-frente="fuera"], .plan-sim-tabla td[data-llega="false"] { color: var(--accent-alt); }
+.plan-sim-tabla td[data-frente="dentro"], .plan-sim-tabla td[data-llega="true"] { color: var(--success); }
+.plan-falta { display: flex; flex-direction: column; gap: var(--sp-2); }
+.plan-falta ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.plan-falta li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); justify-content: space-between; padding: var(--sp-2); background: var(--surface-2); border-radius: var(--radius-sm); font-size: var(--fs-xs); }
+.plan-falta-acciones { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.plan-pregunta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.plan-plegable > summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: 600; }

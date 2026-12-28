@@ -14,6 +14,8 @@
 .arbol-tarjeta-detalle { font-size: var(--fs-xs); color: var(--text-dim); }
 
 .arbol-barra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+/* «Árbol / Comparar anuncios»: cada botón a lo ancho de su texto (los del selector segmentado se reparten a partes iguales). */
+.arbol-vistas .segmented-btn { flex: 0 0 auto; }
 .arbol-avisos:empty { display: none; }
 .arbol-frase { margin: 0; font-weight: 600; }
 .arbol-pie { margin: 0; }

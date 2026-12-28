@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "../components/Icon";
-import { leerCiclo, marcarPasos, guardarAjustesCiclo, guardarAnunciosCiclo, guardarRepartoCiclo, escribirTextosCiclo } from "../lib/planCicloApi";
+import { leerCiclo, marcarPasos, guardarAjustesCiclo, guardarAnunciosCiclo, guardarRepartoCiclo, escribirTextosCiclo, guardarRecompraCiclo } from "../lib/planCicloApi";
+import { loQueFalta } from "../lib/planCompleto";
 import {
   guiaDeMontaje, hojasDelPlan, planATextoCiclo, textoCalendario, avanceDeGuia, nombreDelMes, diaCorto, publicoDe, textoDelTotal,
   nombreDeEtapaDelPlan, textoEdadConjunto,
@@ -42,6 +43,7 @@ import "./PlanCampanas.css";
 // ============================================================
 
 const Estratega = lazy(() => import("../components/anuncios/Estratega"));
+const SimuladorDelPlan = lazy(() => import("../components/anuncios/SimuladorDelPlan"));
 
 const CLAVE_CLIENTE = "anuncios:cliente";
 const leerClienteGuardado = () => { try { return localStorage.getItem(CLAVE_CLIENTE) ?? ""; } catch { return ""; } };
@@ -58,8 +60,8 @@ function mesesDeLaLista(hoy) {
 }
 const ORIGEN_INVERSION = {
   escrita: "escrita en este plan",
-  meta: "de la meta de ventas (Marca → Números del negocio)",
-  presupuesto: "el presupuesto del mes de los números del negocio",
+  meta: "la que pide la meta de ventas (Marca → Números del negocio)",
+  presupuesto: "el presupuesto del mes escrito en los números del negocio",
   "meta-ads": "lo gastado en 30 días en su cuenta publicitaria",
 };
 const DESTINO = { whatsapp: "a WhatsApp", web: "a la web" };
@@ -101,6 +103,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
   const [diarioTemporada, setDiarioTemporada] = useState("");
   const [inversion, setInversion] = useState("");
   const [ocupado, setOcupado] = useState("");
+  const [simulador, setSimulador] = useState(false);
   const pedido = useRef(0);
 
   useEffect(() => { if (!clienteFijo && !clienteId && clients[0]) setClienteId(clients[0].id); }, [clients, clienteId, clienteFijo]);
@@ -130,6 +133,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
 
   const plan = datos?.plan ?? null;
   const guia = useMemo(() => (plan ? guiaDeMontaje(plan) : []), [plan]);
+  const falta = useMemo(() => loQueFalta(plan), [plan]);
   const progreso = datos?.guardado?.progreso ?? {};
   const avance = avanceDeGuia(guia, progreso);
   const moneda = plan?.moneda ?? "USD";
@@ -164,6 +168,19 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
       const r = await guardarAjustesCiclo(clienteId, mes, { ...actuales, ...cambios, temporada: { ...(actuales.temporada ?? {}), ...(cambios.temporada ?? {}) } }, canal);
       setDatos(r);
       setAviso({ ok: true, texto: "Plan rehecho con los ajustes." });
+    } catch (e) {
+      setAviso({ ok: false, texto: e.message });
+    }
+    setGuardandoAjustes(false);
+  };
+
+  /** «¿Vuelven a comprar?»: queda en los números del cliente y el plan se rehace. */
+  const responderRecompra = async (valor) => {
+    setGuardandoAjustes(true);
+    setAviso(null);
+    try {
+      setDatos(await guardarRecompraCiclo(clienteId, mes, valor, canal));
+      setAviso({ ok: true, texto: valor === "no" ? "Anotado: el plan ya no arma la campaña de ascensión." : "Anotado: la campaña de ascensión se queda." });
     } catch (e) {
       setAviso({ ok: false, texto: e.message });
     }
@@ -277,8 +294,9 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
             {clienteFijo ? <h2 className="page-title">Plan de campañas</h2> : <h1 className="page-title">Plan de campañas</h1>}
             <p className="hint">
               Toda la estrategia de anuncios de un cliente para un mes, lista para montarla en el Ads Manager: qué campañas, su
-              presupuesto, sus públicos, qué anuncio va en cada conjunto y sus textos. La aplicación no crea las campañas: las
-              montas tú siguiendo la guía de abajo.
+              presupuesto, sus públicos, qué anuncio va en cada conjunto y sus textos. Cada campaña se puede armar desde aquí
+              (queda como borrador en Anuncios → Crear, para revisarla y subirla en pausa) o montarla a mano en el Ads Manager
+              siguiendo la guía de abajo.
             </p>
           </div>
           <div className="page-header-actions">
@@ -342,7 +360,8 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
                 ? <>{dinero(datos.numeroMagico.valor)} por {datos.numeroMagico.resultado || "resultado"} <span className="hint">· lo máximo a pagar sin perder, el mismo para todas las campañas</span></>
                 : <span className="hint">{datos?.numeroMagico?.falta?.[0]?.texto || "Completa los números del negocio del cliente para saberlo."}</span>}
                 <QueEs titulo="¿Qué es el número mágico?">{GLOSARIO.numeroMagico}</QueEs></dd></div>
-              <div><dt>Inversión del ciclo</dt><dd>{dinero(plan.inversion)}{plan.inversionDe ? <span className="hint"> · {ORIGEN_INVERSION[plan.inversionDe]}</span> : null}</dd></div>
+              <div><dt>Inversión del ciclo</dt><dd>{dinero(plan.inversion)}{plan.inversionDe ? <span className="hint"> · {ORIGEN_INVERSION[plan.inversionDe]}</span> : null}
+                {plan.inversionDeLaMeta ? <span className="hint"> · de referencia, la meta de ventas pediría {dinero(plan.inversionDeLaMeta)}</span> : null}</dd></div>
               {textoDelTotal(plan) && <div><dt>Total del mes</dt><dd>{textoDelTotal(plan, dinero)}</dd></div>}
               <div><dt>Reparto{plan.repartoAMano ? " (a mano)" : ""}</dt><dd>{plan.reparto.map((r) => `${r.nombre} ${String(r.pct).replace(".", ",")} %`).join(" · ") || "—"}</dd></div>
               <div><dt>Anuncios por conjunto</dt><dd>{plan.anunciosPorConjunto} <span className="hint">(evaluación 4 como mucho, ascensión 3)</span></dd></div>
@@ -360,6 +379,50 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
             )}
             <RepartoAMano key={`${clienteId}-${JSON.stringify(plan.repartoBase)}`} plan={plan} dinero={dinero} soloLectura={soloLectura} onGuardar={guardarReparto} />
             <p className="hint">El reparto estándar y los anuncios por conjunto se cambian en Ajustes → Cómo trabajamos → Manual de campañas.</p>
+          </section>
+
+          {!soloLectura && (plan.pocas || datos?.guardado?.ajustes?.todas) && (
+            <section className="plan-tarjeta" aria-labelledby={`${ids}-pocas`}>
+              <h2 id={`${ids}-pocas`}>{plan.pocas ? `Con este presupuesto, ${plan.pocas.n === 1 ? "una sola campaña" : "dos campañas"}` : "Armaste todas las campañas"}</h2>
+              <div className="plan-pregunta">
+                <p className="hint" style={{ margin: 0, flex: "1 1 260px" }}>
+                  {plan.pocas
+                    ? `Hasta ${dinero(plan.pocas.tope)} al mes conviene concentrar el dinero: repartido entre más campañas, cada una recibe tan poco al día que Meta casi no la muestra.`
+                    : "Con poco presupuesto el plan recomienda una o dos campañas; pediste armarlas todas para este mes."}
+                </p>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={guardandoAjustes}
+                  onClick={() => void guardarAjustes({ todas: plan.pocas ? true : undefined })}>
+                  {plan.pocas ? `Armar las ${plan.pocas.todas.length}` : "Volver a lo recomendado"}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {!soloLectura && plan.preguntaRecompra && (
+            <section className="plan-tarjeta" aria-labelledby={`${ids}-recompra`}>
+              <h2 id={`${ids}-recompra`}>Una pregunta: ¿sus clientes vuelven a comprar?</h2>
+              <div className="plan-pregunta">
+                <p className="hint" style={{ margin: 0, flex: "1 1 260px" }}>
+                  La campaña de ascensión le vende otra vez a quien ya compró. Si compran una sola vez, no tiene sentido y ese dinero va a las demás. Se pregunta una vez y queda para los meses siguientes.
+                </p>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={guardandoAjustes} onClick={() => void responderRecompra("si")}>Sí, vuelven</button>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={guardandoAjustes} onClick={() => void responderRecompra("no")}>No, una sola vez</button>
+              </div>
+            </section>
+          )}
+
+          <LoQueFalta falta={falta} plan={plan} soloLectura={soloLectura} ocupado={ocupado}
+            onEscribir={() => void escribir(falta.textos, { clave: "completar" })} onProducir={(id) => producir(plan.campanas.find((c) => c.id === id))} />
+
+          <section className="plan-tarjeta">
+            <details className="plan-plegable" onToggle={(e) => { if (e.currentTarget.open) setSimulador(true); }}>
+              <summary><Icon name="calculator" size={16} /> Simular este presupuesto: ¿qué daría y llega a la meta?</summary>
+              {simulador && (
+                <Suspense fallback={<p className="hint" role="status">Abriendo el simulador…</p>}>
+                  <SimuladorDelPlan key={`${clienteId}-${plan.canal ?? ""}`} clienteId={clienteId} plan={plan} moneda={moneda} />
+                </Suspense>
+              )}
+            </details>
           </section>
 
           <QueVasAHacer key={`${clienteId}-${mes}-${JSON.stringify(plan.que)}`} plan={plan} soloLectura={soloLectura} ocupado={guardandoAjustes}
@@ -442,6 +505,45 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
       )}
       {!cliente && clients.length === 0 && <p className="hint">Crea un cliente para armar su plan.</p>}
     </div>
+  );
+}
+
+/**
+ * «Completar lo que falta»: en una sola tarjeta, los textos que faltan (la IA los escribe todos de una vez; se revisan
+ * antes de montar) y las piezas por producir de cada campaña (van al lote del Estudio). Con el plan completo, lo dice.
+ */
+function LoQueFalta({ falta, plan, soloLectura, ocupado, onEscribir, onProducir }) {
+  const ids = useId();
+  if (!plan.campanas.length) return null;
+  if (falta.listo) return <p className="notice notice-ok" role="status"><Icon name="check" size={16} /> {falta.resumen}</p>;
+  if (!falta.textos.length && !falta.piezas) return null;
+  return (
+    <section className="plan-tarjeta plan-falta" aria-labelledby={`${ids}-t`}>
+      <h2 id={`${ids}-t`}>Completar lo que falta</h2>
+      <p className="hint" style={{ margin: 0 }}>{falta.resumen}</p>
+      <ul>
+        {falta.textos.length > 0 && (
+          <li>
+            <span><strong>{falta.textos.length === 1 ? "1 anuncio" : `${falta.textos.length} anuncios`}</strong> con su pieza y sin textos. La IA los escribe todos; tú los revisas antes de montar.</span>
+            {!soloLectura && (
+              <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(ocupado)} onClick={onEscribir}>
+                <Icon name="sparkles" size={16} /> {ocupado === "completar" ? "Escribiendo…" : "Escribir todos los textos"}
+              </button>
+            )}
+          </li>
+        )}
+        {falta.porCampana.filter((c) => c.piezas > 0).map((c) => (
+          <li key={c.id}>
+            <span><strong>{c.nombre}:</strong> {c.piezas === 1 ? "falta 1 pieza" : `faltan ${c.piezas} piezas`}. Se producen en el Estudio, ya marcadas para pauta, o se escoge una publicación con «Cambiar».</span>
+            {!soloLectura && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onProducir(c.id)}>
+                <Icon name="image" size={16} /> Producir {c.piezas === 1 ? "la que falta" : "las que faltan"}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

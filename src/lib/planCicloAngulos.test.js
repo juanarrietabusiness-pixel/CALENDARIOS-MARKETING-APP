@@ -40,6 +40,8 @@ const APROBADO = { ...ESTUDIO, aprobadoAt: "2026-10-01T00:00:00.000Z" };
 const plan = (extra = {}) => planDelCiclo({
   negocio: NEGOCIO, manual: {}, mes: "2026-11", kit: { tiposArte: ["producto"] }, estudio: ESTUDIO, catalogo: CATALOGO,
   cliente: { nombre: "Dcasa", rubro: "Muebles" }, ...extra,
+  // Estos planes prueban las CUATRO campañas con poco dinero: «Armar las cuatro» (con poco presupuesto el plan arma menos).
+  ajustes: { todas: true, ...(extra.ajustes ?? {}) },
 });
 
 describe("los nombres y los textos se cortan en una palabra", () => {
