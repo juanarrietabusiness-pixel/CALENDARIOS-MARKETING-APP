@@ -431,7 +431,10 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
     const { revisionDelCliente } = await import("./revision3q.js");
     const { textoDeRevision } = await import("../../src/lib/tresQ.js");
     // Sin cuenta publicitaria, sin permisos o si Meta dice que no, el error vuelve como resultado con su motivo.
-    return textoDeRevision(await revisionDelCliente(env, acceso, c.id));
+    const r = await revisionDelCliente(env, acceso, c.id);
+    // Con el plan para crecer al final (src/lib/planCrecer.js): cuándo toca cada subida, hasta dónde y cuándo volver.
+    const { textoDelPlanParaCrecer } = await import("../../src/lib/planCrecer.js");
+    return [textoDeRevision(r), textoDelPlanParaCrecer(r.crecer, r.cuenta?.moneda)].filter(Boolean).join("\n\n");
   };
 
   acciones.plan_de_campanas = async ({ cliente, mes, canal }) => {

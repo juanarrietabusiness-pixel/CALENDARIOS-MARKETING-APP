@@ -364,6 +364,9 @@ src/
                           cuenta), con el motivo que da Meta y qué hacer (puro; también el Worker)
     erroresMeta.js        Los errores de Meta al crear o cambiar anuncios, en español y con qué hacer, por código o por
                           palabras de su frase (puro; también el Worker)
+    planCrecer.js         El PLAN PARA CRECER: los «súbele un 20 %» de la revisión ordenados en cuatro semanas por conjunto
+                          (cada cuántos días, el techo, los frenos, volver al presupuesto anterior, crecer hacia los lados y
+                          el aviso de depender de un solo conjunto); sólo propone (puro; también el Worker)
     manualCiclo.js        Lo del Manual que lee el plan: el reparto por etapa (60/20/10/10, que sume 100), el de un cliente a
                           mano (`repartoDelCliente`) y los anuncios por conjunto (3–6) (puro)
     anunciosPlan.js       Los ANUNCIOS del plan de campañas: «¿Qué vas a hacer?» (campañas, productos, lo que se quiere lograr), lo
@@ -865,6 +868,8 @@ src/
     anuncios/RecorridoAnuncios.jsx  Anuncios → «Paso a paso» del cliente: los cinco pasos con lo que falta y un botón a la
                           pestaña que toca (sólo lo guardado: no pregunta a Meta)
     anuncios/SimuladorDelPlan.jsx  El simulador dentro del plan de campañas: qué daría el presupuesto del plan y si llega a la meta
+    anuncios/PlanParaCrecer.jsx  La tarjeta «Plan para crecer» de Anuncios → Campañas: las fechas de cada subida, el techo, los
+                          frenos, «Volver a…» y «Dejar las fechas como tareas»; cada cambio se enseña y se confirma (lazy)
     anuncios/CompararAnuncios.jsx  La otra vista de Anuncios → Campañas: los anuncios encendidos en una tabla plana (tarjetas en el
                           teléfono) con su costo, dónde pierde y qué hacer; filtros por formato y etapa; abre el mismo panel 3Q (lazy)
     anuncios/DialogoColumnas.jsx  «Columnas» de Anuncios → Campañas: los conjuntos (de la casa y guardados), las casillas por

@@ -337,12 +337,12 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     const o = await objetoDeLaCuenta(env, token, cuenta, subId);
     if (!o) return noEncontrado("Conjunto");
     const b = (await cuerpo(req)) ?? {};
-    const { menores, resumen, aprendizaje } = cambioDePresupuesto(o, b.diario, cuenta);
+    const { menores, resumen, aprendizaje, antes, nuevo } = cambioDePresupuesto(o, b.diario, cuenta);
     if (b.confirmado !== true) {
       return json({ error: "Cambiar el presupuesto es dinero: confírmalo.", confirmar: { conjunto: o.name ?? "", resumen, moneda: cuenta.moneda, aprendizaje } }, 409);
     }
     await presupuestoDeConjunto(env, token, o.id, menores);
-    await apuntar(acceso, { clientId: cliente.id, campanaId: o.id, accion: "presupuesto", usuario, detalle: { nombre: o.name ?? "", resumen } });
+    await apuntar(acceso, { clientId: cliente.id, campanaId: o.id, accion: "presupuesto", usuario, detalle: { nombre: o.name ?? "", resumen, antes, despues: nuevo } });
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
     return json({ ok: true, resumen });
   }

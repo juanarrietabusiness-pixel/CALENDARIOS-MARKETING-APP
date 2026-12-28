@@ -60,6 +60,7 @@ import {
 import { alertasDelDia, alertasGravesDiarias, alertasDelPixel, desdeDeLaSerie, DIAS_SERIE } from "../../src/lib/alertas3q.js";
 import { presupuestoDelMes, temporadaDelMes, idDelPlanDelMes } from "../../src/lib/planCiclo.js";
 import { rechazoDelAnuncio } from "../../src/lib/rechazos.js";
+import { planParaCrecer } from "../../src/lib/planCrecer.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
 const FIRMA = { userId: "sistema", nombre: "Revisión de campañas", color: "#1E90FF" };
@@ -334,17 +335,27 @@ export function campanasParaRevisar(meta, cuenta, etapas = {}) {
   });
 }
 
-/** Lo que se cambió desde la aplicación en los últimos días (pausar, presupuesto…): id → fecha. */
+/**
+ * Lo que se cambió desde la aplicación en los últimos días (pausar, presupuesto…): `cambios` (id → fecha) y, para el
+ * plan para crecer (src/lib/planCrecer.js), el ÚLTIMO cambio de presupuesto de cada conjunto con sus números
+ * (`presupuestos`: id → { antes, despues, fecha }; los de antes del 28-dic no llevan número y no cuentan).
+ */
 async function cambiosDesdeLaApp(acceso, clientId, hoy) {
   const desde = sumarDias(hoy, -15);
   const filas = await acceso.leer("historial_anuncios", { client_id: clientId }, "created_at desc", 200);
-  const salida = {};
+  const cambios = {};
+  const presupuestos = {};
   for (const h of filas) {
     const f = fechaEnZona(new Date(h.created_at));
     if (f < desde || !h.campana_id) continue;
-    if (!salida[h.campana_id] || salida[h.campana_id] < f) salida[h.campana_id] = f;
+    if (!cambios[h.campana_id] || cambios[h.campana_id] < f) cambios[h.campana_id] = f;
+    // Vienen del más nuevo al más viejo: el primero de cada conjunto es el último cambio.
+    if (h.accion === "presupuesto" && !presupuestos[h.campana_id]) {
+      const d = leerJSON(h.detalle, {});
+      if (Number(d?.antes) > 0 && Number(d?.despues) > 0) presupuestos[h.campana_id] = { antes: Number(d.antes), despues: Number(d.despues), fecha: f };
+    }
   }
-  return salida;
+  return { cambios, presupuestos };
 }
 
 // ------------------------------------------------------------
@@ -362,7 +373,7 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
     throw new ErrorAnuncios(`Faltan los permisos de anuncios (${conexion.faltan.join(", ")}). El administrador tiene que pulsar «Conceder permisos de anuncios».`, 409, { faltan: conexion.faltan });
   }
   const token = await conexion.token();
-  const [fila, manual, cambios, meta] = await Promise.all([
+  const [fila, manual, { cambios, presupuestos }, meta] = await Promise.all([
     filaDelCliente(acceso, cliente.id), manualDe(acceso), cambiosDesdeLaApp(acceso, cliente.id, hoy), leerCuenta(env, token, cuenta, { hoy }),
   ]);
   const presupuesto = await presupuestoDelCliente(acceso, cliente, fila, manual, hoy);
@@ -407,6 +418,8 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
   // Lo que se ve DÍA A DÍA (src/lib/alertas3q.js): el ritmo de gasto frente al plan, el destino, el CPM, los anuncios que
   // se cansan y el formato que se lleva casi todo.
   salida.presupuestoMes = presupuesto;
+  // El plan para crecer: los «súbele un 20 %» de la revisión, ordenados en cuatro semanas, con techo y frenos.
+  salida.crecer = planParaCrecer({ campanas: r.campanas, umbrales: r.umbrales, hoy, moneda: cuenta.moneda, presupuestos, presupuestoMes: presupuesto });
   salida.alertasDia = alertasDelDia({
     campanasDia: meta.diario.campanas, anunciosDia: meta.diario.anuncios, revision: salida, presupuesto, hoy, moneda: cuenta.moneda, ...resultadoDeLaCuenta(destino),
   });

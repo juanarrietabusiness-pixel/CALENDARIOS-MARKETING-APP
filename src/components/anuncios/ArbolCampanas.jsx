@@ -26,6 +26,7 @@ const PanelTresQ = lazy(() => import("./PanelTresQ"));
 const DialogoActivar = lazy(() => import("./DialogoActivar"));
 const DialogoColumnas = lazy(() => import("./DialogoColumnas"));
 const CompararAnuncios = lazy(() => import("./CompararAnuncios"));
+const PlanParaCrecer = lazy(() => import("./PlanParaCrecer"));
 
 // ============================================================
 // Anuncios → Campañas de un cliente: el ÁRBOL como el Ads Manager (campaña › conjunto › anuncio) con el veredicto 3Q
@@ -336,6 +337,15 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
         </div>
       ) : <p role="alert" className="notice notice-error">{fallo.texto}</p>)}
       {revision?.resumen?.frase && <p className="arbol-frase">{revision.resumen.frase}</p>}
+      {/* El plan para crecer (src/lib/planCrecer.js): los «súbele un 20 %» ordenados en el tiempo. Nada sube solo. */}
+      {revision?.crecer?.resumen && (
+        <Suspense fallback={null}>
+          <PlanParaCrecer
+            key={revision.hoy} plan={revision.crecer} clientId={clientId} moneda={moneda} hoy={revision.hoy ?? ""}
+            puede={puedeLanzar && !soloLectura} soloLectura={soloLectura} onHecho={() => void leer()}
+          />
+        </Suspense>
+      )}
 
       {!cargando && !fallo && arbol.length === 0 && lista && (
         <p className="hint">Esta cuenta no tiene campañas. Ármalas en «Números y plan» y móntalas en el Ads Manager.</p>

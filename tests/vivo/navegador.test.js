@@ -6,6 +6,7 @@ import { levantarEspacio, ANA } from "./espacio.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { slugDeMes } from "../../src/lib/rutas.js";
 import { revisar } from "../../src/lib/tresQ.js";
+import { planParaCrecer } from "../../src/lib/planCrecer.js";
 import { ACCION_MENSAJE } from "../../src/lib/anuncios.js";
 
 // ============================================================
@@ -689,6 +690,12 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       q1Cuenta: { canal: "whatsapp", valor: 1, equilibrio: 3, ventanas: { 30: { estado: "sano", real: 1, gasto: 60, gastoTotal: 60 } } },
       presupuestoMes: { total: 300 },
       numero: { tasaCierre: 5 },
+      // El plan para crecer (src/lib/planCrecer.js), con un conjunto que está para subir.
+      hoy: fechaEnZona(),
+      crecer: planParaCrecer({
+        campanas: [{ id: "800", nombre: "CH · Presentación · Dic", cbo: false, referencia: { ref: 1 }, conjuntos: [{ id: "901", nombre: "Intereses humo", presupuestoDiario: 10, veredicto: { id: "escalar" }, ventanas: { 7: { gasto: 60, costoPorResultado: 0.5, frecuencia: 1.4 } } }] }],
+        hoy: fechaEnZona(),
+      }),
     };
     const lista = {
       cuenta: { externoId: "act_111", moneda: "USD" },
@@ -768,6 +775,17 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await pagina.getByRole("button", { name: "CH · Presentación · Dic", exact: true }).waitFor({ timeout: 30_000 });
         await pagina.getByRole("button", { name: "CH · Temporada · Navidad", exact: true }).waitFor();
         await pagina.getByRole("list", { name: "El número mágico y el plan del mes" }).waitFor();
+        // El plan para crecer: cerrado dice cuántas hay; abierto, las fechas de las subidas, el techo y los frenos.
+        const crecer = pagina.getByRole("region", { name: "Plan para crecer" });
+        await crecer.getByText("1 lista para subir.").waitFor({ timeout: 20_000 });
+        await crecer.getByRole("button", { name: "Ver el plan" }).click();
+        await crecer.getByRole("list", { name: "Las subidas de «Intereses humo»" }).getByText("Hoy").waitFor();
+        await crecer.getByRole("button", { name: /Subir a .* al día: revisar y aplicar/ }).waitFor();
+        await crecer.getByRole("button", { name: "Dejar las fechas como tareas" }).waitFor();
+        await crecer.getByText("Cuándo NO seguir subiendo").click();
+        await crecer.getByText(/se vuelve al presupuesto anterior/).waitFor();
+        await noEnBlanco(pagina);
+        await crecer.getByRole("button", { name: "Ocultar" }).click();
         // Desplegar la campaña y su conjunto: aparecen los anuncios.
         await pagina.getByRole("button", { name: "Desplegar «CH · Presentación · Dic»" }).click();
         await pagina.getByRole("button", { name: "Desplegar «Intereses humo»" }).click({ timeout: 20_000 });

@@ -656,6 +656,9 @@ describe("el diagnóstico de las campañas activas", () => {
     expect(llamadas.filter((l) => l.metodo === "POST").map((l) => [l.ruta, l.cuerpo.daily_budget])).toEqual([["/9012", "1200"]]);
     const h = await (await pedir(JEFE, "/clientes/c1/historial")).json();
     expect(h[0]).toMatchObject({ accion: "presupuesto" });
+    // El historial guarda los NÚMEROS de antes y después: con ellos el plan para crecer propone volver atrás.
+    const detalle = JSON.parse(db.sqlite.prepare("select detalle from historial_anuncios where accion = 'presupuesto' order by created_at desc limit 1").get().detalle);
+    expect(detalle).toMatchObject({ antes: 10, despues: 12 });
   });
 
   it("un cambio de presupuesto de más del 20 % avisa de que reinicia el aprendizaje", async () => {

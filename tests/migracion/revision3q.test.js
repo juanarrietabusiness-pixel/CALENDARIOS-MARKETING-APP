@@ -208,6 +208,11 @@ describe("la revisión de un cliente", () => {
     expect(porNivel).toEqual(["ad:last_14d", "ad:last_30d", "ad:last_7d", "adset:last_14d", "adset:last_30d", "adset:last_7d", "campaign:last_14d", "campaign:last_30d", "campaign:last_7d"]);
     expect(llamadas.find((l) => l.params.level === "ad").params.fields).toMatch(/unique_inline_link_clicks.*quality_ranking/);
     expect(d.leidoCon).toBe("completo");
+    // El plan para crecer viaja en la revisión: aquí nada está para subir (uno se mejora, el otro cuesta de más), y lo dice.
+    expect(d.crecer).toMatchObject({ hay: false, resumen: "Nada para subir todavía.", listas: [], volver: [], dias: 5 });
+    expect(d.crecer.noListas.map((x) => [x.nombre, x.porque])).toEqual([
+      ["Intereses", "Primero hay que mejorarlo (mira su panel 3Q)."], ["Abierto", "Cuesta más que el número mágico: no se le sube."],
+    ]);
     // La Q1: el número mágico (0,70: el MISMO de la ficha) frente a lo real de toda la cuenta (también la campaña sin etapa).
     expect(d.numero).toMatchObject({ metrica: "Costo por conversación", objetivo: 0.7, valor: 0.7, equilibrio: 1.2 });
     expect(d.numero.explicacion.join(" ")).toMatch(/Si cierras 10 de cada 100 conversaciones/);
@@ -305,6 +310,20 @@ describe("Mi día: «Revisar las campañas de…»", () => {
     expect(await pendientes()).toEqual([]);
     vi.setSystemTime(new Date("2026-11-12T15:00:00.000Z"));
     expect(await pendientes()).toEqual([{ clientId: "c1", revisadaAt: "2026-11-06T15:00:00.000Z", dias: 6 }]);
+  });
+
+  it("el plan para crecer: tras una subida hecha aquí que sale cara, propone volver al presupuesto de antes", async () => {
+    await conNumeros();
+    // Hace cuatro días alguien subió «Abierto» de 8 a 10 al día desde la aplicación (el historial guarda los números).
+    db.sqlite.prepare("insert into historial_anuncios (id, owner_id, client_id, campana_id, accion, usuario_id, nombre, detalle, created_at) values (?,?,?,?,?,?,?,?,?)")
+      .run("h-sube", JEFE, "c1", "902", "presupuesto", JEFE, "Juan", JSON.stringify({ nombre: "Abierto", resumen: "De 8 a 10", antes: 8, despues: 10 }), "2026-11-02T15:00:00.000Z");
+    const d = await (await revision(JEFE)).json();
+    expect(d.crecer.volver).toHaveLength(1);
+    expect(d.crecer.volver[0]).toMatchObject({ id: "902", nombre: "Abierto", anterior: 8, aqui: true });
+    expect(d.crecer.volver[0].texto).toMatch(/Se subió el 2 nov de 8,00.*a 10,00.*más que tu número mágico.*Vuelve a 8,00/);
+    expect(d.crecer.resumen).toBe("1 para volver atrás.");
+    // Y Claude lo recibe al final de revisar_campanas (el mismo plan, en texto). Sólo lectura: ni un POST a Meta.
+    expect(llamadas.every((l) => l.metodo === "GET")).toBe(true);
   });
 
   it("un colaborador sólo ve sus clientes, y es una lectura de D1: nada de Meta", async () => {

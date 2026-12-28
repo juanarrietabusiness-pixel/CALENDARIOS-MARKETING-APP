@@ -735,3 +735,12 @@ y la Biblioteca.
   la fila lo dice y no cambia «Qué hacer». «Poco gasto» es el veredicto `pronto`, o cero resultados SIN haber gastado aún
   un número mágico entero. La fila se toca (`<tr onClick>`), pero el control es el botón del nombre. Sin probar contra
   Meta real.
+- **El plan para crecer sólo ORDENA lo que ya decidió la revisión** (`src/lib/planCrecer.js`, `revision.crecer`): no juzga
+  quién está sano (eso es el veredicto «escalar» de tresQ.js), sólo dice cuándo toca cada subida (20 % cada `diasCambio`
+  días), el techo (el doble de hoy en cuatro semanas y lo que quepa en el presupuesto del mes ÷ 30) y cuándo volver. **Nada
+  sube solo**: el botón pasa por la misma ruta `…/conjuntos/:id/presupuesto` (409 con el resumen, y sólo con `confirmado`
+  cambia). «Volver atrás» necesita los NÚMEROS del cambio: desde el 28-dic `historial_anuncios.detalle` guarda `antes` y
+  `despues` (la ruta y el MCP); los cambios de antes, y los hechos en el Ads Manager, no cuentan, y si el presupuesto de
+  hoy ya no es el de esa subida no se propone. Con el presupuesto en la campaña (CBO) no hay botón: se sube en el Ads
+  Manager. Las fechas como tareas se crean desde el navegador (una tarea por fecha, sin comprobar si ya existía: el botón
+  se apaga en esa visita, pero al recargar se pueden duplicar).

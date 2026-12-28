@@ -269,13 +269,13 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       const { c, cuenta, token } = await deMeta(lib, cliente);
       const o = await lib.objetoDeLaCuenta(env, token, cuenta, conjunto);
       if (!o) throw new ErrorAnunciosMCP(`El conjunto ${conjunto} no es de la cuenta de ${c.name}.`);
-      const { menores, resumen } = lib.cambioDePresupuesto(o, diario, cuenta);
+      const { menores, resumen, antes, nuevo } = lib.cambioDePresupuesto(o, diario, cuenta);
       if (confirmado !== true) {
         return ["NO SE CAMBIÓ NADA.", `El presupuesto del conjunto «${o.name}» de ${c.name}: ${resumen}.`, "",
           "Enséñaselo a la persona y, sólo con su sí, vuelve a llamar con lo mismo y confirmado: true."].join("\n");
       }
       await lib.presupuestoDeConjunto(env, token, o.id, menores);
-      await lib.apuntar(acceso, { clientId: c.id, campanaId: o.id, accion: "presupuesto", usuario: quien, detalle: { nombre: o.name ?? "", resumen } });
+      await lib.apuntar(acceso, { clientId: c.id, campanaId: o.id, accion: "presupuesto", usuario: quien, detalle: { nombre: o.name ?? "", resumen, antes, despues: nuevo } });
       avisar(c);
       return `Cambiado el presupuesto del conjunto «${o.name}» de ${c.name}: ${resumen}.`;
     }),
