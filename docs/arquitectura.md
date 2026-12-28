@@ -546,6 +546,7 @@ src/
                           de cada publicación (puro; también el enlace del cliente, «Así se verá tu perfil»)
     historiasAuto.js      Historias automáticas: ajustes, qué día toca (Panamá), qué se prepara, cuál sale, la carga
                           de la cola y las frases (puro; también lo importa el Worker)
+    vigenciaAnuncio.js   Hasta cuándo sirve una publicación COMO ANUNCIO (aprieta las reglas de las historias) y la oferta del mes sin lo vencido
     vigenciaHistorias.js  ¿Sigue sirviendo una historia automática? Las reglas (felicitaciones, días especiales, promociones, meses
                           y fechas nombradas), lo más restrictivo de reglas e IA, el pedido a la IA que MIRA la historia (puro; también el Worker)
     historiasRepost.js    La historia de un post ya publicado, dibujada: la imagen encajada en 9:16 y su frase (lienzo)
@@ -1098,6 +1099,8 @@ worker/
     herramientasAnuncios.js  El Ads Manager por MCP: ver_anuncios (el árbol con los ids y las cifras de 30 días), pausar_anuncios,
                           activar_anuncios y cambiar_presupuesto_anuncios (con confirmado y quien puede lanzar), borradores_de_anuncios
                           y crear_campana_anuncios (desde un borrador de Anuncios → Crear: en pausa o lanzándola, con confirmado)
+    herramientasBorradorAnuncios.js  El camino completo por MCP: plan_a_borrador_anuncios, buscar_para_anuncios, editar_borrador_anuncios,
+                          revisar_borrador_anuncios y agregar_anuncio (las junta herramientasAnuncios.js; crear es de crear_campana_anuncios)
     plantillasPlan.js     Las plantillas de plan del espacio leídas de D1 (la ruta /api/plantillas-plan y preparar_mes)
     mercado.js            El estudio de mercado: catálogo (y su nota de cifras), el estudio por pasos con búsqueda
                           web, aprobar (notas del cerebro + documento en Drive), referencias de la competencia

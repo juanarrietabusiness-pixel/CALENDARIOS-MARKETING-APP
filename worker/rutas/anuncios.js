@@ -68,7 +68,7 @@ import {
   ErrorAnuncios, mensajeAnuncios, conexionMeta, cuentaPublica, sincronizarCuentasAnuncios, clienteYCuenta,
   listarCampanas, campanaDeLaCuenta, detalleCampana, estadisticasCuenta, buscarCiudades, pixelesDeLaCuenta,
   mediosDelCliente, prepararMedio, estadoVideo, crearCampana, apuntar, cambiarEstado,
-  buscarIntereses, publicosDeLaCuenta, crearSimilar, objetoDeLaCuenta, pausarObjeto, presupuestoDeConjunto, activarObjeto, objetoParaActivar, resumenDeActivar,
+  buscarIntereses, publicosDeLaCuenta, crearSimilar, objetoDeLaCuenta, datosDeBorrador, pausarObjeto, presupuestoDeConjunto, activarObjeto, objetoParaActivar, resumenDeActivar,
   campanaPublica, detallePublico, cambioDePresupuesto, exigirPermisos, resumenDeCampana,
 } from "../lib/anuncios.js";
 import { rangoInsights, RANGOS, permisosAnunciosQueFaltan } from "../../src/lib/anuncios.js";
@@ -353,7 +353,7 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   }
 
   if (sub === "conjuntos" && subId && accion === "presupuesto" && metodo === "POST") {
-    const o = await objetoDeLaCuenta(env, token, cuenta, subId);
+    const o = await objetoDeLaCuenta(env, token, cuenta, subId, { conPresupuesto: true });
     if (!o) return noEncontrado("Conjunto");
     const b = (await cuerpo(req)) ?? {};
     const { menores, resumen, aprendizaje, antes, nuevo } = cambioDePresupuesto(o, b.diario, cuenta);
@@ -542,23 +542,11 @@ async function rutasColumnas(req, env, { acceso, usuario, id, metodo }) {
 // ---- Borradores de campaña (0086): «Borrador en el calendario» ----
 // Una campaña a medio armar que todavía NO está en Meta. Se guarda la forma del asistente (src/lib/anuncios.js)
 // tal cual: el servidor no la valida —eso lo hace crearCampana al llevarla a Meta—, sólo la acota en tamaño.
-const MAX_BORRADOR = 100_000;
-
 const borradorPublico = (f) => ({
   id: f.id, clientId: f.client_id, nombre: f.nombre, origen: f.origen || "",
   borrador: leerJSON(f.borrador, {}), creadoPor: f.creado_por || null, cambiadoPor: f.cambiado_por || null,
   creado: f.created_at, cambiado: f.updated_at,
 });
-
-function datosDeBorrador(b) {
-  const borrador = b?.borrador && typeof b.borrador === "object" && !Array.isArray(b.borrador) ? b.borrador : null;
-  if (!borrador) throw new ErrorAnuncios("Falta el borrador.", 400);
-  const texto = JSON.stringify(borrador);
-  if (texto.length > MAX_BORRADOR) throw new ErrorAnuncios("El borrador es demasiado grande para guardarlo.", 400);
-  const nombre = String(b.nombre ?? borrador.nombre ?? "").trim().slice(0, 200) || "Campaña sin nombre";
-  const origen = String(b.origen ?? "").trim().slice(0, 60);
-  return { nombre, texto, origen };
-}
 
 async function rutasBorradores(req, env, { acceso, usuario, clientId, borradorId, metodo }) {
   if (!(await acceso.leerUno("clients", { id: clientId }))) return noEncontrado("Cliente");

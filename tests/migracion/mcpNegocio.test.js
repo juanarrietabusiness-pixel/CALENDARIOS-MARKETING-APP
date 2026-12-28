@@ -192,6 +192,18 @@ describe("una empresa en modo negocio", () => {
     expect(dicho(await usar(token, "guardar_textos", { textos: [{ publicacion_id: "x" }] }))).toMatch(/sólo lectura/);
   });
 
+  it("prepara una campaña de principio a fin con las cortas: borrador, completarlo y leerlo", async () => {
+    const r = dicho(await usar(token, "cambiar_anuncios", { hacer: "editar_borrador", datos: { nombre: "Tortas", destino: "whatsapp", objetivo: "OUTCOME_ENGAGEMENT", conjuntos: [{ n: 1, presupuesto: 5 }] } }));
+    const id = /\[borrador ([^\]]+)\]/.exec(r)?.[1];
+    expect(id, r).toBeTruthy();
+    expect(viejosEn(r)).toEqual([]);
+    const v = dicho(await usar(token, "ver_anuncios", { que: "borradores", borrador: id }));
+    expect(v).toMatch(/«Tortas»[\s\S]*Le falta/);
+    expect(viejosEn(v)).toEqual([]);
+    expect(dicho(await usar(token, "ver_anuncios", { que: "piezas" }))).toMatch(/no tiene piezas/);
+    expect(dicho(await usar(token, "cambiar_anuncios", { hacer: "agregar", id: "1", datos: { anuncio: { texto: "Hola" } } }))).toMatch(/cuenta publicitaria/);
+  });
+
   it("un chat de antes que llame a los nombres de siempre sigue funcionando", async () => {
     expect((await usar(token, "listar_clientes")).isError).toBeUndefined();
     expect((await usar(token, "preparar_mes", { cliente: "Dulces Marta", desde: DESDE, hasta: HASTA })).isError).toBe(true); // pide su código, como siempre

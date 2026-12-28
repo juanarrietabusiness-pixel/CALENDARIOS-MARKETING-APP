@@ -172,7 +172,7 @@ export const DEFINICIONES_CAMPANAS = Object.freeze([
       "Los huecos y los ángulos se nombran como los da plan_de_campanas. «que» y los anuncios se guardan al momento; el REPARTO cambia " +
       "cómo se reparte el dinero de ese cliente TODOS los meses: sin confirmado: true no se guarda nada (te dice de qué a qué cambia; " +
       "enséñaselo a la persona y, con su sí, vuelve a llamar con confirmado: true; nunca lo pongas por tu cuenta). Devuelve el plan como " +
-      "queda. Nada se crea en Meta: el plan se monta en el Ads Manager. Para los textos de los anuncios, escribir_textos_anuncios.",
+      "queda. Nada se crea en Meta: para eso, plan_a_borrador_anuncios. Para los textos de los anuncios, escribir_textos_anuncios.",
     inputSchema: {
       type: "object",
       properties: {
@@ -618,7 +618,7 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
         sinVolver.length ? `La IA no devolvió textos completos de: ${sinVolver.join(", ")}. Vuelve a llamar para reintentarlo.` : "",
         quedan ? `Quedan ${quedan} sin textos: vuelve a llamar a escribir_textos_anuncios con lo mismo.` : "",
         porProducir.length ? `Por producir (sin publicación escogida): ${porProducir.join(", ")}.` : "",
-        "Enséñaselos a la persona para que los revise antes de montarlos en el Ads Manager. Para otra versión de uno: hueco y reescribir: true.",
+        "Enséñaselos a la persona para que los revise antes de pasar la campaña a borrador (plan_a_borrador_anuncios) o de montarla en el Ads Manager. Para otra versión de uno: hueco y reescribir: true.",
       ].filter((x, i, t) => x !== "" || t[i - 1] !== "").join("\n").trim();
     },
 

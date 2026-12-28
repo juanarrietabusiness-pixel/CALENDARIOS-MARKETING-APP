@@ -29,7 +29,7 @@
 // ============================================================
 
 import { graph, ErrorMeta } from "./meta.js";
-import { ErrorAnuncios, estadoVideo, pausarObjeto, activarObjeto, apuntar, mensajeAnuncios } from "./anuncios.js";
+import { ErrorAnuncios, estadoVideo, pausarObjeto, activarObjeto, apuntar, mensajeAnuncios, noEsDeAqui } from "./anuncios.js";
 import { hechosGuardados, revisarBorrador } from "./revisionPrevia.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
@@ -39,8 +39,6 @@ import {
 
 const ID_META = /^\d{1,30}$/;
 const CAMPOS_CONJUNTO = "id,name,account_id,status,effective_status,destination_type,promoted_object,daily_budget,lifetime_budget,campaign{id,name,objective,status,daily_budget,lifetime_budget}";
-
-const noEsDeAqui = (e) => { if (e instanceof ErrorMeta && e.codigo === 100) return null; throw e; };
 
 /** El conjunto con lo que hace falta para armarle un anuncio, sólo si es de ESTA cuenta (si no, null). */
 export async function conjuntoDeLaCuenta(env, token, cuenta, id) {

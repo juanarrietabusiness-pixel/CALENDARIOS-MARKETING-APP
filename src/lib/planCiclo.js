@@ -43,7 +43,7 @@ import { sumarDias, diasEntre } from "./agenda.js";
 import { limpiarEstudio, productosActivos, angulosDeProducto } from "./estudioMercado.js";
 import { numeroMagicoDelCliente } from "./numerosNegocio.js";
 import { rindesDePropias } from "./loMejor.js";
-import { vigenciaPorReglas } from "./vigenciaHistorias.js";
+import { vigenciaComoAnuncio, ofertasVigentes } from "./vigenciaAnuncio.js";
 import { ETIQUETAS_BASE } from "./kitWhatsApp.js";
 import { PAISES } from "./paises.js";
 
@@ -455,8 +455,9 @@ const vende = (f) => !f.delicada && (f.tipo === "comercial" || f.tipo === "propi
 export function temporadaDelMes({ mes, calendario = null, fechasEspeciales = null, hoy = "", local = localActual() } = {}) {
   const m = mesDelPlan(mes);
   if (!m) return null;
-  const fechas = fechasDelMes(m.year, m.month, fechasEspeciales, local).filter(vende);
-  const ofertas = corto(calendario?.offers, 400);
+  // Lo del mes que ya pasó no hace temporada: ni la fecha ni la frase de la oferta que venció con ella.
+  const fechas = fechasDelMes(m.year, m.month, fechasEspeciales, local).filter(vende).filter((f) => !/^\d{4}-\d{2}-\d{2}$/.test(hoy) || f.fecha >= hoy);
+  const ofertas = corto(ofertasVigentes(calendario?.offers, { mes: m.texto, hoy }), 400);
   const codigo = corto(calendario?.promoCode, 40);
   const campana = corto(calendario?.campaign, 120);
   if (!fechas.length && !ofertas && !codigo) return null;
@@ -970,14 +971,15 @@ export function candidatasDelCalendario({ calendarios = [], cola = [], metricas 
 }
 
 /**
- * Hasta cuándo sirve como anuncio lo que dice una publicación del día `fecha`: las mismas reglas que deciden si una
- * historia vieja se puede volver a subir (lib/vigenciaHistorias.js: fiestas, fechas escritas, «esta semana», «este
- * mes», promociones). Una felicitación de un día concreto vale sólo ese día. → { hasta: AAAA-MM-DD, motivo, promo } o
- * null (no dice nada que caduque). `promo`: lo único que la hace caducar es ser una promoción (señal más floja). Pura.
+ * Hasta cuándo sirve como anuncio lo que dice una publicación del día `fecha`, también en sus textos de anuncio: las
+ * reglas de las historias (fiestas, fechas escritas, «esta semana», «este mes», promociones) apretadas para pauta
+ * (lib/vigenciaAnuncio.js: un día escrito o una fiesta mandan sobre un mes suelto, el mes de mamá, el décimo). Una
+ * felicitación de un día concreto vale sólo ese día. → { hasta: AAAA-MM-DD, motivo, promo } o null (no dice nada que
+ * caduque). `promo`: lo único que la hace caducar es ser una promoción (señal más floja). Pura.
  */
 export function venceDePieza(post, fecha, oferta = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha ?? ""))) return null;
-  const v = vigenciaPorReglas({ post, publicada: fecha, oferta });
+  const v = vigenciaComoAnuncio({ post, fecha, oferta });
   if (v.vigencia === "nunca") return { hasta: fecha, motivo: v.motivo, promo: false };
   if (v.vigencia === "hasta" && v.hasta) return { hasta: v.hasta, motivo: v.motivo, promo: v.motivo === "Es una promoción." };
   return null;

@@ -330,29 +330,35 @@ const FACHADA = [
     hacer: (a, { ej }) => (a.datos ? ej("guardar_numeros_negocio", { origen: "cliente", ...a }) : ej("numeros_del_negocio", { cliente: a.cliente })),
   },
   {
-    name: "ver_anuncios", annotations: lee, usa: ["ver_anuncios", "revisar_campanas", "plan_de_campanas", "borradores_de_anuncios"],
-    description: "Sus anuncios pagados: lo que corre con sus ID, la revisión (cuáles pierden y por qué), el plan del mes o los borradores.",
-    campos: { que: UNO(["corriendo", "revision", "plan", "borradores"], "Por defecto, corriendo."), campana: T("Su ID: por dentro."), mes: MES, borrador: T() },
+    name: "ver_anuncios", annotations: lee, usa: ["ver_anuncios", "revisar_campanas", "plan_de_campanas", "borradores_de_anuncios", "revisar_borrador_anuncios", "buscar_para_anuncios"],
+    description: "Sus anuncios pagados: lo que corre con sus ID, la revisión (cuáles pierden y por qué), el plan del mes, los borradores (o revisar uno) y buscar ciudades, intereses, públicos, píxeles o piezas.",
+    campos: { que: UNO(["corriendo", "revision", "plan", "borradores", "revisar_borrador", "ciudades", "intereses", "publicos", "pixeles", "piezas"], "Por defecto, corriendo."), campana: T("Su ID: por dentro."), mes: MES, borrador: T(), texto: T("Qué buscar.") },
     hacer(a, { ej }) {
       const c = { cliente: a.cliente };
       if (a.que === "revision") return ej("revisar_campanas", c);
       if (a.que === "plan") return ej("plan_de_campanas", { ...c, mes: a.mes });
+      if (a.que === "revisar_borrador") return ej("revisar_borrador_anuncios", { ...c, borrador: a.borrador });
+      if (["ciudades", "intereses", "publicos", "pixeles", "piezas"].includes(a.que)) return ej("buscar_para_anuncios", { ...c, que: a.que, texto: a.texto });
       return a.que === "borradores" ? ej("borradores_de_anuncios", { ...c, borrador: a.borrador }) : ej("ver_anuncios", { ...c, campana: a.campana });
     },
   },
   {
-    name: "cambiar_anuncios", annotations: sale, usa: ["pausar_anuncios", "activar_anuncios", "cambiar_presupuesto_anuncios", "crear_campana_anuncios", "ajustar_plan_campanas"],
-    description: "Pausar, encender, cambiar el presupuesto, crear una campaña desde un borrador (en pausa, salvo lanzar) o ajustar el plan. GASTA dinero real: di cuánto al día y hazlo sólo con su sí.",
+    name: "cambiar_anuncios", annotations: sale, usa: ["pausar_anuncios", "activar_anuncios", "cambiar_presupuesto_anuncios", "crear_campana_anuncios", "ajustar_plan_campanas", "plan_a_borrador_anuncios", "editar_borrador_anuncios", "agregar_anuncio"],
+    description: "Pausar, encender, cambiar el presupuesto, ajustar el plan, pasarlo a borrador (borrador_del_plan), completarlo (editar_borrador), crear la campaña (en pausa, salvo lanzar) o agregar un anuncio a un conjunto. GASTA dinero real: di cuánto al día y hazlo sólo con su sí.",
     campos: {
-      hacer: UNO(["pausar", "encender", "presupuesto", "crear", "plan"]), id: T("De ver_anuncios."), nivel: UNO(["campana", "conjunto", "anuncio"]), diario: N("El nuevo, por día."),
-      borrador: T(), lanzar: SI(), mes: MES, plan: O("{ que: { campanas, productos, producto_ids, logro }, anuncio, anuncios, reparto }, con los nombres del plan."), confirmado: CONFIRMADO,
+      hacer: UNO(["pausar", "encender", "presupuesto", "plan", "borrador_del_plan", "editar_borrador", "crear", "agregar"]), id: T("De ver_anuncios."), nivel: UNO(["campana", "conjunto", "anuncio"]), diario: N("El nuevo, por día."),
+      borrador: T(), lanzar: SI(), mes: MES, plan: O("{ que: { campanas, productos, producto_ids, logro }, anuncio, anuncios, reparto }, con los nombres del plan."),
+      datos: O("editar_borrador: { nombre, objetivo, destino, inicio, fin, pixel_id, subir_piezas, conjuntos: [{ n, tipo, presupuesto, paises, ciudades, edad_min, edad_max, intereses, personalizados, excluidos }], anuncios: [{ n, texto, titulo, enlace, boton, publicacion_id }] }. agregar (id: el conjunto): { reemplaza_a, encender, anuncio: { texto, titulo, enlace, publicacion_id } }. dar_por_revisado: sólo lo que la persona leyó."), confirmado: CONFIRMADO,
     },
     requiere: ["hacer"],
     hacer(a, { ej }) {
       const c = { cliente: a.cliente, confirmado: a.confirmado };
       if (a.hacer === "pausar") return ej("pausar_anuncios", { cliente: a.cliente, id: a.id, nivel: a.nivel });
       if (a.hacer === "encender") return ej("activar_anuncios", { ...c, id: a.id, nivel: a.nivel });
-      if (a.hacer === "presupuesto") return ej("cambiar_presupuesto_anuncios", { ...c, conjunto: a.id, diario: a.diario });
+      if (a.hacer === "presupuesto") return ej("cambiar_presupuesto_anuncios", { ...c, [a.nivel === "campana" ? "campana" : "conjunto"]: a.id, diario: a.diario });
+      if (a.hacer === "borrador_del_plan") return ej("plan_a_borrador_anuncios", { ...(a.datos ?? {}), cliente: a.cliente, mes: a.mes });
+      if (a.hacer === "editar_borrador") return ej("editar_borrador_anuncios", { ...(a.datos ?? {}), cliente: a.cliente, borrador: a.borrador });
+      if (a.hacer === "agregar") return ej("agregar_anuncio", { ...(a.datos ?? {}), ...c, conjunto: a.id });
       return a.hacer === "crear" ? ej("crear_campana_anuncios", { ...c, borrador: a.borrador, lanzar: a.lanzar }) : ej("ajustar_plan_campanas", { ...(a.plan ?? {}), ...c, mes: a.mes });
     },
   },
@@ -428,7 +434,8 @@ const NOMBRE_CORTO = Object.freeze({
   disenar_piezas: "crear_con_ia (piezas)", crear_en_estudio: "crear_con_ia (imagen o video)", corregir_pieza: "crear_con_ia (corregir)", recrear: "crear_con_ia (recrear)", escribir_textos: "crear_con_ia (textos)",
   generar_locucion: "voz (leer)", previsualizar_voz: "voz (probar)", voz_de_marca: "voz (fijar)", listar_voces: "voz (ver)",
   generar_musica: "musica (crear)", publicar_con_musica: "musica (poner)", musicas: "musica (ver)",
-  revisar_campanas: "ver_anuncios (revision)", plan_de_campanas: "ver_anuncios (plan)", borradores_de_anuncios: "ver_anuncios (borradores)",
+  revisar_campanas: "ver_anuncios (revision)", plan_de_campanas: "ver_anuncios (plan)", borradores_de_anuncios: "ver_anuncios (borradores)", revisar_borrador_anuncios: "ver_anuncios (revisar_borrador)", buscar_para_anuncios: "ver_anuncios (con que)",
+  plan_a_borrador_anuncios: "cambiar_anuncios (borrador_del_plan)", editar_borrador_anuncios: "cambiar_anuncios (editar_borrador)", agregar_anuncio: "cambiar_anuncios (agregar)", crear_campana_anuncios: "cambiar_anuncios (crear)",
   programar_lo_aprobado: "programar (aprobadas)", cancelar_programacion: "programar (cancelar)", programar_publicacion: "programar (una)",
   crear_publicacion: "publicacion (crear)", mover_publicacion: "publicacion (mover)", eliminar_publicacion: "publicacion (quitar)",
   recuperar_de_papelera: "papelera (recuperar)", mover_a_papelera: "papelera", proponer_angulos: "mi_mercado (proponer)", ajustar_plan_campanas: "cambiar_anuncios (plan)",

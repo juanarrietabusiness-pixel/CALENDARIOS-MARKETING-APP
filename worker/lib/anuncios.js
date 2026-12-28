@@ -65,7 +65,7 @@ const MAX_IMAGEN = 30 * 1024 * 1024;
 export function mensajeAnuncios(e) {
   if (e instanceof ErrorAnuncios) return e.message;
   if (e instanceof ErrorMeta && (e.codigo === 10 || e.codigo === 200 || e.codigo === 294 || (e.codigo >= 200 && e.codigo < 300))) {
-    return `Meta no dio permiso para los anuncios: ${e.detalle || e.message}. El administrador tiene que pulsar «Conceder permisos de anuncios» y tener un rol en la cuenta publicitaria.`;
+    return `Meta no dio permiso para los anuncios: ${e.detalle || e.message}. El administrador lo arregla en Anuncios → Cuentas y campañas, con «Conceder permisos de anuncios», y necesita un rol en la cuenta publicitaria.`;
   }
   // Al crear una campaña: en qué nivel dijo Meta que no (y que no quedó nada a medias).
   const donde = e instanceof ErrorMeta ? dondeFallo(e.pasoAlCrear) : "";
@@ -145,12 +145,24 @@ export async function sincronizarCuentasAnuncios(env, acceso, token) {
   return filas.length;
 }
 
+const MAX_BORRADOR = 100_000;
+/** Un borrador de campaña listo para su fila (la ruta y las herramientas de Claude guardan con lo mismo). */
+export function datosDeBorrador(b) {
+  const borrador = b?.borrador && typeof b.borrador === "object" && !Array.isArray(b.borrador) ? b.borrador : null;
+  if (!borrador) throw new ErrorAnuncios("Falta el borrador.", 400);
+  const texto = JSON.stringify(borrador);
+  if (texto.length > MAX_BORRADOR) throw new ErrorAnuncios("El borrador es demasiado grande para guardarlo.", 400);
+  const nombre = String(b.nombre ?? borrador.nombre ?? "").trim().slice(0, 200) || "Campaña sin nombre";
+  const origen = String(b.origen ?? "").trim().slice(0, 60);
+  return { nombre, texto, origen };
+}
+
 /** El cliente (del espacio, y de los de este colaborador) y su cuenta publicitaria. */
 export async function clienteYCuenta(acceso, clientId, { exigirCuenta = true } = {}) {
   const cliente = await acceso.leerUno("clients", { id: clientId });
   if (!cliente) throw new ErrorAnuncios("Cliente no encontrado", 404);
   const cuenta = await acceso.leerUno("cuentas_anuncios", { client_id: clientId });
-  if (!cuenta && exigirCuenta) throw new ErrorAnuncios("Este cliente no tiene cuenta publicitaria asignada. Escógela arriba.", 409);
+  if (!cuenta && exigirCuenta) throw new ErrorAnuncios("Este cliente no tiene cuenta publicitaria asignada. Se asigna en Anuncios → Cuentas y campañas.", 409);
   return { cliente, cuenta };
 }
 
@@ -165,12 +177,29 @@ const CAMPOS_ANUNCIO = "id,name,status,effective_status,adset_id,creative{id,tit
 const conInsights = (campos, rango) => `${campos},insights${modificadorInsights(rango)}{${CAMPOS_INSIGHTS}}`;
 const primeraFila = (x) => x?.insights?.data?.[0] ?? null;
 
+/** Meta contesta #100 tanto a un id que no existe o no se ve como a un campo que ese objeto no tiene: esto es lo segundo. */
+export const esCampoQueNoExiste = (e) => e instanceof ErrorMeta && e.codigo === 100 && /nonexist\w* field/i.test(e.message);
+/** El `catch` de leer un id: si Meta no lo da, null (no es de aquí). Un campo mal pedido es un fallo nuestro y se lanza. */
+export const noEsDeAqui = (e) => { if (e instanceof ErrorMeta && e.codigo === 100 && !esCampoQueNoExiste(e)) return null; throw e; };
+
+const MAX_PAGINAS = 4;
+/** Una lista de Meta con sus páginas siguientes (hasta MAX_PAGINAS): sin esto, lo que pasaba de la primera no existía. */
+async function leerPaginas(env, token, ruta, params) {
+  const filas = [];
+  let after = "";
+  for (let i = 0; i < MAX_PAGINAS; i++) {
+    const r = await graph(env, token, ruta, { params: { ...params, ...(after ? { after } : {}) } });
+    filas.push(...(r?.data ?? []));
+    after = r?.paging?.next ? r.paging.cursors?.after ?? "" : "";
+    if (!after) break;
+  }
+  return filas;
+}
+
 /** Las campañas de la cuenta, con sus cifras del rango en la MISMA llamada. */
 export async function listarCampanas(env, token, cuenta, rango) {
-  const r = await graph(env, token, `/${cuenta.externo_id}/campaigns`, {
-    params: { fields: conInsights(CAMPOS_CAMPANA, rango), limit: 100 },
-  });
-  return (r?.data ?? []).map((c) => ({ ...c, insights: primeraFila(c) }));
+  const filas = await leerPaginas(env, token, `/${cuenta.externo_id}/campaigns`, { fields: conInsights(CAMPOS_CAMPANA, rango), limit: 100 });
+  return filas.map((c) => ({ ...c, insights: primeraFila(c) }));
 }
 
 /** Una campaña leída de Meta, sólo si es de ESTA cuenta (si no, null). */
@@ -178,7 +207,7 @@ export async function campanaDeLaCuenta(env, token, cuenta, campanaId) {
   if (!ID_META.test(String(campanaId ?? ""))) return null;
   const c = await graph(env, token, `/${campanaId}`, {
     params: { fields: `${CAMPOS_CAMPANA},account_id,adsets{id,status,daily_budget,lifetime_budget,start_time,end_time}` },
-  }).catch((e) => { if (e instanceof ErrorMeta && e.codigo === 100) return null; throw e; });
+  }).catch(noEsDeAqui);
   if (!c || `act_${c.account_id}` !== cuenta.externo_id) return null;
   return c;
 }
@@ -186,13 +215,13 @@ export async function campanaDeLaCuenta(env, token, cuenta, campanaId) {
 /** Conjuntos, anuncios y la serie diaria de una campaña. */
 export async function detalleCampana(env, token, campanaId, rango) {
   const [conjuntos, anuncios, dias] = await Promise.all([
-    graph(env, token, `/${campanaId}/adsets`, { params: { fields: conInsights(CAMPOS_CONJUNTO, rango), limit: 50 } }),
-    graph(env, token, `/${campanaId}/ads`, { params: { fields: conInsights(CAMPOS_ANUNCIO, rango), limit: 50 } }),
+    leerPaginas(env, token, `/${campanaId}/adsets`, { fields: conInsights(CAMPOS_CONJUNTO, rango), limit: 50 }),
+    leerPaginas(env, token, `/${campanaId}/ads`, { fields: conInsights(CAMPOS_ANUNCIO, rango), limit: 50 }),
     graph(env, token, `/${campanaId}/insights`, { params: { fields: `${CAMPOS_INSIGHTS},date_start`, time_increment: 1, ...rango, limit: 100 } }),
   ]);
   return {
-    conjuntos: (conjuntos?.data ?? []).map((x) => ({ ...x, insights: primeraFila(x) })),
-    anuncios: (anuncios?.data ?? []).map((x) => ({ ...x, insights: primeraFila(x) })),
+    conjuntos: conjuntos.map((x) => ({ ...x, insights: primeraFila(x) })),
+    anuncios: anuncios.map((x) => ({ ...x, insights: primeraFila(x) })),
     dias: dias?.data ?? [],
   };
 }
@@ -216,11 +245,15 @@ export async function estadisticasCuenta(env, token, cuenta, rango, { camposTota
 // nivel y no campaña a campaña. Aquí quedan lo que cambia algo y se confirma: apagar y el presupuesto.
 // ------------------------------------------------------------
 
-/** Un conjunto o un anuncio leído de Meta, sólo si es de ESTA cuenta (si no, null): el id lo manda el navegador. */
-export async function objetoDeLaCuenta(env, token, cuenta, id) {
+/**
+ * Un conjunto o un anuncio leído de Meta, sólo si es de ESTA cuenta (si no, null): el id lo manda el navegador o Claude.
+ * El presupuesto se pide aparte (`conPresupuesto`, sólo conjuntos): un ANUNCIO no tiene esos campos y pedírselos es un
+ * #100 de Meta, que se leía como «no es de esta cuenta» y no dejaba pausar ningún anuncio.
+ */
+export async function objetoDeLaCuenta(env, token, cuenta, id, { conPresupuesto = false } = {}) {
   if (!ID_META.test(String(id ?? ""))) return null;
-  const o = await graph(env, token, `/${id}`, { params: { fields: "id,name,account_id,effective_status,daily_budget,lifetime_budget" } })
-    .catch((e) => { if (e instanceof ErrorMeta && e.codigo === 100) return null; throw e; });
+  const o = await graph(env, token, `/${id}`, { params: { fields: `id,name,account_id,effective_status${conPresupuesto ? ",daily_budget,lifetime_budget" : ""}` } })
+    .catch((e) => { if (esCampoQueNoExiste(e)) throw new ErrorAnuncios("Ese id no es de un conjunto: el presupuesto diario se cambia en el conjunto o en la campaña.", 400); return noEsDeAqui(e); });
   if (!o || `act_${o.account_id}` !== cuenta.externo_id) return null;
   return o;
 }
@@ -244,7 +277,7 @@ export async function objetoParaActivar(env, token, cuenta, id, nivel) {
     ? `id,name,account_id,status,adset{${PRESUPUESTO_PADRE}},campaign{${PRESUPUESTO_PADRE}}`
     : `id,name,account_id,status,daily_budget,lifetime_budget,campaign{${PRESUPUESTO_PADRE}}`;
   const o = await graph(env, token, `/${id}`, { params: { fields } })
-    .catch((e) => { if (e instanceof ErrorMeta && e.codigo === 100) return null; throw e; });
+    .catch((e) => { if (esCampoQueNoExiste(e)) throw new ErrorAnuncios(`Ese id no es de un ${nivel}: mira en el árbol de campañas qué es.`, 400); return noEsDeAqui(e); });
   if (!o || `act_${o.account_id}` !== cuenta.externo_id) return null;
   return o;
 }
@@ -599,7 +632,7 @@ export async function apuntar(acceso, { clientId, campanaId, accion, usuario, de
 /** El token de Meta, si el espacio concedió los permisos de anuncios (si no, 409 con lo que falta). */
 export async function exigirPermisos(conexion) {
   if (conexion.faltan?.length) {
-    throw new ErrorAnuncios(`Faltan los permisos de anuncios (${conexion.faltan.join(", ")}). El administrador tiene que pulsar «Conceder permisos de anuncios».`, 409, { faltan: conexion.faltan });
+    throw new ErrorAnuncios(`Faltan los permisos de anuncios (${conexion.faltan.join(", ")}). El administrador lo arregla en Anuncios → Cuentas y campañas, con «Conceder permisos de anuncios».`, 409, { faltan: conexion.faltan });
   }
   return conexion.token();
 }
@@ -645,11 +678,13 @@ export function resumenDeCampana(c, moneda) {
 }
 
 /**
- * Subir o bajar el presupuesto diario de un conjunto (`o`, de objetoDeLaCuenta): el nuevo en unidades menores y el
+ * Subir o bajar el presupuesto diario de un conjunto (`o`, de objetoDeLaCuenta con su presupuesto) o de una campaña que lo
+ * lleva ella (`que: "campana"`, de campanaDeLaCuenta): el nuevo en unidades menores y el
  * resumen que se confirma. Un cambio de más del 20 % reinicia el aprendizaje del conjunto (Meta lo trata como una
  * edición importante): se dice en el resumen, para que el sí no sea a ciegas. Lo usan la ruta y el MCP.
  */
-export function cambioDePresupuesto(o, diario, cuenta) {
+export function cambioDePresupuesto(o, diario, cuenta, { que = "conjunto" } = {}) {
+  if (que === "campana" && !o?.daily_budget) throw new ErrorAnuncios("Esa campaña no tiene presupuesto diario propio (lo llevan sus conjuntos o es un total).", 409);
   if (!o?.daily_budget) throw new ErrorAnuncios("Ese conjunto no tiene presupuesto diario propio (lo lleva la campaña o es un total): cámbialo en el Administrador de anuncios.", 409);
   const nuevo = Number(diario);
   if (!(nuevo > 0)) throw new ErrorAnuncios("Escribe el presupuesto diario nuevo.");
@@ -660,7 +695,7 @@ export function cambioDePresupuesto(o, diario, cuenta) {
   }
   const aprendizaje = antes > 0 && Math.abs(nuevo - antes) / antes > 0.2;
   const resumen = `De ${formatoMoneda(antes, cuenta.moneda)} a ${formatoMoneda(nuevo, cuenta.moneda)} al día`
-    + (aprendizaje ? " (más del 20 %: el conjunto vuelve a la fase de aprendizaje)" : "");
+    + (aprendizaje ? ` (más del 20 %: ${que === "campana" ? "sus conjuntos vuelven" : "el conjunto vuelve"} a la fase de aprendizaje)` : "");
   return { antes, nuevo, menores, resumen, aprendizaje };
 }
 

@@ -60,6 +60,7 @@ export const EXENTAS_PUERTA = Object.freeze(new Set([
   "publicar_estilo", "quitar_estilo_publicado", "catalogo_de_empresa", "plantilla_de_plan",
   // El Ads Manager: tienen su propio permiso (puede_lanzar) y no crean piezas del calendario.
   "pausar_anuncios", "activar_anuncios", "cambiar_presupuesto_anuncios", "crear_campana_anuncios",
+  "plan_a_borrador_anuncios", "editar_borrador_anuncios", "agregar_anuncio",
   // Las que sólo llama la vista previa del chat (MCP Apps), no el modelo.
   "me_gusta_pieza", "vista_encargo", "vista_medios", "vista_trabajo", "vista_video",
 ]));

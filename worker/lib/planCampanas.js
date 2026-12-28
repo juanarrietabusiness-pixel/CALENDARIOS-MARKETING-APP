@@ -47,6 +47,7 @@ import {
   limpiarQue, limpiarAnunciosPlan, fundirAnunciosPlan, casillaDeTextos, pedidoDeTextosPlan, leerTextosPlan, rellenarAnuncioDelPost,
   limpiarTextosPlan, huecoDeId, MAX_TEXTOS_POR_LLAMADA,
 } from "../../src/lib/anunciosPlan.js";
+import { ofertasVigentes } from "../../src/lib/vigenciaAnuncio.js";
 import { limpiarReparto, sumaDelReparto, errorDelCiclo } from "../../src/lib/manualCiclo.js";
 import { limpiarAnuncio, limpiarPauta, vaAPauta, bloqueDeAnuncio } from "../../src/lib/pauta.js";
 import { productosActivos, lineaDeProducto, lineaDeAngulo } from "../../src/lib/estudioMercado.js";
@@ -173,7 +174,7 @@ async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = ""
     moneda: cuenta?.moneda || "USD",
   });
   const candidatas = candidatasDelCalendario({ calendarios, cola, metricas, destino: base.destino, artesMarca: kit?.tiposArte, incluir });
-  const plan = conPiezas(base, candidatas, { ofertas: delMes?.offers ?? "", codigo: delMes?.promoCode ?? "", hoy, aprendido, funcionaron, elegidos: guardado.anuncios });
+  const plan = conPiezas(base, candidatas, { ofertas: ofertasVigentes(delMes?.offers, { mes, hoy }), codigo: delMes?.promoCode ?? "", hoy, aprendido, funcionaron, elegidos: guardado.anuncios });
   // El plan mira el MISMO cuadro de personas: si alguno de sus mensajes ya tiene anuncios corriendo, lo avisa (no
   // cambia lo que propone). Sólo con estudio aprobado y anuncios ya asignados en el cuadro; sin ellos no dice nada.
   if (mercado.estudio && filaAnuncios?.cuadro && Array.isArray(plan.avisos)) {
