@@ -66,6 +66,8 @@ describe("el XLSX", () => {
     const plan = planDelCiclo({
       negocio: { tipo: "productos", destino: "whatsapp", cuenta: "historial", ticket: { valor: 50 }, invertir: { valor: 20 }, metaVentas: { valor: 1000 } },
       mes: "2026-11", cliente: { nombre: "Dcasa" }, temporada: temporadaDelMes({ mes: "2026-11", hoy: "2026-11-06" }),
+      // Con 200 al mes el plan arma una sola campaña: aquí se piden las cuatro («Armar las cuatro»).
+      ajustes: { todas: true },
     });
     const bytes = crearXlsx(hojasDelPlan(plan));
     const partes = leerZip(bytes);
