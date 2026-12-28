@@ -1,3 +1,4 @@
+import { useEsTelefono } from "../hooks/useEsTelefono";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
 import CuentasReferencia from "./CuentasReferencia";
@@ -43,6 +44,7 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
   const [fuente, setFuente] = useState("");
   const [formato, setFormato] = useState("");
   const [editandoCuentas, setEditandoCuentas] = useState(false);
+  const [verFiltros, setVerFiltros] = useState(false);
   const [resumen, setResumen] = useState(null);
   const [trabajando, setTrabajando] = useState("");
   const [pieza] = useState(piezaDeLaDireccion);
@@ -119,6 +121,10 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
   const conFeed = cuentas.some((c) => c.feed);
   const piezas = datos?.piezas ?? [];
   const panel = modo === "panel";
+  // En el teléfono (entrega 5 de docs/auditoria-movil-2026-12.md) lo primero son las tarjetas: las cuentas y los filtros
+  // esperan detrás de su botón, también cuando todavía no hay ninguna cuenta (ahí el vacío lleva a añadirlas).
+  const telefono = useEsTelefono();
+  const nFiltros = (fuente ? 1 : 0) + (formato ? 1 : 0);
 
   return (
     <section className={`bank-panel inspiracion${panel ? "" : " bank-panel-pagina"}`} aria-labelledby={`${ids}-t`}>
@@ -132,7 +138,7 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
           )}
           {!lectura && onPersistClient && (
             <button type="button" className="btn btn-secondary btn-sm" aria-expanded={editandoCuentas} aria-controls={`${ids}-cuentas`} onClick={() => setEditandoCuentas((v) => !v)}>
-              <Icon name="users" size={14} /> Cuentas ({cuentas.length})
+              <Icon name="users" size={14} /> {telefono ? "Mis cuentas" : "Cuentas"} ({cuentas.length})
             </button>
           )}
           {!lectura && (
@@ -144,7 +150,7 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
         </div>
       </div>
 
-      {(editandoCuentas || (feed && !cuentas.length)) && (
+      {(editandoCuentas || (!telefono && feed && !cuentas.length)) && (
         <div id={`${ids}-cuentas`} className="inspiracion-cuentas">
           {!cuentas.length && <p className="hint" style={{ margin: 0 }}>{segun(`Añade hasta 10 cuentas que sigue ${client.name}: su competencia y las que le inspiran`, "Añade hasta 10 cuentas de tu rubro que te gustan o que compiten contigo, aunque no las sigas")} (Instagram de empresa o creador, YouTube o TikTok). Aquí sale lo que mejor les funciona, para recrearlo con tu marca.</p>}
           {onPersistClient && !lectura
@@ -161,8 +167,13 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
         {VENTANAS.map((v) => (
           <button key={v.id} type="button" className="filter-chip" aria-pressed={ventana === v.id} onClick={() => setVentana(v.id)}>{v.nombre}</button>
         ))}
+        {telefono && (
+          <button type="button" className="filter-chip filtros-boton" aria-expanded={verFiltros} aria-controls={`${ids}-filtros`} onClick={() => setVerFiltros((v) => !v)}>
+            <Icon name="filter" size={14} /> Filtros{nFiltros ? ` (${nFiltros})` : ""}
+          </button>
+        )}
       </div>
-      <div className="bank-panel-filtros inspiracion-orden">
+      <div id={`${ids}-filtros`} className="bank-panel-filtros inspiracion-orden" hidden={telefono && !verFiltros}>
         <label className="sr-only" htmlFor={`${ids}-fuente`}>De dónde</label>
         <select id={`${ids}-fuente`} className="input" value={fuente} onChange={(e) => setFuente(e.target.value)}>
           <option value="">De todas partes</option>
@@ -221,7 +232,12 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
         {cargando && !datos && <p className="hint" style={{ textAlign: "center", padding: "var(--sp-4) 0" }}>Cargando…</p>}
         {!cargando && datos && !piezas.length && (
           <p className="hint" style={{ textAlign: "center", padding: "var(--sp-4) var(--sp-2)" }}>
-            {actualizando ? "Leyendo sus publicaciones…" : cuentas.length ? `Nada ${ventana === "semana" ? "esta semana" : "en el último mes"} con estos filtros.` : segun("Añade sus cuentas o pega el enlace de una referencia.", "Añade arriba las cuentas y los temas de tu rubro, o pega el enlace de algo que te gustó.")}
+            {actualizando ? "Leyendo sus publicaciones…" : cuentas.length ? `Nada ${ventana === "semana" ? "esta semana" : "en el último mes"} con estos filtros.` : segun("Añade sus cuentas o pega el enlace de una referencia.", "Añade las cuentas y los temas de tu rubro, o pega el enlace de algo que te gustó.")}
+            {telefono && !cuentas.length && !lectura && onPersistClient && !editandoCuentas && (
+              <button type="button" className="btn btn-primary" style={{ display: "flex", margin: "var(--sp-3) auto 0" }} onClick={() => setEditandoCuentas(true)}>
+                <Icon name="users" size={16} /> Añadir mis cuentas
+              </button>
+            )}
           </p>
         )}
         <LoMejorTarjetas piezas={piezas} clientes={clientes?.length ? clientes : [client]} clienteFijo={clienteId} lectura={lectura}

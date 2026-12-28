@@ -86,3 +86,17 @@
   .lo-mejor-tarjetas { grid-template-columns: 1fr; }
   .lo-mejor-filtros .input { flex: 1 1 140px; }
 }
+
+/* El teléfono (entrega 5 de docs/auditoria-movil-2026-12.md): las tarjetas primero. La explicación fuera, el título y
+   «Pegar un enlace» en una fila y los filtros detrás de su botón. */
+.lo-mejor-filtros[hidden], .inspiracion-orden[hidden] { display: none; }
+.filtros-boton { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+@media (max-width: 1023px) {
+  .page-header:has(.lo-mejor-pestanas) .page-meta { display: none; }
+  .page-header:has(.lo-mejor-pestanas) .page-header-top { flex-direction: row; align-items: center; flex-wrap: nowrap; gap: var(--sp-2); }
+  .page-header:has(.lo-mejor-pestanas) .page-title { font-size: var(--fs-lg); }
+  .page-header:has(.lo-mejor-pestanas) .page-header-top > .btn { flex-shrink: 0; white-space: nowrap; width: auto; }
+  .lo-mejor-pestanas, .inspiracion > .bank-panel-filtros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-items: center; }
+  .lo-mejor-pestanas > *, .inspiracion > .bank-panel-filtros > .filter-chip { flex-shrink: 0; }
+  .inspiracion .bank-panel-cabecera { flex-wrap: wrap; gap: var(--sp-2); }
+}

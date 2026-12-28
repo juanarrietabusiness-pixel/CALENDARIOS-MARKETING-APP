@@ -1,3 +1,4 @@
+import { useEsTelefono } from "../hooks/useEsTelefono";
 import { useEffect, useId, useMemo, useState } from "react";
 import Icon from "../components/Icon";
 import LoMejorTarjetas from "../components/LoMejorTarjetas";
@@ -54,6 +55,10 @@ export default function LoMejor({ clients = [], pulso = 0, yo = null }) {
 
   const clientesPorId = useMemo(() => clients.map((c) => ({ ...c, id: c.dbId || c.id })), [clients]);
   const piezas = datos?.piezas ?? [];
+  // En el teléfono los cinco filtros se comían media pantalla antes de la primera tarjeta: van detrás de un botón.
+  const telefono = useEsTelefono();
+  const [verFiltros, setVerFiltros] = useState(false);
+  const nFiltros = [cliente, tipo, formato, red, fuente].filter(Boolean).length;
 
   return (
     <div>
@@ -75,10 +80,15 @@ export default function LoMejor({ clients = [], pulso = 0, yo = null }) {
               {v.nombre}
             </button>
           ))}
+          {telefono && (
+            <button type="button" className="filter-chip filtros-boton" aria-expanded={verFiltros} aria-controls={`${ids}-filtros`} onClick={() => setVerFiltros((v) => !v)}>
+              <Icon name="filter" size={14} /> Filtros{nFiltros ? ` (${nFiltros})` : ""}
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="lo-mejor-filtros" role="group" aria-label="Filtros">
+      <div id={`${ids}-filtros`} className="lo-mejor-filtros" role="group" aria-label="Filtros" hidden={telefono && !verFiltros}>
         <label className="sr-only" htmlFor={`${ids}-cliente`}>Cliente</label>
         <select id={`${ids}-cliente`} className="input" value={cliente} onChange={(e) => setCliente(e.target.value)}>
           <option value="">Todos los clientes</option>
