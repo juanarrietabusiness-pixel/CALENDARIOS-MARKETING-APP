@@ -54,8 +54,8 @@ export const VENTANAS = Object.freeze([30, 14, 7]);
 export const PRESET_VENTANA = Object.freeze({ 30: "last_30d", 14: "last_14d", 7: "last_7d" });
 
 /** Por debajo de esto, una tasa no dice nada todavía. */
-const MIN_IMPRESIONES = 1000;
-const MIN_CLICS = 20;
+export const MIN_IMPRESIONES = 1000;
+export const MIN_CLICS = 20;
 /** Una revisión vieja: Mi día la pide otra vez (el curso: optimizar cada 5 a 7 días). */
 export const DIAS_PARA_REVISAR = 6;
 
