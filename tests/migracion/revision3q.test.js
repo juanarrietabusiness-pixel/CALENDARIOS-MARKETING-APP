@@ -348,8 +348,11 @@ describe("el cron: lo grave de cada día", () => {
     // Las campañas, los anuncios encendidos (con su creativo), lo de 7 días por campaña y, para «En pauta» (entrega 7),
     // lo de cada anuncio en 7 y 30 días, y la serie diaria por campaña (desde 4 días atrás o el 1 del mes).
     // Y, como hay un anuncio rechazado, UNA más: su motivo (aquí Meta no acepta el campo y el aviso queda como antes).
-    expect(llamadas).toHaveLength(7);
-    expect(llamadas.filter((l) => l.params.ids).map((l) => [l.params.ids, l.params.fields])).toEqual([["9021", "ad_review_feedback,issues_info"]]);
+    // Su motivo se pide con el texto del anuncio; como Meta rechaza un campo, se repite UNA vez sin el texto.
+    expect(llamadas).toHaveLength(8);
+    expect(llamadas.filter((l) => l.params.ids).map((l) => [l.params.ids, l.params.fields])).toEqual([
+      ["9021", "ad_review_feedback,issues_info,creative{body,title}"], ["9021", "ad_review_feedback,issues_info"],
+    ]);
     expect(llamadas.find((l) => l.params.time_increment).params.time_range).toBe('{"since":"2026-11-01","until":"2026-11-05"}');
     const lista = avisos();
     // No gastó ayer y un anuncio rechazado (la campaña 700 gasta y tiene conversaciones; nadie con el doble sin una).

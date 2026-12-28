@@ -486,7 +486,7 @@ export function cuerpoCampana(b) {
  *   · con cualquiera, `excluidos` → `excluded_custom_audiences` (que no lo vean).
  *   · abierto   → lugar, edad y sexo.
  */
-export function segmentacion(publico = {}, { especial = false, tipo = "abierto" } = {}) {
+export function segmentacion(publico = {}, { especial = false, tipo = "abierto", sinWhatsApp = false } = {}) {
   const paises = Array.isArray(publico.paises) ? publico.paises : [];
   const ciudades = Array.isArray(publico.ciudades) ? publico.ciudades : [];
   const geo = {
@@ -518,6 +518,7 @@ export function segmentacion(publico = {}, { especial = false, tipo = "abierto" 
     // Desde la v23 hay que decirlo al crear: 0 = el público es EXACTAMENTE
     // el que se escogió; 1 = Advantage+, Meta lo amplía.
     targeting_automation: { advantage_audience: advantage ? 1 : 0 },
+    ...(sinWhatsApp ? { publisher_platforms: [...PLATAFORMAS_SIN_WHATSAPP] } : {}),
   };
 }
 
@@ -533,7 +534,7 @@ const nombreDe = (b, que, lista, i) => {
  * Un conjunto de anuncios (`indice`, el primero si no se dice): presupuesto, fechas, público, optimización. Con
  * WhatsApp y conversaciones, `promoted_object` es la página (su número de WhatsApp).
  */
-export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC", hoy = "", paginaId = null, indice = 0 }) {
+export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC", hoy = "", paginaId = null, indice = 0, conWhatsApp = false }) {
   const b = normalizarBorrador(entrada);
   const c = b.conjuntos[indice];
   const opt = optimizacionDe(b);
@@ -554,7 +555,7 @@ export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC
     bid_strategy: "LOWEST_COST_WITHOUT_CAP",
     ...(opt.destino ? { destination_type: opt.destino } : {}),
     ...(promovido ? { promoted_object: json(promovido) } : {}),
-    targeting: json(segmentacion(c.publico, { especial, tipo: c.tipo })),
+    targeting: json(segmentacion(c.publico, { especial, tipo: c.tipo, sinWhatsApp: !conWhatsApp })),
     ...(empiezaHoy ? {} : { start_time: momentoEnZona(b.inicio, zona) }),
     ...(b.fin ? { end_time: momentoEnZona(b.fin, zona, true) } : {}),
   };
@@ -571,16 +572,37 @@ export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC
 // cambian cómo se ve o se lee la pieza. Los nombres son los de la tabla de «Advantage+ creative» de la documentación
 // de Meta (desde la v22 se apagan uno por uno; el interruptor único de antes ya no vale). SIN PROBAR contra Meta real:
 // si Meta rechaza el creativo con esto, el servidor lo crea sin ello y lo avisa (worker/lib/anuncios.js).
-const RETOQUES_TEXTO = ["text_optimizations", "enhance_cta", "inline_comment", "description_automation", "text_translation"];
+// «Mostrar los comentarios más relevantes» (`inline_comment`) NO se apaga: no cambia la pieza y da confianza.
+const RETOQUES_TEXTO = ["text_optimizations", "enhance_cta", "description_automation", "text_translation"];
 const RETOQUES_IMAGEN = ["image_touchups", "image_brightness_and_contrast", "image_templates", "image_uncrop", "image_animation", "image_background_gen", "add_text_overlay"];
 const RETOQUES_VIDEO = ["video_auto_crop", "video_uncrop", "video_filtering"];
+// Lo que Meta AÑADE por su cuenta al anuncio: artículos del catálogo, otra clase de medio en lugar del que se subió y,
+// en un carrusel, un video hecho con las tarjetas. Van en una lista aparte porque son los nombres de los que hay menos
+// certeza: si Meta rechaza el creativo con ellos, el servidor reintenta sólo con la lista de arriba (`extras: false`).
+const RETOQUES_ANADIDOS = ["product_extensions", "media_type_automation"];
+const RETOQUES_ANADIDOS_CARRUSEL = ["carousel_to_video", "multi_photo_to_video"];
 
-/** Los retoques que se apagan en un anuncio según su formato → el `degrees_of_freedom_spec` del creativo. Pura. */
-export function sinRetoquesDeMeta(a) {
-  const video = a?.formato !== "carrusel" && a?.medio?.tipo === "video";
-  const claves = [...RETOQUES_TEXTO, ...(video ? RETOQUES_VIDEO : RETOQUES_IMAGEN)];
+/**
+ * Los retoques que se apagan en un anuncio según su formato → el `degrees_of_freedom_spec` del creativo. Con `extras`
+ * (lo normal) apaga también lo que Meta añade solo (imágenes y videos que no se subieron). Pura.
+ */
+export function sinRetoquesDeMeta(a, { extras = true } = {}) {
+  const carrusel = a?.formato === "carrusel";
+  const video = !carrusel && a?.medio?.tipo === "video";
+  const claves = [
+    ...RETOQUES_TEXTO, ...(video ? RETOQUES_VIDEO : RETOQUES_IMAGEN),
+    ...(extras ? [...RETOQUES_ANADIDOS, ...(carrusel ? RETOQUES_ANADIDOS_CARRUSEL : [])] : []),
+  ];
   return { creative_features_spec: Object.fromEntries(claves.map((k) => [k, { enroll_status: "OPT_OUT" }])) };
 }
+
+/**
+ * Las UBICACIONES del conjunto: todas menos WhatsApp (los estados y canales de WhatsApp: ahí el anuncio se ve pequeño,
+ * sin texto, y quien lo toca casi nunca compra). No se manda una lista corta de ubicaciones: se nombran las demás
+ * plataformas enteras, así Meta sigue repartiendo entre todas sus posiciones. SIN PROBAR contra Meta real: si rechaza
+ * el conjunto con esto, el servidor lo crea sin ello y avisa para quitarla a mano.
+ */
+export const PLATAFORMAS_SIN_WHATSAPP = Object.freeze(["facebook", "instagram", "audience_network", "messenger", "threads"]);
 
 /**
  * Las etiquetas de seguimiento del enlace (`url_tags`): de qué campaña y de qué anuncio vino la visita. Sólo a la web y
@@ -599,8 +621,9 @@ export function etiquetasDelAnuncio(b, a, indice = 0) {
 /**
  * @param conRetoques  false (lo normal): apaga los retoques automáticos de Meta salvo que el borrador pida `retoques:
  *                     "meta"`. true: no manda nada de eso (el reintento del servidor si Meta lo rechaza).
+ * @param soloBase     true: apaga sólo los retoques de siempre, sin «lo que Meta añade» (el primer reintento).
  */
-export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatura = "", indice = 0, conRetoques = false }) {
+export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatura = "", indice = 0, conRetoques = false, soloBase = false }) {
   const b = normalizarBorrador(entrada);
   const a = b.anuncios[indice];
   const whatsapp = destinoDe(b) === "whatsapp";
@@ -623,8 +646,9 @@ export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatur
             call_to_action: whatsapp ? boton : { type: a.boton, value: { link: propio } },
           };
         }),
-        // Que Meta ordene las tarjetas por rendimiento y sin la tarjeta final con la foto de perfil.
-        multi_share_optimized: true, multi_share_end_card: false,
+        // El orden de las tarjetas es el que se escribió (un carrusel cuenta algo: gancho, desarrollo y cierre); sólo
+        // con «los retoques que Meta decida» las ordena Meta por rendimiento. Sin la tarjeta final con la foto de perfil.
+        multi_share_optimized: b.retoques === "meta", multi_share_end_card: false,
       },
     };
   } else if (a.medio.tipo === "video") {
@@ -648,7 +672,7 @@ export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatur
   return {
     name: nombreDe(b, b.anuncios.length > 1 ? "Anuncio" : "Creativo", b.anuncios, indice), object_story_spec: json(historia),
     ...(etiquetas ? { url_tags: etiquetas } : {}),
-    ...(!conRetoques && b.retoques !== "meta" ? { degrees_of_freedom_spec: json(sinRetoquesDeMeta(a)) } : {}),
+    ...(!conRetoques && b.retoques !== "meta" ? { degrees_of_freedom_spec: json(sinRetoquesDeMeta(a, { extras: !soloBase })) } : {}),
   };
 }
 

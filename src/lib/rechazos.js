@@ -11,9 +11,24 @@
 // cuenta) con qué hacer, en palabras de la agencia. El motivo se enseña tal cual lo escribe Meta; el consejo sale de
 // palabras sueltas de ese motivo. PURA.
 //
+// Hay un TERCER caso, que no es ninguno de los dos: la CUENTA RESTRINGIDA. Meta no rechaza un anuncio: frena la cuenta
+// entera (o la página, o el negocio). Ahí no sirve corregir ni volver a subir nada: se resuelve primero la
+// restricción, y NUNCA se abre otra cuenta para seguir anunciando (Meta lo toma como saltársela y cierra las dos).
+//
+// LAS CAUSAS PROBABLES. Meta casi nunca dice qué frase fue. Con el texto del anuncio rechazado (`textos`), la misma
+// vara de la revisión antes de publicar (lib/politicasAnuncio.js) ordena lo que más probablemente lo tumbó, con la
+// frase exacta, y recuerda mirar lo que no se puede leer desde aquí: la imagen y la página a la que lleva. Siempre se
+// dice que son PROBABLES: la causa oficial es la que Meta escribe en «Calidad de la cuenta».
+//
 // SIN PROBAR contra Meta real: la forma de esos dos campos es la de su documentación. Si no llegan (o llegan con otra
 // forma), queda el aviso de siempre con «el motivo está en el Ads Manager».
 // ============================================================
+
+import { causasProbables, MIRAR_EN_LA_PIEZA } from "./politicasAnuncio.js";
+
+const OFICIAL = "Estas causas son las PROBABLES, leídas en el texto del anuncio. La oficial es la que escribe Meta: está en Meta Business Suite → Calidad de la cuenta, en el anuncio rechazado.";
+// Palabras con las que Meta dice que el freno es de la cuenta (o de la página o del negocio), no del anuncio.
+const CUENTA_RESTRINGIDA = /account (?:is |has been )?(?:restricted|disabled)|advertising (?:access )?(?:is )?restricted|restricted from advertising|ad account disabled|business (?:is |has been )?restricted|page (?:is |has been )?restricted|cuenta (?:publicitaria )?(?:esta |fue |ha sido )?(?:restringida|inhabilitada|desactivada)|restringid[oa] para anunciar|no puede anunciar|account quality|calidad de la cuenta/;
 
 const MAX_MOTIVOS = 3;
 const corto = (t, n = 300) => { const s = String(t ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
@@ -67,25 +82,51 @@ function motivosTecnicos(issues) {
 }
 
 /**
- * Un anuncio rechazado o con problemas, explicado → { tipo: "politicas" | "tecnico", frase, motivos, pasos } o null
+ * Un anuncio rechazado o con problemas, explicado → { tipo: "politicas" | "tecnico" | "cuenta", frase, motivos, pasos, causas? } o null
  * si el anuncio no está rechazado. `estado`: su `effective_status`; `feedback`: su `ad_review_feedback`; `issues`: su
  * `issues_info`. Pura.
  */
-export function explicarRechazo({ estado, feedback = null, issues = null } = {}) {
+export function explicarRechazo({ estado, feedback = null, issues = null, textos = [] } = {}) {
   const e = String(estado ?? "").toUpperCase();
   if (e !== "DISAPPROVED" && e !== "WITH_ISSUES") return null;
   const dePoliticas = motivosDePoliticas(feedback);
   const tecnicos = motivosTecnicos(issues);
+  // La cuenta restringida: lo dice Meta en cualquiera de los dos campos. Manda sobre lo demás.
+  const todos = [...dePoliticas, ...tecnicos];
+  if (CUENTA_RESTRINGIDA.test(sinTildes(todos.join(" ")))) {
+    return {
+      tipo: "cuenta", motivos: todos.slice(0, MAX_MOTIVOS),
+      frase: `Meta no muestra este anuncio porque la cuenta (o la página) tiene una restricción, no por el anuncio: «${todos[0]}»`,
+      pasos: [
+        "Resuelve primero la restricción: entra a Meta Business Suite → Calidad de la cuenta, mira qué pide Meta (confirmar la identidad, un pago, o una revisión) y solicita la revisión ahí.",
+        "No abras otra cuenta publicitaria ni otra página para seguir anunciando mientras tanto: Meta lo toma como saltarse la restricción y cierra también la nueva.",
+        "No hace falta tocar ni volver a subir este anuncio: cuando Meta levante la restricción, vuelve a salir.",
+      ],
+    };
+  }
   // Con problemas y, además, un motivo de políticas escrito: manda lo de políticas (hay que tocar el anuncio).
   const politicas = e === "DISAPPROVED" || (dePoliticas.length > 0 && !tecnicos.length);
   if (politicas) {
+    // Lo que más probablemente lo tumbó, con la frase exacta del anuncio; y lo que desde aquí no se puede leer.
+    const causas = causasProbables(textos);
+    const probables = causas.length
+      ? [
+        `${causas.length === 1 ? "La causa más probable, por el texto" : "Las causas más probables, por el texto y en este orden"}: ${causas.map((c, i) => (causas.length > 1 ? `${i + 1}) ${c.texto}` : c.texto)).join(" ")}`,
+        `Mira también lo que desde aquí no se puede leer. En la imagen o el video: ${MIRAR_EN_LA_PIEZA}. En la página a la que lleva: que abra, que diga lo mismo que el anuncio y que no prometa de más.`,
+        OFICIAL,
+      ]
+      : [
+        `Meta mira tres cosas juntas: el texto, la imagen o el video (${MIRAR_EN_LA_PIEZA}) y la página a la que lleva (que abra y diga lo mismo que el anuncio). Repásalas las tres.`,
+        "La causa oficial está en Meta Business Suite → Calidad de la cuenta, en el anuncio rechazado.",
+      ];
     return {
-      tipo: "politicas", motivos: dePoliticas,
+      tipo: "politicas", motivos: dePoliticas, causas,
       frase: dePoliticas.length
         ? `Meta rechazó este anuncio por sus políticas. Su motivo: «${dePoliticas[0]}»`
         : "Meta rechazó este anuncio por sus políticas. El motivo exacto está en el Ads Manager, en la columna «Entrega».",
       pasos: [
         ...consejosDe(dePoliticas, CONSEJOS_POLITICAS),
+        ...probables,
         "Corrige lo que señala y súbelo como anuncio NUEVO desde Anuncios → Crear (vuelve a pasar por la revisión antes de publicar). También puedes editarlo en el Ads Manager: al guardar, Meta lo revisa otra vez.",
         "Si crees que Meta se equivocó, pide otra revisión desde el Ads Manager («Solicitar revisión»). No cambies nada mientras tanto.",
       ],
@@ -104,4 +145,8 @@ export function explicarRechazo({ estado, feedback = null, issues = null } = {})
 }
 
 /** Lo mismo, desde el anuncio como lo da la Graph API ({ effective_status, ad_review_feedback, issues_info }). Pura. */
-export const rechazoDelAnuncio = (a) => explicarRechazo({ estado: a?.effective_status ?? a?.status, feedback: a?.ad_review_feedback, issues: a?.issues_info });
+export const rechazoDelAnuncio = (a) => explicarRechazo({
+  estado: a?.effective_status ?? a?.status, feedback: a?.ad_review_feedback, issues: a?.issues_info,
+  // El texto del anuncio rechazado (lo trae `motivosDeRechazo` del servidor, sólo para los rechazados).
+  textos: [a?.textoRechazado?.cuerpo ?? a?.creative?.body, a?.textoRechazado?.titulo ?? a?.creative?.title].filter(Boolean),
+});

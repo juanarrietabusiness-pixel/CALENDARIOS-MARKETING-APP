@@ -28,6 +28,7 @@ import {
   formatoMoneda, estadoAnuncio, rangoInsights, validarBorrador, normalizarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO,
 } from "../../src/lib/anuncios.js";
 import { armarArbol } from "../../src/lib/arbolCampanas.js";
+import { textoDeLoCreado } from "../../src/lib/despuesDeCrear.js";
 
 /** Un error del pedido: vuelve a Claude con `isError`, no como fallo del servidor. */
 export class ErrorAnunciosMCP extends Error {}
@@ -342,7 +343,9 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       await acceso.borrar("anuncios_borradores", { id: f.id, client_id: c.id }).catch(() => {});
       avisar(c);
       const retoques = creada.retoquesSinApagar ? " OJO: Meta no aceptó apagar sus retoques automáticos desde aquí; se apagan en el Ads Manager (en cada anuncio, «Mejoras de Advantage+»)." : "";
-      if (lanzar !== true) return `Creada EN PAUSA la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]. No gasta hasta encenderla (activar_anuncios).${retoques}`;
+      // Qué quedó, qué no y qué falta a mano (se volvió a leer la campaña en Meta): díselo a la persona tal cual.
+      const quedo = creada.comprobacion ? `\n${textoDeLoCreado(creada.comprobacion)}` : "";
+      if (lanzar !== true) return `Creada EN PAUSA la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]. No gasta hasta encenderla (activar_anuncios).${creada.comprobacion ? "" : retoques}${quedo}`;
       try {
         const status = await lib.cambiarEstado(env, token, { campanaId: String(creada.campana_id), registro: creada, activar: true });
         await acceso.actualizar("campanas_anuncios", { id: creada.id }, {
@@ -350,9 +353,9 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
         });
         await lib.apuntar(acceso, { clientId: c.id, campanaId: creada.campana_id, accion: "activar", usuario: quien, detalle: { nombre: creada.nombre, resumen: gasto } });
         avisar(c);
-        return `Creada y ENCENDIDA la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]: ${gasto}. Meta la revisa antes de que salga.`;
+        return `Creada y ENCENDIDA la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]: ${gasto}. Meta la revisa antes de que salga.${quedo}`;
       } catch (e) {
-        return `Creada la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}], pero NO se encendió: ${lib.mensajeAnuncios(e)} Está EN PAUSA (no gasta); se enciende con activar_anuncios.`;
+        return `Creada la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}], pero NO se encendió: ${lib.mensajeAnuncios(e)} Está EN PAUSA (no gasta); se enciende con activar_anuncios.${quedo}`;
       }
     }),
   };

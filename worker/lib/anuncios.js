@@ -44,7 +44,8 @@ import { mediosDe } from "../../src/lib/publicacion.js";
 import { ahora, uuid } from "./ids.js";
 import { conexionEfectiva, DELEGADA } from "./plataforma.js";
 import { hechosGuardados } from "./revisionPrevia.js";
-import { explicarErrorDeAnuncios } from "../../src/lib/erroresMeta.js";
+import { explicarErrorDeAnuncios, dondeFallo } from "../../src/lib/erroresMeta.js";
+import { comprobarLoCreado, CAMPOS_COMPROBAR } from "../../src/lib/despuesDeCrear.js";
 import { revisionPrevia, rojosDeRevision } from "../../src/lib/revisionPrevia.js";
 
 export class ErrorAnuncios extends Error {
@@ -66,13 +67,15 @@ export function mensajeAnuncios(e) {
   if (e instanceof ErrorMeta && (e.codigo === 10 || e.codigo === 200 || e.codigo === 294 || (e.codigo >= 200 && e.codigo < 300))) {
     return `Meta no dio permiso para los anuncios: ${e.detalle || e.message}. El administrador tiene que pulsar «Conceder permisos de anuncios» y tener un rol en la cuenta publicitaria.`;
   }
+  // Al crear una campaña: en qué nivel dijo Meta que no (y que no quedó nada a medias).
+  const donde = e instanceof ErrorMeta ? dondeFallo(e.pasoAlCrear) : "";
   // Los que más salen al publicar, con qué hacer (src/lib/erroresMeta.js); la frase de Meta va al final.
   if (e instanceof ErrorMeta && e.codigo !== 190) {
     const explicado = explicarErrorDeAnuncios({ codigo: e.codigo, subcodigo: e.subcodigo, mensaje: e.message, titulo: e.titulo, detalle: e.detalle });
-    if (explicado) return explicado;
+    if (explicado) return `${donde}${explicado}`;
   }
-  if (e instanceof ErrorMeta && e.titulo) return `${e.titulo}: ${e.detalle || e.message}`;
-  return mensajeMeta(e);
+  if (e instanceof ErrorMeta && e.titulo) return `${donde}${e.titulo}: ${e.detalle || e.message}`;
+  return `${donde}${mensajeMeta(e)}`;
 }
 
 // ------------------------------------------------------------
@@ -483,35 +486,54 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
 
   const act = cuenta.externo_id;
   let campanaId = null;
+  // En qué nivel va la creación: si Meta dice que no, el aviso dice dónde (y que no quedó nada a medias).
+  let paso = "campana";
   try {
     const campana = await graph(env, token, `/${act}/campaigns`, { metodo: "POST", params: cuerpoCampana(borrador) });
     campanaId = String(campana.id);
+    paso = "conjunto";
     const idsConjuntos = [];
+    // Las ubicaciones van «todas menos WhatsApp». Nunca se probó contra Meta real: si rechaza el conjunto con esa
+    // parte, se crea con las ubicaciones automáticas y se AVISA para quitar WhatsApp a mano.
+    let conWhatsApp = false;
     for (const i of conjuntos.keys()) {
-      const c = await graph(env, token, `/${act}/adsets`, {
-        metodo: "POST", params: cuerpoConjunto(borrador, { campanaId, moneda: cuenta.moneda, zona: cuenta.zona_horaria, hoy, paginaId: pagina.externo_id, indice: i }),
-      });
+      const opciones = { campanaId, moneda: cuenta.moneda, zona: cuenta.zona_horaria, hoy, paginaId: pagina.externo_id, indice: i };
+      let c;
+      try {
+        c = await graph(env, token, `/${act}/adsets`, { metodo: "POST", params: cuerpoConjunto(borrador, { ...opciones, conWhatsApp }) });
+      } catch (e) {
+        if (conWhatsApp || !(e instanceof ErrorMeta) || e.transitorio || e.codigo === 190) throw e;
+        conWhatsApp = true;
+        c = await graph(env, token, `/${act}/adsets`, { metodo: "POST", params: cuerpoConjunto(borrador, { ...opciones, conWhatsApp: true }) });
+      }
       idsConjuntos.push(String(c.id));
     }
+    paso = "anuncio";
     // Un creativo por anuncio, que se reusa en todos los conjuntos: así Meta compara la misma pieza en cada público.
     const idsCreativos = [];
     // Los retoques automáticos de Meta van APAGADOS (salvo `retoques: "meta"`). Eso nunca se probó contra Meta real:
     // si rechaza el creativo con esa parte (un nombre que cambió, un formato que no la admite), se crea sin ella y se
     // AVISA, en vez de dejar a la agencia sin campaña por un extra.
-    let retoquesSinApagar = false;
+    // Tres escalones: todo apagado (los retoques y lo que Meta añade solo) → sólo los retoques de siempre → nada.
+    let escalon = 0;
+    const reintentable = (e) => e instanceof ErrorMeta && !e.transitorio && e.codigo !== 190;
     for (const i of anuncios.keys()) {
       const opciones = { paginaId: pagina.externo_id, instagramId: instagram?.externo_id ?? null, miniatura: miniaturas[i] ?? "", indice: i };
-      const params = cuerpoCreativo(borrador, { ...opciones, conRetoques: retoquesSinApagar });
-      let c;
-      try {
-        c = await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params });
-      } catch (e) {
-        if (!params.degrees_of_freedom_spec || !(e instanceof ErrorMeta) || e.transitorio || e.codigo === 190) throw e;
-        retoquesSinApagar = true;
-        c = await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params: cuerpoCreativo(borrador, { ...opciones, conRetoques: true }) });
+      let c = null;
+      for (;;) {
+        const params = cuerpoCreativo(borrador, { ...opciones, soloBase: escalon >= 1, conRetoques: escalon >= 2 });
+        try {
+          c = await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params });
+          break;
+        } catch (e) {
+          if (!params.degrees_of_freedom_spec || escalon >= 2 || !reintentable(e)) throw e;
+          escalon++;
+        }
       }
       idsCreativos.push(String(c.id));
     }
+    const retoquesSinApagar = escalon >= 2;
+    const anadidosSinApagar = escalon === 1 && borrador.retoques !== "meta";
     const idsAnuncios = [];
     const nombreBase = String(borrador.nombre).trim();
     for (const [j, conjuntoId] of idsConjuntos.entries()) {
@@ -542,14 +564,22 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
       detalle: {
         nombre: fila.nombre, objetivo: fila.objetivo, destino: borrador.destino, presupuesto: JSON.parse(fila.presupuesto), conjuntos: idsConjuntos.length, anuncios: idsAnuncios.length,
         ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}),
+        ...(anadidosSinApagar ? { anadidosSinApagar: true } : {}),
+        ...(conWhatsApp ? { conWhatsApp: true } : {}),
       },
     });
-    return retoquesSinApagar ? { ...fila, retoquesSinApagar: true } : fila;
+    // Se vuelve a LEER lo creado (una petición) para decir qué quedó, qué no y qué falta a mano. Si la lectura falla,
+    // la campaña ya está creada: no se tumba nada, sólo se dice que no se pudo comprobar.
+    const leido = await graph(env, token, `/${campanaId}`, { params: { fields: CAMPOS_COMPROBAR } }).catch(() => null);
+    const comprobacion = comprobarLoCreado({ borrador, leido, avisos: { retoquesSinApagar, anadidosSinApagar, conWhatsApp } });
+    return { ...fila, comprobacion, ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}) };
   } catch (e) {
     // En pausa no gasta, pero una campaña a medias en la cuenta del
     // cliente es ruido: se borra (con sus hijos). Si el borrado también
     // falla, queda en pausa, que es lo seguro.
     if (campanaId) await graph(env, token, `/${campanaId}`, { metodo: "DELETE" }).catch(() => {});
+    // Dónde se quedó: el aviso dice en qué nivel falló y que no quedó nada a medias (`mensajeAnuncios`).
+    if (e instanceof ErrorMeta) e.pasoAlCrear = paso;
     throw e;
   }
 }

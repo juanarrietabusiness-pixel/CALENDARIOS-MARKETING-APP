@@ -362,8 +362,14 @@ src/
                           rojo no se sube (puro; también el Worker)
     rechazos.js           Un anuncio rechazado, explicado: por políticas (se corrige el anuncio) o técnico (se arregla la
                           cuenta), con el motivo que da Meta y qué hacer (puro; también el Worker)
-    erroresMeta.js        Los errores de Meta al crear o cambiar anuncios, en español y con qué hacer, por código o por
-                          palabras de su frase (puro; también el Worker)
+    erroresMeta.js        Los errores de Meta al crear o cambiar anuncios, en español y con qué hacer, por código COMPLETO
+                          (código/subcódigo), por código o por palabras de su frase, y en qué nivel se quedó la creación
+                          (puro; también el Worker)
+    politicasAnuncio.js   Las señales de políticas de Meta en el texto de un anuncio: promesas, categorías especiales y los
+                          tipos de negocio con reglas y edad mínima; las causas probables de un rechazo con la frase exacta
+                          (puro; lo usan la revisión antes de publicar y los rechazos)
+    despuesDeCrear.js     Después de crear una campaña: qué quedó en Meta, qué no y qué falta hacer a mano, comparando el
+                          borrador con lo que el servidor volvió a leer (puro; también el Worker)
     planCrecer.js         El PLAN PARA CRECER: los «súbele un 20 %» de la revisión ordenados en cuatro semanas por conjunto
                           (cada cuántos días, el techo, los frenos, volver al presupuesto anterior, crecer hacia los lados y
                           el aviso de depender de un solo conjunto); sólo propone (puro; también el Worker)

@@ -26,6 +26,7 @@
 
 import { validarBorrador, normalizarBorrador, destinoDe, OBJETIVOS, CATEGORIAS_ESPECIALES, etiquetasDelAnuncio } from "./anuncios.js";
 import { fraseQueCaduca, fraseSobreQuienLee, invitaAlDestino, primeraLinea, casiIguales, PRIMERA_LINEA } from "./pauta.js";
+import { sinTildes, PROMESA, SENALES_CATEGORIA, tiposDeNegocioEn, MIRAR_EN_LA_PIEZA } from "./politicasAnuncio.js";
 
 export const LUCES = Object.freeze(["rojo", "amarillo", "manual", "verde"]);
 export const NOMBRE_LUZ = Object.freeze({ rojo: "Hay que corregirlo", amarillo: "Conviene mirarlo", manual: "Revísalo tú", verde: "Bien" });
@@ -37,25 +38,12 @@ export const GRUPOS_REVISION = Object.freeze([
 ]);
 /** Los retoques automáticos de Meta sobre el anuncio: apagados (sale tal cual) o los que Meta decida. */
 export const RETOQUES = Object.freeze({
-  apagados: { nombre: "Apagados", texto: "El anuncio sale tal cual lo ves: Meta no cambia la imagen ni el texto." },
-  meta: { nombre: "Los que Meta decida", texto: "Meta puede retocar la imagen, recortarla, añadirle texto o cambiar el orden de los textos." },
+  apagados: { nombre: "Apagados", texto: "El anuncio sale tal cual lo ves: Meta no cambia la imagen ni el texto, no le añade imágenes ni videos suyos y respeta el orden del carrusel. Sólo se deja «comentarios relevantes», que no toca la pieza." },
+  meta: { nombre: "Los que Meta decida", texto: "Meta puede retocar la imagen, recortarla, añadirle texto, sumar imágenes o videos suyos y cambiar el orden de los textos y de las tarjetas del carrusel." },
 });
 export const retoquesDe = (b) => (b?.retoques === "meta" ? "meta" : "apagados");
 /** Horas sin registrar nada a partir de las cuales el píxel se da por callado (las mismas de la alerta diaria). */
 const HORAS_PIXEL = 48;
-
-const sinTildes = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-// Promesas que Meta suele frenar: lo absoluto, lo milagroso y el resultado con plazo. Palabras sueltas, sin tildes.
-const PROMESA = /(garantizad[oa]s?|100\s?%\s?(?:efectiv|segur|garantiz)|milagros?[oa]?s?|cura(?:mos|r)?\s+(?:la|el|tu)|sin\s+(?:ning[uú]n\s+)?esfuerzo|resultados?\s+(?:inmediatos?|en\s+\d+\s+(?:d[ií]as?|horas?|semanas?))|(?:baja|pierde|adelgaza)\s+\d+\s?(?:kg|kilos|libras)|gana\s+(?:hasta\s+)?\$\s?\d|hazte\s+ric[oa]|antes\s+y\s+despu[eé]s)/i;
-
-// Señales de una categoría especial de Meta (crédito, empleo, vivienda, política). El sistema SUGIERE; la confirma una persona.
-const SENALES_CATEGORIA = Object.freeze([
-  { id: "FINANCIAL_PRODUCTS_SERVICES", re: /\b(prestamos?|creditos?|financiamiento|financia(?:mos|do)|hipotecas?|tarjetas? de credito|seguros? de (?:vida|auto|salud)|inversion(?:es)?|cuotas? sin interes)\b/ },
-  { id: "EMPLOYMENT", re: /\b(vacantes?|estamos contratando|se busca (?:personal|vendedor|ayudante)|oferta de empleo|empleos?|unete a nuestro equipo|envia tu (?:cv|hoja de vida))\b/ },
-  { id: "HOUSING", re: /\b(se (?:alquila|vende) (?:casa|apartamento|local)|apartamentos? en (?:venta|alquiler)|casas? en (?:venta|alquiler)|alquiler(?:es)?|inmobiliaria|proyecto residencial|bienes raices)\b/ },
-  { id: "ISSUES_ELECTIONS_POLITICS", re: /\b(elecciones|candidat[oa]s?|vota por|partido politico|diputad[oa]s?|alcalde(?:sa)?|campana electoral)\b/ },
-]);
 
 // Lo que dice Meta del estado de una cuenta publicitaria (`account_status`), en palabras de la agencia.
 const ESTADO_CUENTA = Object.freeze({
@@ -118,7 +106,8 @@ export function enlacesDelBorrador(entrada) {
  * @param borrador   el borrador de la campaña
  * @param moneda, minimoDiario, hoy   lo de la cuenta, como en `validarBorrador`
  * @param hechos     lo que averiguó el servidor; lo que no se sabe va `null` (y sale «revísalo tú»):
- *                   { estadoCuenta, pago, pagina, instagram, whatsapp, pixeles: [{ id, ultimo }], enlaces: { url: { ok, estado } }, catalogo }
+ *                   { estadoCuenta, pago, pagina, instagram, whatsapp, pixeles: [{ id, ultimo, compras28? }], enlaces: { url: { ok, estado } }, catalogo }
+ *                   (`compras28`: las compras que registró ese píxel en 28 días; sin el dato no se afirma nada)
  * @param ahora      Date (para el píxel)
  * Cada punto: { id, grupo, luz, titulo, texto, paso?, anuncio?, aceptable?, aceptado? }.
  */
@@ -154,6 +143,17 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
     poner({ id: "categoria", grupo: "campana", luz: "verde", titulo: `Categoría especial marcada: ${[...marcadas].map(nombreCategoria).join(", ")}`, texto: "" });
   } else {
     poner({ id: "categoria", grupo: "campana", luz: "verde", titulo: "No parece de una categoría especial", texto: "No vimos señales de crédito, empleo, vivienda ni política en los textos." });
+  }
+
+  // Los tipos de negocio con reglas propias (y edad mínima). Por palabras: avisa, no bloquea.
+  const edadMenor = Math.min(...b.conjuntos.map((c) => Number(c?.publico?.edadMin ?? 18)).filter(Number.isFinite), 99);
+  for (const t of tiposDeNegocioEn([b.nombre, ...b.anuncios.flatMap(textosDe)])) {
+    const faltaEdad = t.edad > 0 && edadMenor < t.edad && !marcadas.size;
+    poner({
+      id: `negocio:${t.id}`, grupo: "campana", luz: "amarillo", ...(faltaEdad ? { paso: 2 } : {}),
+      titulo: faltaEdad ? `Parece un anuncio de ${t.nombre}: sube la edad mínima a ${t.edad}` : `Parece un anuncio de ${t.nombre} («${t.frase}»)`,
+      texto: `${t.regla}${faltaEdad ? ` Hoy algún público empieza en ${edadMenor} años: cámbialo en el paso 2.` : ""}${t.permiso ? " Si no tienes ese permiso, no la subas." : ""} Si no es de eso, sigue: lo decides tú.`,
+    });
   }
 
   // ---- Lo que dicen los anuncios ----
@@ -223,10 +223,27 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
   if (!avisosDeTexto && b.anuncios.some((a) => textosDe(a).length)) {
     poner({ id: "textos", grupo: "anuncio", luz: "verde", titulo: "Los textos no tienen frases delicadas", texto: `No hablan de quien lee, no prometen de más, no caducan${conPrecio ? " y sus precios son los de tus productos" : ""}.` });
   }
+  // La misma pieza en dos anuncios (el mismo archivo): Meta los trata como uno. Que dos piezas DISTINTAS se parezcan
+  // no se puede saber sin mirarlas: eso va en «revísalo tú».
+  const claveDe = (a) => (a.formato === "carrusel" ? (a.tarjetas ?? []).map((t) => t?.medio?.clave ?? "").join("|") : a.medio?.clave ?? "");
+  let repetida = false;
+  for (let i = 0; i < b.anuncios.length && !repetida; i++) {
+    const clave = claveDe(b.anuncios[i]);
+    const j = clave.replace(/\|/g, "") ? b.anuncios.findIndex((o, k) => k > i && claveDe(o) === clave) : -1;
+    if (j > 0) {
+      repetida = true;
+      poner({ id: `misma-pieza:${i}`, grupo: "anuncio", luz: "amarillo", paso: 3, anuncio: j, titulo: `Los anuncios ${i + 1} y ${j + 1} usan la misma ${b.anuncios[i].medio?.tipo === "video" ? "pieza de video" : "imagen"}`, texto: "Con la misma pieza, Meta casi no distingue uno del otro aunque cambie el texto: la prueba no enseña nada. Usa otra imagen u otro arranque del video en uno de los dos." });
+    }
+  }
   poner({
     id: "piezas", grupo: "anuncio", luz: "manual", paso: 3,
-    titulo: "Lo que está escrito dentro de la imagen o del video",
-    texto: "El calendario no lo puede leer. Míralo tú: el mismo precio que el texto, sin «antes y después», sin promesas que el texto no haría y sin logos de otras marcas.",
+    titulo: "Lo que se ve y lo que está escrito dentro de la imagen o del video",
+    texto: `El calendario no lo puede ver. Míralo tú: el mismo precio que el texto y ninguna promesa que el texto no haría. Meta rechaza ${MIRAR_EN_LA_PIEZA}.${b.anuncios.length > 1 && !repetida ? " Y que las piezas no se parezcan demasiado entre sí." : ""}`,
+  });
+  poner({
+    id: "vertical", grupo: "anuncio", luz: "manual", paso: 3,
+    titulo: "La versión vertical para historias y reels",
+    texto: "Cada anuncio sube una sola pieza. Si es cuadrada u horizontal, en historias y reels sale pequeña y con franjas: lo mejor es que la pieza ya sea vertical (9:16 o 4:5), o subirle la versión vertical en el Ads Manager después de crearla.",
   });
 
   // ---- A dónde llevan ----
@@ -234,6 +251,11 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
     if (hechos.whatsapp === true) poner({ id: "whatsapp", grupo: "destino", luz: "verde", titulo: "La página tiene su WhatsApp conectado", texto: "El botón del anuncio abre un chat con ese número." });
     else if (hechos.whatsapp === false) poner({ id: "whatsapp", grupo: "destino", luz: "amarillo", titulo: "Meta no muestra un WhatsApp conectado a la página", texto: "Sin número conectado, el anuncio de mensajes no se puede publicar. Míralo en la página de Facebook → Configuración → WhatsApp." });
     else poner({ id: "whatsapp", grupo: "destino", luz: "manual", titulo: "El WhatsApp conectado a la página", texto: "No se pudo leer desde aquí. Antes de encender, mira en la página de Facebook que el número de WhatsApp sea el correcto." });
+    poner({
+      id: "saludo", grupo: "destino", luz: "manual",
+      titulo: "El saludo y el mensaje ya escrito del chat",
+      texto: "Meta pone los suyos y desde aquí no se cambian. Después de crearla, míralos en el Ads Manager (en el anuncio → «Plantilla de mensaje»): que el mensaje ya escrito nombre el producto. Las preguntas frecuentes, sólo en campañas para quien ya conoce la marca.",
+    });
   } else {
     const enlaces = enlacesDelBorrador(b);
     for (const [i, enlace] of enlaces.slice(0, 4).entries()) {
@@ -257,6 +279,12 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
       else if (!Number.isFinite(ultimo)) poner({ id: "pixel", grupo: "destino", luz: "amarillo", titulo: "El píxel nunca ha registrado nada", texto: "Sin píxel activo, Meta no sabe qué anuncio vende y la campaña aprende a ciegas. Revisa que esté puesto en la web." });
       else if (t - ultimo > HORAS_PIXEL * 3600 * 1000) poner({ id: "pixel", grupo: "destino", luz: "amarillo", titulo: `El píxel no registra nada desde hace ${Math.floor((t - ultimo) / 86400000)} días`, texto: "Suele ser un cambio en la web que quitó el código. Conviene arreglarlo antes de gastar." });
       else poner({ id: "pixel", grupo: "destino", luz: "verde", titulo: "El píxel está registrando", texto: "" });
+      // Que esté vivo no basta para una campaña de ventas: Meta aprende de las COMPRAS que el píxel le cuenta.
+      if (p && b.objetivo === "OUTCOME_SALES" && Number.isFinite(Number(p.compras28)) && p.compras28 !== null) {
+        const n = Number(p.compras28);
+        if (n > 0) poner({ id: "pixel-compras", grupo: "destino", luz: "verde", titulo: `El píxel registró ${n} ${n === 1 ? "compra" : "compras"} en los últimos 28 días`, texto: "" });
+        else poner({ id: "pixel-compras", grupo: "destino", luz: "amarillo", titulo: "El píxel no ha registrado ninguna compra en 28 días", texto: "Una campaña de ventas le pide a Meta que busque compradores, y Meta aprende de las compras que le cuenta el píxel. Sin ninguna, o el evento de compra no está puesto en la web (míralo en el Administrador de eventos) o todavía no hay ventas por la web: en ese caso conviene empezar por una campaña de tráfico o de mensajes." });
+      }
     }
   }
 
@@ -271,6 +299,7 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
   else if (hechos.pagina === false) poner({ id: "pagina", grupo: "cuenta", luz: "rojo", titulo: "El cliente no tiene página de Facebook asignada", texto: "Los anuncios salen a nombre de una página. Asígnala en Ajustes → Integraciones." });
   if (hechos.instagram === true) poner({ id: "instagram", grupo: "cuenta", luz: "verde", titulo: "Sale también con su Instagram", texto: "" });
   else if (hechos.instagram === false) poner({ id: "instagram", grupo: "cuenta", luz: "amarillo", titulo: "Sin Instagram asignado: el anuncio sale sólo a nombre de la página", texto: "En Instagram se vería con el nombre de la página y sin perfil al que entrar. Asígnalo en Ajustes → Integraciones." });
+  poner({ id: "ubicaciones", grupo: "cuenta", luz: "verde", titulo: "Sale en todas las ubicaciones menos WhatsApp", texto: "En los estados y canales de WhatsApp el anuncio se ve pequeño y casi nadie compra desde ahí. Si Meta no acepta quitarla desde aquí, se te avisa al crear para quitarla a mano." });
   const retoques = retoquesDe(entrada);
   poner({ id: "retoques", grupo: "cuenta", luz: retoques === "meta" ? "amarillo" : "verde", titulo: `Retoques automáticos de Meta: ${RETOQUES[retoques].nombre.toLowerCase()}`, texto: RETOQUES[retoques].texto });
 

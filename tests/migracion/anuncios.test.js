@@ -968,14 +968,81 @@ describe("la revisión antes de publicar", () => {
     const res = await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: borrador() } });
     expect(res.status).toBe(201);
     expect(await res.json()).toMatchObject({ id: "900", estado: "PAUSED", retoquesSinApagar: true });
+    // Tres escalones: todo apagado → sólo los retoques de siempre → nada.
     const creativos = llamadas.filter((l) => l.ruta === "/act_111/adcreatives");
-    expect(creativos).toHaveLength(2);
-    expect(creativos[1].cuerpo.degrees_of_freedom_spec).toBeUndefined();
-    expect(creativos[1].cuerpo.url_tags).toMatch(/^utm_source=meta/);
+    expect(creativos).toHaveLength(3);
+    expect(JSON.parse(creativos[1].cuerpo.degrees_of_freedom_spec).creative_features_spec.product_extensions).toBeUndefined();
+    expect(creativos[2].cuerpo.degrees_of_freedom_spec).toBeUndefined();
+    expect(creativos[2].cuerpo.url_tags).toMatch(/^utm_source=meta/);
     // La campaña NO se borró: quedó creada, en pausa.
     expect(llamadas.some((l) => l.metodo === "DELETE")).toBe(false);
     const apunte = JSON.parse(db.sqlite.prepare("select detalle from historial_anuncios where accion = 'crear'").get().detalle);
     expect(apunte.retoquesSinApagar).toBe(true);
+  });
+
+  it("si Meta sólo rechaza lo que añade por su cuenta, los retoques de siempre sí quedan apagados", async () => {
+    await conCuenta();
+    const original = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (e, i) => {
+      const cuerpo = i?.body ? Object.fromEntries(new URLSearchParams(String(i.body))) : {};
+      if (String(e).includes("/adcreatives") && String(cuerpo.degrees_of_freedom_spec ?? "").includes("product_extensions")) {
+        llamadas.push({ metodo: "POST", ruta: "/act_111/adcreatives", cuerpo, rechazado: true });
+        return respuesta({ error: { message: "Invalid parameter", code: 100 } }, 400);
+      }
+      return original(e, i);
+    }));
+    const res = await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: borrador() } });
+    expect(res.status).toBe(201);
+    const r = await res.json();
+    expect(r.retoquesSinApagar).toBeUndefined();
+    expect(r.comprobacion.noQuedo.join(" ")).toMatch(/lo que añade por su cuenta/);
+    const creativos = llamadas.filter((l) => l.ruta === "/act_111/adcreatives");
+    expect(creativos).toHaveLength(2);
+    expect(JSON.parse(creativos[1].cuerpo.degrees_of_freedom_spec).creative_features_spec.image_touchups).toEqual({ enroll_status: "OPT_OUT" });
+  });
+
+  it("las ubicaciones van sin WhatsApp", async () => {
+    await conCuenta();
+    expect((await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: borrador() } })).status).toBe(201);
+    const conjunto = llamadas.find((l) => l.ruta === "/act_111/adsets");
+    expect(JSON.parse(conjunto.cuerpo.targeting).publisher_platforms).toEqual(["facebook", "instagram", "audience_network", "messenger", "threads"]);
+  });
+
+  it("si Meta no acepta quitar WhatsApp de las ubicaciones, el conjunto se crea igual y se avisa", async () => {
+    await conCuenta();
+    const original = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (e, i) => {
+      const cuerpo = i?.body ? Object.fromEntries(new URLSearchParams(String(i.body))) : {};
+      if (String(e).includes("/adsets") && String(cuerpo.targeting ?? "").includes("publisher_platforms")) {
+        llamadas.push({ metodo: "POST", ruta: "/act_111/adsets", cuerpo, rechazado: true });
+        return respuesta({ error: { message: "Invalid placement", code: 100 } }, 400);
+      }
+      return original(e, i);
+    }));
+    const res = await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: { ...borrador(), nombre: "Otra" } } });
+    expect(res.status).toBe(201);
+    const r = await res.json();
+    expect(r.comprobacion.noQuedo.join(" ")).toMatch(/desmarca WhatsApp/);
+    const conjuntos = llamadas.filter((l) => l.ruta === "/act_111/adsets");
+    expect(conjuntos).toHaveLength(2);
+    expect(JSON.parse(conjuntos[1].cuerpo.targeting).publisher_platforms).toBeUndefined();
+    expect(llamadas.some((l) => l.metodo === "DELETE")).toBe(false);
+  });
+
+  it("al crear contesta qué quedó y qué falta a mano; si Meta dice que no, dice en qué nivel", async () => {
+    await conCuenta();
+    const r = await (await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: borrador() } })).json();
+    expect(r.comprobacion).toMatchObject({ quedo: expect.any(Array), noQuedo: expect.any(Array), aMano: expect.any(Array) });
+    expect(r.comprobacion.aMano.join(" ")).toMatch(/versión vertical/);
+
+    const original = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (e, i) => {
+      if (String(e).includes("/ads") && !String(e).includes("/adsets") && i?.method === "POST") return respuesta({ error: { message: "Algo raro", code: 1 } }, 400);
+      return original(e, i);
+    }));
+    const mal = await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: { ...borrador(), nombre: "Tercera" } } });
+    expect(mal.status).toBeGreaterThanOrEqual(400);
+    expect((await mal.json()).error).toMatch(/no dejó crear un ANUNCIO.*No quedó nada a medias/s);
   });
 
   it("«los que Meta decida»: no se manda nada de retoques", async () => {

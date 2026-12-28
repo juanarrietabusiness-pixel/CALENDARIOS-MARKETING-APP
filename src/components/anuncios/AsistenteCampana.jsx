@@ -896,7 +896,7 @@ function VistaPrevia({ a, cliente, whatsapp }) {
 }
 
 /** Si Meta no aceptó apagar sus retoques al crear, se dice dónde se apagan a mano. */
-const avisoRetoques = (r) => (r?.retoquesSinApagar ? " Meta no aceptó apagar sus retoques automáticos desde aquí: apágalos en el Ads Manager, en cada anuncio («Mejoras de Advantage+»)." : "");
+const avisoRetoques = (r) => (r?.retoquesSinApagar && !r?.comprobacion ? " Meta no aceptó apagar sus retoques automáticos desde aquí: apágalos en el Ads Manager, en cada anuncio («Mejoras de Advantage+»)." : "");
 
 /** Lo escogido en cada paso, para la columna de la izquierda. */
 function resumenDelPaso(n, b, moneda) {

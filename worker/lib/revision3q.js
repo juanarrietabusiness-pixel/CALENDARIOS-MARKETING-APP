@@ -248,12 +248,17 @@ export async function motivosDeRechazo(env, token, anuncios) {
   const rechazados = (anuncios ?? []).filter((a) => ["DISAPPROVED", "WITH_ISSUES"].includes(String(a?.effective_status ?? "").toUpperCase())).slice(0, MAX_RECHAZADOS);
   if (!rechazados.length) return;
   try {
-    const r = await graph(env, token, "/", { params: { ids: rechazados.map((a) => a.id).join(","), fields: "ad_review_feedback,issues_info" } });
+    // Con el TEXTO del anuncio (para ordenar las causas probables con la frase exacta). Si Meta no acepta pedirlo
+    // junto, se repite sin él: el motivo importa más que el texto.
+    const ids = rechazados.map((a) => a.id).join(",");
+    const r = await graph(env, token, "/", { params: { ids, fields: "ad_review_feedback,issues_info,creative{body,title}" } })
+      .catch((e) => (rechazoDeCampo(e) ? graph(env, token, "/", { params: { ids, fields: "ad_review_feedback,issues_info" } }) : Promise.reject(e)));
     for (const a of rechazados) {
       const de = r?.[String(a.id)];
       if (!de) continue;
       if (de.ad_review_feedback) a.ad_review_feedback = de.ad_review_feedback;
       if (de.issues_info) a.issues_info = de.issues_info;
+      if (de.creative?.body || de.creative?.title) a.textoRechazado = { cuerpo: String(de.creative.body ?? ""), titulo: String(de.creative.title ?? "") };
     }
   } catch (e) {
     console.error("revisión 3Q: el motivo de los rechazados", e?.message ?? e);

@@ -289,7 +289,12 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     if (!b.borrador || typeof b.borrador !== "object") return error("Falta el borrador de la campaña");
     const fila = await crearCampana(env, token, acceso, { cliente, cuenta, borrador: b.borrador, usuario });
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
-    return json({ id: fila.campana_id, nombre: fila.nombre, estado: fila.estado, ...(fila.retoquesSinApagar ? { retoquesSinApagar: true } : {}) }, 201);
+    return json({
+      id: fila.campana_id, nombre: fila.nombre, estado: fila.estado,
+      ...(fila.retoquesSinApagar ? { retoquesSinApagar: true } : {}),
+      // Qué quedó en Meta, qué no y qué falta a mano (se volvió a leer la campaña recién creada).
+      ...(fila.comprobacion ? { comprobacion: fila.comprobacion } : {}),
+    }, 201);
   }
 
   if (sub === "campanas" && subId && (accion === "activar" || accion === "pausar") && metodo === "POST") {

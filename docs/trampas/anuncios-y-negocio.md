@@ -755,3 +755,30 @@ y la Biblioteca.
   y su valor de antes como condición; un `guardar` de la fila pisaría `en_pauta`, `negocio` y el kit. Lo que propone la IA
   (`…/cuadro/proponer`) no se guarda: sólo el PUT, con `ia: true` si se aceptó tal cual. Las citas de las ideas son frases
   literales de clientes: una fuente nueva de frases no puede pasar por la IA. Sin probar contra la IA real.
+
+- **Crear una campaña tiene TRES extras que Meta puede no aceptar, y ninguno tumba la creación** (28-dic, sin probar
+  contra Meta real). Las ubicaciones «todas menos WhatsApp» (`publisher_platforms` en el conjunto), los retoques
+  apagados (`degrees_of_freedom_spec`) y, dentro de éstos, «lo que Meta añade solo» (una lista aparte, con los nombres
+  de los que hay menos certeza). Cada uno tiene su escalón en `crearCampana`: si Meta rechaza el conjunto o el creativo
+  con esa parte, se repite sin ella (ubicaciones: una vez; retoques: todo → sólo los de siempre → nada) y se AVISA. Un
+  extra nuevo va con su escalón y su aviso, nunca a pelo: sin escalón, un nombre que Meta cambie deja a la agencia sin
+  poder crear campañas. «Comentarios relevantes» (`inline_comment`) NO se apaga a propósito.
+- **Después de crear, el servidor vuelve a LEER la campaña** (una petición más) y contesta `comprobacion` (qué quedó, qué
+  no y qué falta a mano; `src/lib/despuesDeCrear.js`). Si esa lectura falla, la campaña YA está creada: no se lanza
+  nada, sólo se dice que no se pudo comprobar. Nada se da por «quedó» sin haberlo leído. Los tests que cuentan las
+  llamadas a Meta al crear tienen ahora una más (GET de la campaña).
+- **El carrusel sale en el orden escrito** (`multi_share_optimized: false`) salvo con `retoques: "meta"`. Antes Meta
+  ordenaba las tarjetas por rendimiento: un carrusel que cuenta algo (gancho, desarrollo, cierre) salía desordenado.
+- **Las reglas de políticas son de PALABRAS y viven en un solo sitio** (`src/lib/politicasAnuncio.js`): las usan la
+  revisión antes de publicar y la explicación de un rechazo. Se equivocan en los dos sentidos, así que nunca deciden
+  solas: en la revisión van en amarillo (o en un rojo que una persona puede dar por revisado) y en el rechazo se llaman
+  «probables» y siempre se dice que la causa oficial está en Calidad de la cuenta. Las palabras ambiguas («vino», «bar»,
+  «ron») no entran: un falso aviso en cada anuncio enseña a ignorar la revisión. No son la lista oficial de Meta (los
+  archivos de reglas del curso no se pudieron abrir): son las políticas públicas, en palabras de la agencia.
+- **Un rechazo tiene TRES casos, no dos**: políticas (se corrige el anuncio), técnico (se arregla la configuración) y la
+  CUENTA RESTRINGIDA (`tipo: "cuenta"`), que manda sobre los otros dos: no se toca el anuncio ni se abre otra cuenta.
+  El texto del anuncio rechazado se pide en la misma llamada del motivo (`creative{body,title}`); si Meta rechaza ese
+  campo, se repite sin él (una llamada más, sólo en ese caso: el cron la cuenta).
+- **El aviso de un error al crear dice el NIVEL** (campaña, conjunto o anuncio; `e.pasoAlCrear` → `dondeFallo`) y que no
+  quedó nada a medias (la campaña a medio crear se borra). Los errores se buscan por el código COMPLETO primero
+  (`código/subcódigo`): sólo van los pares de los que hay certeza. No añadir pares «de memoria».
