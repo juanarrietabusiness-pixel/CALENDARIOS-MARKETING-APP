@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
  * cruzar el umbral. Lo usan el asistente (se acopla desde 1280) y el
  * panel de una publicación (dos columnas desde 1024).
  */
-export function useAnchoAmplio(minimo = 1280) {
+// `sinVentana`: lo que vale donde no hay ventana (un test que pinta en el servidor).
+export function useAnchoAmplio(minimo = 1280, sinVentana = false) {
   const consulta = `(min-width: ${minimo}px)`;
-  const [amplio, setAmplio] = useState(() => window.matchMedia?.(consulta).matches ?? false);
+  const [amplio, setAmplio] = useState(() => (typeof window === "undefined" ? sinVentana : window.matchMedia?.(consulta).matches ?? false));
   useEffect(() => {
     const mq = window.matchMedia?.(consulta);
     if (!mq) return;
