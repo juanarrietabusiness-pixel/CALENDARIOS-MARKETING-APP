@@ -55,8 +55,8 @@ const FORMATO_DE_TIPO = { imagen: "post", carrusel: "carrusel", reel: "reel", vi
 export const BASE_ANUNCIO = "id,name,campaign_id,adset_id,status,effective_status,created_time,updated_time";
 /** El creativo por escalones: con la publicación escogida y su enlace; con la que corre; sin ninguna (lo de antes). */
 export const ESCALERA_CREATIVO = Object.freeze([
-  ["completo", "creative{id,thumbnail_url,title,effective_object_story_id,object_story_id,effective_instagram_media_id,source_instagram_media_id,instagram_permalink_url}"],
-  ["basico", "creative{id,thumbnail_url,title,effective_object_story_id,effective_instagram_media_id}"],
+  ["completo", "creative{id,thumbnail_url,title,body,effective_object_story_id,object_story_id,effective_instagram_media_id,source_instagram_media_id,instagram_permalink_url}"],
+  ["basico", "creative{id,thumbnail_url,title,body,effective_object_story_id,effective_instagram_media_id}"],
   ["sin-dato", "creative{thumbnail_url,title}"],
 ]);
 

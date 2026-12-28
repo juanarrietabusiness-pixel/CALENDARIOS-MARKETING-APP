@@ -332,6 +332,8 @@ export function campanasParaRevisar(meta, cuenta, etapas = {}) {
           id: String(a.id), nombre: a.name ?? "", conjuntoId: String(a.adset_id ?? ""), estado: a.effective_status ?? a.status ?? "", status: a.status ?? "",
           creada: a.created_time ?? "", actualizada: a.updated_time ?? "",
           titulo: a.creative?.title ?? "", miniatura: miniatura(a.creative?.thumbnail_url), creativo: creativoDe(a.creative),
+          // Lo que dice el anuncio (la tabla de comparar lo enseña junto a sus números); recortado: va en la fila guardada.
+          texto: String(a.creative?.body ?? "").replace(/\s+/g, " ").trim().slice(0, 240),
           rankings: rankingsDe(i[7] ?? i[30]), i,
           ...(rechazoDelAnuncio(a) ? { rechazo: rechazoDelAnuncio(a) } : {}),
         };
