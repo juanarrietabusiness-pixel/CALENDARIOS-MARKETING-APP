@@ -15,6 +15,13 @@
 //   PUT  /creditos              { tope?, tendencias? }: el tope y el interruptor de las tendencias de TikTok; sólo
 //                               quien administra
 //   POST /anuncios              Releer YA los anuncios de las búsquedas guardadas (dentro del tope)
+//   POST /no-sirve              { clave, clienteId?, deshacer? }: «No me sirve»: la pieza deja de salir y se aprende
+//   GET  /rubro/<cliente>       El rubro del cliente: si está encendido, cada cuánto, en qué gasta, sus palabras
+//   PUT  /rubro/<cliente>       { activo?, cada?, tiktok?, anuncios?, instagram?, palabras?, hashtags? }
+//   POST /rubro/<cliente>/proponer   La IA propone las palabras y los hashtags (no los guarda)
+//   POST /rubro/<cliente>/traer      { solo? }: una vuelta YA (o sólo «tiktok», «anuncios» o «instagram»). Gasta créditos
+//   POST /rubro/<cliente>/hashtags   { hashtag? }: la comprobación de si Meta deja buscar por hashtag (no gasta)
+//   PUT  /rubro                 { cada }: cada cuánto se busca si el cliente no dice otra cosa; sólo quien administra
 //   GET  /video?u=              El video de una pieza del CDN de Meta, por trozos (la CSP no deja verlo de fuera)
 //
 // Todo pasa por la capa de acceso: un colaborador sólo ve lo de sus clientes (la inspiración, las métricas y los
@@ -30,6 +37,9 @@ import {
   loMejor, clasificarPendientes, recrear, traerArchivo, piezasDelEspacio, creditosDeLaSemana, guardarTope, releerAnuncios, esperaDelEspacio,
   ErrorLoMejor,
 } from "../lib/loMejor.js";
+import { noMeSirve } from "../lib/loMejor.js";
+import { rubroDe, guardarRubro, guardarCadaGeneral, proponerPalabras, leerRubro, probarHashtags, ErrorRubro } from "../lib/rubro.js";
+import { FUENTES_RUBRO } from "../../src/lib/rubro.js";
 import { videoPermitido, cifraDe, nombreDelTipo } from "../../src/lib/loMejor.js";
 import { esDeTikTok } from "../../src/lib/scrapeCreators.js";
 
@@ -38,6 +48,7 @@ const CLAVE = /^[\w:.-]{3,120}$/;
 const MAX_VIDEO = 80 * 1024 * 1024;
 
 function fallo(e) {
+  if (e instanceof ErrorRubro) return json({ error: e.message }, e.estado ?? 400);
   if (e instanceof ErrorLoMejor) {
     const { estado, message, ...extra } = e;
     return json({ error: message, ...extra }, estado ?? 400);
@@ -80,7 +91,7 @@ export async function rutasLoMejor(req, env, { acceso, usuario, partes, metodo }
       const cliente = q("cliente");
       if (cliente && (!ID.test(cliente) || !(await acceso.leerUno("clients", { id: cliente })))) return noEncontrado("Cliente");
       const r = await loMejor(env, acceso, {
-        ventana: q("ventana"), cliente, red: q("red"), formato: q("formato"), tipo: q("tipo"), fuente: q("fuente"),
+        ventana: q("ventana"), cliente, red: q("red"), formato: q("formato"), tipo: q("tipo"), fuente: q("fuente"), grupo: q("grupo"),
         pieza: CLAVE.test(q("pieza")) ? q("pieza") : "",
       });
       return json({ ...r, sc: scConfigurado(env) });
@@ -142,6 +153,42 @@ export async function rutasLoMejor(req, env, { acceso, usuario, partes, metodo }
         const r = await guardarTope(acceso, b.tope, typeof b.tendencias === "boolean" ? { tendencias: b.tendencias } : {});
         difundir(env, acceso.ownerId, { tipo: "lo-mejor", que: "creditos", por: firma(usuario, req) });
         return json({ ...r, espera: await esperaDelEspacio(acceso), sc: scConfigurado(env) });
+      }
+    }
+
+    if (accion === "no-sirve" && metodo === "POST") {
+      const b = (await cuerpo(req)) ?? {};
+      if (!CLAVE.test(String(b.clave ?? ""))) return error("Falta la pieza.");
+      const clienteId = ID.test(String(b.clienteId ?? "")) && (await acceso.leerUno("clients", { id: String(b.clienteId) })) ? String(b.clienteId) : "";
+      return json(await noMeSirve(env, acceso, String(b.clave), { clienteId, deshacer: b.deshacer === true }));
+    }
+
+    if (accion === "rubro") {
+      const [, , clienteId, que] = partes;
+      if (!clienteId && metodo === "PUT") {
+        if (usuario?.rol !== "admin" || usuario?.empresa?.modo === "negocio") return error("Sólo quien administra cambia cada cuánto se busca.", 403);
+        const b = (await cuerpo(req)) ?? {};
+        return json({ cada: await guardarCadaGeneral(acceso, String(b.cada ?? "")) });
+      }
+      const cliente = ID.test(String(clienteId ?? "")) ? await acceso.leerUno("clients", { id: clienteId }) : null;
+      if (!cliente) return noEncontrado("Cliente");
+      if (!que && metodo === "GET") return json(await rubroDe(env, acceso, cliente.id));
+      if (!que && metodo === "PUT") {
+        const b = { ...((await cuerpo(req)) ?? {}) };
+        // En una empresa de la plataforma, cada cuánto se busca lo fija la plataforma (/plataforma → Funciones).
+        if (usuario?.empresa?.modo === "negocio") delete b.cada;
+        return json(await guardarRubro(env, acceso, cliente.id, b));
+      }
+      if (que === "proponer" && metodo === "POST") return json(await proponerPalabras(env, acceso, cliente));
+      if (que === "traer" && metodo === "POST") {
+        const b = (await cuerpo(req)) ?? {};
+        const solo = FUENTES_RUBRO.some((f) => f.id === b.solo) ? b.solo : "";
+        const r = await leerRubro(env, acceso, cliente.id, { fuente: "manual", solo });
+        return json({ ...r, rubro: await rubroDe(env, acceso, cliente.id) });
+      }
+      if (que === "hashtags" && metodo === "POST") {
+        const b = (await cuerpo(req)) ?? {};
+        return json(await probarHashtags(env, acceso, cliente.id, String(b.hashtag ?? "")));
       }
     }
 

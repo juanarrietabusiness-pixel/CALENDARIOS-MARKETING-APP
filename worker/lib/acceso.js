@@ -123,6 +123,10 @@ export const TABLAS_CON_DUENO = Object.freeze([
   // (worker/lib/tendencias.js).
   "tendencias_palabras",
   "tendencias_videos",
+  // «Lo mejor» por rubro (worker/lib/rubro.js): los ajustes de cada cliente (apagado de partida) y lo que se encontró
+  // de TikTok e Instagram.
+  "rubro_ajustes",
+  "rubro_piezas",
   // Las plantillas de plan que la agencia cambió o creó (worker/rutas/plantillas.js).
   "plantillas_plan",
   // La biblioteca de sonido de la AGENCIA (música y efectos para todos sus clientes; la de cada cliente vive en
@@ -231,6 +235,7 @@ export const TABLAS_CON_CLIENTE = Object.freeze([
   "anuncios_borradores",
   "marca_propuestas",
   "postpeer_perfiles",
+  "rubro_ajustes", "rubro_piezas",
 ]);
 
 /** Las que cuelgan de un calendario sin llevar el cliente: se acotan por el calendario. */
@@ -973,6 +978,28 @@ export async function tareasScPendientes(db, antesDe, semana, limite = 1) {
 }
 
 /**
+ * El rubro de los clientes que lo tienen ENCENDIDO y llevan su plazo sin buscarse (o nunca se buscó), de TODOS los
+ * espacios, el más atrasado primero. `cortes`: { semana, quincena, mes } → la fecha antes de la cual toca; el plazo de
+ * cada cliente es el suyo o, si no dijo, el de su espacio. Se saltan los espacios llenos esta semana. Sólo id y dueño.
+ */
+export async function rubrosPendientes(db, cortes, semana, limite = 1) {
+  const { results } = await db
+    .prepare(
+      `select r.owner_id as owner_id, r.id as id from rubro_ajustes r
+        left join lo_mejor_ajustes a on a.id = r.owner_id
+        where r.activo = 1 and ${ACTIVO('r.owner_id')}
+          and (a.sc_lleno is null or a.sc_lleno <> ?)
+          and (r.leido_at is null or r.leido_at <
+            (case coalesce(nullif(r.cada, ''), a.rubro_cada, 'mes') when 'semana' then ? when 'quincena' then ? else ? end))
+        order by r.leido_at is not null, r.leido_at asc
+        limit ?`,
+    )
+    .bind(semana, cortes.semana, cortes.quincena, cortes.mes, limite)
+    .all();
+  return results ?? [];
+}
+
+/**
  * Los espacios con piezas de «Lo mejor» SIN clasificar (la inspiración publicada desde `desde` y los anuncios y las
  * tendencias de TikTok vistos desde entonces), de TODOS los espacios: el cron clasifica unas pocas por vuelta. La clave
  * se arma como `claveDeInspiracion`, `claveDeAnuncio` y `claveDeTendencia` (src/lib/loMejor.js). Sólo el dueño.
@@ -995,9 +1022,14 @@ export async function espaciosPorClasificar(db, desde, limite = 1) {
          select v.owner_id from tendencias_videos v
           where v.visto_at >= ?
             and not exists (select 1 from lo_mejor_piezas l where l.owner_id = v.owner_id and l.clave = 'tt:' || v.externo_id)
+         union
+         select r.owner_id from rubro_piezas r
+          where r.visto_at >= ?
+            and not exists (select 1 from lo_mejor_piezas l where l.owner_id = r.owner_id and l.clave =
+              (case when r.red = 'tiktok' then 'tt:' else 'ig:' end) || r.externo_id)
        ) where ${ACTIVO()} limit ?`,
     )
-    .bind(desde, desde, desde, limite)
+    .bind(desde, desde, desde, desde, limite)
     .all();
   return results ?? [];
 }

@@ -16,6 +16,7 @@ import {
 } from "../lib/plataformaApi";
 import { ZONA_POR_DEFECTO } from "../lib/zona";
 import { FUNCIONES_PLAN, CARO_DESDE } from "../lib/funcionesPlataforma";
+import { CADA_RUBRO } from "../lib/rubro";
 import { MODELOS, costoDePieza, etiquetaDeCosto, NOMBRE_MOTOR } from "../lib/estudioCatalogo";
 
 // ============================================================
@@ -258,6 +259,7 @@ function Funciones({ espacio, onCambio }) {
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
 
+  const [rubroCada, setRubroCada] = useState("mes");
   const tomar = (a) => {
     setFunciones(new Set(a?.funciones ?? []));
     setModelos(new Set(a?.modelos ?? []));
@@ -265,7 +267,7 @@ function Funciones({ espacio, onCambio }) {
   };
   useEffect(() => {
     let vivo = true;
-    cargarFunciones(espacio.id).then((x) => vivo && tomar(x.apagadas), (e) => vivo && setAviso({ tipo: "error", texto: e.message || "No se pudo leer." }));
+    cargarFunciones(espacio.id).then((x) => { if (vivo) { tomar(x.apagadas); setRubroCada(x.rubroCada || "mes"); } }, (e) => vivo && setAviso({ tipo: "error", texto: e.message || "No se pudo leer." }));
     return () => { vivo = false; };
   }, [espacio.id]);
 
@@ -280,7 +282,7 @@ function Funciones({ espacio, onCambio }) {
     setOcupado(true);
     setAviso(null);
     try {
-      const { apagadas } = await fijarFunciones(espacio.id, { funciones: [...funciones], modelos: [...modelos] });
+      const { apagadas } = await fijarFunciones(espacio.id, { funciones: [...funciones], modelos: [...modelos], rubroCada });
       tomar(apagadas);
       const cuantas = apagadas.funciones.length + apagadas.modelos.length;
       setAviso({ tipo: "ok", texto: cuantas ? `Guardado: ${nombreDeEspacio(espacio)} tiene apagadas ${apagadas.funciones.length} ${apagadas.funciones.length === 1 ? "función" : "funciones"} y ${apagadas.modelos.length} ${apagadas.modelos.length === 1 ? "modelo" : "modelos"}.` : `Guardado: ${nombreDeEspacio(espacio)} lo tiene todo.` });
@@ -345,6 +347,14 @@ function Funciones({ espacio, onCambio }) {
               </li>
             ))}
           </ul>
+          {!funciones.has("tendencias") && (
+            <label className="plataforma-check" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
+              <span>«Lo mejor» de su rubro se busca <span className="hint">· cada vuelta gasta hasta 3 créditos de Scrape Creators por cada marca que lo tenga encendido</span></span>
+              <select className="input" style={{ width: "auto" }} value={rubroCada} disabled={ocupado} onChange={(e) => setRubroCada(e.target.value)} aria-label="Cada cuánto se busca lo mejor de su rubro">
+                {CADA_RUBRO.map((c) => <option key={c.id} value={c.id}>{c.nombre.toLowerCase()}</option>)}
+              </select>
+            </label>
+          )}
           <div className="plataforma-acciones">
             <button type="button" className="btn btn-secondary btn-sm" disabled={ocupado} onClick={() => setModelos(new Set([...modelos, ...caros]))}>
               Apagar los caros (desde {usd(CARO_DESDE)} por pieza)

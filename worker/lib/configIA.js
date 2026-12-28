@@ -89,7 +89,7 @@ export const FUNCIONES_IA = Object.freeze({
   // «planificador del mes»: el que mira el mes entero antes de que el motor escriba (lib/motorTextos.js), con el modelo del chat.
   asistente: ["asistente", "resumen del chat", "título de conversación", "director de arte", "planificador del mes"],
   prompts: ["prompt de imagen"],
-  analisis: ["informe", "auditoria", "cerebro", "ADN de marca", "kit de marca", "kit desde imágenes", "revisión de marca", "control de calidad", "sistema de diseño", "aprendizaje visual", "estudio de mercado", "catálogo", "referencia de competencia", "revisión de textos", "estratega de campañas", "diagnóstico de campañas", "informe de anuncios", "saber del rubro", "lo que funciona en la competencia", "revisión de video", "piezas juntas", "clasificar lo mejor", "vigencia de historias", "números del negocio", "voz del cliente", "lenguaje del cliente",
+  analisis: ["informe", "auditoria", "cerebro", "ADN de marca", "kit de marca", "kit desde imágenes", "revisión de marca", "control de calidad", "sistema de diseño", "aprendizaje visual", "estudio de mercado", "catálogo", "referencia de competencia", "revisión de textos", "estratega de campañas", "diagnóstico de campañas", "informe de anuncios", "saber del rubro", "lo que funciona en la competencia", "revisión de video", "piezas juntas", "clasificar lo mejor", "palabras del rubro", "vigencia de historias", "números del negocio", "voz del cliente", "lenguaje del cliente",
     // El video: el desglose toma por toma de un video y si cada fotograma del storyboard está listo para animarse.
     "desglose de video", "fotograma listo para animar"],
 });

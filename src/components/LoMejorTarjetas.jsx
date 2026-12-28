@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import SelectorFecha from "./SelectorFecha";
 import { FUENTES, FORMATOS_LO_MEJOR, REDES_LO_MEJOR, CAMINOS, ideaDeLoMejor } from "../lib/loMejor";
-import { traerLoMejor, crearConClaudeLoMejor } from "../lib/loMejorApi";
+import { traerLoMejor, crearConClaudeLoMejor, noMeSirveLoMejor } from "../lib/loMejorApi";
 import { haceCuanto } from "../lib/competencia";
 import { fechaEnZona } from "../lib/agenda";
 import "./LoMejor.css";
@@ -108,6 +108,12 @@ function Tarjeta({ p, clientes, clienteFijo, lectura, onLlevar, arrastrable, ocu
             </button>
           )}
           {p.enlace && <a className="btn btn-ghost btn-sm" href={p.enlace} target="_blank" rel="noopener noreferrer"><Icon name="external" size={13} /> Ver el original</a>}
+          {!lectura && (
+            <button type="button" className="btn btn-ghost btn-sm" disabled={ocupado} onClick={() => onAccion("nosirve", p, cliente)}
+              title="Deja de salir, y lo parecido baja">
+              <Icon name="thumbsDown" size={13} /> No me sirve
+            </button>
+          )}
         </div>
         {llevando && (
           <div className="lo-mejor-llevar">
@@ -132,6 +138,18 @@ export default function LoMejorTarjetas({ piezas = [], clientes = [], clienteFij
   const [trabajando, setTrabajando] = useState("");
   const [recreando, setRecreando] = useState(null); // { pieza, cliente }
   const [extraer, setExtraer] = useState(null); // { client, inicial, formula }
+  // «No me sirve»: la tarjeta se va en el momento y queda un «Deshacer» a la vista.
+  const [ocultas, setOcultas] = useState(() => new Set());
+  const [descartada, setDescartada] = useState(null); // { clave, clienteId }
+  const deshacer = async () => {
+    const d = descartada;
+    if (!d) return;
+    setDescartada(null);
+    try {
+      await noMeSirveLoMejor(d.clave, d.clienteId, true);
+      setOcultas((o) => { const n = new Set(o); n.delete(d.clave); return n; });
+    } catch (e) { onError(e.message); }
+  };
 
   const conTrabajo = async (clave, hacer) => {
     if (trabajando) return;
@@ -194,6 +212,13 @@ export default function LoMejorTarjetas({ piezas = [], clientes = [], clienteFij
         setExtraer({ client: cliente, formula, inicial: { id: archivo.id, src: archivo.src, nombre: `Video de ${p.cuenta || "referencia"}`, cuenta: p.cuenta, enlace: p.enlace } });
         return;
       }
+      if (que === "nosirve") {
+        const clienteId = clienteFijo || "";
+        await noMeSirveLoMejor(p.clave, clienteId);
+        setOcultas((o) => new Set(o).add(p.clave));
+        setDescartada({ clave: p.clave, clienteId });
+        return;
+      }
       if (que === "claude") {
         const r = await crearConClaudeLoMejor(p.clave, idDe(cliente));
         onAviso(r.copiado ? `Abierto en Claude (el mensaje también está copiado): ${r.mensaje}` : `Abierto en Claude. Si no se escribió solo, pega esto: ${r.mensaje}`);
@@ -204,12 +229,19 @@ export default function LoMejorTarjetas({ piezas = [], clientes = [], clienteFij
   return (
     <>
       <ul className="lo-mejor-tarjetas">
-        {piezas.map((p) => (
+        {piezas.filter((p) => !ocultas.has(p.clave)).map((p) => (
           <Tarjeta key={p.clave} p={p} clientes={clientes} clienteFijo={clienteFijo} lectura={lectura} onLlevar={onLlevar}
             arrastrable={Boolean(llevarRef)} ocupado={Boolean(trabajando)} onAccion={accion} destacar={p.clave === destacada} />
         ))}
       </ul>
       {trabajando && <p role="status" className="hint lo-mejor-trabajando">Trabajando…</p>}
+      {descartada && (
+        <p role="status" className="lo-mejor-deshacer">
+          Ya no sale, y lo parecido baja.
+          <button type="button" className="btn btn-secondary btn-sm" onClick={deshacer}>Deshacer</button>
+          <button type="button" className="btn-icon" aria-label="Cerrar el aviso" onClick={() => setDescartada(null)}><Icon name="close" size={16} /></button>
+        </p>
+      )}
       <Suspense fallback={null}>
         {recreando && (
           <RecrearLoMejor pieza={recreando.pieza} clientes={clienteFijo ? clientes.filter((c) => idDe(c) === clienteFijo) : clientes}

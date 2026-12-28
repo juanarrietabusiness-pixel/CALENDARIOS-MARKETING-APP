@@ -38,7 +38,7 @@ import { json, error, sinContenido, cuerpo, noEncontrado } from "../lib/respuest
 import {
   negocioDePrueba, crearNegocioDePrueba, reiniciarNegocioDePrueba,
   listarEspacios, detalleEspacio, listarRegistro, registrar, listarAltas, crearAlta, cancelarAlta,
-  renovarAlta, fijarModo, crearEnlaceContrasena, leerAyuda, fijarAyuda, leerNovedades, publicarNovedad, quitarNovedad, fijarEstado, borrarEmpresa, fijarCredito, recargar, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA, espacioConPlan,
+  renovarAlta, fijarModo, crearEnlaceContrasena, leerAyuda, fijarAyuda, leerNovedades, publicarNovedad, quitarNovedad, fijarEstado, borrarEmpresa, fijarCredito, recargar, rubroCadaDe, portafolio, asignarPortafolio, funcionesDe, fijarFunciones, copiarMetodoA, espacioConPlan,
 } from "../lib/plataforma.js";
 import { difundir } from "../lib/vivo.js";
 
@@ -86,13 +86,13 @@ export async function rutasPlataforma(req, env, { partes, metodo, usuario }) {
   }
   if (seccion === "espacios" && id && sub === "funciones") {
     try {
-      if (metodo === "GET") return json({ apagadas: await funcionesDe(db, id) });
+      if (metodo === "GET") return json({ apagadas: await funcionesDe(db, id), rubroCada: await rubroCadaDe(db, id) });
       if (metodo !== "PUT") return noEncontrado("Ruta");
-      const { funciones, modelos } = (await cuerpo(req)) ?? {};
-      const apagadas = await fijarFunciones(db, id, { funciones, modelos }, usuario.id);
+      const { funciones, modelos, rubroCada } = (await cuerpo(req)) ?? {};
+      const apagadas = await fijarFunciones(db, id, { funciones, modelos, rubroCada: String(rubroCada ?? "") }, usuario.id);
       // Las pantallas abiertas de esa empresa vuelven a pedir la sesión (y con ella lo apagado) sin recargar.
       difundir(env, id, { tipo: "plan", por: { userId: usuario.id, nombre: "Juancito Ads", color: "#1E90FF" } });
-      return json({ apagadas });
+      return json({ apagadas, rubroCada: await rubroCadaDe(db, id) });
     } catch (e) {
       return error(e.message, 400);
     }

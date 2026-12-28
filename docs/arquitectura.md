@@ -102,6 +102,9 @@ src/
     loMejor.js            «Lo mejor del momento»: la clave de una pieza, la señal de cada fuente y su PERCENTIL, la ventana, la cifra
                           de la tarjeta, los tipos (sin limitarse) y cómo se recrea cada uno, la clasificación, el próximo día libre
                           (puro; también el Worker)
+    rubro.js              «Lo mejor» por rubro, lo PURO (también el Worker): cada cuánto, limpiar palabras y hashtags, la palabra que
+                          toca, lo que cuesta una vuelta, la vara de lo viral, leer Instagram (Meta y Scrape Creators), los pedidos,
+                          los grupos de la pantalla (`grupoDe`) y lo que se aprende (`aprender`, `conGustos`)
     loMejorApi.js         Cliente de /api/lo-mejor (leer, clasificar, recrear con su costo, traer, «Crear con Claude», créditos)
     referenciasPost.js    Los archivos de REFERENCIA de una publicación (`post.referencias`): aparte de `medios`, no se publican
     consciencia.js        Niveles de consciencia (Schwartz) y deseos de Reiss: pequeño, para el bundle principal
@@ -676,7 +679,8 @@ src/
                           la agencia no la ve (firma como Juancito Ads); sólo el administrador
     SeccionScrapeCreators.jsx  Ajustes → Integraciones: la llave de Scrape Creators, el tope de créditos por semana, lo gastado, lo
                           que espera su lectura (cuentas de TikTok, palabras, anuncios) y el interruptor de las tendencias de TikTok
-    TendenciasTikTok.jsx  Las palabras o #hashtags de las tendencias de TikTok de un cliente (en Inspiración → Cuentas)
+    RubroPanel.jsx        El RUBRO de un cliente (lazy, en «Lo mejor» del cliente → «Rubro»): el interruptor (nace apagado), sus palabras y
+                          hashtags (la IA los propone), cada cuánto, en qué busca, lo gastado y «Buscar ahora»; su hoja, RubroPanel.css
     CuentasReferencia.jsx Las cuentas fijas de un cliente (red, @, tipo, nota): en Resultados y en Inspiración
     BibliotecaSC.jsx      La Biblioteca por Scrape Creators: empresa o palabra, filtros, cada anuncio con analizar, traer,
                           al banco de ideas y transcribir (lazy)
@@ -948,6 +952,9 @@ worker/
                           el TOPE semanal de créditos (lo comparten anuncios y TikTok) y TikTok: leer una cuenta, buscar una
                           palabra y traer un video a la galería (sólo de sus dominios, sin la llave, sin pagar dos veces)
     tendencias.js         Las tendencias de TikTok de cada cliente: sus palabras, leer una (los videos con más vistas) y guardarlas
+    rubro.js              «Lo mejor» por RUBRO (0103): los ajustes de un cliente, proponer palabras con IA, probar los hashtags de
+                          Meta, UNA vuelta (TikTok y anuncios por Scrape Creators, Instagram por hashtags de Meta o por SC), lo que
+                          aprende («No me sirve», lo recreado) y la tarea del cron `rubro` (un cliente por vuelta, dentro del tope)
     negocio.js            Los números del negocio: leer y guardar (`anuncios_clientes.negocio`), lo de Meta en 30 días (una
                           llamada), la IA que propone sin guardar, y la ruta (la despacha rutas/anuncios.js)
     ventas.js             El enlace de ventas: el testigo (una vez), guardar una semana, la pauta y las conversaciones de

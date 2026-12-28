@@ -8,6 +8,12 @@
 .lo-mejor-error { margin: var(--sp-2) 0; color: var(--danger); font-size: var(--fs-xs); }
 .lo-mejor-aviso { margin: var(--sp-2) 0; font-size: var(--fs-xs); color: var(--text-muted); }
 .lo-mejor-trabajando { margin: var(--sp-2) 0; }
+/* Las pestañas por tipo de pieza: en una fila que se desliza (en el teléfono no caben las seis). */
+.lo-mejor-grupos { display: flex; gap: var(--sp-1); overflow-x: auto; scrollbar-width: none; margin: var(--sp-2) 0; padding-bottom: 2px; }
+.lo-mejor-grupos::-webkit-scrollbar { display: none; }
+.lo-mejor-grupos .filter-chip { flex: 0 0 auto; }
+/* «No me sirve»: el aviso con «Deshacer», pegado abajo para que se vea aunque la lista sea larga. */
+.lo-mejor-deshacer { position: sticky; bottom: var(--sp-3); z-index: 2; display: flex; align-items: center; gap: var(--sp-2); width: fit-content; max-width: 100%; margin: var(--sp-3) auto 0; padding: var(--sp-2) var(--sp-3); background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--elev-2); font-size: var(--fs-sm); }
 .lo-mejor-vacio { padding: var(--sp-6) var(--sp-3); text-align: center; color: var(--text-dim); font-size: var(--fs-sm); }
 
 .lo-mejor-tarjetas {
@@ -99,4 +105,8 @@
   .lo-mejor-pestanas, .inspiracion > .bank-panel-filtros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-items: center; }
   .lo-mejor-pestanas > *, .inspiracion > .bank-panel-filtros > .filter-chip { flex-shrink: 0; }
   .inspiracion .bank-panel-cabecera { flex-wrap: wrap; gap: var(--sp-2); }
+}
+/* En el teléfono la barra de abajo tapa lo pegado al borde: el «Deshacer» va por encima de ella. */
+@media (max-width: 1023.98px) {
+  .lo-mejor-deshacer { bottom: calc(var(--barra-inferior-h) + env(safe-area-inset-bottom, 0px) + var(--sp-3)); }
 }

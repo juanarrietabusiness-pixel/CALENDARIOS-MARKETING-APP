@@ -8,7 +8,7 @@ import { leerLoMejor, clasificarLoMejor } from "../lib/loMejorApi";
 // no tiene tipo (una vez por ventana abierta: es barato, pero no gratis).
 // ============================================================
 
-export function useLoMejor({ ventana = "semana", cliente = "", red = "", formato = "", tipo = "", fuente = "", pieza = "", pulso = 0, lectura = false } = {}) {
+export function useLoMejor({ ventana = "semana", cliente = "", red = "", formato = "", tipo = "", fuente = "", grupo = "", pieza = "", pulso = 0, lectura = false } = {}) {
   const [datos, setDatos] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -16,7 +16,7 @@ export function useLoMejor({ ventana = "semana", cliente = "", red = "", formato
 
   const cargar = useCallback(async () => {
     try {
-      const d = await leerLoMejor({ ventana, cliente, red, formato, tipo, fuente, pieza });
+      const d = await leerLoMejor({ ventana, cliente, red, formato, tipo, fuente, grupo, pieza });
       setDatos(d);
       setError("");
       return d;
@@ -26,7 +26,7 @@ export function useLoMejor({ ventana = "semana", cliente = "", red = "", formato
     } finally {
       setCargando(false);
     }
-  }, [ventana, cliente, red, formato, tipo, fuente, pieza]);
+  }, [ventana, cliente, red, formato, tipo, fuente, grupo, pieza]);
 
   useEffect(() => { setCargando(true); void cargar(); }, [cargar, pulso]);
 

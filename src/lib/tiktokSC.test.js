@@ -111,7 +111,8 @@ describe("«rinde» en vistas y la cifra de la tarjeta", () => {
     expect(c.texto).toBe("1,2 M de vistas");
     expect(c.detalle).toBe("45 mil me gusta · 1,2 mil compartidos · por #babyshower");
     expect(cifraDe({ fuente: "tendencia", cifras: { vistas: 45300 } }).texto).toBe("45 mil vistas");
-    expect(FUENTES.tendencia.nombre).toBe("Tendencia de TikTok");
+    // Desde 0103 también trae Instagram del rubro: ya no es «de TikTok».
+    expect(FUENTES.tendencia.nombre).toBe("Tendencia del rubro");
   });
 
   it("la misma pieza de TikTok es UNA: seguida, en tendencia y guardada en el banco", () => {

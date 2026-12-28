@@ -505,6 +505,10 @@ no aquí.
   publicación a pantalla completa, crear en dos toques, «Lo mejor» como contenido, limpieza). APROBADA y HECHA (las seis, sólo
   por debajo de 1024 px: `BarraInferior.jsx`, `HojaCrear.jsx`, `calendario/AgendaMovil.jsx`, `lib/loQueSigue.js`,
   `useEsTelefono`); lo hecho y lo que se simplificó, en su §7. Sin probar en teléfonos reales.
+- «Lo mejor» por RUBRO (0103, aprobado el 2026-12-28; sin documento propio): «Lo mejor» sin «lo tuyo» y por tipo de pieza;
+  por cliente, apagado de partida, se busca lo más viral de su rubro sin país (TikTok y anuncios por Scrape Creators,
+  Instagram por hashtags de Meta o por Scrape Creators), cada semana, quincena o mes, dentro del tope; «No me sirve» y lo
+  recreado enseñan. `src/lib/rubro.js`, `worker/lib/rubro.js`, `RubroPanel.jsx`. Sin probar contra los servicios reales.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,
