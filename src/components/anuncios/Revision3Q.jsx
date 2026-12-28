@@ -7,7 +7,7 @@ import { ventasDelCliente } from "../../lib/ventasApi";
 import * as api from "../../lib/anunciosApi";
 import { formatoMoneda } from "../../lib/anuncios";
 import { analizarRuta, construirRuta, navegar } from "../../lib/rutas";
-import { pasosDelConsejo, pasosDeAlerta, unicoEnLaRevision } from "../../lib/consejos3q";
+import { pasosDelConsejo, pasosDeAlerta, unicoEnLaRevision, consejoDeVentas } from "../../lib/consejos3q";
 import { recorridoDeFila } from "../../lib/recorridoWeb";
 import { saludDelPixel } from "../../lib/revisarDestino";
 import { ESTADOS_Q1, TEXTO_EXIGENCIA, SEMAFOROS, VENTANAS, valorQ2, METRICAS_Q2 } from "../../lib/tresQ";
@@ -17,6 +17,8 @@ import QueEs from "./QueEs";
 import Semaforo from "./Semaforo";
 import PasosConsejo, { AntesDeCambiar } from "./PasosConsejo";
 import RecorridoWeb from "./RecorridoWeb";
+import AvisoDesajuste from "./AvisoDesajuste";
+import OrigenRoas from "./OrigenRoas";
 
 // ============================================================
 // La REVISIÓN 3Q de lo que corre en el Ads Manager de un cliente (curso de campañas, entrega 5)
@@ -251,7 +253,7 @@ function Campana({ c, ctx }) {
           <span className="r3q-nivel">Campaña</span>
           <h3>{c.nombre}</h3>
           <p className="hint">
-            {c.nombreObjetivo}{c.cbo ? " · el presupuesto lo lleva la campaña" : ""}{c.referencia?.ref ? ` · número mágico ${formatoMoneda(c.referencia.ref, ctx.moneda)} por ${singular(c.nombreResultado)}` : " · sin número mágico"}
+            {c.nombreObjetivo}{c.cbo ? " · el presupuesto lo lleva la campaña" : ""}{c.referencia?.ref ? ` · número mágico ${formatoMoneda(c.referencia.ref, ctx.moneda)} por ${singular(c.nombreResultado)}` : c.referencia?.formulario ? " · formulario: no se compara con el número mágico de WhatsApp" : " · sin número mágico"}
           </p>
         </div>
         <Semaforo s={c.semaforo} />
@@ -260,8 +262,9 @@ function Campana({ c, ctx }) {
       <QueHacer x={c} />
       {recorrido && (
         <div className="r3q-recorrido">
-          <p className="r3q-que"><strong>El recorrido en la web</strong> <span className="hint">· últimos {recorrido.dias} días</span></p>
+          <p className="r3q-que"><strong>{recorrido.titulo ?? "El recorrido en la web"}</strong> <span className="hint">· últimos {recorrido.dias} días</span></p>
           <RecorridoWeb recorrido={recorrido} />
+          {recorrido.nota && <p className="hint">{recorrido.nota}</p>}
         </div>
       )}
       <Acciones x={c} nivel="campana" campana={c} ctx={ctx} />
@@ -384,7 +387,7 @@ function TablaQ1({ q, dinero }) {
           <tr><th scope="row">Gasto</th>{VENTANAS.map((w) => <td key={w}>{dinero(q.ventanas[w].gasto)}</td>)}</tr>
           <tr><th scope="row">{q.resultado.charAt(0).toUpperCase() + q.resultado.slice(1)}</th>{VENTANAS.map((w) => <td key={w}>{q.ventanas[w][q.resultado] ?? 0}</td>)}</tr>
           <tr><th scope="row">{q.metrica}</th>{VENTANAS.map((w) => <td key={w}>{dinero(q.ventanas[w].real)}</td>)}</tr>
-          {q.canal === "web" && <tr><th scope="row">ROAS</th>{VENTANAS.map((w) => <td key={w}>{q.ventanas[w].roas > 0 ? `${coma(Math.round(q.ventanas[w].roas * 100) / 100)}×` : "—"}</td>)}</tr>}
+          {q.canal === "web" && <tr><th scope="row">ROAS <OrigenRoas origen="meta" /></th>{VENTANAS.map((w) => <td key={w}>{q.ventanas[w].roas > 0 ? `${coma(Math.round(q.ventanas[w].roas * 100) / 100)}×` : "—"}</td>)}</tr>}
           <tr>
             <th scope="row">Frente al número mágico</th>
             {VENTANAS.map((w) => {
@@ -465,29 +468,62 @@ function NumeroMagico({ d, irANegocio }) {
   );
 }
 
-/** Las ventas de la semana (el enlace del cliente): la tasa de cierre medida y el ROAS real frente al de equilibrio. */
-function Ventas({ v, roasEquilibrio, irANegocio }) {
+/**
+ * Las ventas de la semana (el enlace del cliente): la tasa de cierre medida y el ROAS real frente al de equilibrio.
+ * Si llegan conversaciones y se cierran pocas, el botón abre el proceso de venta por WhatsApp, no el anuncio.
+ */
+function Ventas({ v, roasEquilibrio, irANegocio, slug = "", kitWhatsApp = null, onIr = null }) {
   if (!v) return null;
   const r = v.resumen ?? {};
   const moneda = v.meta?.moneda ?? "USD";
   const sinMedir = textoSinMedir(r.sinMedir);
   const frente = roasFrenteAlEquilibrio(r.roas, roasEquilibrio);
+  const pocasVentas = consejoDeVentas({ resumen: r, roasEquilibrio, kitWhatsApp, slug });
   return (
     <section className="r3q-tarjeta" aria-labelledby="r3q-ventas">
       <h2 id="r3q-ventas" className="r3q-titulo"><Icon name="trending" size={18} /> Las ventas de las últimas semanas</h2>
       <dl className="r3q-magico">
         <div><dt>Tasa de cierre medida</dt><dd>{r.tasa?.tasa == null ? "—" : pctFraccion(r.tasa.tasa)}</dd></div>
-        <div><dt>ROAS real (lo vendido ÷ la pauta)</dt><dd>{r.roas == null ? "—" : `${coma(Math.round(r.roas * 100) / 100)}×`}</dd></div>
+        <div><dt>ROAS real (lo vendido ÷ la pauta) <OrigenRoas origen="ajustado" /></dt><dd>{r.roas == null ? "—" : `${coma(Math.round(r.roas * 100) / 100)}×`}</dd></div>
         {roasEquilibrio ? <div><dt>ROAS de equilibrio</dt><dd>{coma(roasEquilibrio)}×</dd></div> : null}
         <div><dt>Costo real por venta</dt><dd>{r.costoPorVenta == null ? "—" : formatoMoneda(r.costoPorVenta, moneda)}</dd></div>
       </dl>
       {frente && <p className={`notice ${frente.gana ? "notice-ok" : "notice-error"}`}>{frente.texto}</p>}
+      {pocasVentas && (
+        <div className="notice notice-warn r3q-pocas-ventas">
+          <p><strong>{pocasVentas.titulo}.</strong> {pocasVentas.porque}</p>
+          {pocasVentas.kit && <p>{pocasVentas.kit}</p>}
+          <PasosConsejo pasos={pocasVentas.pasos} onIr={onIr} />
+        </div>
+      )}
       {r.tasa?.motivo && <p className="hint">{r.tasa.motivo}</p>}
       {r.tasa?.aviso && <p className="hint">{r.tasa.aviso}</p>}
       {sinMedir && <p className="hint">{sinMedir}</p>}
       <QueEs termino="tasaCierre" />
       <QueEs termino="roas" />
       <p className="hint"><a href="/" onClick={irANegocio}>Marca → Números del negocio</a>: las ventas de cada semana y el enlace del cliente.</p>
+    </section>
+  );
+}
+
+/**
+ * ¿Funcionó lo que se cambió desde aquí hace una o dos semanas? (src/lib/efectoCambio.js): cada pausa y cada cambio de
+ * presupuesto, con cómo iba antes y cómo va ahora. El tono va con texto («va mejor», «va peor»), no sólo con color.
+ */
+function EfectosDeCambios({ efectos }) {
+  if (!Array.isArray(efectos) || !efectos.length) return null;
+  return (
+    <section className="r3q-tarjeta" aria-labelledby="r3q-efectos">
+      <h2 id="r3q-efectos" className="r3q-titulo"><Icon name="undo" size={18} /> Lo que cambiaste hace una o dos semanas: ¿funcionó?</h2>
+      <ul className="r3q-efectos">
+        {efectos.map((e) => (
+          <li key={e.clave} data-tono={e.tono}>
+            <p><strong>{e.titulo}.</strong> {e.texto}</p>
+            <p className="hint">{e.consejo}{e.ojo ? ` ${e.ojo}` : ""}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="hint" style={{ margin: 0 }}>Compara los últimos 7 días con los 16 de antes del cambio (los días 15 a 30). Por eso conviene un cambio a la vez: así se sabe cuál funcionó.</p>
     </section>
   );
 }
@@ -653,11 +689,15 @@ export default function Revision3Q({ client, esAdmin = false, soloLectura = fals
           {d.avisoCreativo && <p className="hint">{d.avisoCreativo}</p>}
           {d.explicacion && <p className="r3q-explicacion">{d.explicacion}</p>}
           {d.avisoIA && <p className="hint">Sin explicación de la IA: {d.avisoIA}</p>}
+          {/* Lo que hacen las campañas no coincide con la ficha: se avisa arriba; no cambia nada por sí solo. */}
+          <AvisoDesajuste desajuste={d.desajuste} slug={slug} onIr={ir} />
           <Resumen d={d} />
           <AlertasDelDia d={d} slug={slug} onIr={ir} onDestino={abrirDestino} />
+          {d.pixel?.aviso && <p className="hint"><Icon name="info" size={14} /> {d.pixel.aviso}</p>}
+          <EfectosDeCambios efectos={d.efectos} />
           <div className="r3q-arriba">
             <NumeroMagico d={d} irANegocio={irANegocio} />
-            <Ventas v={ventas} roasEquilibrio={d.numero?.roasEquilibrio} irANegocio={irANegocio} />
+            <Ventas v={ventas} roasEquilibrio={d.numero?.roasEquilibrio} irANegocio={irANegocio} slug={slug} kitWhatsApp={d.kitWhatsApp ?? null} onIr={ir} />
           </div>
           <section aria-labelledby="r3q-campanas">
             <h2 id="r3q-campanas" className="r3q-titulo">
@@ -680,7 +720,7 @@ export default function Revision3Q({ client, esAdmin = false, soloLectura = fals
             <RevisarDestino
               destino={destino.destino}
               nombre={destino.nombre}
-              datos={{ slug, cuenta: d?.cuenta?.externoId ?? "", pixel: saludDelPixel(d?.alertasDia), pixelId: d?.pixel?.pixeles?.[0]?.id ?? "", kitWhatsApp: d?.kitWhatsApp ?? null }}
+              datos={{ slug, cuenta: d?.cuenta?.externoId ?? "", pixel: saludDelPixel(d?.alertasDia), pixelId: d?.pixel?.enUso?.[0] ?? d?.pixel?.pixeles?.[0]?.id ?? "", kitWhatsApp: d?.kitWhatsApp ?? null }}
               onIr={ir}
               onClose={() => setDestino(null)}
             />

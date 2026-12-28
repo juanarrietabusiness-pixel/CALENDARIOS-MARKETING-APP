@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { ETIQUETAS_BASE } from "./kitWhatsApp.js";
 import { revisar } from "./tresQ.js";
 import { ACCION_MENSAJE } from "./anuncios.js";
 import { revisarAntes, tipoDeDestino, arreglosDelDestino, saludDelPixel, TIPOS_DESTINO, MIN_CLICS_DESTINO } from "./revisarDestino.js";
@@ -69,7 +70,8 @@ describe("la lista de arreglos: corta, por tipo de destino y con lo que los dato
     for (const tipo of Object.keys(TIPOS_DESTINO)) {
       const lista = arreglosDelDestino({ tipo });
       expect(lista.length).toBeGreaterThanOrEqual(4);
-      expect(lista.length).toBeLessThanOrEqual(6);
+      // La de la tienda es la más larga: lo que la agencia repasa en una página que vende (ocho puntos).
+      expect(lista.length).toBeLessThanOrEqual(8);
       for (const x of lista) {
         expect(x.titulo.length).toBeGreaterThan(8);
         expect(x.detalle.length).toBeGreaterThan(20);
@@ -77,7 +79,15 @@ describe("la lista de arreglos: corta, por tipo de destino y con lo que los dato
       }
     }
     // Sin nada que señalar, el orden es el de urgencia: lo primero, que el anuncio lleve a donde debe.
-    expect(arreglosDelDestino({ tipo: "tienda" })[0].id).toBe("enlace");
+    expect(arreglosDelDestino({ tipo: "tienda" }).map((x) => x.id)).toEqual(["enlace", "carga", "medir", "precio", "fotos", "boton", "pago", "formas"]);
+    const tienda = Object.fromEntries(arreglosDelDestino({ tipo: "tienda" }).map((x) => [x.id, x]));
+    expect(tienda.precio.titulo).toBe("El precio y las opiniones, arriba");
+    expect(tienda.fotos.titulo).toBe("Fotos claras y las medidas");
+    expect(tienda.boton.titulo).toBe("El botón de comprar, siempre a la vista");
+    expect(tienda.pago.titulo).toBe("Pagar en una sola pantalla");
+    expect(tienda.formas.titulo).toBe("Varias formas de pago");
+    // La página que tarda: a partir de cinco segundos.
+    expect(tienda.carga.detalle).toMatch(/más de cinco segundos/);
     expect(arreglosDelDestino({ tipo: "whatsapp" })[0].id).toBe("enlace");
   });
 
@@ -87,9 +97,14 @@ describe("la lista de arreglos: corta, por tipo de destino y con lo que los dato
     const recorrido = recorridoWeb(c, { base });
     expect(recorrido.peor.a).toBe("compra");
     const lista = arreglosDelDestino({ tipo: "tienda", recorrido });
+    // Donde se pierde MÁS gente (del pago a la compra) va lo primero…
     expect(lista[0]).toMatchObject({ id: "pago", estado: "senalado" });
     expect(lista[0].senal).toMatch(/aquí es donde se pierde más gente/);
-    expect(lista.filter((x) => x.estado === "senalado").map((x) => x.id)).toEqual(["pago"]);
+    expect(lista[1]).toMatchObject({ id: "formas", estado: "senalado" });
+    // …y después, los arreglos de los OTROS pasos que también quedan por debajo de su referencia (el carrito).
+    expect(recorrido.cortes.map((x) => x.a)).toEqual(["compra", "pago", "carrito"]);
+    expect(lista.filter((x) => x.estado === "senalado").map((x) => x.id)).toEqual(["pago", "formas", "precio", "fotos", "boton"]);
+    expect(lista[2].senal).toMatch(/también queda por debajo de su referencia/);
   });
 
   it("el píxel que calla, o que registra menos un evento, va lo primero: sin medir no se ve lo demás", () => {
@@ -98,7 +113,11 @@ describe("la lista de arreglos: corta, por tipo de destino y con lo que los dato
     expect(callado[0].senal).toMatch(/dejó de registrar/);
     const caido = arreglosDelDestino({ tipo: "tienda", pixel: saludDelPixel([{ tipo: "pixel-evento", eventos: [{ id: "compra", nombre: "compras" }] }]) });
     expect(caido[0].senal).toBe("El píxel registra menos compras que la semana anterior.");
-    expect(saludDelPixel([])).toEqual({ sin: false, callado: false, sinCompras: false, caidos: [] });
+    // Lo que DESAPARECIÓ (cero en 7 días) se dice más fuerte que lo que bajó.
+    const ido = arreglosDelDestino({ tipo: "tienda", pixel: saludDelPixel([{ tipo: "pixel-evento", desaparecio: true, eventos: [{ id: "pago", nombre: "pagos iniciados", desaparecio: true }, { id: "compra", nombre: "compras" }] }]) });
+    expect(ido[0]).toMatchObject({ id: "medir", estado: "senalado" });
+    expect(ido[0].senal).toBe("El píxel dejó de registrar pagos iniciados: cero en 7 días. Arregla esto antes de juzgar nada más.");
+    expect(saludDelPixel([])).toEqual({ sin: false, callado: false, sinCompras: false, caidos: [], desaparecidos: [] });
     expect(saludDelPixel(null).sin).toBe(false);
   });
 
@@ -109,6 +128,14 @@ describe("la lista de arreglos: corta, por tipo de destino y con lo que los dato
     expect(sin[0]).toMatchObject({ id: "kit", estado: "senalado" });
     // Sin saberlo (null), no se afirma nada.
     expect(arreglosDelDestino({ tipo: "local", kitWhatsApp: null }).find((x) => x.id === "kit").estado).toBe("");
+  });
+
+  it("las etiquetas de WhatsApp que nombra son las del kit: una sola lista (lib/kitWhatsApp.js)", () => {
+    for (const tipo of ["whatsapp", "local"]) {
+      const kit = arreglosDelDestino({ tipo }).find((x) => x.id === "kit");
+      for (const t of ETIQUETAS_BASE) expect(kit.detalle).toContain(t.nombre);
+    }
+    expect(ETIQUETAS_BASE.map((t) => t.nombre)).toEqual(["Nuevo", "Interesado", "Cotizó", "Pago pendiente", "Compró", "Recompra"]);
   });
 
   it("dan clic y casi nadie escribe: lo primero, que el chat abra", () => {

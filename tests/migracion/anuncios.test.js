@@ -920,6 +920,103 @@ describe("la revisión antes de publicar", () => {
     expect((await pedir(EDITOR, "/clientes/c1/revision-previa", { method: "POST", body: {} })).status).toBe(400);
   });
 
+  it("mide lo que tarda en contestar la página (sólo https, con tope): más de 5 segundos avisa, sin bloquear", async () => {
+    await conCuenta();
+    const original = globalThis.fetch;
+    let comoResponde = async () => { vi.setSystemTime(new Date(Date.now() + 6200)); return new Response("<html></html>", { status: 200 }); };
+    const abiertos = [];
+    vi.stubGlobal("fetch", vi.fn(async (e, i) => {
+      const u = new URL(String(e));
+      if (u.hostname === "cafe.pa") { abiertos.push({ href: u.href, metodo: i?.method, conTope: Boolean(i?.signal) }); return comoResponde(); }
+      return original(e, i);
+    }));
+    const revisar = async (enlace = "https://cafe.pa") => {
+      const r = await (await pedir(EDITOR, "/clientes/c1/revision-previa", { method: "POST", body: { borrador: borrador({ anuncio: { ...borrador().anuncio, enlace } }) } })).json();
+      return { r, punto: r.puntos.find((p) => p.id === "enlace:0") };
+    };
+    let { r, punto } = await revisar();
+    expect(punto).toMatchObject({ luz: "amarillo", titulo: "La página abre, pero tardó 6,2 segundos en contestar (cafe.pa)" });
+    expect(punto.texto).toMatch(/lo que tardó el servidor de la página en contestar/);
+    expect(r.hechos.enlaces["https://cafe.pa"]).toEqual({ ok: true, estado: 200, ms: 6200 });
+    // Una sola petición GET por enlace, con su tope de tiempo.
+    expect(abiertos).toEqual([{ href: "https://cafe.pa/", metodo: "GET", conTope: true }]);
+    // Rápida: verde, con su tiempo guardado.
+    comoResponde = async () => { vi.setSystemTime(new Date(Date.now() + 300)); return new Response("<html></html>", { status: 200 }); };
+    ({ r, punto } = await revisar());
+    expect(punto).toMatchObject({ luz: "verde", titulo: "La página abre (cafe.pa)" });
+    expect(r.hechos.enlaces["https://cafe.pa"].ms).toBe(300);
+    // No contesta en el tope: no se sabe si abre, pero sí que tarda.
+    comoResponde = async () => { throw Object.assign(new Error("The operation timed out"), { name: "TimeoutError" }); };
+    ({ r, punto } = await revisar());
+    expect(punto).toMatchObject({ luz: "amarillo", titulo: "La página no contestó en 6 segundos (cafe.pa)" });
+    // Sin candado (http) no se mide el tiempo; y una dirección privada o una IP ni se pide.
+    comoResponde = async () => { vi.setSystemTime(new Date(Date.now() + 9000)); return new Response("<html></html>", { status: 200 }); };
+    ({ r } = await revisar("http://cafe.pa"));
+    expect(r.hechos.enlaces["http://cafe.pa"]).toEqual({ ok: true, estado: 200 });
+    abiertos.length = 0;
+    for (const privado of ["https://192.168.1.10/tienda", "https://intranet.local/x", "https://localhost/x", "https://cafe.pa:8443/x"]) {
+      ({ r, punto } = await revisar(privado));
+      expect(punto.luz).toBe("manual");
+    }
+    expect(abiertos).toEqual([]);
+  });
+
+  it("una campaña de ventas en la web: las compras del píxel en 28 días, en una lectura; sin respuesta, sin número", async () => {
+    await conCuenta();
+    const original = globalThis.fetch;
+    let stats = () => respuesta({ data: [
+      { start_time: "2026-09-10T00:00:00+0000", aggregation: "event", data: [{ value: "PageView", count: 400 }, { value: "Purchase", count: 5 }] },
+      { start_time: "2026-09-20T00:00:00+0000", aggregation: "event", data: [{ value: "Purchase", count: 7 }, { value: "AddToCart", count: 30 }] },
+    ] });
+    const pedidas = [];
+    vi.stubGlobal("fetch", vi.fn(async (e, i) => {
+      const u = new URL(String(e));
+      if (u.hostname === "cafe.pa") return new Response("<html></html>", { status: 200 });
+      if (u.pathname.endsWith("/act_111/adspixels")) return respuesta({ data: [{ id: "555", name: "Píxel web", last_fired_time: "2026-10-01T14:00:00+0000" }] });
+      if (u.pathname.endsWith("/555/stats")) { pedidas.push(Object.fromEntries(u.searchParams)); return stats(); }
+      return original(e, i);
+    }));
+    const ventas = borrador({ nombre: "Octubre · Ventas", objetivo: "OUTCOME_SALES", destino: "web", pixelId: "555" });
+    const revisar = async (b = ventas) => {
+      const r = await (await pedir(EDITOR, "/clientes/c1/revision-previa", { method: "POST", body: { borrador: b } })).json();
+      return { r, punto: (id) => r.puntos.find((p) => p.id === id) };
+    };
+    let { r, punto } = await revisar();
+    expect(punto("pixel")).toMatchObject({ luz: "verde" });
+    expect(punto("pixel-compras")).toMatchObject({ luz: "verde", titulo: "El píxel registró 12 compras en los últimos 28 días" });
+    expect(r.hechos.pixeles).toEqual([{ id: "555", nombre: "Píxel web", ultimo: "2026-10-01T14:00:00+0000", compras28: 12 }]);
+    // UNA lectura, de 28 días, agregada por evento.
+    expect(pedidas).toHaveLength(1);
+    expect(pedidas[0]).toMatchObject({ aggregation: "event" });
+    expect(Number(pedidas[0].end_time) - Number(pedidas[0].start_time)).toBe(28 * 86400);
+
+    // Registra otros eventos y ninguna compra: se avisa (amarillo), no se bloquea.
+    stats = () => respuesta({ data: [{ aggregation: "event", data: [{ value: "PageView", count: 90 }] }] });
+    ({ r, punto } = await revisar());
+    expect(punto("pixel-compras")).toMatchObject({ luz: "amarillo" });
+    expect(r.hechos.pixeles[0].compras28).toBe(0);
+
+    // Meta no contesta, contesta a medias (hay más páginas) o con otra forma: sin número y sin punto, no «cero».
+    for (const mala of [
+      () => respuesta({ error: { message: "Unsupported get request", code: 100 } }, 400),
+      () => respuesta({ data: [{ aggregation: "event", data: [{ value: "Purchase", count: 3 }] }], paging: { next: "https://graph.facebook.com/siguiente" } }),
+      () => respuesta({ data: [] }),
+      () => respuesta({ data: [{ otra: "forma" }] }),
+    ]) {
+      stats = mala;
+      ({ r, punto } = await revisar());
+      expect(punto("pixel")).toMatchObject({ luz: "verde" });
+      expect(punto("pixel-compras")).toBeUndefined();
+      expect(r.hechos.pixeles[0].compras28).toBeUndefined();
+    }
+
+    // Lo que no es ventas en la web no gasta esa lectura.
+    pedidas.length = 0;
+    await revisar(borrador());
+    expect(pedidas).toHaveLength(0);
+    expect(llamadas.every((l) => l.metodo === "GET")).toBe(true);
+  });
+
   it("lo que Meta no contesta y el enlace que no se puede abrir quedan «revísalo tú», nunca en verde", async () => {
     await conCuenta();
     // El doble de Meta de este archivo no conoce /act_111 a secas (contesta 400) y cualquier otra web lanza.

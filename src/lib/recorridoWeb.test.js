@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { cifras3q, eventosWeb, sumarFilas } from "./tresQ.js";
-import { recorridoWeb, recorridoDeFila, tieneRecorrido, PASOS_RECORRIDO } from "./recorridoWeb.js";
-import { UMBRALES_RECORRIDO } from "./umbrales3q.js";
+import { recorridoWeb, recorridoFormulario, recorridoDeFila, tieneRecorrido, PASOS_RECORRIDO, ARREGLO_DEL_CORTE, NOTA_REFERENCIAS } from "./recorridoWeb.js";
+import { UMBRALES_RECORRIDO, UMBRALES_FORMULARIO } from "./umbrales3q.js";
 
 // Una fila de /insights de una campaña de ventas en la web, con los eventos que Meta da en `actions`.
 const fila = (a, extra = {}) => ({
@@ -38,12 +38,15 @@ describe("los pasos de la web salen de `actions` (sin pedir nada nuevo a Meta)",
 
 describe("el recorrido: cuántos, qué parte pasa y dónde se pierde más gente", () => {
   it("cada paso con su cantidad y el % que pasa del anterior", () => {
-    const r = recorridoWeb(c({ link_click: 420, landing_page_view: 300, view_content: 200, add_to_cart: 30, initiate_checkout: 15, purchase: 8 }));
+    const r = recorridoWeb(c({ link_click: 420, landing_page_view: 300, view_content: 200, add_to_cart: 44, initiate_checkout: 24, purchase: 8 }));
     expect(r.pasos.map((p) => p.id)).toEqual(PASOS_RECORRIDO.map((p) => p.id));
-    expect(r.pasos.map((p) => p.cantidad)).toEqual([420, 300, 200, 30, 15, 8]);
-    expect(r.pasos.map((p) => p.pasa)).toEqual([null, 71.4, 66.7, 15, 50, 53.3]);
+    expect(r.pasos.map((p) => p.cantidad)).toEqual([420, 300, 200, 44, 24, 8]);
+    expect(r.pasos.map((p) => p.pasa)).toEqual([null, 71.4, 66.7, 22, 54.5, 33.3]);
+    // Cada paso lleva al lado su referencia de partida.
+    expect(r.pasos.map((p) => p.esperado)).toEqual([null, 70, 25, 20, 50, 30]);
     expect(r.estado).toBe("bien");
     expect(r.peor).toBeNull();
+    expect(r.cortes).toEqual([]);
     expect(r.frase).toMatch(/De cada 100 que llegan a la página, 2,7 compran/);
   });
 
@@ -59,7 +62,7 @@ describe("el recorrido: cuántos, qué parte pasa y dónde se pierde más gente"
   });
 
   it("lo que más se pierde no es el paso con menos gente, sino el que queda más por debajo de lo esperable", () => {
-    // De ver el producto al carrito pasa el 1,5 % (se espera un 4 %): ahí, aunque arriba se caiga más gente en número.
+    // De ver el producto al carrito pasa el 1,5 % (la referencia es 20 %): ahí, aunque arriba se caiga más gente en número.
     const r = recorridoWeb(c({ link_click: 420, landing_page_view: 300, view_content: 200, add_to_cart: 3, initiate_checkout: 1, purchase: 1 }));
     expect(r.peor).toMatchObject({ de: "producto", a: "carrito", pasa: 1.5, esperado: UMBRALES_RECORRIDO.esperado.carrito });
     expect(r.frase).toMatch(/67 ven un producto y 1 agrega al carrito/);
@@ -94,9 +97,36 @@ describe("el recorrido: cuántos, qué parte pasa y dónde se pierde más gente"
     expect(r.estado).toBe("pocos");
     expect(r.peor).toBeNull();
     expect(r.frase).toMatch(/Todavía llegó poca gente \(60 clics en 7 días\): con menos de 100 aún no se sabe/);
-    // Tres carritos y ningún pago tampoco dicen nada: se esperaba menos de uno.
-    const pocosCarritos = recorridoWeb(c({ link_click: 420, landing_page_view: 300, view_content: 200, add_to_cart: 12, initiate_checkout: 4, purchase: 0 }), { base: c({ purchase: 1 }) });
+    // Tres carritos y ningún pago tampoco dicen nada: se esperaban menos de dos (con las referencias de arriba aflojadas,
+    // para mirar sólo esa regla).
+    const flojo = { ...UMBRALES_RECORRIDO, esperado: { ...UMBRALES_RECORRIDO.esperado, producto: 1, carrito: 1 } };
+    const pocosCarritos = recorridoWeb(c({ link_click: 420, landing_page_view: 300, view_content: 200, add_to_cart: 3 }), { base: c({ initiate_checkout: 1, purchase: 1 }), u: flojo });
+    expect(pocosCarritos.pasos.find((p) => p.id === "pago")).toMatchObject({ cantidad: 0, sinDato: false });
     expect(pocosCarritos.peor).toBeNull();
+  });
+
+  it("las referencias de partida son las de la agencia, y se dice que no son medidas de este negocio", () => {
+    // De los clics, ~70 % llega a la página; de quien ve un producto, ~20 % agrega al carrito; de los carritos, ~50 %
+    // llega al pago; de los pagos iniciados, ~30 % compra.
+    expect(UMBRALES_RECORRIDO.esperado).toMatchObject({ visita: 70, carrito: 20, pago: 50, compra: 30 });
+    expect(NOTA_REFERENCIAS).toMatch(/punto de partida.*no son medidas de este negocio/);
+  });
+
+  it("CADA corte por debajo de su referencia sale con SU arreglo, el peor primero (no sólo uno)", () => {
+    // Llega el 50 % (ref. 70), al carrito el 10 % (ref. 20), al pago el 50 % (bien) y compra el 10 % (ref. 30).
+    const r = recorridoWeb(c({ link_click: 400, landing_page_view: 200, view_content: 100, add_to_cart: 10, initiate_checkout: 10, purchase: 1 }));
+    expect(r.estado).toBe("pierde");
+    expect(r.cortes.map((x) => [x.de, x.a, x.pasa, x.esperado])).toEqual([
+      ["pago", "compra", 10, 30],
+      ["producto", "carrito", 10, 20],
+      ["clic", "visita", 50, 70],
+    ]);
+    expect(r.peor).toMatchObject({ de: "pago", a: "compra" });
+    // Cada uno con un arreglo distinto y concreto.
+    expect(r.cortes.map((x) => x.arreglo)).toEqual([ARREGLO_DEL_CORTE.compra, ARREGLO_DEL_CORTE.carrito, ARREGLO_DEL_CORTE.visita]);
+    expect(new Set(Object.values(ARREGLO_DEL_CORTE)).size).toBe(Object.keys(ARREGLO_DEL_CORTE).length);
+    for (const a of Object.values(ARREGLO_DEL_CORTE)) expect(a.length).toBeGreaterThan(40);
+    expect(r.pasos.filter((p) => p.bajo).map((p) => p.id)).toEqual(["visita", "carrito", "compra"]);
   });
 
   it("sin ningún paso de la web, lo dice: sin el píxel no se ve dónde se pierde la gente", () => {
@@ -122,5 +152,48 @@ describe("a qué filas se les enseña", () => {
     const { embudo: _, ...vieja } = ventanas[30];
     expect(recorridoDeFila({ tipoResultado: "compra", ventanas: { 30: vieja } })).toBeNull();
     expect(recorridoDeFila(null)).toBeNull();
+  });
+});
+
+describe("el formulario: qué parte de los que dan clic deja sus datos", () => {
+  const L = "OUTCOME_LEADS";
+  const lead = (a, clics = 400) => cifras3q({ spend: "100", impressions: "20000", clicks: "500", unique_inline_link_clicks: String(clics), actions: Object.entries(a).map(([action_type, value]) => ({ action_type, value: String(value) })) }, L);
+
+  it("dos referencias de partida: ~30 % el formulario dentro de Meta y ~20 % el de una página web", () => {
+    expect(UMBRALES_FORMULARIO.esperado).toEqual({ meta: 30, web: 20 });
+    const dentro = recorridoFormulario(lead({ lead: 60, "onsite_conversion.lead_grouped": 60 }));
+    expect(dentro).toMatchObject({ clase: "meta", estado: "pierde", titulo: "El recorrido del formulario" });
+    expect(dentro.pasos.map((p) => [p.id, p.cantidad, p.pasa, p.esperado])).toEqual([["clic", 400, null, null], ["datos", 60, 15, 30]]);
+    expect(dentro.peor).toMatchObject({ de: "clic", a: "datos", pasa: 15, esperado: 30 });
+    expect(dentro.frase).toMatch(/^De cada 100 que dan clic, sólo 15 dejan sus datos \(la referencia es 30\)/);
+    expect(dentro.cortes).toEqual([{ de: "clic", a: "datos", pasa: 15, esperado: 30, sinRegistro: false, arreglo: ARREGLO_DEL_CORTE.datos }]);
+    expect(dentro.nota).toMatch(/Referencia de partida: cerca del 30 %.*dentro de Meta.*No es una medida de este negocio/);
+    // El mismo 15 % en una página web sigue por debajo de su 20 %; un 22 % ya está dentro.
+    const enWeb = recorridoFormulario(lead({ lead: 60, "offsite_conversion.fb_pixel_lead": 60 }));
+    expect(enWeb).toMatchObject({ clase: "web", estado: "pierde", peor: { esperado: 20 } });
+    expect(recorridoFormulario(lead({ lead: 88, "offsite_conversion.fb_pixel_lead": 88 }))).toMatchObject({ clase: "web", estado: "bien", peor: null, cortes: [] });
+    // El de Meta con un 32 %: dentro de la referencia.
+    const bien = recorridoFormulario(lead({ lead: 128, "onsite_conversion.lead_grouped": 128 }));
+    expect(bien).toMatchObject({ estado: "bien" });
+    expect(bien.frase).toMatch(/32 dejan sus datos: dentro de la referencia \(30\)/);
+  });
+
+  it("si no se sabe dónde se llena, usa la referencia más baja y lo dice; con pocos clics, aún no se sabe", () => {
+    const r = recorridoFormulario(lead({ lead: 60 }));
+    expect(r.clase).toBe("");
+    expect(r.peor).toMatchObject({ esperado: 20 });
+    expect(r.nota).toMatch(/no se sabe si el formulario es el de Meta o el de una web/);
+    const pocos = recorridoFormulario(lead({ lead: 2, "onsite_conversion.lead_grouped": 2 }, 40), { dias: 7 });
+    expect(pocos).toMatchObject({ estado: "pocos", peor: null });
+    expect(pocos.frase).toMatch(/pocos clics \(40 en 7 días\)/);
+    expect(recorridoFormulario(null).estado).toBe("sin-datos");
+  });
+
+  it("una campaña de formularios enseña ESTE recorrido, no el de la web ni nada de WhatsApp", () => {
+    const ventanas = { 30: lead({ lead: 60, "onsite_conversion.lead_grouped": 60 }), 14: null, 7: null };
+    const r = recorridoDeFila({ tipoResultado: "cliente", ventanas });
+    expect(r.pasos.map((p) => p.id)).toEqual(["clic", "datos"]);
+    expect(r.dias).toBe(30);
+    expect(ventanas[30]).toMatchObject({ clientesPotenciales: 60, pctDatos: 15, formulario: { meta: 60, web: 0 } });
   });
 });

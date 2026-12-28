@@ -356,6 +356,11 @@ src/
                           pasa de cada paso al siguiente y en cuál se pierde más gente; «sin dato» lo que Meta no da (puro)
     revisarDestino.js     Revisar el destino antes de culpar al anuncio: cuándo se ofrece, qué clase de destino es (tienda,
                           formulario, WhatsApp, local) y la lista corta de arreglos con lo que los datos ya señalan (puro)
+    efectoCambio.js       ¿Funcionó el cambio? Lo que se pausó o el presupuesto que se cambió desde la aplicación hace 7–14 días,
+                          con cómo iba antes (días 15 a 30) y cómo va ahora (últimos 7): mejor, igual o peor, con el dato; sale
+                          de las ventanas que la revisión ya lee (puro; también el Worker)
+    origenRoas.js         De dónde sale cada ROAS que se enseña: de Meta tal cual, ajustado con las ventas apuntadas o
+                          estimado con la tasa de cierre; un solo sitio para las tres etiquetas (puro)
     revision3qApi.js      Cliente de /api/anuncios/clientes/<c>/revision, /etapas y /revision/pendientes
     planCiclo.js          El PLAN DE CAMPAÑAS (curso, entrega 6): las campañas del ciclo (presentación y evaluación en una cuenta
                           nueva, las cuatro con historial, y la de TEMPORADA si el mes trae oferta o fecha comercial), su
@@ -914,6 +919,9 @@ src/
                           cuándo volver a mirar) y «Antes de cambiar el anuncio»: el panel 3Q y la revisión
     anuncios/RecorridoWeb.jsx  El recorrido de la web en pantalla: cada paso con cuántos y qué parte pasa, y dónde se pierde más
     anuncios/RevisarDestino.jsx  El diálogo «Revisar la página / el WhatsApp»: la lista corta de arreglos del destino (lazy)
+    anuncios/AvisoDesajuste.jsx  «Las campañas y la ficha no dicen lo mismo»: el aviso de arriba de la revisión y de Campañas, con
+                          su botón a Marca → Números del negocio (lib/desajusteFicha.js; no cambia nada)
+    anuncios/OrigenRoas.jsx  La etiqueta corta al lado de un ROAS: de Meta, ajustado o estimado (lib/origenRoas.js)
     anuncios/DialogoPausar.jsx  «Es el único anuncio encendido de este conjunto»: la única pausa que pregunta antes (lazy)
     anuncios/PanelTresQ.jsx  El panel lateral de una fila del árbol: veredicto, Q1 (30/14/7), Q2 (mide / mejorar), Q3 (lazy)
     anuncios/AgregarAnuncio.jsx  El diálogo de «Agregar un anuncio» (conjunto) y «Reemplazar por uno nuevo» (anuncio) del

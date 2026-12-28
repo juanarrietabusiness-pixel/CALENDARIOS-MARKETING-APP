@@ -274,7 +274,7 @@ export function pedidoKitWhatsApp({ marca = "la marca", rubro = "", productos = 
     `- «guiones»: uno por cada producto de la lista (su «productoId» es el que va entre corchetes), con «saludo», de 2 a ${MAX_PREGUNTAS_GUION} «preguntas» para calificar (qué necesita, para cuándo, para quién: lo que separa a quien compra de quien curiosea), «presentacion» con su diferencial (una frase de beneficio, no una lista), «objeciones» (las del estudio de ese producto, con su respuesta), «cierre» con {oferta} y {precio} y un llamado concreto (apartarlo, agendar, pagar), y de 1 a ${MAX_SEGUIMIENTO} mensajes de «seguimiento» por si no contesta (el primero al día siguiente, el último a los 3 o 4 días, sin presionar).`,
     "",
     "Responde SOLO con JSON, sin texto alrededor:",
-    '{"bienvenida":"…","ausencia":"…","respuestas":[{"atajo":"precio","titulo":"Precios","texto":"… {precios} …","objecion":false}],"etiquetas":[{"nombre":"Nuevo","etapa":"presentacion","cuando":"…"}],"guiones":[{"productoId":"…","saludo":"…","preguntas":["…"],"presentacion":"…","objeciones":[{"objecion":"…","respuesta":"…"}],"cierre":"… {oferta} … {precio} …","seguimiento":["…"]}]}',
+    `{"bienvenida":"…","ausencia":"…","respuestas":[{"atajo":"precio","titulo":"Precios","texto":"… {precios} …","objecion":false}],"etiquetas":[{"nombre":"${ETIQUETAS_BASE[0].nombre}","etapa":"${ETIQUETAS_BASE[0].etapa}","cuando":"…"}],"guiones":[{"productoId":"…","saludo":"…","preguntas":["…"],"presentacion":"…","objeciones":[{"objecion":"…","respuesta":"…"}],"cierre":"… {oferta} … {precio} …","seguimiento":["…"]}]}`,
   ].join("\n");
 }
 

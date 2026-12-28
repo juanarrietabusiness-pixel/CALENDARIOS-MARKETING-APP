@@ -6,6 +6,7 @@ import { ACCION_MENSAJE } from "./anuncios.js";
 import {
   ACCIONES_CONSEJO, VEREDICTOS_CONSEJO, ALERTAS_CONSEJO, PASOS_CONSEJO, pasosDelConsejo, pasosDeAlerta, resolverPaso, rutaDe,
   enlaceEventos, esPasoHacedero, fechaLarga, antesDePausar, unicoEnLaRevision, DIAS_PARA_VOLVER,
+  unoALaVez, consejoDeVentas, ETIQUETA_AGREGAR_ANUNCIO, DIAS_PARA_UN_CAMBIO, MIN_CONVERSACIONES_VENTAS,
 } from "./consejos3q.js";
 
 const fuente = (archivo) => readFileSync(new URL(archivo, import.meta.url), "utf8");
@@ -176,6 +177,100 @@ describe("a dónde lleva cada consejo", () => {
   });
 });
 
+describe("un cambio a la vez: con varios consejos, cuál va primero y que el resto espera", () => {
+  const con = (id, extra = {}, ctx = {}) => pasosDelConsejo({ id: "901", nivel: "conjunto", enlace: "https://adsmanager.facebook.com/x", veredicto: { id, ...extra }, ventanas: {} }, { ...CTX, ...ctx });
+
+  it("con dos cambios o más, el PRIMERO lleva la frase: por cuál empezar, que lo demás espera y cuándo volver a mirar", () => {
+    const mejorar = con("mejorar", { acciones: [{ id: "ctr", ir: "ganchos", pide: "Ganchos." }, { id: "oferta", ir: "" }] });
+    const cambios = mejorar.filter((p) => p.tipo === "app");
+    expect(cambios.length).toBeGreaterThanOrEqual(2);
+    expect(mejorar.filter((p) => p.unoALaVez)).toHaveLength(1);
+    expect(cambios[0].unoALaVez).toBe(`Un cambio a la vez: empieza por «${cambios[0].texto}» y deja ${cambios.length === 2 ? "lo otro" : "lo demás"} para después. Si cambias varias cosas el mismo día no sabrás cuál funcionó. Vuelve a mirarlo el lunes 4 de enero: si no mejoró, sigue con lo siguiente.`);
+    expect(DIAS_PARA_UN_CAMBIO).toBe(7);
+    expect(unoALaVez(mejorar, { hoy: CTX.hoy })).toMatchObject({ primero: expect.objectContaining({ id: cambios[0].id }), esperan: cambios.length - 1 });
+  });
+
+  it("con un solo cambio (o ninguno) no dice nada: los enlaces a Meta y el «vuelve el…» no son cambios", () => {
+    expect(con("completar").some((p) => p.unoALaVez)).toBe(false);
+    expect(con("vigilar").some((p) => p.unoALaVez)).toBe(false);
+    expect(con("duplicar").filter((p) => p.tipo === "app")).toHaveLength(1);
+    expect(con("duplicar").some((p) => p.unoALaVez)).toBe(false);
+    expect(unoALaVez([], { hoy: CTX.hoy })).toBeNull();
+    expect(unoALaVez([{ tipo: "meta", texto: "Abrir" }, { tipo: "cuando", frase: "Vuelve" }, { tipo: "app", texto: "Uno" }])).toBeNull();
+  });
+
+  it("si lo primero es revisar el destino, ése es el primer cambio: el anuncio espera", () => {
+    const r = revisar([campana({ id: "803", i: tres(fila({ gasto: 30, conv: 0, unicos: 80 })) })], { numeros: NUMEROS, hoy: CTX.hoy, cuenta: CTX.cuenta });
+    const pasos = pasosDelConsejo(r.campanas[0].conjuntos[0], { ...CTX, campana: r.campanas[0], nivel: "conjunto" });
+    expect(pasos[0]).toMatchObject({ tipo: "destino", primero: true });
+    if (pasos.filter((p) => ["app", "pausar", "subir", "destino"].includes(p.tipo)).length > 1) expect(pasos[0].unoALaVez).toMatch(/empieza por «Revisar el WhatsApp»/);
+  });
+});
+
+describe("«Agregar un anuncio a este conjunto»: renovar la pieza o refrescar un conjunto ganador", () => {
+  const de = (fila, ctx = {}) => pasosDelConsejo({ enlace: "https://adsmanager.facebook.com/x", ventanas: {}, ...fila }, { ...CTX, ...ctx });
+
+  it("la acción está declarada con su etiqueta, y sólo sale donde la pantalla sabe abrirla", () => {
+    expect(ACCIONES_CONSEJO["agregar-anuncio"]).toBe("agregar");
+    expect(PASOS_CONSEJO.agregar).toMatchObject({ tipo: "agregar-anuncio", texto: ETIQUETA_AGREGAR_ANUNCIO });
+    expect(ETIQUETA_AGREGAR_ANUNCIO).toBe("Agregar un anuncio a este conjunto");
+    const renovar = { id: "901", nivel: "conjunto", veredicto: { id: "renovar", acciones: [{ id: "frecuencia", ir: "anuncios", pide: "Tres." }] } };
+    // Sin `agregarAnuncio` (la revisión, o un panel sin ese diálogo): ni rastro.
+    expect(de(renovar).some((p) => p.tipo === "agregar-anuncio")).toBe(false);
+    const con = de(renovar, { agregarAnuncio: true });
+    expect(con[0]).toMatchObject({ id: "agregar", tipo: "agregar-anuncio", conjuntoId: "901", texto: "Agregar un anuncio a este conjunto" });
+    expect(esPasoHacedero(con[0])).toBe(true);
+  });
+
+  it("en un anuncio cansado apunta a SU conjunto; en una campaña (no hay un conjunto) no sale", () => {
+    const anuncio = de({ id: "9011", nivel: "anuncio", conjuntoId: "901", veredicto: { id: "renovar" } }, { agregarAnuncio: true });
+    expect(anuncio.find((p) => p.tipo === "agregar-anuncio")).toMatchObject({ conjuntoId: "901" });
+    expect(de({ id: "800", nivel: "campana", veredicto: { id: "renovar" } }, { agregarAnuncio: true }).some((p) => p.tipo === "agregar-anuncio")).toBe(false);
+  });
+
+  it("un conjunto ganador (escalar, duplicar) también se refresca con un anuncio nuevo, después de lo suyo", () => {
+    const escalar = de({ id: "901", nivel: "conjunto", veredicto: { id: "escalar", sugerencia: { diarioActual: 10, diarioNuevo: 12 } } }, { agregarAnuncio: true });
+    expect(escalar.map((p) => p.tipo)).toEqual(["subir", "meta", "agregar-anuncio"]);
+    const duplicar = de({ id: "901", nivel: "conjunto", veredicto: { id: "duplicar" } }, { agregarAnuncio: true });
+    expect(duplicar.map((p) => p.id)).toEqual(["adsmanager", "crear", "agregar"]);
+  });
+});
+
+describe("muchas conversaciones y pocas ventas: el botón abre el proceso de venta por WhatsApp, no el anuncio", () => {
+  const resumen = (tasa, extra = {}) => ({ tasa: { tasa, ventas: Math.round(tasa * 200), conversaciones: 200, suficiente: true }, porDefecto: 0.05, roas: 1.2, ...extra });
+
+  it("si se cierra menos de lo que esperan las cuentas del negocio, lleva a Marca → WhatsApp", () => {
+    const c = consejoDeVentas({ resumen: resumen(0.02), roasEquilibrio: 1.8, kitWhatsApp: true, slug: "cafe-humo" });
+    expect(c.titulo).toBe("Llegan conversaciones y se cierran pocas ventas");
+    expect(c.porque).toMatch(/De 200 conversaciones que empezaron los anuncios salieron 4 ventas: se cierra el 2 %, y las cuentas del negocio esperan el 5 %\./);
+    expect(c.porque).toMatch(/Por eso lo vendido no llega al equilibrio/);
+    expect(c.porque).toMatch(/Un anuncio nuevo no lo arregla/);
+    expect(c.pasos).toEqual([expect.objectContaining({ id: "whatsapp", tipo: "app", ruta: "/cliente/cafe-humo/marca/whatsapp", texto: "Abrir el proceso de venta por WhatsApp" })]);
+    expect(c.kit).toMatch(/Ya tiene su kit/);
+    expect(consejoDeVentas({ resumen: resumen(0.02), kitWhatsApp: false, slug: "cafe-humo" }).kit).toMatch(/todavía no tiene su kit/);
+    // El paso está en el catálogo y no abre nada de anuncios.
+    expect(PASOS_CONSEJO.whatsapp).toMatchObject({ tipo: "app", a: "whatsapp" });
+    expect(c.pasos[0].ruta).not.toMatch(/anuncios|crear/);
+  });
+
+  it("si se cierra lo esperado, hay pocas conversaciones o no hay datos, no dice nada", () => {
+    expect(consejoDeVentas({ resumen: resumen(0.06), slug: "cafe-humo" })).toBeNull();
+    expect(consejoDeVentas({ resumen: { tasa: { tasa: 0, ventas: 0, conversaciones: MIN_CONVERSACIONES_VENTAS - 1 }, porDefecto: 0.05 }, slug: "cafe-humo" })).toBeNull();
+    expect(consejoDeVentas({ resumen: { tasa: { tasa: null, ventas: 0, conversaciones: 0 }, porDefecto: 0.05 }, slug: "cafe-humo" })).toBeNull();
+    expect(consejoDeVentas({ resumen: resumen(0.02), slug: "" })).toBeNull();
+    expect(consejoDeVentas()).toBeNull();
+  });
+});
+
+describe("una campaña de formularios sin número propio no manda a «Completar los números»", () => {
+  it("revisar el formulario, abrir la campaña (ahí están los datos) y cuándo volver", () => {
+    const pasos = pasosDelConsejo({ id: "850", nivel: "campana", enlace: "https://adsmanager.facebook.com/x", tipoResultado: "cliente", veredicto: { id: "completar", formulario: true }, ventanas: {} }, CTX);
+    expect(pasos.map((p) => p.tipo)).toEqual(["destino", "meta", "cuando"]);
+    expect(pasos[0]).toMatchObject({ texto: "Revisar la página", destino: { tipo: "formulario", canal: "web" } });
+    expect(pasos.some((p) => p.id === "numeros")).toBe(false);
+  });
+});
+
 describe("las alertas del día a día, con su botón", () => {
   it("el ritmo: sin presupuesto, completar los números; adelantado, el plan del mes y el Administrador de anuncios", () => {
     const filas = [{ date_start: "2026-12-10", spend: "400" }];
@@ -210,7 +305,7 @@ describe("las alertas del día a día, con su botón", () => {
     expect(pasosDeAlerta(sin, CTX)[0]).toMatchObject({ tipo: "eventos", href: "https://business.facebook.com/events_manager2/?act=111" });
     expect(enlaceEventos("555", "act_111")).toBe("https://business.facebook.com/events_manager2/list/dataset/555/overview?act=111");
     expect(enlaceEventos("no-es-un-id", "")).toBe("https://business.facebook.com/events_manager2/");
-    const [evento] = alertasDeEventosDelPixel({ web: true, semanas: { anterior: { eventos: { compra: 40 }, gasto: 100 }, actual: { eventos: { compra: 10 }, gasto: 100 } } });
+    const [evento] = alertasDeEventosDelPixel({ web: true, semanas: { anterior: { eventos: { compra: 80 }, gasto: 100 }, actual: { eventos: { compra: 20 }, gasto: 100 } } });
     const pasos = pasosDeAlerta(evento, { ...CTX, pixelId: "555", negocio: { tipo: "productos", destino: "web" } });
     expect(pasos.map((p) => p.tipo)).toEqual(["eventos", "destino"]);
     expect(pasos[1]).toMatchObject({ texto: "Revisar la página" });

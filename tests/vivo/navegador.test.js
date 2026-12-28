@@ -3,13 +3,15 @@ import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { levantarEspacio, ANA } from "./espacio.js";
-import { fechaEnZona } from "../../src/lib/agenda.js";
+import { fechaEnZona, sumarDias } from "../../src/lib/agenda.js";
 import { slugDeMes } from "../../src/lib/rutas.js";
 import { revisar, q1DeCuenta } from "../../src/lib/tresQ.js";
 import { planParaCrecer } from "../../src/lib/planCrecer.js";
 import { alertasDeEventosDelPixel } from "../../src/lib/alertas3q.js";
 import { ACCION_MENSAJE } from "../../src/lib/anuncios.js";
 import { revisionDelAnuncio } from "../../src/lib/anuncioEnConjunto.js";
+import { desajusteConLaFicha } from "../../src/lib/desajusteFicha.js";
+import { efectosDeCambios } from "../../src/lib/efectoCambio.js";
 
 // ============================================================
 // La prueba de humo EN UN NAVEGADOR: la aplicación de verdad, abierta en Chromium
@@ -686,10 +688,11 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       kitWhatsApp: false,
       hoy: fechaEnZona(),
       pixel: { leido: true, pixeles: [{ id: "555", nombre: "Píxel humo", ultimo: null }] },
-      // El aviso del píxel por evento: las compras cayeron de 28 a 7 con el mismo gasto.
+      // El aviso del píxel por evento: las compras cayeron de 80 a 20 con el mismo gasto (la alarma de caída pide 50 o
+      // más la semana anterior: con menos, no dice nada).
       alertasDia: alertasDeEventosDelPixel({ web: true, semanas: {
-        anterior: { eventos: { visita: 300, producto: 200, carrito: 40, pago: 30, compra: 28 }, gasto: 70 },
-        actual: { eventos: { visita: 300, producto: 200, carrito: 40, pago: 30, compra: 7 }, gasto: 70 },
+        anterior: { eventos: { visita: 300, producto: 200, carrito: 90, pago: 85, compra: 80 }, gasto: 70 },
+        actual: { eventos: { visita: 300, producto: 200, carrito: 90, pago: 85, compra: 20 }, gasto: 70 },
       } }),
       cuenta: { nombre: "Cuenta humo", externoId: "act_111", moneda: "USD", zona: "America/Panama" },
       ...revisar([{
@@ -704,6 +707,17 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         conjuntos: [{ id: "921", nombre: "Compradores humo", estado: "ACTIVE", status: "ACTIVE", presupuestoDiario: 10, creada: "2026-10-01", i: tres(web) }],
         anuncios: [{ id: "922", nombre: "Carrusel humo", conjuntoId: "921", estado: "ACTIVE", status: "ACTIVE", creada: "2026-10-01", i: tres(web) }],
       }], { numeros, hoy: fechaEnZona(), cuenta: "act_111", destino: "ambos" }),
+      // Lo que hacen las campañas frente a la ficha (lib/desajusteFicha.js). Aquí se fuerza con una ficha de «sólo
+      // WhatsApp» (la de este fixture dice los dos canales) para ABRIR el aviso: 90 de 150 buscan compras en la web.
+      desajuste: desajusteConLaFicha({ canales: ["whatsapp"], campanas: [
+        { tipoResultado: "conversacion", ventanas: { 30: { gasto: 60 } } }, { tipoResultado: "compra", ventanas: { 30: { gasto: 90 } } },
+      ] }),
+      // ¿Funcionó el cambio? (lib/efectoCambio.js): hace 9 días se subió «Intereses humo» de 8 a 10 al día y el costo bajó.
+      efectos: efectosDeCambios({
+        cambios: [{ id: "901", accion: "presupuesto", fecha: sumarDias(fechaEnZona(), -9), nombre: "Intereses humo", antes: 8, despues: 10 }],
+        campanas: [{ id: "800", nombre: "CH · Presentación · Dic", tipoResultado: "conversacion", conjuntos: [{ id: "901", nombre: "Intereses humo", ventanas: { 30: { gasto: 300, resultados: 150 }, 14: { gasto: 140, resultados: 90 }, 7: { gasto: 70, resultados: 50 } } }] }],
+        hoy: fechaEnZona(), moneda: "USD",
+      }),
       // Lo que el Worker añade a revisar() (worker/lib/revision3q.js): el Q1 de la cuenta y el plan del mes.
       q1Cuenta: q1DeCuenta(tres([{ ...fila(60, 60), objective: "OUTCOME_ENGAGEMENT" }]), { destino: "whatsapp", numeros }),
       presupuestoMes: { total: 300 },
@@ -820,6 +834,9 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await pagina.getByRole("button", { name: "CH · Presentación · Dic", exact: true }).waitFor({ timeout: 30_000 });
         await pagina.getByRole("button", { name: "CH · Temporada · Navidad", exact: true }).waitFor();
         await pagina.getByRole("list", { name: "El número mágico y el plan del mes" }).waitFor();
+        // Lo que hacen las campañas no coincide con la ficha: se dice arriba, con su botón a los números del negocio.
+        await pagina.getByText(/Las campañas y la ficha no dicen lo mismo\./).waitFor({ timeout: 20_000 });
+        await pagina.getByRole("button", { name: "Revisar los números del negocio" }).first().waitFor();
         // El plan para crecer: cerrado dice cuántas hay; abierto, las fechas de las subidas, el techo y los frenos.
         const crecer = pagina.getByRole("region", { name: "Plan para crecer" });
         await crecer.getByText("1 lista para subir.").waitFor({ timeout: 20_000 });
@@ -887,6 +904,7 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         // abre el MISMO panel 3Q, y volver al árbol lo deja como estaba.
         await pagina.getByRole("button", { name: "Comparar anuncios", exact: true }).click();
         const comparar = pagina.getByRole("region", { name: "Comparar anuncios" });
+        // Tres anuncios encendidos: los dos de WhatsApp y el de la campaña de la web.
         await comparar.getByText(/^De 3 anuncios, /).waitFor({ timeout: 20_000 });
         await comparar.getByRole("table").getByRole("button", { name: "Gancho humo", exact: true }).waitFor();
         await comparar.getByLabel("Formato").selectOption("imagen");
@@ -910,6 +928,11 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await recorrido.getByText("aquí se pierde más gente").waitFor();
         expect(await recorrido.getByRole("listitem").count()).toBe(6);
         await recorrido.getByText("sin dato").waitFor(); // la compra: Meta no la trae, y no se inventa un cero
+        // Cada paso por debajo de su referencia, con SU arreglo; y las referencias son de partida, no medidas del negocio.
+        const cortes = panelWeb.getByRole("list", { name: "Qué arreglar en cada paso que queda por debajo de su referencia" }).first();
+        expect(await cortes.getByRole("listitem").count()).toBeGreaterThanOrEqual(2);
+        await cortes.getByText(/De «.*» a «.*»: pasa el .* %, la referencia es .* %\./).first().waitFor();
+        await noEnBlanco(pagina);
         await panelWeb.getByText(/De cada 100 que llegan a la página, 3 inician el pago y no hay registro de que alguno compre/).first().waitFor();
         // Ningún consejo sin paso: el de este anuncio acaba en un botón y en el enlace al Administrador de anuncios.
         await panelWeb.getByRole("link", { name: /Abrir en el Administrador de anuncios/ }).waitFor();
@@ -957,7 +980,8 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
 
         if (vista.width > 1000) {
           // «Columnas»: otro conjunto de la casa y una métrica propia con su fórmula, que llega a la tabla.
-          await pagina.getByRole("button", { name: /Columnas: 3Q · WhatsApp/ }).click();
+          // Hay campañas de WhatsApp y de la web a la vez: el conjunto inicial es el de todos los canales.
+          await pagina.getByRole("button", { name: /Columnas: 3Q · Todos los canales/ }).click();
           let dialogo = pagina.getByRole("dialog", { name: "Columnas" });
           await dialogo.getByRole("button", { name: "Rendimiento", exact: true }).click();
           await dialogo.getByRole("button", { name: "Aplicar" }).click();
@@ -981,8 +1005,24 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         // La REVISIÓN 3Q (Resultados → Anuncios) con lo mismo: el aviso del píxel por evento con su paso, el recorrido de
         // la web en la campaña, «Revisar la página» antes del anuncio y la pausa que pregunta.
         const pausadosAntes = pausados.length;
+        // Las ventas apuntadas (sólo para esta pantalla): 60 conversaciones y 2 ventas, con cuentas que esperan el 10 %.
+        const esVentas = (u) => /\/api\/ventas\/[^/]+$/.test(u.pathname);
+        await pagina.route(esVentas, (ruta) => ruta.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          meta: { moneda: "USD" }, semanas: [], resumen: { tasa: { tasa: 2 / 60, ventas: 2, conversaciones: 60 }, roas: 1.2, porDefecto: 0.1, costoPorVenta: 30 },
+        }) }));
         await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/resultados/anuncios`);
         await pagina.getByRole("heading", { name: "CH · Venta · Web", exact: true }).waitFor({ timeout: 30_000 });
+        await pagina.getByText(/Las campañas y la ficha no dicen lo mismo\./).waitFor();
+        // ¿Funcionó el cambio de hace 9 días? Con el dato de antes y el de ahora.
+        const efectos = pagina.getByRole("region", { name: /Lo que cambiaste hace una o dos semanas/ });
+        await efectos.getByText(/Cambiaste el presupuesto de «Intereses humo» hace 9 días .*: va mejor\./).waitFor();
+        await efectos.getByText(/antes del cambio costaba/).waitFor();
+        // Muchas conversaciones y pocas ventas: el botón abre el proceso de venta por WhatsApp, no el anuncio.
+        const ventas = pagina.getByRole("region", { name: "Las ventas de las últimas semanas" });
+        await ventas.getByText(/Llegan conversaciones y se cierran pocas ventas\./).waitFor({ timeout: 20_000 });
+        await ventas.getByRole("button", { name: /Abrir el proceso de venta por WhatsApp/ }).waitFor();
+        await ventas.getByText("ajustado con tus ventas").first().waitFor();
+        await noEnBlanco(pagina);
         const diaADia = pagina.getByRole("region", { name: "Lo que se ve día a día" });
         await diaADia.getByRole("heading", { name: "El píxel registró un 75 % menos de compras que la semana anterior" }).waitFor();
         await diaADia.getByRole("link", { name: /Abrir el Administrador de eventos/ }).waitFor();
@@ -1003,6 +1043,10 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await pausarEnRevision.waitFor({ state: "detached" });
         expect(pausados.length).toBe(pausadosAntes);
         await noEnBlanco(pagina);
+        await ventas.getByRole("button", { name: /Abrir el proceso de venta por WhatsApp/ }).click();
+        await pagina.waitForURL(new RegExp(`/cliente/${CLIENTE.slug}/marca/whatsapp$`), { timeout: 20_000 });
+        await noEnBlanco(pagina);
+        await pagina.unroute(esVentas);
 
         // «Revisar la oferta del mes» lleva al mes con `?oferta=1`: abre «Editar el mes» en Ofertas y limpia la dirección.
         await pagina.goto(`${espacio.base}/cliente/${CLIENTE.slug}/${espacio.mesSlug}?oferta=1`);

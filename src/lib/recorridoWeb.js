@@ -10,16 +10,22 @@
 //     viene en esta ventana sólo se cuenta como 0 si el evento SÍ existe en la ventana larga (`base`, los 30 días);
 //   · con poca gente llegando (`minEntrada`) dice que aún no se sabe;
 //   · «dónde se pierde más» no es el paso con menos gente (arriba siempre se pierde más): es el que queda más por debajo
-//     de lo que se espera de él (`UMBRALES_RECORRIDO.esperado`, referencias propias y prudentes);
+//     de lo que se espera de él (`UMBRALES_RECORRIDO.esperado`: de los clics llega cerca del 70 %, de los que ven un
+//     producto lo agrega cerca del 20 %, de los carritos llega al pago cerca del 50 % y de los pagos se termina cerca
+//     del 30 %). Son REFERENCIAS DE PARTIDA, no medidas de este negocio;
+//   · CADA corte por debajo de su referencia lleva SU arreglo concreto (`cortes`), no sólo el peor;
 //   · si tras un paso con gente el siguiente no tiene NINGÚN registro, se dice tal cual: o nadie lo da, o ese evento no
 //     se mide. De las dos formas hay que mirar la página.
 //
+// EL FORMULARIO (`recorridoFormulario`) es el mismo dibujo con dos pasos: clic → dejar los datos. Su referencia depende
+// de dónde se llena: cerca del 30 % en el formulario de dentro de Meta y del 20 % en el de una página web.
+//
 // Lo pintan el panel 3Q de una fila (anuncios/PanelTresQ.jsx), la revisión (anuncios/Revision3Q.jsx) y «Revisar la
-// página» (anuncios/RevisarDestino.jsx). Las referencias no se han contrastado con cuentas reales: son un punto de
-// partida y están en un solo sitio (lib/umbrales3q.js).
+// página» (anuncios/RevisarDestino.jsx). Las referencias no se han contrastado con las cuentas de los clientes: son un
+// punto de partida y están en un solo sitio (lib/umbrales3q.js).
 // ============================================================
 
-import { UMBRALES_RECORRIDO } from "./umbrales3q.js";
+import { UMBRALES_RECORRIDO, UMBRALES_FORMULARIO } from "./umbrales3q.js";
 
 /** Los pasos, en orden: cómo se llaman y cómo se dicen en una frase (ellos, uno, «que alguno…»). */
 export const PASOS_RECORRIDO = Object.freeze([
@@ -40,6 +46,19 @@ const EXPLICA = Object.freeze({
   pago: "lo quieren y se frenan antes de pagar: suele ser el envío que aparece tarde o un carrito difícil de encontrar. El problema está en la página, no en el anuncio.",
   compra: "empiezan a pagar y no terminan: el formulario pide de más, falta su forma de pago o el pago falla. El problema está en la página, no en el anuncio.",
 });
+
+/** EL ARREGLO de cada corte: lo primero que se cambia cuando la gente se pierde antes de ese paso (palabras propias). */
+export const ARREGLO_DEL_CORTE = Object.freeze({
+  visita: "Abre el anuncio desde un teléfono con datos (sin wifi): que la página cargue en pocos segundos y que el enlace lleve justo a lo que enseña el anuncio.",
+  producto: "Lleva el anuncio directo al producto o a la oferta que enseña, no a la portada de la tienda.",
+  carrito: "Pon arriba el precio y las opiniones de clientes, con fotos claras y las medidas, y deja el botón de comprar siempre a la vista.",
+  pago: "Enseña el costo del envío antes del carrito y deja bien visible el botón para pagar.",
+  compra: "Que se pague en una sola pantalla, sin obligar a crear una cuenta, y con varias formas de pago.",
+  datos: "Pide sólo lo necesario (nombre y teléfono suelen bastar) y repite arriba, con las mismas palabras del anuncio, qué recibe la persona por dejar sus datos.",
+});
+
+/** Lo que se dice SIEMPRE junto a una referencia: de dónde sale y qué no es. */
+export const NOTA_REFERENCIAS = "Las referencias son un punto de partida para saber dónde mirar primero: no son medidas de este negocio.";
 
 const coma = (n) => String(n).replace(".", ",");
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -69,6 +88,7 @@ export function tieneRecorrido(fila, cifras = null) {
  *     entrada: { id, cantidad } | null,
  *     estado: "sin-datos" | "pocos" | "bien" | "pierde",
  *     peor: { de, a, pasa|null, esperado, sinRegistro } | null,
+ *     cortes: [{ de, a, pasa|null, esperado, sinRegistro, arreglo }]  (TODOS los que quedan por debajo, el peor primero),
  *     frase, dias }
  */
 export function recorridoWeb(cifras, { base = null, dias = 30, u = UMBRALES_RECORRIDO } = {}) {
@@ -84,7 +104,7 @@ export function recorridoWeb(cifras, { base = null, dias = 30, u = UMBRALES_RECO
   });
   const conDato = pasos.filter((p) => !p.sinDato);
   const deLaWeb = conDato.filter((p) => p.id !== "clic");
-  const salida = { pasos, entrada: null, estado: "sin-datos", peor: null, frase: "", dias };
+  const salida = { pasos, entrada: null, estado: "sin-datos", peor: null, cortes: [], frase: "", dias };
   if (!deLaWeb.length) {
     salida.frase = "Meta no dio los pasos de la web (visitas, carrito, pago, compra): sin el píxel midiendo cada paso no se ve dónde se pierde la gente.";
     return salida;
@@ -136,7 +156,10 @@ export function recorridoWeb(cifras, { base = null, dias = 30, u = UMBRALES_RECO
     salida.frase = `Todavía llegó poca gente (${arriba.cantidad} ${PASO[arriba.id].gente} en ${dias} días): con menos de ${u.minEntrada} aún no se sabe en qué paso se pierden.`;
     return salida;
   }
-  const peor = candidatos.filter((c) => c.razon < 1).sort((x, y) => x.razon - y.razon)[0] ?? null;
+  const bajos = candidatos.filter((c) => c.razon < 1).sort((x, y) => x.razon - y.razon);
+  const peor = bajos[0] ?? null;
+  // Cada corte por debajo de su referencia, con SU arreglo (el peor primero).
+  salida.cortes = bajos.map((c) => ({ de: c.de, a: c.a, pasa: c.pasa, esperado: c.esperado, sinRegistro: c.sinRegistro, arreglo: ARREGLO_DEL_CORTE[c.a] ?? "" }));
   // Si lo que falla es llegar a la página, se cuenta desde el clic.
   if (peor?.de === "clic" && clic) entrada = clic;
   salida.entrada = { id: entrada.id, cantidad: entrada.cantidad };
@@ -162,14 +185,84 @@ export function recorridoWeb(cifras, { base = null, dias = 30, u = UMBRALES_RECO
   return salida;
 }
 
+// ------------------------------------------------------------
+// El formulario: clic → dejar los datos
+// ------------------------------------------------------------
+
+/** Los pasos del formulario, con las mismas formas que los de la web. */
+const PASOS_FORMULARIO = Object.freeze([
+  PASOS_RECORRIDO[0],
+  { id: "datos", nombre: "Dejar los datos", hacen: "dejan sus datos", hace: "deja sus datos", haga: "deje sus datos", gente: "formularios enviados" },
+]);
+
+/** Dónde se llena el formulario, según lo que más trae la fila: dentro de Meta, en una página web o no se sabe. */
+function claseDeFormulario(c, base) {
+  const de = (x) => ({ meta: Number(x?.formulario?.meta) || 0, web: Number(x?.formulario?.web) || 0 });
+  const a = de(c);
+  const b = a.meta || a.web ? a : de(base);
+  if (b.meta > 0 && b.meta >= b.web) return "meta";
+  if (b.web > 0) return "web";
+  return "";
+}
+
 /**
- * El recorrido de una fila del árbol o de la revisión, o null si no es de la web: con sus 30 días (14 o 7 si es más
- * nueva) y la ventana larga de base. Lo que no se revisó (en pausa) sólo tiene las cifras del rango que se leyó
- * (`ventana`). Pura.
+ * El recorrido de una campaña de FORMULARIO: de los que dan clic, qué parte deja sus datos, frente a su referencia (cerca
+ * del 30 % si el formulario se llena dentro de Meta, del 20 % si es el de una página web; si no se sabe cuál es, la más
+ * baja). Con la MISMA forma que `recorridoWeb` (lo pinta el mismo componente), más `titulo`, `nota` y `clase`.
+ * `cifras`: las de `cifras3q` con tipo «cliente» (`resultados` = clientes potenciales). Pura.
+ */
+export function recorridoFormulario(cifras, { base = null, dias = 30, u = UMBRALES_FORMULARIO } = {}) {
+  const clase = claseDeFormulario(cifras, base);
+  const esperado = u.esperado[clase] ?? Math.min(u.esperado.meta, u.esperado.web);
+  const clics = cifras?.clicsUnicos > 0 ? cifras.clicsUnicos : cifras?.embudo?.clic ?? null;
+  const datos = cifras ? Number(cifras.resultados) || 0 : null;
+  const [pClic, pDatos] = PASOS_FORMULARIO;
+  const pasos = [
+    { id: pClic.id, nombre: pClic.nombre, cantidad: clics, sinDato: clics === null, pasa: null, desde: null, esperado: null, bajo: false },
+    { id: pDatos.id, nombre: pDatos.nombre, cantidad: datos, sinDato: datos === null, pasa: null, desde: null, esperado: null, bajo: false },
+  ];
+  const donde = clase === "meta" ? "el formulario se llena dentro de Meta" : clase === "web" ? "el formulario está en una página web" : "no se sabe si el formulario es el de Meta o el de una web: se usa la referencia más baja";
+  const salida = {
+    pasos, entrada: clics > 0 ? { id: "clic", cantidad: clics } : null, estado: "sin-datos", peor: null, cortes: [], frase: "", dias, clase,
+    titulo: "El recorrido del formulario",
+    nota: `Con los últimos ${dias} días. Referencia de partida: cerca del ${esperado} % de los que dan clic deja sus datos (${donde}). No es una medida de este negocio.`,
+  };
+  if (!(clics > 0) || datos === null) {
+    salida.frase = "Meta no dio los clics o los formularios enviados de esta campaña: sin eso no se ve qué parte deja sus datos.";
+    return salida;
+  }
+  pasos[1].desde = "clic";
+  pasos[1].esperado = esperado;
+  pasos[1].pasa = r1((datos / clics) * 100);
+  if (!(clics >= u.minClics)) {
+    salida.estado = "pocos";
+    salida.frase = `Todavía hubo pocos clics (${clics} en ${dias} días): con menos de ${u.minClics} aún no se sabe si el formulario convence.`;
+    return salida;
+  }
+  const n = deCada100(datos, clics);
+  const dejan = `${n} ${["ninguno", "1", "menos de 1"].includes(n) ? pDatos.hace : pDatos.hacen}`;
+  if (pasos[1].pasa >= esperado) {
+    salida.estado = "bien";
+    salida.frase = `De cada 100 que dan clic, ${dejan}: dentro de la referencia (${esperado}). Si faltan clientes, falta gente llegando, no un arreglo en el formulario. Lo que sigue es saber cuántos de esos datos acaban en venta.`;
+    return salida;
+  }
+  pasos[1].bajo = true;
+  salida.estado = "pierde";
+  salida.peor = { de: "clic", a: "datos", pasa: pasos[1].pasa, esperado, sinRegistro: false };
+  salida.cortes = [{ ...salida.peor, arreglo: ARREGLO_DEL_CORTE.datos }];
+  salida.frase = `De cada 100 que dan clic, ${n === "ninguno" ? "" : "sólo "}${dejan} (la referencia es ${esperado}). Abren el formulario y lo dejan a medias: pide de más, no queda claro qué reciben o no es lo que prometía el anuncio. El problema está en el formulario, no en la pieza.`;
+  return salida;
+}
+
+/**
+ * El recorrido de una fila del árbol o de la revisión, o null si no tiene: el de la WEB (compras, tráfico a la tienda) o
+ * el del FORMULARIO (clientes potenciales). Con sus 30 días (14 o 7 si es más nueva) y la ventana larga de base. Lo que
+ * no se revisó (en pausa) sólo tiene las cifras del rango que se leyó (`ventana`). Pura.
  */
 export function recorridoDeFila(fila, ventana = 30) {
   const v = fila?.ventanas ?? null;
   const [dias, c] = v ? ([30, 14, 7].map((w) => [w, v[w]]).find(([, x]) => x?.gasto > 0) ?? [30, v[30] ?? null]) : [ventana, fila?.cifras ?? null];
+  if (fila?.tipoResultado === "cliente") return c ? recorridoFormulario(c, { base: v?.[30] ?? c, dias }) : null;
   // Sin el desglose por paso (una lectura de antes de que existiera) no hay nada que enseñar.
   if (!c?.embudo || !tieneRecorrido(fila, c)) return null;
   return recorridoWeb(c, { base: v?.[30] ?? c, dias });

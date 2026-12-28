@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import Icon from "../Icon";
 import { Interruptor } from "../Interruptor";
 import Semaforo from "./Semaforo";
+import AvisoDesajuste from "./AvisoDesajuste";
 import * as api from "../../lib/anunciosApi";
 import { revisionCampanas } from "../../lib/revision3qApi";
 import { olvidarEnPauta } from "../../lib/enPautaApi";
@@ -12,10 +13,9 @@ import { numeroCorto } from "../../lib/resultados";
 import { fechaEnZona, sumarDias } from "../../lib/agenda";
 import { navegar } from "../../lib/rutas";
 import { antesDePausar } from "../../lib/consejos3q";
-import { NOMBRE_CANAL } from "../../lib/numerosNegocio";
 import {
   armarArbol, conEstados, conPiezas, piezasDeLosAnuncios, delCanal, filasVisibles, buscarEnArbol, columnaDe, tonoDelCosto,
-  tonoDeMetrica, tarjetasDeArriba, VENTANAS_ARBOL, NIVELES_ARBOL,
+  tonoDeMetrica, tarjetasDeArriba, canalesDelArbol, VENTANAS_ARBOL, NIVELES_ARBOL, CANALES_ARBOL, NOMBRE_CANAL_ARBOL,
 } from "../../lib/arbolCampanas";
 import {
   CONJUNTOS_DE_LA_CASA, conjuntoPorDefecto, compilarFormula, eleccionRecordada, recordarEleccion,
@@ -99,7 +99,7 @@ function Celda({ col, fila, ventana, moneda }) {
 function subtitulo(fila, moneda, nConjuntos) {
   if (fila.nivel === "campana") {
     const partes = ["Campaña"];
-    if (fila.canal) partes.push(NOMBRE_CANAL[fila.canal] ?? fila.canal);
+    if (fila.canal) partes.push(NOMBRE_CANAL_ARBOL[fila.canal] ?? fila.canal);
     if (fila.presupuestoDiario == null && fila.presupuestoTotal == null && nConjuntos) partes.push(`presupuesto por conjunto · ${nConjuntos} ${nConjuntos === 1 ? "conjunto" : "conjuntos"}`);
     if (fila.desdeApp) partes.push("creada desde la app");
     return partes.join(" · ");
@@ -119,8 +119,10 @@ function subtitulo(fila, moneda, nConjuntos) {
  * @param client   el cliente (con `id` o `dbId`); `slug`, su dirección
  * @param yo       la sesión: `rol`, `soloLectura`
  * @param onIrACuenta  sin cuenta asignada, lleva a escogerla
+ * @param onAgregarAnuncio  (fila, { campana, conjunto }) → abre «Agregar un anuncio a este conjunto» (opcional: sin él,
+ *                          el consejo de renovar no pinta ese botón)
  */
-export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {}, onIrACuenta = null }) {
+export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {}, onIrACuenta = null, onAgregarAnuncio = null }) {
   const clientId = client?.dbId || client?.id;
   // Encender y cambiar presupuesto: el administrador y quien él dejó lanzar en Equipo (el servidor lo vuelve a mirar).
   const puedeLanzar = yo?.rol === "admin" || Boolean(yo?.puedeLanzar);
@@ -184,7 +186,10 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
   }), [guardadas]);
   const tasaCierre = revision?.numero?.tasaCierre ?? null;
   const conjuntos = useMemo(() => [...CONJUNTOS_DE_LA_CASA, ...(guardadas.conjuntos ?? [])], [guardadas]);
-  const idConjunto = eleccion?.conjunto ?? conjuntoPorDefecto(canal);
+  // Los canales que hay en la tabla (WhatsApp, web, formularios): con uno solo, sus columnas; con varios y sin escoger,
+  // las que valen para todas las filas (no se mezclan el % de mensajes, el ROAS y los formularios en una columna).
+  const canales = useMemo(() => canalesDelArbol(arbol), [arbol]);
+  const idConjunto = eleccion?.conjunto ?? conjuntoPorDefecto(canal, canales);
   const nombreConjunto = `${conjuntos.find((c) => c.id === idConjunto)?.nombre ?? "A tu gusto"}${eleccion?.columnas ? " (cambiado)" : ""}`;
   const columnas = useMemo(() => {
     const ids = eleccion?.columnas ?? conjuntos.find((c) => c.id === idConjunto)?.columnas ?? CONJUNTOS_DE_LA_CASA[0].columnas;
@@ -200,7 +205,7 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
     return () => { vivo = false; };
   }, [conPieza, piezas, clientId]);
   const moneda = revision?.cuenta?.moneda ?? lista?.cuenta?.moneda ?? "USD";
-  const dosCanales = Boolean(revision?.q1Canales);
+  const variosCanales = canales.length > 1;
   const tarjetas = useMemo(() => tarjetasDeArriba(revision, (n) => formatoMoneda(n, moneda)), [revision, moneda]);
   const hallado = abierta ? buscarEnArbol(arbol, abierta) : null;
   const sinCuenta = fallo?.estado === 409 && /cuenta publicitaria/i.test(fallo.texto);
@@ -273,7 +278,8 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
     // Lo que necesitan los consejos del panel (lib/consejos3q.js): a dónde ir y lo que la revisión ya sabe del cliente.
     slug, cuenta: revision?.cuenta?.externoId ?? lista?.cuenta?.externoId ?? "", hoy: revision?.hoy ?? fechaEnZona(),
     negocio: revision?.negocio ?? null, kitWhatsApp: revision?.kitWhatsApp ?? null, alertasDia: revision?.alertasDia ?? [],
-    pixelId: revision?.pixel?.pixeles?.[0]?.id ?? "", ir: (ruta) => { if (ruta) navegar(ruta); },
+    pixelId: revision?.pixel?.enUso?.[0] ?? revision?.pixel?.pixeles?.[0]?.id ?? "", ir: (ruta) => { if (ruta) navegar(ruta); },
+    onAgregarAnuncio,
     confirmarSubir: subir?.id ?? "", resumenSubir: subir?.resumen ?? "", aprendizajeSubir: Boolean(subir?.aprendizaje),
     onSubir: async (fila, confirmado = false) => {
       setTrabajando(fila.id);
@@ -315,9 +321,9 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
             <button key={w} type="button" className={`segmented-btn ${ventana === w ? "active" : ""}`} aria-pressed={ventana === w} onClick={() => setVentana(w)}>{w} días</button>
           ))}
         </div>
-        {dosCanales && (
+        {variosCanales && (
           <div className="segmented" role="group" aria-label="Canal">
-            {[["", "Todos"], ["whatsapp", "WhatsApp"], ["web", "Web"]].map(([id, nombre]) => (
+            {[["", "Todos"], ...CANALES_ARBOL.filter(([id]) => canales.includes(id))].map(([id, nombre]) => (
               <button key={id || "todos"} type="button" className={`segmented-btn ${canal === id ? "active" : ""}`} aria-pressed={canal === id} onClick={() => setCanal(id)}>{nombre}</button>
             ))}
           </div>
@@ -347,6 +353,8 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
           {onIrACuenta && <button type="button" className="btn btn-primary btn-sm" onClick={onIrACuenta}><Icon name="link" size={14} /> Escoger su cuenta</button>}
         </div>
       ) : <p role="alert" className="notice notice-error">{fallo.texto}</p>)}
+      {/* Lo que hacen las campañas no coincide con la ficha (lib/desajusteFicha.js): se avisa, no se corrige nada. */}
+      <AvisoDesajuste desajuste={revision?.desajuste} slug={slug} onIr={ctx.ir} />
       {revision?.resumen?.frase && <p className="arbol-frase">{revision.resumen.frase}</p>}
       {/* El plan para crecer (src/lib/planCrecer.js): los «súbele un 20 %» ordenados en el tiempo. Nada sube solo. */}
       {revision?.crecer?.resumen && (

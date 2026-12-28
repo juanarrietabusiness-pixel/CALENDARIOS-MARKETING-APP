@@ -10,7 +10,14 @@
 //   · «eventos» — «Abrir el Administrador de eventos» (el píxel) (`href`);
 //   · «destino» — «Revisar la página» o «Revisar el WhatsApp» antes de culpar al anuncio (lib/revisarDestino.js);
 //   · «pausar» y «subir» — los botones que ya cambian algo en Meta (los pinta cada pantalla, con sus permisos);
+//   · «agregar-anuncio» — «Agregar un anuncio a este conjunto» (lo abre la pantalla que tenga con qué: sin eso, no sale);
 //   · «cuando»  — si de verdad hoy no hay nada que hacer, una frase con el DÍA en que se vuelve a mirar (`frase`).
+//
+// UN CAMBIO A LA VEZ (`unoALaVez`): cuando un consejo trae varias cosas que cambiar, se dice por cuál se empieza y que
+// las demás esperan. Si se cambian dos cosas el mismo día, a la semana no se sabe cuál de las dos funcionó.
+//
+// MUCHAS CONVERSACIONES Y POCAS VENTAS (`consejoDeVentas`): ahí el anuncio ya hizo su parte; el botón abre el proceso de
+// venta por WhatsApp del cliente (Marca → WhatsApp: el kit), no el anuncio.
 //
 // Tres tablas, una por cosa que aconseja: `ACCIONES_CONSEJO` (las acciones de la Q3, por su `ir`), `VEREDICTOS_CONSEJO`
 // (los veredictos) y `ALERTAS_CONSEJO` (los tipos de alerta). Un test (consejos3q.test.js) recorre todo lo que emiten
@@ -40,6 +47,8 @@ export function fechaLarga(f) {
 
 /** Cada cuántos días se vuelve a mirar algo que hoy sólo se vigila. */
 export const DIAS_PARA_VOLVER = 3;
+/** Cuántos días se le dan a UN cambio antes de hacer el siguiente (a los 7 la revisión ya dice si funcionó: lib/efectoCambio.js). */
+export const DIAS_PARA_UN_CAMBIO = 7;
 
 // ------------------------------------------------------------
 // El catálogo de pasos y las tres tablas
@@ -56,6 +65,7 @@ export const PASOS_CONSEJO = Object.freeze({
   crear: { tipo: "app", a: "crear", icono: "plus", texto: "Ir a Anuncios → Crear" },
   numeros: { tipo: "app", a: "negocio", icono: "calculator", texto: "Completar los números del negocio" },
   plan: { tipo: "app", a: "plan", icono: "calculator", texto: "Ver el plan del mes" },
+  whatsapp: { tipo: "app", a: "whatsapp", icono: "messageCircle", texto: "Abrir el proceso de venta por WhatsApp" },
   // Lo que se cambia en Meta.
   adsmanager: { tipo: "meta", icono: "external", texto: "Abrir en el Administrador de anuncios" },
   cuenta: { tipo: "meta", deLaCuenta: true, icono: "external", texto: "Abrir el Administrador de anuncios" },
@@ -64,6 +74,8 @@ export const PASOS_CONSEJO = Object.freeze({
   pausar: { tipo: "pausar", icono: "pause", texto: "Pausar en Meta" },
   subir: { tipo: "subir", icono: "arrowUp", texto: "Subir el presupuesto" },
   destino: { tipo: "destino", icono: "search", texto: "Revisar el destino" },
+  // Un anuncio nuevo DENTRO del conjunto que ya funciona o que se cansó (no una campaña nueva): lo abre la pantalla.
+  agregar: { tipo: "agregar-anuncio", icono: "plus", texto: "Agregar un anuncio a este conjunto" },
   // Nada que hacer hoy: cuándo se vuelve a mirar.
   volver: { tipo: "cuando", dias: DIAS_PARA_VOLVER, icono: "clock", texto: "Vuelve a mirarlo" },
   aprendizaje: { tipo: "cuando", dias: UMBRALES_3Q.diasCambio, icono: "clock", texto: "No lo toques mientras aprende. Vuelve a mirarlo" },
@@ -74,7 +86,14 @@ export const PASOS_CONSEJO = Object.freeze({
  * Las acciones de la Q3 (lib/tresQ.js: `METRICAS_Q2[x].ir`, `ACCION_OFERTA` y las que se arman en `juzgar`), por su `ir`
  * o, si no lo llevan, por su `id` → el paso que las hace.
  */
-export const ACCIONES_CONSEJO = Object.freeze({ anuncios: "anuncios", ganchos: "ganchos", video: "video", adsmanager: "adsmanager", oferta: "oferta" });
+export const ACCIONES_CONSEJO = Object.freeze({
+  anuncios: "anuncios", ganchos: "ganchos", video: "video", adsmanager: "adsmanager", oferta: "oferta",
+  // La acción «agregar-anuncio»: «Agregar un anuncio a este conjunto» (renovar la pieza o refrescar un conjunto ganador).
+  "agregar-anuncio": "agregar",
+});
+
+/** La etiqueta de la acción «agregar-anuncio», para quien pinte su botón fuera de los pasos. */
+export const ETIQUETA_AGREGAR_ANUNCIO = "Agregar un anuncio a este conjunto";
 
 /**
  * Cada veredicto (lib/tresQ.js, `VEREDICTOS`) → sus pasos, en orden. «acciones» son las de su Q3 (cada una con su
@@ -85,16 +104,25 @@ export const VEREDICTOS_CONSEJO = Object.freeze({
   revisar: ["acciones", "adsmanager"],
   apagar: ["pausar", "adsmanager"],
   mejorar: ["acciones", "adsmanager"],
-  renovar: ["acciones", "crear", "adsmanager"],
+  // Renovar: la pieza se cansó. Lo primero, un anuncio nuevo en SU conjunto (si la pantalla lo sabe abrir).
+  renovar: ["agregar", "acciones", "crear", "adsmanager"],
   vigilar: ["volver", "acciones"],
   espera: ["aprendizaje"],
-  escalar: ["subir", "acciones", "adsmanager"],
+  // Un conjunto ganador también se refresca con un anuncio nuevo dentro (después de lo suyo: subir o duplicar).
+  escalar: ["subir", "acciones", "adsmanager", "agregar"],
   // Duplicar se hace en Meta («Duplicar» en el conjunto, con otro público); el público nuevo también se puede armar aquí.
-  duplicar: ["adsmanager", "crear"],
+  duplicar: ["adsmanager", "crear", "agregar"],
   sano: ["semana"],
   completar: ["numeros"],
   pronto: ["volver"],
 });
+
+/**
+ * «Completar» en una campaña de FORMULARIOS (lib/tresQ.js: `veredicto.formulario`): la ficha no tiene dónde completar
+ * nada para un cliente potencial, así que no se manda a los números del negocio: se revisa el formulario, se abre la
+ * campaña (ahí se descargan los datos para saber cuántos compraron) y se vuelve a mirar.
+ */
+const PASOS_FORMULARIO_SIN_NUMERO = Object.freeze(["formulario", "adsmanager", "volver"]);
 
 /**
  * Cada tipo de alerta (lib/alertas3q.js y lo grave de lib/tresQ.js) → sus pasos. Una función donde el paso depende de
@@ -186,6 +214,11 @@ export function resolverPaso(idPaso, ctx = {}) {
   }
   if (paso.tipo === "eventos") return { ...base, href: enlaceEventos(ctx.pixelId, ctx.cuenta) };
   if (paso.tipo === "cuando") return { ...base, frase: fraseDeCuando(paso, ctx.hoy) };
+  if (paso.tipo === "agregar-anuncio") {
+    // Sólo donde hay con qué abrirlo (`agregarAnuncio`) y sobre un conjunto: el de la fila o el del anuncio.
+    const conjuntoId = ctx.nivel === "conjunto" ? ctx.id : ctx.nivel === "anuncio" ? ctx.conjuntoId : "";
+    return ctx.agregarAnuncio && conjuntoId ? { ...base, conjuntoId: String(conjuntoId) } : null;
+  }
   if (paso.tipo === "destino") {
     const destino = typeof ctx.destino === "string" ? { tipo: ctx.destino } : ctx.destino;
     const t = TIPOS_DESTINO[destino?.tipo];
@@ -208,7 +241,28 @@ function limpios(lista) {
 }
 
 /** ¿Este paso se puede HACER? (un botón, un enlace o un día para volver): lo que exige el test de que nada queda sin salida. */
-export const esPasoHacedero = (p) => Boolean(p && (p.ruta || p.href || (p.tipo === "cuando" && p.frase) || ["pausar", "subir", "destino"].includes(p.tipo)));
+export const esPasoHacedero = (p) => Boolean(p && (p.ruta || p.href || (p.tipo === "cuando" && p.frase) || ["pausar", "subir", "destino", "agregar-anuncio"].includes(p.tipo)));
+
+/** Los pasos que CAMBIAN algo (lo que se arregla, se produce, se pausa o se sube); los enlaces a Meta y el «vuelve el…» no. */
+const esCambio = (p) => Boolean(p && (["app", "pausar", "subir", "destino", "agregar-anuncio"].includes(p.tipo)));
+
+/**
+ * UN CAMBIO A LA VEZ: con varias cosas que cambiar en el mismo consejo, cuál va primero (la primera de la lista: el
+ * destino si toca, y si no lo que más pesa del veredicto) y que las demás ESPERAN, con el día en que se vuelve a mirar.
+ * Cambiar dos cosas a la vez deja sin saber cuál de las dos funcionó. → null con menos de dos cambios, o
+ * { primero (el paso), esperan (cuántos), texto }. Pura.
+ */
+export function unoALaVez(pasos = [], { hoy = "" } = {}) {
+  const cambios = (Array.isArray(pasos) ? pasos : []).filter(esCambio);
+  if (cambios.length < 2) return null;
+  const primero = cambios[0];
+  const dia = FECHA.test(String(hoy ?? "")) ? fechaLarga(sumarDias(hoy, DIAS_PARA_UN_CAMBIO)) : "";
+  const cuando = dia ? `Vuelve a mirarlo ${dia}` : `Vuelve a mirarlo en ${DIAS_PARA_UN_CAMBIO} días`;
+  return {
+    primero, esperan: cambios.length - 1,
+    texto: `Un cambio a la vez: empieza por «${primero.texto}» y deja ${cambios.length === 2 ? "lo otro" : "lo demás"} para después. Si cambias varias cosas el mismo día no sabrás cuál funcionó. ${cuando}: si no mejoró, sigue con lo siguiente.`,
+  };
+}
 
 /** Si todo lo demás falla (sin cliente, sin cuenta): cuándo volver a mirarlo. Nunca una lista vacía. */
 const alMenosUno = (lista, hoy) => (lista.some(esPasoHacedero) ? lista : [...lista, resolverPaso("volver", { hoy })]);
@@ -216,18 +270,24 @@ const alMenosUno = (lista, hoy) => (lista.some(esPasoHacedero) ? lista : [...lis
 /**
  * Los pasos del consejo de una fila ya revisada (una campaña, un conjunto o un anuncio con su `veredicto`). Primero, si
  * toca, «Revisar la página» o «Revisar el WhatsApp» (lib/revisarDestino.js); después, los de su veredicto.
- * `ctx`: { slug, cuenta, hoy, campana, negocio, nivel, puedeSubir (hay botón de subir en esta pantalla) }. Lo heredado
- * (su consejo está en su conjunto) no lleva ninguno. Pura. → [{ id, tipo, icono, texto, ruta | href | frase | destino, accion }]
+ * `ctx`: { slug, cuenta, hoy, campana, negocio, nivel, puedeSubir (hay botón de subir en esta pantalla),
+ * agregarAnuncio (la pantalla sabe abrir «Agregar un anuncio a este conjunto») }. Lo heredado (su consejo está en su
+ * conjunto) no lleva ninguno. Con varios cambios, el primero lleva `unoALaVez` (la frase de «un cambio a la vez»). Pura.
+ * → [{ id, tipo, icono, texto, ruta | href | frase | destino | conjuntoId, accion, unoALaVez? }]
  */
 export function pasosDelConsejo(fila, ctx = {}) {
   const v = fila?.veredicto;
   if (!v || v.heredado) return [];
-  const propio = { ...ctx, enlace: fila.enlace ?? "", nivel: ctx.nivel ?? fila.nivel ?? "campana", id: fila.id };
+  const propio = { ...ctx, enlace: fila.enlace ?? "", nivel: ctx.nivel ?? fila.nivel ?? "campana", id: fila.id, conjuntoId: fila.conjuntoId ?? "" };
   const salida = [];
   const antes = revisarAntes(fila, { campana: ctx.campana, negocio: ctx.negocio });
   if (antes) salida.push({ ...resolverPaso("destino", { ...propio, destino: antes }), primero: true });
-  for (const idPaso of VEREDICTOS_CONSEJO[v.id] ?? ["volver"]) {
-    if (idPaso === "acciones") {
+  const ids = v.id === "completar" && v.formulario ? PASOS_FORMULARIO_SIN_NUMERO : VEREDICTOS_CONSEJO[v.id] ?? ["volver"];
+  for (const idPaso of ids) {
+    if (idPaso === "formulario") {
+      // «Revisar el formulario» (si no salió ya arriba, como lo primero).
+      if (!antes) salida.push(resolverPaso("destino", { ...propio, destino: "formulario" }));
+    } else if (idPaso === "acciones") {
       // Las de ahora y, en lo que funciona, las de «cuando toque cambiar» (`luego`).
       for (const a of [...(v.acciones ?? []), ...(v.luego ?? [])]) {
         const paso = ACCIONES_CONSEJO[a.ir || a.id];
@@ -238,7 +298,10 @@ export function pasosDelConsejo(fila, ctx = {}) {
       if (v.sugerencia && propio.nivel === "conjunto" && ctx.puedeSubir !== false) salida.push({ ...resolverPaso("subir", propio), sugerencia: v.sugerencia });
     } else salida.push(resolverPaso(idPaso, propio));
   }
-  return alMenosUno(limpios(salida), ctx.hoy);
+  const lista = alMenosUno(limpios(salida), ctx.hoy);
+  // Con varias cosas que cambiar, el primer cambio lleva la nota de «un cambio a la vez» (la pinta PasosConsejo.jsx).
+  const orden = unoALaVez(lista, { hoy: ctx.hoy });
+  return orden ? lista.map((p) => (p === orden.primero ? { ...p, unoALaVez: orden.texto } : p)) : lista;
 }
 
 /** Por qué una alerta manda a revisar el destino (lo que «Revisar la página / el WhatsApp» señala arriba). */
@@ -266,6 +329,40 @@ export function pasosDeAlerta(alerta, ctx = {}) {
   const objeto = alerta?.anuncioId ? { nivel: "anuncio", id: alerta.anuncioId } : alerta?.campanaId ? { nivel: "campana", id: alerta.campanaId } : { nivel: "campana", id: "" };
   const propio = { ...ctx, ...objeto, enlace: "", destino: destinoDeAlerta(alerta, ctx), campana: alerta?.campana ? { nombre: alerta.campana } : null };
   return alMenosUno(limpios(ids.map((id) => resolverPaso(id, propio))), ctx.hoy);
+}
+
+// ------------------------------------------------------------
+// Muchas conversaciones y pocas ventas
+// ------------------------------------------------------------
+
+/** Con menos conversaciones que éstas no se dice que «llegan muchas y se cierran pocas» (las mismas de la tasa medida). */
+export const MIN_CONVERSACIONES_VENTAS = 20;
+
+/**
+ * MUCHAS CONVERSACIONES Y POCAS VENTAS: los anuncios traen gente a WhatsApp y de ahí salen pocas ventas: la tasa de
+ * cierre MEDIDA (ventas apuntadas ÷ conversaciones de Meta) queda por debajo de la que usan las cuentas del negocio.
+ * Ahí el anuncio ya hizo su parte: lo que se arregla es cómo se atiende y se cierra. El paso abre el PROCESO DE VENTA
+ * por WhatsApp del cliente (Marca → WhatsApp: guiones, respuestas rápidas y etiquetas), no el anuncio.
+ * `resumen`: el de `resumenVentas` (lib/ventasSemana.js): { tasa: { tasa, ventas, conversaciones }, roas, porDefecto };
+ * `roasEquilibrio`: el del número mágico; `kitWhatsApp`: si ya tiene kit (true / false / null).
+ * → null si no es el caso (o faltan datos), o { titulo, porque, kit, pasos: [el botón] }. Pura.
+ */
+export function consejoDeVentas({ resumen = null, roasEquilibrio = null, kitWhatsApp = null, slug = "" } = {}) {
+  const t = resumen?.tasa;
+  const conversaciones = Number(t?.conversaciones) || 0;
+  const esperada = Number(resumen?.porDefecto) > 0 ? Number(resumen.porDefecto) : null;
+  if (!t || t.tasa == null || esperada === null || conversaciones < MIN_CONVERSACIONES_VENTAS || !(t.tasa < esperada)) return null;
+  const paso = resolverPaso("whatsapp", { slug });
+  if (!paso) return null;
+  const ventas = Number(t.ventas) || 0;
+  const pct = (x) => `${String(Math.round(x * 1000) / 10).replace(".", ",")} %`;
+  const pierde = Number(resumen.roas) > 0 && Number(roasEquilibrio) > 0 && Number(resumen.roas) < Number(roasEquilibrio);
+  return {
+    titulo: "Llegan conversaciones y se cierran pocas ventas",
+    porque: `De ${conversaciones} conversaciones que empezaron los anuncios salieron ${ventas} ${ventas === 1 ? "venta" : "ventas"}: se cierra el ${pct(t.tasa)}, y las cuentas del negocio esperan el ${pct(esperada)}.${pierde ? " Por eso lo vendido no llega al equilibrio." : ""} El anuncio ya hizo su parte, que es traer a la gente: lo que falta está en cómo se atiende y se cierra por WhatsApp. Un anuncio nuevo no lo arregla.`,
+    kit: kitWhatsApp === false ? "Este cliente todavía no tiene su kit de WhatsApp: ármalo ahí mismo (guiones, respuestas rápidas y etiquetas)." : kitWhatsApp === true ? "Ya tiene su kit: repasa con quien contesta que lo esté usando, sobre todo el guion de cierre y el seguimiento." : "",
+    pasos: [paso],
+  };
 }
 
 // ------------------------------------------------------------

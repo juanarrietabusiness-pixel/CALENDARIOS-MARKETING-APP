@@ -46,6 +46,8 @@ let gastoAyer;
 let peticionesIA;
 let diario; // la serie diaria (`time_increment=1`) por nivel
 let pixeles; // los píxeles de la cuenta (/adspixels), para los clientes que venden por la web
+let pixelDeConjunto; // el píxel que usa el conjunto 901 (`promoted_object.pixel_id`), o null: no lleva
+let insights14; // (nivel) → las filas de «últimos 14 días», cuando hace falta que difieran de las de 30
 
 const respuesta = (datos, estado = 200) => new Response(JSON.stringify(datos), { status: estado, headers: { "content-type": "application/json" } });
 const sse = (tipo, datos) => `event: ${tipo}\ndata: ${JSON.stringify(datos)}\n\n`;
@@ -106,7 +108,9 @@ async function falso(entrada, init = {}) {
   }
   if (ruta === "/act_111/adsets") {
     return respuesta({ data: [
-      { id: "901", name: "Intereses", campaign_id: "800", status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "1000", learning_stage_info: { status: "SUCCESS" } },
+      { id: "901", name: "Intereses", campaign_id: "800", status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "1000", learning_stage_info: { status: "SUCCESS" },
+        // Como Meta: sólo si se pide, y sólo si el conjunto lleva píxel.
+        ...(pixelDeConjunto && campos.split(",").includes("promoted_object") ? { promoted_object: { pixel_id: pixelDeConjunto, custom_event_type: "PURCHASE" } } : {}) },
       { id: "902", name: "Abierto", campaign_id: "800", status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "1000", learning_stage_info: { status: "SUCCESS" } },
     ] });
   }
@@ -128,7 +132,8 @@ async function falso(entrada, init = {}) {
   if (ruta === "/act_111/insights" && params.time_increment) return respuesta({ data: diario[params.level] ?? [] });
   if (ruta === "/act_111/insights") {
     const pedidos = new Set(campos.split(","));
-    return respuesta({ data: insightsDe(params.level, params.date_preset).map((f) => Object.fromEntries(Object.entries(f).filter(([k]) => pedidos.has(k)))) });
+    const filas = params.date_preset === "last_14d" && insights14 ? insights14(params.level) : insightsDe(params.level, params.date_preset);
+    return respuesta({ data: filas.map((f) => Object.fromEntries(Object.entries(f).filter(([k]) => pedidos.has(k)))) });
   }
   return respuesta({ error: { message: `ruta no prevista: ${ruta}`, code: 100 } }, 400);
 }
@@ -187,6 +192,8 @@ beforeEach(async () => {
   peticionesIA = [];
   diario = { campaign: [], ad: [] };
   pixeles = [{ id: "555", name: "Píxel web", last_fired_time: "2026-11-06T14:30:00+0000" }];
+  pixelDeConjunto = null;
+  insights14 = null;
   vi.stubGlobal("fetch", vi.fn(falso));
   await sembrar();
 });
@@ -537,17 +544,19 @@ describe("lo que se ve día a día (la serie diaria: src/lib/alertas3q.js)", () 
 });
 
 describe("consejos que llevan a la acción: lo que la revisión le da a la pantalla", () => {
-  // Un cliente que vende por la WEB. Del 23 al 29 de octubre el píxel registra 6 compras al día; del 30 al 5 de
-  // noviembre, 1 (la gente llega igual: mismas visitas, mismo gasto).
+  // Un cliente que vende por la WEB. Del 23 al 29 de octubre el píxel registra 8 compras al día (56 en la semana: la
+  // alarma de caída pide 50 o más); del 30 al 5 de noviembre, 1 (la gente llega igual: mismas visitas, mismo gasto).
+  // `despues`: las compras de cada día de la última semana (0 = el evento DESAPARECE).
   const WEB = { ...NUMEROS, destino: "web" };
   const dias = [];
   for (let d = new Date("2026-10-23T12:00:00Z"); d <= new Date("2026-11-05T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1)) dias.push(d.toISOString().slice(0, 10));
   const acciones = (a) => Object.entries(a).map(([action_type, value]) => ({ action_type, value: String(value) }));
-  const deCampana = (f) => ({
+  const deCampanaCon = (despues) => (f) => ({
     date_start: f, date_stop: f, campaign_id: "800", campaign_name: "Café · Presentación · Octubre", objective: "OUTCOME_SALES",
     spend: "40", impressions: "4000", clicks: "40", inline_link_clicks: "30",
-    actions: acciones({ landing_page_view: 30, view_content: 20, add_to_cart: 8, initiate_checkout: 7, purchase: f < "2026-10-30" ? 6 : 1 }),
+    actions: acciones({ landing_page_view: 30, view_content: 20, add_to_cart: 10, initiate_checkout: 8, ...(f < "2026-10-30" ? { purchase: 8 } : despues ? { purchase: despues } : {}) }),
   });
+  const deCampana = deCampanaCon(1);
   const conNegocio = (negocio) => pedir(JEFE, "/anuncios/clientes/c1/negocio", { method: "PUT", body: { negocio } });
 
   it("dice qué clase de negocio es, por dónde vende y si tiene kit de WhatsApp (sin mandar sus números de más)", async () => {
@@ -569,12 +578,119 @@ describe("consejos que llevan a la acción: lo que la revisión le da a la panta
     expect(llamadas.filter((l) => l.ruta === "/act_111/adspixels")).toHaveLength(1);
     const alerta = d.alertasDia.find((a) => a.tipo === "pixel-evento");
     expect(alerta).toMatchObject({ grave: true, semaforo: { id: "mala" }, clave: "pixel:evento:compra" });
-    expect(alerta.eventos).toEqual([{ id: "compra", nombre: "compras", antes: 42, ahora: 7, caida: 83.3 }]);
-    expect(alerta.titulo).toBe("El píxel registró un 83,3 % menos de compras que la semana anterior");
+    expect(alerta.eventos).toEqual([{ id: "compra", nombre: "compras", antes: 56, ahora: 7, caida: 87.5 }]);
+    expect(alerta.titulo).toBe("El píxel registró un 87,5 % menos de compras que la semana anterior");
     expect(alerta.porque).toMatch(/Los pagos iniciados no bajaron/);
     expect(alerta.pasos.length).toBeGreaterThan(1);
     expect(d.negocio.destino).toBe("web");
-    expect(d.pixel).toMatchObject({ leido: true, pixeles: [{ id: "555" }] });
+    expect(d.pixel).toMatchObject({ leido: true, pixeles: [{ id: "555" }], enUso: ["555"], aviso: "" });
+  });
+
+  it("un evento que DESAPARECE (cero compras en 7 días con 56 la semana anterior) es la alerta fuerte: en la revisión y a la campana", async () => {
+    await conNegocio(WEB);
+    diario = { campaign: dias.map(deCampanaCon(0)), ad: [] };
+    const d = await (await revision()).json();
+    const alerta = d.alertasDia.find((a) => a.tipo === "pixel-evento");
+    expect(alerta).toMatchObject({ grave: true, desaparecio: true, semaforo: { id: "mala" }, clave: "pixel:desaparece:compra" });
+    expect(alerta.titulo).toBe("El píxel dejó de registrar compras: ninguna en 7 días (la semana anterior, 56)");
+    expect(alerta.eventos).toEqual([{ id: "compra", nombre: "compras", antes: 56, ahora: 0, caida: 100, desaparecio: true }]);
+    // El cron lo lleva a la campana con las mismas llamadas de siempre (seis y la del píxel).
+    llamadas.length = 0;
+    await revision3qPendiente(env, new Date("2026-11-06T14:00:00.000Z"));
+    expect(llamadas).toHaveLength(7);
+    const textos = db.sqlite.prepare("select distinct texto from avisos").all().map((x) => x.texto);
+    expect(textos.some((t) => /^Café Luna: el píxel dejó de registrar compras: ninguna en 7 días \(la semana anterior, 56\)\. Haz tú ese paso en la web/.test(t))).toBe(true);
+    expect(JSON.parse(db.sqlite.prepare("select alertas from anuncios_clientes where client_id = 'c1'").get().alertas).claves).toContain("pixel:desaparece:compra");
+  });
+
+  it("con menos de 50 la semana anterior, una caída no suena (de 42 a 7 es poco volumen para decir nada)", async () => {
+    await conNegocio(WEB);
+    const pocas = (f) => ({ ...deCampana(f), actions: acciones({ landing_page_view: 30, view_content: 20, add_to_cart: 10, initiate_checkout: 8, purchase: f < "2026-10-30" ? 6 : 1 }) });
+    diario = { campaign: dias.map(pocas), ad: [] };
+    const d = await (await revision()).json();
+    expect(d.alertasDia.some((a) => a.tipo === "pixel-evento")).toBe(false);
+  });
+
+  it("con varios píxeles se mira el que USAN las campañas (el del conjunto, en la misma lectura); si no se sabe, se dice", async () => {
+    await conNegocio(WEB);
+    // Dos píxeles: uno viejo que calló hace semanas y el de la tienda, que registra.
+    pixeles = [{ id: "444", name: "Píxel viejo", last_fired_time: "2026-10-01T00:00:00+0000" }, { id: "555", name: "Píxel web", last_fired_time: "2026-11-06T14:30:00+0000" }];
+    // Las campañas usan el VIEJO: aunque el otro registre, se avisa (antes, con que uno registrara, no decía nada).
+    pixelDeConjunto = "444";
+    llamadas.length = 0;
+    let d = await (await revision()).json();
+    expect(llamadas.filter((l) => l.ruta === "/act_111/adsets")).toHaveLength(1);
+    expect(llamadas.find((l) => l.ruta === "/act_111/adsets").params.fields).toMatch(/learning_stage_info,promoted_object$/);
+    expect(d.pixel).toMatchObject({ enUso: ["444"], aviso: "" });
+    const callado = d.alertasDia.find((a) => a.tipo === "pixel-callado");
+    expect(callado).toMatchObject({ pixelId: "444" });
+    expect(callado.titulo).toMatch(/^El píxel «Píxel viejo» que usan las campañas no registra nada desde hace/);
+    // Las campañas usan el de la tienda: el viejo callado no molesta.
+    pixelDeConjunto = "555";
+    d = await (await revision()).json();
+    expect(d.pixel.enUso).toEqual(["555"]);
+    expect(d.alertasDia.some((a) => a.tipo === "pixel-callado")).toBe(false);
+    // Ningún conjunto dice su píxel (o Meta no deja leerlo): se miran todos y queda el aviso para confirmarlo.
+    pixelDeConjunto = null;
+    d = await (await revision()).json();
+    expect(d.pixel.enUso).toEqual([]);
+    expect(d.pixel.aviso).toMatch(/tiene 2 píxeles y no se pudo saber cuál usan las campañas/);
+  });
+
+  it("si Meta rechaza el píxel del conjunto (#100), se repite sin él y no se pierde el aprendizaje ni nada de lo de siempre", async () => {
+    await conNegocio(WEB);
+    pixeles = [{ id: "444", name: "Píxel viejo", last_fired_time: "2026-10-01T00:00:00+0000" }, { id: "555", name: "Píxel web", last_fired_time: "2026-11-06T14:30:00+0000" }];
+    pixelDeConjunto = "444";
+    rechazar = ["promoted_object"];
+    llamadas.length = 0;
+    const d = await (await revision()).json();
+    const deConjuntos = llamadas.filter((l) => l.ruta === "/act_111/adsets");
+    // Dos lecturas de conjuntos: con el píxel (rechazada) y otra vez sin él, que conserva el aprendizaje.
+    expect(deConjuntos).toHaveLength(2);
+    expect(deConjuntos[0].params.fields).toMatch(/promoted_object/);
+    expect(deConjuntos[1].params.fields).toMatch(/learning_stage_info$/);
+    expect(deConjuntos[1].params.fields).not.toMatch(/promoted_object/);
+    expect(d.leidoCon).not.toBe("basico");
+    expect(d.pixel.enUso).toEqual([]);
+    expect(d.pixel.aviso).toMatch(/no se pudo saber cuál usan/);
+    expect(d.campanas.find((c) => c.id === "800").conjuntos.length).toBe(2);
+  });
+
+  it("lo que hacen las campañas no coincide con la ficha: lo dice arriba (`desajuste`), sin cambiar nada", async () => {
+    // La ficha dice que vende por WhatsApp y las campañas buscan conversaciones: coincide.
+    await conNumeros();
+    expect((await (await revision()).json()).desajuste).toBeNull();
+    // La ficha dice que vende sólo por la web y todo el gasto busca conversaciones de WhatsApp: se avisa.
+    await conNegocio(WEB);
+    const antes = db.sqlite.prepare("select negocio from anuncios_clientes where client_id = 'c1'").get().negocio;
+    const d = await (await revision()).json();
+    expect(d.desajuste).toMatchObject({ tono: "aviso", hacen: "whatsapp", arreglo: { etiqueta: "Revisar los números del negocio", ir: ["marca", "negocio"] } });
+    expect(d.desajuste.texto).toMatch(/conversaciones de WhatsApp/);
+    // Sólo avisa: la ficha queda como estaba.
+    expect(db.sqlite.prepare("select negocio from anuncios_clientes where client_id = 'c1'").get().negocio).toBe(antes);
+  });
+
+  it("¿funcionó el cambio? Lo que se cambió desde aquí hace 7–14 días, con las ventanas ya leídas (ni una llamada más)", async () => {
+    await conNumeros();
+    // Los últimos 14 días, distintos de los 30: así hay un «antes» (los días 15 a 30).
+    insights14 = (nivel) => (nivel === "campaign" ? [{ campaign_id: "800", ...fila(80, 55) }, { campaign_id: "700", ...fila(10, 5) }]
+      : nivel === "adset" ? [{ campaign_id: "800", adset_id: "901", ...fila(40, 50) }, { campaign_id: "800", adset_id: "902", ...fila(40, 5) }]
+        : [{ campaign_id: "800", adset_id: "901", ad_id: "9011", ...fila(15, 10) }, { campaign_id: "800", adset_id: "902", ad_id: "9021", ...fila(25, 3) }]);
+    const apuntar = db.sqlite.prepare("insert into historial_anuncios (id, owner_id, client_id, campana_id, accion, usuario_id, nombre, detalle, created_at) values (?,?,?,?,?,?,?,?,?)");
+    // Hace 9 días se subió «Intereses» de 8 a 10 al día; ayer se tocó otra cosa (todavía es pronto para juzgarla).
+    apuntar.run("h-sube", JEFE, "c1", "901", "presupuesto", JEFE, "Juan", JSON.stringify({ nombre: "Intereses", resumen: "De 8 a 10", antes: 8, despues: 10 }), "2026-10-28T15:00:00.000Z");
+    apuntar.run("h-ayer", JEFE, "c1", "902", "presupuesto", JEFE, "Juan", JSON.stringify({ nombre: "Abierto", resumen: "De 10 a 12", antes: 10, despues: 12 }), "2026-11-05T15:00:00.000Z");
+    llamadas.length = 0;
+    const d = await (await revision(JEFE)).json();
+    expect(llamadas).toHaveLength(14);
+    expect(d.efectos).toHaveLength(1);
+    // Antes (días 15 a 30): 40 $ y 40 conversaciones (1 $ c/u); después (7 días): 20 $ y 25 (0,80 $): un 20 % menos.
+    expect(d.efectos[0]).toMatchObject({ accion: "presupuesto", dias: 9, resultado: "mejor", cambio: -20, sobre: { nivel: "conjunto", id: "901", mismo: true } });
+    expect(d.efectos[0].titulo).toMatch(/^Cambiaste el presupuesto de «Intereses» hace 9 días \(de 8,00.*a 10,00.*al día\): va mejor$/);
+    expect(d.efectos[0].texto).toMatch(/Cada conversación cuesta 0,80.*antes del cambio costaba 1,00.*un 20 % menos/);
+    // Sin cambios de esa edad, la lista va vacía.
+    db.sqlite.prepare("delete from historial_anuncios").run();
+    expect((await (await revision(JEFE)).json()).efectos).toEqual([]);
   });
 
   it("si el píxel calla, eso ya lo dice todo: no se añade el aviso por evento", async () => {
@@ -594,7 +710,7 @@ describe("consejos que llevan a la acción: lo que la revisión le da a la panta
     expect(llamadas).toHaveLength(7);
     expect(llamadas.filter((l) => l.params.time_increment)).toHaveLength(1);
     const textos = db.sqlite.prepare("select distinct texto from avisos").all().map((x) => x.texto);
-    expect(textos.some((t) => /^Café Luna: el píxel registró un 83,3 % menos de compras que la semana anterior\. Haz tú ese paso en la web/.test(t))).toBe(true);
+    expect(textos.some((t) => /^Café Luna: el píxel registró un 87,5 % menos de compras que la semana anterior\. Haz tú ese paso en la web/.test(t))).toBe(true);
     const claves = JSON.parse(db.sqlite.prepare("select alertas from anuncios_clientes where client_id = 'c1'").get().alertas).claves;
     expect(claves).toContain("pixel:evento:compra");
     // Al día siguiente sigue igual: no se repite el aviso.

@@ -23,12 +23,35 @@ export const VENTANAS_ARBOL = Object.freeze([30, 14, 7]);
 
 const encendido = (status) => String(status ?? "").toUpperCase() === "ACTIVE";
 
-/** El canal de una campaña por su TIPO de resultado: la conversación es WhatsApp, la compra es la web. */
+/**
+ * El canal de una campaña por su TIPO de resultado: la conversación es WhatsApp, la compra es la web y el cliente
+ * potencial es un FORMULARIO. El formulario es un canal sólo de la TABLA (para que una campaña de formularios no se lea
+ * como conversaciones de WhatsApp ni se mezcle con ellas): en los números del negocio no existe, y por eso sus filas no
+ * llevan número mágico (lib/tresQ.js, `referencia`).
+ */
 export function canalDeTipo(tipo) {
-  if (tipo === "conversacion" || tipo === "cliente") return "whatsapp";
+  if (tipo === "conversacion") return "whatsapp";
   if (tipo === "compra") return "web";
+  if (tipo === "cliente") return "formulario";
   return "";
 }
+
+/** Cómo se llama cada canal de la tabla, en su orden. */
+export const CANALES_ARBOL = Object.freeze([["whatsapp", "WhatsApp"], ["web", "Web"], ["formulario", "Formularios"]]);
+export const NOMBRE_CANAL_ARBOL = Object.freeze(Object.fromEntries(CANALES_ARBOL));
+
+/** Los canales que hay en un árbol, en su orden (para ofrecer el selector sólo si hay más de uno). */
+export const canalesDelArbol = (arbol = []) => CANALES_ARBOL.map(([id]) => id).filter((id) => arbol.some((c) => c.canal === id));
+
+/**
+ * Una columna que sólo dice algo en UN canal (el % de mensajes es de WhatsApp; el ROAS, de la web; el % que deja sus
+ * datos, de los formularios): en una fila de otro canal va «—», no un 0 que parece un dato. Las filas sin canal claro
+ * (tráfico, alcance, lo que está en pausa sin resultados) enseñan lo que traigan.
+ */
+const soloDe = (canal, leer) => (f, w) => {
+  const suyo = canalDeTipo(f?.tipoResultado);
+  return suyo && suyo !== canal ? null : leer(f, w);
+};
 
 const nombreEtapa = (id) => ETAPAS_REVISION.find((e) => e.id === id)?.nombre ?? "";
 
@@ -197,25 +220,41 @@ export const COLUMNAS = Object.freeze({
   // Interacción y clics
   ctrUnico: { nombre: "CTR único (enlace)", corto: "CTR único", unidad: "%", valor: (f, w) => cifrasDe(f, w)?.ctrUnico ?? null },
   costoClicUnico: { nombre: "Costo por clic único", unidad: "dinero", valor: (f, w) => cifrasDe(f, w)?.costoClicUnico ?? null, menos: true },
-  pctMensajes: { nombre: "% de mensajes", unidad: "%", valor: (f, w) => cifrasDe(f, w)?.pctMensajes ?? null },
-  conversaciones: { nombre: "Conversaciones iniciadas", corto: "Conversaciones", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.conversaciones ?? null },
+  // De clic a resultado: la que vale para CUALQUIER campaña (qué parte de los clics acaba en lo que busca: mensaje,
+  // compra o formulario). Es la del conjunto «3Q · Todos los canales».
+  pctResultado: {
+    nombre: "De clic a resultado (%)", corto: "Clic → resultado", unidad: "%",
+    valor: (f, w) => {
+      const c = cifrasDe(f, w);
+      return canalDeTipo(f?.tipoResultado) && c?.clicsUnicos > 0 && c.resultados != null ? Math.round((c.resultados / c.clicsUnicos) * 1000) / 10 : null;
+    },
+  },
+  pctMensajes: { nombre: "% de mensajes", unidad: "%", canal: "whatsapp", valor: soloDe("whatsapp", (f, w) => cifrasDe(f, w)?.pctMensajes ?? null) },
+  conversaciones: { nombre: "Conversaciones iniciadas", corto: "Conversaciones", unidad: "n", canal: "whatsapp", valor: soloDe("whatsapp", (f, w) => cifrasDe(f, w)?.conversaciones ?? null) },
+  // Formularios
+  clientes: { nombre: "Clientes potenciales", corto: "Clientes pot.", unidad: "n", canal: "formulario", valor: soloDe("formulario", (f, w) => cifrasDe(f, w)?.clientesPotenciales ?? null) },
+  pctDatos: { nombre: "% que deja sus datos", corto: "% deja datos", unidad: "%", canal: "formulario", valor: soloDe("formulario", (f, w) => cifrasDe(f, w)?.pctDatos ?? null) },
   // Video
   tasa3s: { nombre: "Reproducciones de 3 s (%)", corto: "Repr. 3 s", unidad: "%", valor: (f, w) => cifrasDe(f, w)?.tasa3s ?? null },
   thruplays: { nombre: "ThruPlay", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.thruplays ?? null },
   tiempoVideo: { nombre: "Tiempo medio de reproducción", corto: "Tiempo medio", unidad: "segundos", valor: (f, w) => cifrasDe(f, w)?.tiempoVideo ?? null },
   // Web
-  compras: { nombre: "Compras", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.compras ?? null },
-  valorCompras: { nombre: "Valor de las compras", corto: "Valor", unidad: "dinero", valor: (f, w) => cifrasDe(f, w)?.valorCompras || null },
-  roas: { nombre: "ROAS", unidad: "veces", valor: (f, w) => cifrasDe(f, w)?.roas ?? null },
+  compras: { nombre: "Compras", unidad: "n", canal: "web", valor: soloDe("web", (f, w) => cifrasDe(f, w)?.compras ?? null) },
+  valorCompras: { nombre: "Valor de las compras", corto: "Valor", unidad: "dinero", canal: "web", valor: soloDe("web", (f, w) => cifrasDe(f, w)?.valorCompras || null) },
+  // El ROAS de la tabla es el de META, tal cual: lo que el píxel le atribuye a esos anuncios (lib/origenRoas.js).
+  roas: { nombre: "ROAS (de Meta, tal cual)", corto: "ROAS de Meta", unidad: "veces", canal: "web", valor: soloDe("web", (f, w) => cifrasDe(f, w)?.roas ?? null) },
   pctVisitas: { nombre: "% de visitas de la página", corto: "% visitas", unidad: "%", valor: (f, w) => cifrasDe(f, w)?.pctVisitas ?? null },
-  carritos: { nombre: "Agregar al carrito", corto: "Al carrito", unidad: "n", valor: (f, w) => cifrasDe(f, w)?.carritos ?? null },
+  carritos: { nombre: "Agregar al carrito", corto: "Al carrito", unidad: "n", canal: "web", valor: soloDe("web", (f, w) => cifrasDe(f, w)?.carritos ?? null) },
 });
 
-/** Las de la maqueta aprobada; con la web, el ROAS en lugar del % de mensajes. */
+/**
+ * Las de la maqueta aprobada, según lo que hace la campaña: con la web, el ROAS; con los formularios, el % que deja sus
+ * datos; con WhatsApp, el % de mensajes; y con varios canales a la vez («mixto»), «de clic a resultado», que vale para
+ * todas las filas.
+ */
 export function columnasPorDefecto(canal = "") {
-  return canal === "web"
-    ? ["etapa", "tresq", "resultados", "costo", "gasto", "presupuesto", "ctrUnico", "roas", "frecuencia"]
-    : ["etapa", "tresq", "resultados", "costo", "gasto", "presupuesto", "ctrUnico", "pctMensajes", "frecuencia"];
+  const propia = { web: "roas", formulario: "pctDatos", mixto: "pctResultado" }[canal] ?? "pctMensajes";
+  return ["etapa", "tresq", "resultados", "costo", "gasto", "presupuesto", "ctrUnico", propia, "frecuencia"];
 }
 
 /**
@@ -314,7 +353,7 @@ export function tarjetasDeArriba(revision, dinero = (n) => String(n)) {
     const w = q.ventanas?.[30] ?? {};
     const tono = { sano: "ok", caro: "espera", pierde: "mal", "sin-resultados": "mal" }[w.estado] ?? "pausa";
     const real = web && q.roasEquilibrio && w.roas > 0
-      ? `ROAS real ${String(Math.round(w.roas * 10) / 10).replace(".", ",")} · equilibrio ${String(q.roasEquilibrio).replace(".", ",")}`
+      ? `ROAS de Meta ${String(Math.round(w.roas * 10) / 10).replace(".", ",")} · equilibrio ${String(q.roasEquilibrio).replace(".", ",")}`
       : w.real > 0 ? `Real 30 días: ${dinero(w.real)}${q.equilibrio ? ` · equilibrio ${dinero(q.equilibrio)}` : ""}` : w.gasto > 0 ? "Gastó sin resultados en 30 días" : "Sin gasto en 30 días";
     salida.push({
       id: q.canal, titulo: web ? "Web" : "WhatsApp",

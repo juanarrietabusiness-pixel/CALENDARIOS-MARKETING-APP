@@ -5,6 +5,7 @@ import Semaforo from "./Semaforo";
 import QueEs from "./QueEs";
 import PasosConsejo, { AntesDeCambiar } from "./PasosConsejo";
 import RecorridoWeb from "./RecorridoWeb";
+import OrigenRoas from "./OrigenRoas";
 import { useDialogA11y } from "../../hooks/useDialogA11y";
 import { formatoMoneda } from "../../lib/anuncios";
 import { VENTANAS, METRICAS_Q2, ESTADOS_Q1, valorQ2 } from "../../lib/tresQ";
@@ -49,7 +50,7 @@ function Q1({ fila, moneda }) {
           <caption className="sr-only">Lo de {fila.nombre} en 30, 14 y 7 días</caption>
           <thead><tr><th scope="col">Ventana</th>{VENTANAS.map((w) => <th key={w} scope="col">{w} días</th>)}</tr></thead>
           <tbody>
-            <tr><th scope="row">{web ? "ROAS" : "Costo por resultado"}</th>{VENTANAS.map((w) => {
+            <tr><th scope="row">{web ? <>ROAS <OrigenRoas origen="meta" /></> : "Costo por resultado"}</th>{VENTANAS.map((w) => {
               const c = cifrasDe(fila, w);
               return <td key={w}>{web ? (c?.roas > 0 ? `${coma(c.roas)}×` : "—") : d(c?.costoPorResultado)}</td>;
             })}</tr>
@@ -64,6 +65,8 @@ function Q1({ fila, moneda }) {
           {r.equilibrio ? <> · equilibrio <strong>{d(r.equilibrio)}</strong> (a partir de ahí pierdes)</> : null}
           {web && r.roasEquilibrio ? <> · ROAS de equilibrio <strong>{coma(r.roasEquilibrio)}</strong></> : null}.
         </p>
+      ) : r?.formulario ? (
+        <p className="hint">Un cliente potencial no es una venta ni una conversación: no se compara con el número mágico de WhatsApp. Abajo, qué parte de los que dan clic deja sus datos.</p>
       ) : <p className="hint">Sin número mágico: no se sabe si es caro. Complétalo en Marca → Números del negocio.</p>}
       {fila.q1 && ESTADOS_Q1[fila.q1] && <p className="hint">En 30 días: <span className="r3q-estado" data-tono={ESTADOS_Q1[fila.q1].tono}>{ESTADOS_Q1[fila.q1].nombre}</span></p>}
       <QueEs termino="numeroMagico" />
@@ -132,7 +135,8 @@ function Q3({ fila, ctx, pasos, onDestino }) {
         {subir && !ctx.puedeLanzar && <span className="hint">Subir el presupuesto lo hace quien tiene permiso para lanzar (Equipo).</span>}
       </div>
       {/* Cómo se hace desde aquí: a la pantalla donde se arregla, a Meta o, si hoy no toca nada, cuándo volver. */}
-      <PasosConsejo pasos={pasos} onIr={ctx.ir} onDestino={onDestino} sinDestino={Boolean(antes)} />
+      <PasosConsejo pasos={pasos} onIr={ctx.ir} onDestino={onDestino} sinDestino={Boolean(antes)}
+        onAgregarAnuncio={ctx.onAgregarAnuncio ? () => ctx.onAgregarAnuncio(fila, { campana: ctx.campana ?? null, conjunto: ctx.conjunto ?? null }) : null} />
     </section>
   );
 }
@@ -141,15 +145,20 @@ function Q3({ fila, ctx, pasos, onDestino }) {
  * @param hallado  { fila, campana, conjunto } (buscarEnArbol)
  * @param ctx      { moneda, ventana, puedeLanzar, soloLectura, trabajando, onInterruptor(fila, encender), onSubir, onNoSubir,
  *                   confirmarSubir, resumenSubir, aprendizajeSubir, puedeEncender, ir(ruta), y lo de la revisión que
- *                   necesitan los consejos: slug, cuenta, hoy, negocio, kitWhatsApp, alertasDia, pixelId }
+ *                   necesitan los consejos: slug, cuenta, hoy, negocio, kitWhatsApp, alertasDia, pixelId;
+ *                   onAgregarAnuncio(fila, { campana, conjunto }) — opcional: sin él, no sale ese botón }
+ * @param onAgregarAnuncio  lo mismo, como prop (gana a la de `ctx`)
  */
-export default function PanelTresQ({ hallado, ctx, onCerrar }) {
+export default function PanelTresQ({ hallado, ctx: ctxDeFuera, onCerrar, onAgregarAnuncio = null }) {
   const ids = useId();
   const ref = useDialogA11y(onCerrar);
   const [destino, setDestino] = useState(null);
   const { fila, campana, conjunto } = hallado;
+  // «Agregar un anuncio a este conjunto»: sólo si quien aloja el panel lo sabe abrir (y no se está sólo mirando).
+  const agregar = ctxDeFuera.soloLectura ? null : onAgregarAnuncio ?? ctxDeFuera.onAgregarAnuncio ?? null;
+  const ctx = { ...ctxDeFuera, onAgregarAnuncio: agregar, campana, conjunto };
   // Lo que se puede HACER con su consejo (el mapa único) y, si es de la web, el recorrido hasta la compra.
-  const pasos = fila.revisado ? pasosDelConsejo(fila, { slug: ctx.slug, cuenta: ctx.cuenta, hoy: ctx.hoy, campana, negocio: ctx.negocio, nivel: fila.nivel }) : [];
+  const pasos = fila.revisado ? pasosDelConsejo(fila, { slug: ctx.slug, cuenta: ctx.cuenta, hoy: ctx.hoy, campana, negocio: ctx.negocio, nivel: fila.nivel, agregarAnuncio: Boolean(agregar) }) : [];
   const recorrido = recorridoDeFila({ ...fila, tipoResultado: fila.tipoResultado || campana?.tipoResultado }, ctx.ventana);
   const chip = chip3q(fila);
   const veces = vecesElNumero(fila, 30);
@@ -244,9 +253,9 @@ export default function PanelTresQ({ hallado, ctx, onCerrar }) {
               <Q2 fila={fila} moneda={ctx.moneda} />
               {recorrido && (
                 <section className="p3q-seccion" aria-labelledby="p3q-web">
-                  <h3 id="p3q-web" className="p3q-titulo"><Icon name="globe" size={16} /> El recorrido en la web</h3>
+                  <h3 id="p3q-web" className="p3q-titulo"><Icon name="globe" size={16} /> {recorrido.titulo ?? "El recorrido en la web"}</h3>
                   <RecorridoWeb recorrido={recorrido} />
-                  <p className="hint">Con los últimos {recorrido.dias} días. Son los pasos que Meta atribuye a estos anuncios, no todo lo que pasa en la web.</p>
+                  <p className="hint">{recorrido.nota ?? `Con los últimos ${recorrido.dias} días. Son los pasos que Meta atribuye a estos anuncios, no todo lo que pasa en la web.`}</p>
                 </section>
               )}
               <Q3 fila={fila} ctx={ctx} pasos={pasos} onDestino={setDestino} />

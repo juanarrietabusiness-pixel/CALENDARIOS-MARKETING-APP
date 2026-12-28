@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { compilarFormula, evaluarFormula, limpiarMetrica, limpiarColumnas, ErrorFormula, CONJUNTOS_DE_LA_CASA, GRUPOS_COLUMNAS, VARIABLES_FORMULA } from "./columnasAnuncios.js";
+import { compilarFormula, evaluarFormula, limpiarMetrica, limpiarColumnas, ErrorFormula, CONJUNTOS_DE_LA_CASA, GRUPOS_COLUMNAS, VARIABLES_FORMULA, conjuntoPorDefecto } from "./columnasAnuncios.js";
 import { COLUMNAS, columnaDe, tonoDeMetrica, variablesDeFila, piezasDeLosAnuncios, conPiezas } from "./arbolCampanas.js";
 
 const COSTO_VENTA = "[Importe gastado] ÷ ([Conversaciones iniciadas] × [Tasa de cierre])";
@@ -69,5 +69,32 @@ describe("los conjuntos de columnas", () => {
     expect(COLUMNAS.nivel.valor(a)).toBe("Consciente del problema");
     expect(COLUMNAS.angulo.valor(a)).toBe("Dormir toda la noche");
     expect(COLUMNAS.nivel.valor(b)).toBeNull();
+  });
+});
+
+describe("el conjunto inicial, según lo que hacen las campañas que se ven", () => {
+  it("con un solo canal, el suyo; con varios y sin escoger, el de todos (sin mezclar % de mensajes, ROAS y formularios)", () => {
+    expect(conjuntoPorDefecto("")).toBe("3q-whatsapp");
+    expect(conjuntoPorDefecto("", ["whatsapp"])).toBe("3q-whatsapp");
+    expect(conjuntoPorDefecto("", ["web"])).toBe("3q-web");
+    expect(conjuntoPorDefecto("", ["formulario"])).toBe("3q-formulario");
+    expect(conjuntoPorDefecto("", ["whatsapp", "formulario"])).toBe("3q-mixto");
+    expect(conjuntoPorDefecto("", ["whatsapp", "web", "formulario"])).toBe("3q-mixto");
+    // El canal escogido manda.
+    expect(conjuntoPorDefecto("web", ["whatsapp", "web"])).toBe("3q-web");
+    expect(conjuntoPorDefecto("formulario", ["whatsapp", "formulario"])).toBe("3q-formulario");
+    expect(conjuntoPorDefecto("whatsapp", ["whatsapp", "web"])).toBe("3q-whatsapp");
+  });
+
+  it("los conjuntos de la casa de formularios y de todos los canales existen, con columnas que existen", () => {
+    const porId = Object.fromEntries(CONJUNTOS_DE_LA_CASA.map((c) => [c.id, c]));
+    expect(porId["3q-formulario"]).toMatchObject({ nombre: "3Q · Formularios" });
+    expect(porId["3q-formulario"].columnas).toContain("pctDatos");
+    expect(porId["3q-formulario"].columnas).not.toContain("pctMensajes");
+    expect(porId["3q-mixto"]).toMatchObject({ nombre: "3Q · Todos los canales" });
+    for (const id of ["pctMensajes", "roas", "pctDatos"]) expect(porId["3q-mixto"].columnas).not.toContain(id);
+    expect(porId["3q-mixto"].columnas).toContain("pctResultado");
+    for (const c of CONJUNTOS_DE_LA_CASA) for (const id of c.columnas) expect(COLUMNAS[id], `${c.id}: ${id}`).toBeTruthy();
+    expect(GRUPOS_COLUMNAS.find((g) => g.id === "formulario").columnas).toEqual(["clientes", "pctDatos"]);
   });
 });

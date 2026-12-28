@@ -10,12 +10,16 @@
 //                              arriba: el paso del recorrido donde se pierde gente (lib/recorridoWeb.js), el píxel que
 //                              calla o registra menos (lib/alertas3q.js) y si el cliente tiene su kit de WhatsApp.
 //
-// La lista es de sentido común de quien vende por internet, escrita con palabras propias; no sale de ningún curso. La
-// aplicación NO ve la página ni el chat del cliente: lo que marca como «los datos lo señalan» sale sólo de las cifras de
-// Meta, y lo demás es una lista para repasar a mano. La pinta anuncios/RevisarDestino.jsx.
+// Las listas están escritas con palabras propias. La de la tienda recoge lo que la agencia repasa en una página que
+// vende: el precio y las opiniones arriba, fotos claras y medidas, el botón de comprar siempre a la vista, el pago en
+// una sola pantalla y varias formas de pago. Las ETIQUETAS de WhatsApp que nombra son las del kit (lib/kitWhatsApp.js,
+// `ETIQUETAS_BASE`): la lista es UNA y vive allí. La aplicación NO ve la página ni el chat del cliente: lo que marca como
+// «los datos lo señalan» sale sólo de las cifras de Meta, y lo demás es una lista para repasar a mano. La pinta
+// anuncios/RevisarDestino.jsx.
 // ============================================================
 
 import { recorridoDeFila } from "./recorridoWeb.js";
+import { ETIQUETAS_BASE } from "./kitWhatsApp.js";
 
 /** Con menos clics que esto no se puede decir que «hay clics y no pasa nada». */
 export const MIN_CLICS_DESTINO = 20;
@@ -90,7 +94,8 @@ export function revisarAntes(fila, { campana = null, negocio = null } = {}) {
 
 /**
  * Cómo está el píxel según las alertas del día a día de la revisión (`alertasDia`): si no hay, si calla, si un evento
- * registra menos o si la web gasta sin compras. Pura. → { sin, callado, sinCompras, caidos: [«compras», …] }
+ * registra menos (o dejó de registrarse) o si la web gasta sin compras. Pura.
+ * → { sin, callado, sinCompras, caidos: [«compras», …], desaparecidos: [«pagos iniciados», …] }
  */
 export function saludDelPixel(alertasDia = []) {
   const de = (tipo) => (alertasDia ?? []).filter((a) => a?.tipo === tipo);
@@ -98,7 +103,9 @@ export function saludDelPixel(alertasDia = []) {
     sin: de("pixel-sin").length > 0,
     callado: de("pixel-callado").length > 0,
     sinCompras: de("pixel-sin-compras").length > 0,
-    caidos: de("pixel-evento").flatMap((a) => a.eventos ?? []).map((e) => e.nombre).filter(Boolean),
+    caidos: de("pixel-evento").flatMap((a) => a.eventos ?? []).filter((e) => !e.desaparecio).map((e) => e.nombre).filter(Boolean),
+    // Lo que dejó de registrarse del todo (cero esta semana): la alerta fuerte.
+    desaparecidos: de("pixel-evento").flatMap((a) => a.eventos ?? []).filter((e) => e.desaparecio).map((e) => e.nombre).filter(Boolean),
   };
 }
 
@@ -112,22 +119,25 @@ const ENLACE_WHATSAPP = {
 };
 const KIT = {
   id: "kit", titulo: "Usar el kit de WhatsApp del cliente",
-  detalle: "Guiones, respuestas rápidas y etiquetas, para que cualquiera que conteste lo haga igual de bien.", ir: "whatsapp",
+  // Las etiquetas, por su nombre: las MISMAS del kit (una sola lista, lib/kitWhatsApp.js).
+  detalle: `Guiones, respuestas rápidas y etiquetas (${ETIQUETAS_BASE.map((t) => t.nombre).join(", ")}), para que cualquiera que conteste lo haga igual de bien y se sepa en qué va cada conversación.`, ir: "whatsapp",
 };
 
 const LISTAS = Object.freeze({
   tienda: [
     { id: "enlace", titulo: "Que el anuncio lleve a lo que enseña", detalle: "Toca el anuncio desde tu teléfono. Tiene que abrir justo ese producto o esa oferta, no la portada ni una página de error.", con: ["visita", "producto"] },
-    { id: "carga", titulo: "Que abra rápido con los datos del teléfono", detalle: "Ábrela sin wifi. Si tarda más de tres segundos, buena parte de la gente se va antes de ver nada: fotos más livianas y menos ventanas que tapen.", con: ["visita"] },
+    { id: "carga", titulo: "Que abra rápido con los datos del teléfono", detalle: "Ábrela sin wifi. Si tarda más de cinco segundos en dejar ver el producto, buena parte de la gente se va antes: fotos más livianas y menos ventanas que tapen.", con: ["visita"] },
     { id: "medir", titulo: "Que el píxel cuente cada paso", detalle: "Un paso que no se mide parece un paso que nadie da. Haz tú el recorrido completo, hasta pagar, y comprueba que Meta lo registre.", ir: "eventos" },
-    { id: "precio", titulo: "Precio, envío y entrega a la vista", detalle: "Antes de agregar al carrito se tiene que saber cuánto cuesta en total, cuánto tarda en llegar y cómo se paga. El envío que aparece al final espanta.", con: ["carrito", "pago"] },
-    { id: "pago", titulo: "Que pagar sea corto y no falle", detalle: "Haz una compra de prueba: pocos campos, sin obligar a crear una cuenta y con las formas de pago que usa tu cliente.", con: ["pago", "compra"] },
-    { id: "confianza", titulo: "Algo que quite el miedo a comprar", detalle: "Opiniones de clientes, fotos reales, qué pasa si no le sirve y un WhatsApp para preguntar.", con: ["carrito"] },
+    { id: "precio", titulo: "El precio y las opiniones, arriba", detalle: "Lo primero que se ve del producto, sin bajar: cuánto cuesta y qué dicen quienes ya lo compraron. Y el costo del envío antes del carrito, no al final: el envío que aparece tarde espanta.", con: ["carrito", "pago"] },
+    { id: "fotos", titulo: "Fotos claras y las medidas", detalle: "Varias fotos reales, de cerca y en uso, y las medidas, las tallas o lo que trae la caja. Quien no puede tocarlo necesita verlo bien para animarse.", con: ["carrito"] },
+    { id: "boton", titulo: "El botón de comprar, siempre a la vista", detalle: "En el teléfono no hay que buscarlo: fijo abajo mientras se baja por la página, o repetido después de cada bloque.", con: ["carrito"] },
+    { id: "pago", titulo: "Pagar en una sola pantalla", detalle: "Haz una compra de prueba: los datos, el envío y el pago en la misma pantalla, con pocos campos y sin obligar a crear una cuenta.", con: ["pago", "compra"] },
+    { id: "formas", titulo: "Varias formas de pago", detalle: "Tarjeta y, además, lo que usa la gente de aquí (transferencia, billetera del teléfono, pago al recibir). Quien no encuentra la suya se va con el carrito lleno.", con: ["compra"] },
   ],
   formulario: [
     { id: "enlace", titulo: "Que el anuncio abra el formulario", detalle: "Tócalo desde el teléfono: tiene que abrir a la primera y verse entero sin agrandar la pantalla.", con: ["visita"] },
-    { id: "corto", titulo: "Pedir sólo lo necesario", detalle: "Nombre y teléfono suelen bastar. Cada pregunta de más es gente que lo deja a medias." },
-    { id: "promesa", titulo: "Decir arriba qué se gana al dejar los datos", detalle: "La misma promesa del anuncio, con sus mismas palabras: qué recibe la persona y cuándo." },
+    { id: "corto", titulo: "Pedir sólo lo necesario", detalle: "Nombre y teléfono suelen bastar. Cada pregunta de más es gente que lo deja a medias.", con: ["datos"] },
+    { id: "promesa", titulo: "Decir arriba qué se gana al dejar los datos", detalle: "La misma promesa del anuncio, con sus mismas palabras: qué recibe la persona y cuándo.", con: ["datos"] },
     { id: "respuesta", titulo: "Contactar el mismo día", detalle: "Un dato de hoy vale mucho más que uno de ayer: que alguien llame o escriba en horas, no en días." },
     { id: "despues", titulo: "Decir qué pasa después de enviar", detalle: "Un «te escribimos hoy por WhatsApp» evita que la persona siga buscando en otro lado." },
     { id: "medir", titulo: "Que se cuente cada formulario enviado", detalle: "Envía uno de prueba y mira que Meta lo registre como cliente potencial.", ir: "eventos" },
@@ -159,11 +169,15 @@ const LISTAS = Object.freeze({
 export function arreglosDelDestino({ tipo = "whatsapp", recorrido = null, pixel = null, kitWhatsApp = null, sinMensajes = false } = {}) {
   const lista = LISTAS[tipo] ?? LISTAS.whatsapp;
   const peor = recorrido?.estado === "pierde" ? recorrido.peor : null;
+  // Todos los pasos que quedan por debajo de su referencia (no sólo el peor): cada arreglo se señala en el suyo.
+  const bajos = new Set((recorrido?.estado === "pierde" ? recorrido.cortes ?? [] : []).map((c) => c.a));
+  const tambien = new Set();
   const salida = lista.map((x) => {
     const item = { id: x.id, titulo: x.titulo, detalle: x.detalle, estado: "", senal: "", ir: x.ir ?? "" };
     if (x.id === "medir") {
       if (pixel?.sin) Object.assign(item, { estado: "senalado", senal: "La cuenta no tiene píxel: hoy no se mide nada de la web." });
       else if (pixel?.callado) Object.assign(item, { estado: "senalado", senal: "El píxel dejó de registrar: lo que se ve de la web ya no es de fiar." });
+      else if (pixel?.desaparecidos?.length) Object.assign(item, { estado: "senalado", senal: `El píxel dejó de registrar ${pixel.desaparecidos.join(", ")}: cero en 7 días. Arregla esto antes de juzgar nada más.` });
       else if (pixel?.caidos?.length) Object.assign(item, { estado: "senalado", senal: `El píxel registra menos ${pixel.caidos.join(", ")} que la semana anterior.` });
       else if (pixel?.sinCompras) Object.assign(item, { estado: "senalado", senal: "La web gastó y el píxel no registró ninguna compra en 7 días." });
       else if (peor?.sinRegistro) Object.assign(item, { estado: "senalado", senal: "Hay un paso sin ningún registro: puede que nadie lo dé o que no se esté midiendo." });
@@ -174,10 +188,14 @@ export function arreglosDelDestino({ tipo = "whatsapp", recorrido = null, pixel 
       Object.assign(item, { estado: "senalado", senal: "Dan clic y casi nadie escribe: lo primero es comprobar que el chat abra." });
     } else if (peor && x.con?.includes(peor.a)) {
       Object.assign(item, { estado: "senalado", senal: "Los datos lo señalan: aquí es donde se pierde más gente." });
+    } else if (x.con?.some((id) => bajos.has(id))) {
+      Object.assign(item, { estado: "senalado", senal: "Los datos lo señalan: este paso también queda por debajo de su referencia." });
+      tambien.add(item.id);
     }
     return item;
   });
-  // Lo señalado primero (sin el píxel midiendo, lo demás no se puede ver); el resto, en su orden de urgencia.
-  const peso = (x) => (x.estado === "senalado" ? (x.id === "medir" ? 0 : 1) : 2);
+  // Lo señalado primero (sin el píxel midiendo, lo demás no se puede ver): el píxel, donde se pierde MÁS gente y los
+  // otros pasos por debajo de su referencia; el resto, en su orden de urgencia.
+  const peso = (x) => (x.estado === "senalado" ? (x.id === "medir" ? 0 : tambien.has(x.id) ? 2 : 1) : 3);
   return salida.map((x, i) => ({ x, i })).sort((a, b) => peso(a.x) - peso(b.x) || a.i - b.i).map(({ x }) => x);
 }

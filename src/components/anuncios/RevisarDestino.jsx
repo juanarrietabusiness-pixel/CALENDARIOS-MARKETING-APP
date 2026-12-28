@@ -56,7 +56,8 @@ export default function RevisarDestino({ destino, datos = {}, nombre = "", onIr,
             ))}
           </div>
         )}
-        {recorrido && <RecorridoWeb recorrido={recorrido} conFrase={recorrido.frase !== destino?.porque} />}
+        {/* Sin la lista de arreglos por corte: aquí debajo va la lista completa, con cada corte ya marcado. */}
+        {recorrido && <RecorridoWeb recorrido={recorrido} conFrase={recorrido.frase !== destino?.porque} conArreglos={false} />}
         <ol className="rdest-lista" aria-label="Qué arreglar, de lo más urgente a lo menos">
           {lista.map((x) => (
             <li key={x.id}>

@@ -7,6 +7,7 @@ import {
   resumenVentas, textoSinMedir, mensajeDeLosLunes, enlaceDeVentas, limpiarVentas, leerMonto, pct, dinero,
   TASA_POR_DEFECTO, SEMANAS_AGENCIA, SEMANAS_TASA,
 } from "../../lib/ventasSemana";
+import OrigenRoas from "../anuncios/OrigenRoas";
 import "./VentasSemana.css";
 
 // ============================================================
@@ -286,7 +287,7 @@ export default function VentasSemana({ clientId, cliente = null, lectura = false
           </span>
         </div>
         <div className="vs-cifra">
-          <span className="vs-cifra-nombre">ROAS de WhatsApp</span>
+          <span className="vs-cifra-nombre">ROAS de WhatsApp <OrigenRoas origen="ajustado" /></span>
           <strong>{resumen.roas != null ? `${resumen.roas.toFixed(1).replace(".", ",")}×` : "—"}</strong>
           <span className="vs-cifra-nota">
             {resumen.roas != null ? `${dinero(resumen.monto, moneda)} vendidos con ${dinero(resumen.gasto, moneda)} de pauta` : "Monto vendido ÷ pauta, cuando haya ventas y pauta."}
@@ -390,7 +391,7 @@ function VentasWeb({ semanas, nombres, moneda }) {
       <h4 className="vs-subtitulo">La web: lo que ve el píxel</h4>
       <p className="hint">
         Las ventas de la web las cuenta Meta con el píxel, así que no se apuntan. En {semanas.length} semanas: {dinero(total.gasto, moneda)} de pauta,
-        {" "}{total.compras} {total.compras === 1 ? "compra" : "compras"} y {dinero(total.valor, moneda)} vendidos (ROAS {roas(total)}). Si la web vende y aquí sale en cero, revisa el píxel.
+        {" "}{total.compras} {total.compras === 1 ? "compra" : "compras"} y {dinero(total.valor, moneda)} vendidos (ROAS de Meta, tal cual: {roas(total)}). Si la web vende y aquí sale en cero, revisa el píxel.
       </p>
       <div className="vs-tabla-caja">
         <table className="vs-tabla">
@@ -401,7 +402,7 @@ function VentasWeb({ semanas, nombres, moneda }) {
               <th scope="col" className="vs-num">Pauta</th>
               <th scope="col" className="vs-num">Compras</th>
               <th scope="col" className="vs-num">Vendido</th>
-              <th scope="col" className="vs-num">ROAS</th>
+              <th scope="col" className="vs-num">ROAS <OrigenRoas origen="meta" /></th>
             </tr>
           </thead>
           <tbody>

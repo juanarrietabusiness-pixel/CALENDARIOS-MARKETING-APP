@@ -92,6 +92,11 @@ function preciosDelCatalogo(catalogo) {
 
 const dominioDe = (enlace) => { try { return new URL(enlace).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
+/** Desde cuánto se avisa de que la página tarda (lo que tarda en CONTESTAR el servidor, medido desde el Worker). */
+export const MS_PAGINA_LENTA = 5000;
+const segundos = (ms) => String(Math.round(Number(ms) / 100) / 10).replace(".", ",");
+const TEXTO_PAGINA_LENTA = "Es lo que tardó el servidor de la página en contestar, medido desde aquí: no lo que tarda en verse entera en un teléfono con datos, que suele ser más. Con más de cinco segundos, buena parte de quien toca el anuncio se va antes de ver nada. Ábrela tú con los datos del teléfono; si tarda, pide fotos más livianas y menos ventanas que tapen.";
+
 /** Los enlaces distintos a los que manda un borrador a la web (los de los anuncios y los de las tarjetas). Pura. */
 export function enlacesDelBorrador(entrada) {
   const b = normalizarBorrador(entrada ?? {});
@@ -106,7 +111,8 @@ export function enlacesDelBorrador(entrada) {
  * @param borrador   el borrador de la campaña
  * @param moneda, minimoDiario, hoy   lo de la cuenta, como en `validarBorrador`
  * @param hechos     lo que averiguó el servidor; lo que no se sabe va `null` (y sale «revísalo tú»):
- *                   { estadoCuenta, pago, pagina, instagram, whatsapp, pixeles: [{ id, ultimo, compras28? }], enlaces: { url: { ok, estado } }, catalogo }
+ *                   { estadoCuenta, pago, pagina, instagram, whatsapp, pixeles: [{ id, ultimo, compras28? }], enlaces: { url: { ok, estado, ms?, agotado? } }, catalogo }
+ *                   (`ms`: lo que tardó el servidor de la página en contestar, medido desde el Worker; sin él no se dice nada de la velocidad)
  *                   (`compras28`: las compras que registró ese píxel en 28 días; sin el dato no se afirma nada)
  * @param ahora      Date (para el píxel)
  * Cada punto: { id, grupo, luz, titulo, texto, paso?, anuncio?, aceptable?, aceptado? }.
@@ -261,7 +267,9 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
     for (const [i, enlace] of enlaces.slice(0, 4).entries()) {
       const r = hechos.enlaces?.[enlace];
       const corto = dominioDe(enlace) || enlace;
-      if (r && r.ok) poner({ id: `enlace:${i}`, grupo: "destino", luz: /^http:\/\//i.test(enlace) ? "amarillo" : "verde", titulo: `La página abre (${corto})`, texto: /^http:\/\//i.test(enlace) ? "Pero el enlace va sin candado (http): usa https." : "" });
+      if (r && r.ok && Number(r.ms) > MS_PAGINA_LENTA) poner({ id: `enlace:${i}`, grupo: "destino", luz: "amarillo", titulo: `La página abre, pero tardó ${segundos(r.ms)} segundos en contestar (${corto})`, texto: TEXTO_PAGINA_LENTA });
+      else if (r && r.agotado) poner({ id: `enlace:${i}`, grupo: "destino", luz: "amarillo", paso: 3, titulo: `La página no contestó en ${segundos(r.ms)} segundos (${corto})`, texto: `No se sabe si abre. ${TEXTO_PAGINA_LENTA}` });
+      else if (r && r.ok) poner({ id: `enlace:${i}`, grupo: "destino", luz: /^http:\/\//i.test(enlace) ? "amarillo" : "verde", titulo: `La página abre (${corto})`, texto: /^http:\/\//i.test(enlace) ? "Pero el enlace va sin candado (http): usa https." : "" });
       else if (r && r.estado) poner({ id: `enlace:${i}`, grupo: "destino", luz: "rojo", paso: 3, titulo: `El enlace no abre (${corto} dio error ${r.estado})`, texto: "Quien toque el anuncio llegaría a una página de error y el dinero se pierde. Corrige el enlace o arregla la página." });
       else poner({ id: `enlace:${i}`, grupo: "destino", luz: "manual", paso: 3, titulo: `Abre tú el enlace (${corto})`, texto: "No se pudo abrir desde aquí. Ábrelo en el teléfono: que cargue rápido y muestre lo mismo que promete el anuncio." });
     }

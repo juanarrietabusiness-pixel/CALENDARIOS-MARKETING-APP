@@ -6,6 +6,19 @@
 .c3q-pasos .btn { min-height: var(--tap-sm); }
 .c3q-cuando { flex-basis: 100%; margin: 0; display: flex; align-items: flex-start; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text-dim); }
 .c3q-cuando svg { flex-shrink: 0; margin-top: 2px; }
+/* «Un cambio a la vez»: por cuál se empieza, arriba de los botones; el primero va marcado «1.º». */
+.c3q-orden { flex-basis: 100%; margin: 0; display: flex; align-items: flex-start; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text); overflow-wrap: anywhere; }
+.c3q-orden svg { flex-shrink: 0; margin-top: 2px; }
+.c3q-primero { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* «Las campañas y la ficha no dicen lo mismo» (AvisoDesajuste.jsx): el aviso con su botón. */
+.c3q-desajuste { display: grid; gap: var(--sp-2); min-width: 0; }
+.c3q-desajuste p { margin: 0; overflow-wrap: anywhere; }
+.c3q-desajuste .btn { justify-self: start; min-height: var(--tap); }
+.c3q-desajuste[data-tono="info"] { margin-bottom: var(--sp-2); }
+
+/* De dónde sale un ROAS (lib/origenRoas.js): una etiqueta corta al lado del número. */
+.c3q-origen { display: inline-block; padding: 0 var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--fs-3xs); font-weight: 400; color: var(--text-dim); white-space: nowrap; vertical-align: middle; }
 
 /* «Antes de cambiar el anuncio»: va PRIMERO, con su botón. */
 .c3q-antes { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--alt-line); border-radius: var(--radius-sm); background: var(--alt-soft); min-width: 0; }
@@ -23,6 +36,10 @@
 .rweb-pasa { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--text-dim); }
 .rweb-marca { font-weight: 600; color: var(--danger); }
 .rweb-frase { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+/* Cada corte por debajo de su referencia, con su arreglo. */
+.rweb-cortes { margin: 0; padding-left: var(--sp-5); display: grid; gap: var(--sp-1); font-size: var(--fs-sm); }
+.rweb-cortes li { min-width: 0; overflow-wrap: anywhere; }
+.rweb-nota { margin: 0; font-size: var(--fs-xs); color: var(--text-dim); }
 
 /* «Revisar la página / el WhatsApp» */
 .rdest { max-width: 560px; display: flex; flex-direction: column; gap: var(--sp-3); }
