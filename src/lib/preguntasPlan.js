@@ -43,6 +43,9 @@ export function loQueSeSabe({ esencial: e = {}, conPlan = false, porSemana = 0, 
   if (t) sabido.push(`Trato: ${t.toLowerCase()}.`); else preguntar.push("¿Tratas a tus clientes de tú o de usted? (respuestas.trato = tu | usted)");
   const r = nombreDe(RITMOS, e.ritmo);
   if (r) sabido.push(`Cómo planea: ${r.toLowerCase()}.`); else preguntar.push("¿Vamos una semana a la vez o te hago el mes completo? (respuestas.ritmo = semana | mes)");
+  if (e.pauta === "si") sabido.push("Paga anuncios: lo de venta sale marcado «Va a pauta».");
+  else if (e.pauta === "no") sabido.push("No paga anuncios por ahora.");
+  else preguntar.push("¿Pagas o quieres pagar anuncios en Facebook o Instagram? (respuestas.pauta = si | no)");
 
   const conEstilo = Object.entries(estilos).filter(([, n]) => n);
   const sinEstilo = Object.entries(estilos).filter(([, n]) => !n).map(([p]) => NOMBRE_PIEZA[p] ?? p);

@@ -667,3 +667,12 @@ y la Biblioteca.
   estudio de mercado guardan lo mismo con `guardarCatalogo`; un campo nuevo del producto se añade a `limpiarProducto`
   y a las DOS. `notaPrivada` no sale nunca de `lineaDeProducto`; `precioPrivado` sí deja el precio (para que la IA no
   invente otro) con la orden de no escribirlo, y `cantidadesDelCatalogo` no lo cuenta: por eso la revisión lo señala.
+- **«Va a pauta» tiene dos entradas y una sola marca** (`post.pauta`): al planear (`pautaDelPlan`) y «Campaña de un
+  producto» (`ponerCampana`, worker/lib/planear.js). Quién recibe lo marcado al planear lo decide `puedePautar`: la
+  agencia siempre; una empresa, por `esencial.pauta` (sí/no) y, sin respuesta, sólo con cuenta publicitaria; con los
+  anuncios apagados, nunca (y la campaña contesta 409). Pedir una campaña escribe `pauta: "si"` en lo esencial de la
+  EMPRESA (no en un cliente de la agencia). Las piezas de la campaña nacen SIN `delPlan` (no son del plan semanal: si
+  lo llevaran, «llenar los ocupados» daría esos días por puestos) y con `campana: <producto>`.
+- **La guía de montaje va en su módulo ligero** (`src/lib/guiaMontaje.js`, sólo importa `cicloVentas`): la enseña el
+  panel de una publicación. `campanaProducto.js` arrastra `asistenteMes.js`: no lo importes desde el panel. La guía no
+  dice cuánto gastar ni promete resultados (hay una prueba), y el calendario NO monta nada en Meta desde ahí.

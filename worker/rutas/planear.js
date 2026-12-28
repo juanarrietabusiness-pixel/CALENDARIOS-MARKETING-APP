@@ -4,6 +4,8 @@
 //   GET                 Con qué se empieza: su plan semanal resumido, sus días de pago, sus productos y hoy.
 //   POST { simular }    Cómo quedaría (no escribe nada).
 //   POST                Lo guarda: sus respuestas (plan semanal, fechas) y las publicaciones en el calendario.
+//   POST { campana: { producto, video?, oferta?, simular? } }   La campaña de un producto: tres piezas «Va a pauta» en
+//                       los próximos días libres y la guía para montarla (worker/lib/planear.js, `ponerCampana`).
 //
 // El cuerpo: { desde, hasta, porSemana?, video?, hora?, cobros?, propias?, ocultas?, foco?, oferta?, quitar? }. La lógica
 // es worker/lib/planear.js, la misma de preparar_mes. Sin IA y gratis.
@@ -18,7 +20,7 @@ import { plantillasDelEspacio } from "../lib/plantillasPlan.js";
 import { salidaDeCliente, columnasDelPlan } from "../lib/clienteFila.js";
 import { clienteDeFila } from "../lib/herramientasTextos.js";
 import { ErrorMes } from "../lib/meses.js";
-import { planeador, ponerPlan, mesesDelRango, mesDe, masDias, esDia } from "../lib/planear.js";
+import { planeador, ponerPlan, ponerCampana, mesesDelRango, mesDe, masDias, esDia } from "../lib/planear.js";
 import { esencialDe } from "../lib/esencial.js";
 import { semanaSegunEsencial, cambiarSemana, resumenDeSemana, FRECUENCIA_POR_DEFECTO } from "../../src/lib/planInicial.js";
 import { semanaDelCliente, planSemanalParaGuardar, notasDelCliente } from "../../src/lib/planSemanal.js";
@@ -51,12 +53,26 @@ export async function rutaPlanear(req, env, { acceso, usuario, partes, metodo })
     return json({
       hoy, conPlan: suya.conPlan, porSemana: r.porSemana || FRECUENCIA_POR_DEFECTO, video: r.video || "ugc", hora: r.hora,
       cobros: preferenciasFechas(app.fechasEspeciales, local).cobros, productos: productos.slice(0, 200),
+      // ¿Se le ofrece la campaña de un producto? Sólo con los anuncios apagados, no.
+      anuncios: !(usuario?.empresa && usuario.apagadas?.funciones?.includes("anuncios")),
     });
   }
   if (metodo !== "POST") return noEncontrado("Ruta");
   if (usuario?.soloLectura) return error("Tu papel es de sólo lectura.", 403);
 
   const d = (await cuerpo(req)) ?? {};
+  if (d.campana && typeof d.campana === "object") {
+    const c = d.campana;
+    try {
+      const r = await ponerCampana({
+        env, acceso, cliente, usuario, producto: c.producto, video: c.video, oferta: c.oferta, simular: Boolean(c.simular), por: { ...firma(usuario, req), tab: null },
+      });
+      return r.aviso ? error(r.aviso, 409) : json(r);
+    } catch (e) {
+      if (e instanceof ErrorMes) return error(e.message, e.estado ?? 400);
+      throw e;
+    }
+  }
   const { desde, hasta } = d;
   if (!esDia(desde) || !esDia(hasta) || hasta < desde) return error("Escoge desde qué día hasta qué día.");
   if (hasta < hoy) return error("Esos días ya pasaron: escoge otros.");

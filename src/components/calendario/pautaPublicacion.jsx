@@ -7,6 +7,7 @@ import { leerNegocio } from "../../lib/negocioApi";
 import { ETAPAS_CICLO, etapaCiclo } from "../../lib/cicloVentas";
 import { NIVELES_CONSCIENCIA, nombreDeNivel } from "../../lib/consciencia";
 import FilaInterruptor from "../Interruptor";
+import { guiaDeMontaje } from "../../lib/guiaMontaje";
 import {
   limpiarPauta, vaAPauta, nivelDePauta, etapaSugerida, describirPauta, anuncioATexto, botonPorDefecto, COMO_PAUTA, BOTONES_PAUTA,
   MIN_TEXTOS, MAX_TEXTOS, MAX_TITULOS, MAX_TEXTO_ANUNCIO, MAX_TITULO_ANUNCIO, MAX_DESCRIPCION_ANUNCIO, PRIMERA_LINEA,
@@ -187,6 +188,15 @@ export function PautaPublicacion({ form, sf, clienteId, onEscribir, escribiendo 
                 {BOTONES_PAUTA.map((b) => <option key={b.id} value={b.id}>{b.nombre}</option>)}
               </select>
             </div>
+            {/* Cómo se monta en Meta, en simple (lib/guiaMontaje.js): la de su etapa. El calendario no lo monta desde aquí. */}
+            <details>
+              <summary style={{ cursor: "pointer", minHeight: "var(--tap-sm)", display: "flex", alignItems: "center", gap: "var(--sp-2)", fontSize: "var(--fs-sm)", fontWeight: 600 }}>
+                <Icon name="megaphone" size={14} /> Cómo montarlo en Meta
+              </summary>
+              <ol style={{ margin: "var(--sp-2) 0 0", paddingLeft: "var(--sp-5)", display: "flex", flexDirection: "column", gap: "var(--sp-2)", fontSize: "var(--fs-sm)" }}>
+                {guiaDeMontaje({ destino, etapas: [pauta.etapa] }).map((p) => <li key={p.titulo}><strong>{p.titulo}.</strong> {p.texto}</li>)}
+              </ol>
+            </details>
           </>
         )}
       </div>

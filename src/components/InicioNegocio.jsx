@@ -10,10 +10,12 @@ import { navegar, slugsDeClientes } from "../lib/rutas";
 import { MONTHS } from "../constants";
 import { fechaEnZona } from "../lib/agenda";
 import { zonaDelEspacio } from "../lib/zona";
+import { apagada } from "../lib/sesionActual";
 import "./InicioNegocio.css";
 
 const HoyInicio = lazy(() => import("./HoyInicio"));
 const PlanearNegocio = lazy(() => import("./PlanearNegocio"));
+const CampanaProducto = lazy(() => import("./CampanaProducto"));
 
 // ============================================================
 // El inicio en MODO NEGOCIO (0095): una marca, seis pasos y SÓLO el que toca a la vista (D4 de docs/auditoria-interfaz-2026-12.md)
@@ -142,6 +144,13 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
         </button>
       )}
 
+      {/* Contenido para pauta de UN producto (entrega 5): sólo cuando ya no quedan pasos y los anuncios no están apagados. */}
+      {!yo?.soloLectura && pasos.length > 0 && !siguiente && !apagada("anuncios") && (
+        <button type="button" className="btn btn-secondary" onClick={() => setPlanear("campana")}>
+          <Icon name="megaphone" size={18} /> Campaña de un producto
+        </button>
+      )}
+
       {pasos.length > 0 && conectado && !siguiente && (
         <section aria-labelledby="inicio-atajos">
           <h2 id="inicio-atajos" className="label">Pídeselo a Claude</h2>
@@ -158,7 +167,9 @@ export default function InicioNegocio({ yo, clients = [], pulso = 0, onIr }) {
 
       {planear && (
         <Suspense fallback={null}>
-          <PlanearNegocio client={marca} slug={slugsDeClientes(clients).get(id) ?? id} que={planear} onCerrar={() => { setPlanear(null); releerPasos(); }} />
+          {planear === "campana"
+            ? <CampanaProducto client={marca} slug={slugsDeClientes(clients).get(id) ?? id} onCerrar={() => setPlanear(null)} />
+            : <PlanearNegocio client={marca} slug={slugsDeClientes(clients).get(id) ?? id} que={planear} onCerrar={() => { setPlanear(null); releerPasos(); }} />}
         </Suspense>
       )}
       {/* Las tareas, cuando ya no queda nada por montar (o ya planeó): antes eran una tercera cosa compitiendo con el paso. */}

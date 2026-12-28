@@ -24,10 +24,12 @@ import {
 } from "../../src/lib/asistenteMes.js";
 import { limpiarEstrategia } from "../../src/lib/estrategiaMes.js";
 import { semanaSegunEsencial } from "../../src/lib/planInicial.js";
-import { esencialDe } from "./esencial.js";
+import { esencialDe, guardarEsencial } from "./esencial.js";
 import { resolverEstilo } from "../../src/lib/estilosMarca.js";
 import { estiloDeRespaldo } from "../../src/lib/estilosFabrica.js";
 import { estilosDeEspacio } from "./plataforma.js";
+import { productosActivos } from "../../src/lib/estudioMercado.js";
+import { piezasDeCampana, fechasDeCampana, publicacionesDeCampana, resumenDeCampana, guiaDeMontaje, diaMas } from "../../src/lib/campanaProducto.js";
 
 const FECHA = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export const esDia = (f) => FECHA.test(String(f ?? "")) && new Date(`${f}T12:00:00Z`).toISOString().slice(0, 10) === f;
@@ -56,10 +58,16 @@ export function mesesDelRango(desde, hasta) {
   return fuera;
 }
 
-/** ¿Tiene dónde anunciar? Una empresa sin cuenta publicitaria, o con los anuncios apagados, no. */
-async function puedePautar(acceso, usuario, clientId) {
+/**
+ * ¿Sale contenido «para pauta»? En la agencia, siempre. En una empresa: con los anuncios apagados, no; si dijo en lo
+ * esencial que paga anuncios (o que no), eso manda —monta en SU Ads Manager, no hace falta cuenta conectada—; y si no
+ * ha dicho nada, lo de antes: sólo con cuenta publicitaria.
+ */
+export async function puedePautar(acceso, usuario, clientId, esencial = null) {
   if (!usuario?.empresa) return true;
   if (usuario.apagadas?.funciones?.includes("anuncios")) return false;
+  if (esencial?.pauta === "si") return true;
+  if (esencial?.pauta === "no") return false;
   return (await acceso.leerColumnas("cuentas_anuncios", ["id"], { client_id: clientId }, "id asc", 1).catch(() => [])).length > 0;
 }
 
@@ -70,7 +78,7 @@ async function puedePautar(acceso, usuario, clientId) {
 export async function planeador({ env = null, acceso, cliente, app, usuario, llenar = false, temporada = true, semana = null, quitar = [], foco = "" }) {
   const [hoy, local, lista, mercado, negocio, pautar, fabrica] = await Promise.all([
     hoyDe(acceso), localDe(acceso), plantillasDelEspacio(acceso, env), leerMercado(acceso, cliente.id).catch(() => null),
-    leerNegocio(acceso, cliente.id).catch(() => null), puedePautar(acceso, usuario, cliente.id),
+    leerNegocio(acceso, cliente.id).catch(() => null), puedePautar(acceso, usuario, cliente.id, esencialDe(cliente)),
     // Los estilos que ve este espacio (los de fábrica y los que la plataforma le publicó, 0100).
     usuario?.empresa && env?.DB ? estilosDeEspacio(env.DB, acceso.ownerId).catch(() => undefined) : undefined,
   ]);
@@ -132,4 +140,51 @@ export async function ponerPlan({ env, acceso, clientId, trozo, delMes, por, fir
   });
   if (r.aviso) return { aviso: r.aviso };
   return { hecho: hecho?.publicaciones.length ? hecho : null, fila };
+}
+
+/**
+ * LA CAMPAÑA DE UN PRODUCTO (src/lib/campanaProducto.js): tres piezas «Va a pauta», una por etapa, en los próximos días
+ * libres. `producto`: su id del catálogo o su nombre escrito. Con `simular` no escribe. Un solo camino para la pantalla
+ * (POST /api/planear/<cliente> con `campana`) y para el conector (campana_de_producto).
+ * → { aviso } | { piezas, guia, producto, puestas, primero }.
+ */
+export async function ponerCampana({ env, acceso, cliente, usuario, producto = "", video = "", oferta = "", simular = false, por }) {
+  const esencial = esencialDe(cliente);
+  if (usuario?.empresa && usuario.apagadas?.funciones?.includes("anuncios")) return { aviso: "Los anuncios no están en tu plan." };
+  const [hoy, mercado, negocio] = await Promise.all([hoyDe(acceso), leerMercado(acceso, cliente.id).catch(() => null), leerNegocio(acceso, cliente.id).catch(() => null)]);
+  const pedido = String(producto ?? "").trim();
+  const delCatalogo = productosActivos(mercado?.catalogo ?? []).find((p) => p.id === pedido || p.nombre.toLowerCase() === pedido.toLowerCase());
+  const elegido = delCatalogo ? { id: delCatalogo.id, nombre: delCatalogo.nombre } : { nombre: pedido };
+  const piezas = piezasDeCampana({ producto: elegido, video: video || (esencial.seGraba === "no" ? "codigo" : "ugc"), oferta });
+  if (!piezas.length) return { aviso: "Dime de qué producto o servicio es la campaña." };
+
+  // Lo ocupado de este mes y los dos siguientes: de sobra para tres piezas.
+  const [y, m] = hoy.split("-").map(Number);
+  const meses = [0, 1, 2].map((i) => ({ year: y + Math.floor((m - 1 + i) / 12), month: (m - 1 + i) % 12 }));
+  const leidos = await Promise.all(meses.map((t) => mesDe(acceso, cliente.id, t.year, t.month)));
+  const ocupados = leidos.flatMap(({ mes }) => (mes.days ?? []).filter((d) => (d.posts ?? []).length).map((d) => d.date));
+  const fechas = fechasDeCampana({ hoy, ocupados, cuantas: piezas.length, tope: diaMas(hoy, 75) });
+  const guia = guiaDeMontaje({ destino: negocio?.destino ?? "", etapas: piezas.slice(0, fechas.length).map((p) => p.etapa) });
+  const salida = { piezas: resumenDeCampana(piezas, fechas), guia, producto: elegido.nombre, puestas: 0, primero: fechas[0] ?? "" };
+  if (simular || !fechas.length) return salida;
+
+  const publicaciones = publicacionesDeCampana(piezas, { fechas, nuevoId: idPublicacion });
+  const textoOferta = String(oferta ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  for (const t of meses) {
+    const suyas = publicaciones.filter((x) => Number(x.fecha.slice(0, 4)) === t.year && Number(x.fecha.slice(5, 7)) - 1 === t.month);
+    if (!suyas.length) continue;
+    const { fila } = await obtenerOCrearMes(acceso, cliente.id, t.year, t.month);
+    const r = await cambiarCalendario(env, acceso, {
+      clienteId: cliente.id, calendarId: fila.id, por,
+      cambiar: (previo) => {
+        const con = conCasillas(previo, suyas);
+        return textoOferta && !String(previo.offers ?? "").includes(textoOferta) ? { ...con, offers: [previo.offers, textoOferta].filter(Boolean).join("\n") } : con;
+      },
+    });
+    if (r.aviso) return { aviso: r.aviso };
+    salida.puestas += suyas.length;
+  }
+  // Pidió una campaña: paga anuncios. Queda dicho en lo esencial para que al planear salga lo de pauta.
+  if (usuario?.empresa && !esencial.pauta) await guardarEsencial(env, acceso, cliente, { pauta: "si" }).catch(() => {});
+  return salida;
 }
