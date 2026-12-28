@@ -1,8 +1,7 @@
 import { useEsTelefono } from "../hooks/useEsTelefono";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
 import CuentasReferencia from "./CuentasReferencia";
-import TendenciasTikTok from "./TendenciasTikTok";
 import LoMejorTarjetas from "./LoMejorTarjetas";
 import { useLoMejor } from "../hooks/useLoMejor";
 import { leerInspiracion, actualizarInspiracion, proponerResumen } from "../lib/inspiracionApi";
@@ -10,9 +9,12 @@ import { enlaceDePerfil } from "../lib/inspiracion";
 import { VENTANAS, FUENTES, FORMATOS_LO_MEJOR } from "../lib/loMejor";
 import { abrirGuardarReferencia } from "../lib/bancoIdeasApi";
 import { navegar } from "../lib/rutas";
-import { segun } from "../lib/sesionActual";
+import { segun, apagada } from "../lib/sesionActual";
+import { GRUPOS_LO_MEJOR } from "../lib/rubro";
 import "./Inspiracion.css";
 import "./LoMejor.css";
+
+const RubroPanel = lazy(() => import("./RubroPanel"));
 
 // ============================================================
 // Inspiración de un cliente = «Lo mejor del momento» FILTRADO por él
@@ -43,6 +45,8 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
   const [ventana, setVentana] = useState("semana");
   const [fuente, setFuente] = useState("");
   const [formato, setFormato] = useState("");
+  const [grupo, setGrupo] = useState("");
+  const [verRubro, setVerRubro] = useState(false);
   const [editandoCuentas, setEditandoCuentas] = useState(false);
   const [verFiltros, setVerFiltros] = useState(false);
   const [resumen, setResumen] = useState(null);
@@ -50,7 +54,7 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
   const [pieza] = useState(piezaDeLaDireccion);
   const [pulsoLocal, setPulsoLocal] = useState(0);
   const pidioFaltan = useRef(false);
-  const { datos, cargando, error: errorLista } = useLoMejor({ ventana, cliente: clienteId, fuente, formato, pieza, pulso: pulsoLocal, lectura });
+  const { datos, cargando, error: errorLista } = useLoMejor({ ventana, cliente: clienteId, fuente, formato, grupo, pieza, pulso: pulsoLocal, lectura });
 
   // La pieza de un aviso se señala una vez: la dirección queda limpia.
   useEffect(() => {
@@ -141,6 +145,11 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
               <Icon name="users" size={14} /> {telefono ? "Mis cuentas" : "Cuentas"} ({cuentas.length})
             </button>
           )}
+          {!lectura && !apagada("tendencias") && (
+            <button type="button" className="btn btn-secondary btn-sm" aria-expanded={verRubro} aria-controls={`${ids}-rubro`} onClick={() => setVerRubro((v) => !v)}>
+              <Icon name="trending" size={14} /> {segun("Rubro", "Mi rubro")}
+            </button>
+          )}
           {!lectura && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => abrirGuardarReferencia(clienteId)}>
               <Icon name="link" size={14} /> Pegar un enlace
@@ -156,12 +165,22 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
           {onPersistClient && !lectura
             ? <CuentasReferencia client={client} onGuardar={(competidores) => onPersistClient({ ...client, competidores })} />
             : !cuentas.length && <p className="hint" style={{ margin: 0 }}>Las cuentas se añaden en la pestaña Resultados del cliente.</p>}
-          {feed && (
-            <TendenciasTikTok clienteId={clienteId} tendencias={feed.tendencias} sugeridas={[client.industry, client.esencial?.estrella]} sc={Boolean(feed.sc)} lectura={lectura || !onPersistClient}
-              onCambio={(tendencias) => setFeed((f) => ({ ...f, tendencias }))} />
-          )}
         </div>
       )}
+
+      {verRubro && (
+        <div id={`${ids}-rubro`} className="inspiracion-cuentas">
+          <Suspense fallback={<p className="hint" role="status">Leyendo…</p>}>
+            <RubroPanel client={client} lectura={lectura} onCambio={() => setPulsoLocal((n) => n + 1)} />
+          </Suspense>
+        </div>
+      )}
+
+      <div className="lo-mejor-grupos" role="group" aria-label="Qué tipo de pieza">
+        {GRUPOS_LO_MEJOR.map((g) => (
+          <button key={g.id || "todo"} type="button" className="filter-chip" aria-pressed={grupo === g.id} onClick={() => setGrupo(g.id)}>{g.nombre}</button>
+        ))}
+      </div>
 
       <div className="bank-panel-filtros" role="group" aria-label="Qué ventana">
         {VENTANAS.map((v) => (
@@ -177,7 +196,7 @@ export default function Inspiracion({ client, clientes = null, modo = "panel", l
         <label className="sr-only" htmlFor={`${ids}-fuente`}>De dónde</label>
         <select id={`${ids}-fuente`} className="input" value={fuente} onChange={(e) => setFuente(e.target.value)}>
           <option value="">De todas partes</option>
-          {Object.entries(FUENTES).map(([id, f]) => <option key={id} value={id}>{f.nombre}</option>)}
+          {Object.entries(FUENTES).map(([id, f]) => <option key={id} value={id}>{id === "propia" ? "Lo tuyo (no sale si no lo pides)" : f.nombre}</option>)}
         </select>
         <label className="sr-only" htmlFor={`${ids}-formato`}>Formato</label>
         <select id={`${ids}-formato`} className="input" value={formato} onChange={(e) => setFormato(e.target.value)}>

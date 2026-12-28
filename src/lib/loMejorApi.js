@@ -14,8 +14,8 @@ const post = (cuerpo) => ({ method: "POST", body: JSON.stringify(cuerpo ?? {}) }
 const gasto = () => { try { window.dispatchEvent(new Event("ia:gasto")); } catch { /* sin ventana */ } };
 
 /** Una ventana → { ventana, total, sinClasificar, piezas, sc }. */
-export function leerLoMejor({ ventana = "semana", cliente = "", red = "", formato = "", tipo = "", fuente = "", pieza = "" } = {}) {
-  const q = new URLSearchParams(Object.entries({ ventana, cliente, red, formato, tipo, fuente, pieza }).filter(([, v]) => v));
+export function leerLoMejor({ ventana = "semana", cliente = "", red = "", formato = "", tipo = "", fuente = "", grupo = "", pieza = "" } = {}) {
+  const q = new URLSearchParams(Object.entries({ ventana, cliente, red, formato, tipo, fuente, grupo, pieza }).filter(([, v]) => v));
   return pedir(`/lo-mejor?${q}`);
 }
 
@@ -75,3 +75,23 @@ export const guardarTopeSC = (tope) => pedir("/lo-mejor/creditos", { method: "PU
 export const guardarTendenciasSC = (activas) => pedir("/lo-mejor/creditos", { method: "PUT", body: JSON.stringify({ tendencias: activas === true }) });
 /** Releer YA los anuncios de las búsquedas guardadas (dentro del tope). */
 export const releerAnunciosSC = () => pedir("/lo-mejor/anuncios", post({}));
+
+/** «No me sirve»: la pieza deja de salir y se aprende qué interesa menos (`deshacer` la devuelve). → { oculta }. */
+export const noMeSirveLoMejor = (clave, clienteId = "", deshacer = false) =>
+  pedir("/lo-mejor/no-sirve", post({ clave, ...(clienteId ? { clienteId } : {}), ...(deshacer ? { deshacer: true } : {}) }));
+
+// ---- «Lo mejor» por rubro (worker/lib/rubro.js) ----
+const rubro = (clienteId, resto = "") => `/lo-mejor/rubro/${encodeURIComponent(clienteId)}${resto}`;
+/** El rubro de un cliente → { activo, cada, cadaEfectivo, general, tiktok, anuncios, instagram, palabras, hashtags, … }. */
+export const leerRubro = (clienteId) => pedir(rubro(clienteId));
+export const guardarRubro = (clienteId, cambios) => pedir(rubro(clienteId), { method: "PUT", body: JSON.stringify(cambios) });
+/** La IA propone palabras y hashtags (no los guarda). → { palabras, hashtags } */
+export async function proponerRubro(clienteId) {
+  try { return await pedir(rubro(clienteId, "/proponer"), post({})); } finally { gasto(); }
+}
+/** Una vuelta YA (o sólo `solo`: tiktok, anuncios o instagram). Gasta créditos de Scrape Creators. */
+export const traerRubro = (clienteId, solo = "") => pedir(rubro(clienteId, "/traer"), post(solo ? { solo } : {}));
+/** ¿Deja Meta buscar por hashtag? Una búsqueda de verdad, sin créditos. → { ok, mensaje } */
+export const probarHashtagsRubro = (clienteId, hashtag = "") => pedir(rubro(clienteId, "/hashtags"), post({ hashtag }));
+/** Cada cuánto se busca en el espacio si el cliente no dice otra cosa. */
+export const guardarCadaRubro = (cada) => pedir("/lo-mejor/rubro", { method: "PUT", body: JSON.stringify({ cada }) });

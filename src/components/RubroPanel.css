@@ -1,0 +1,24 @@
+/* El rubro de un cliente (RubroPanel.jsx): dentro de «Lo mejor» del cliente. */
+.rubro { display: flex; flex-direction: column; gap: var(--sp-3); }
+.rubro-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); }
+.rubro-lista { display: flex; flex-direction: column; gap: var(--sp-1); }
+.rubro-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.rubro-chip { display: inline-flex; align-items: center; gap: var(--sp-1); padding-left: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-2); font-size: var(--fs-sm); min-height: var(--tap-sm); }
+.rubro-chip .btn-icon { min-width: var(--tap-sm); min-height: var(--tap-sm); }
+.rubro-anadir { display: flex; gap: var(--sp-2); }
+.rubro-anadir .input { flex: 1; min-width: 0; }
+.rubro-fila { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.rubro-ajustes { display: flex; flex-wrap: wrap; gap: var(--sp-4); align-items: flex-start; }
+.rubro-campo { display: flex; flex-direction: column; gap: var(--sp-1); border: 0; margin: 0; padding: 0; min-width: 0; }
+.rubro-campo .input { width: auto; }
+.rubro-fuentes { flex-direction: row; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+.rubro-fuentes legend { padding: 0; margin-bottom: var(--sp-1); }
+.rubro-check { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); font-size: var(--fs-sm); cursor: pointer; }
+.rubro-check input { width: 18px; height: 18px; }
+.rubro-estado { margin: 0; }
+.rubro-error { margin: 0; font-size: var(--fs-xs); color: var(--danger); }
+.rubro-aviso { margin: 0; }
+@media (max-width: 1023.98px) {
+  .rubro-fila .btn { flex: 1 1 100%; justify-content: center; min-height: var(--tap); }
+  .rubro-anadir .btn { min-height: var(--tap); }
+}

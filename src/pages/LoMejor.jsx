@@ -5,6 +5,7 @@ import LoMejorTarjetas from "../components/LoMejorTarjetas";
 import { useLoMejor } from "../hooks/useLoMejor";
 import { VENTANAS, FUENTES, REDES_LO_MEJOR, FORMATOS_LO_MEJOR, TIPOS_LO_MEJOR } from "../lib/loMejor";
 import { leerCreditosSC } from "../lib/loMejorApi";
+import { GRUPOS_LO_MEJOR } from "../lib/rubro";
 import { abrirGuardarReferencia } from "../lib/bancoIdeasApi";
 import { navegar } from "../lib/rutas";
 import "../components/LoMejor.css";
@@ -36,11 +37,12 @@ export default function LoMejor({ clients = [], pulso = 0, yo = null }) {
   const [formato, setFormato] = useState("");
   const [tipo, setTipo] = useState("");
   const [fuente, setFuente] = useState("");
+  const [grupo, setGrupo] = useState("");
   const [pieza] = useState(inicial.get("pieza") ?? "");
   const [aviso, setAviso] = useState("");
   const [fallo, setFallo] = useState("");
   const [creditos, setCreditos] = useState(null);
-  const { datos, cargando, error } = useLoMejor({ ventana, cliente, red, formato, tipo, fuente, pieza, pulso, lectura });
+  const { datos, cargando, error } = useLoMejor({ ventana, cliente, red, formato, tipo, fuente, grupo, pieza, pulso, lectura });
 
   // La pieza de un aviso se señala una vez: después la dirección queda limpia.
   useEffect(() => {
@@ -66,7 +68,7 @@ export default function LoMejor({ clients = [], pulso = 0, yo = null }) {
         <div className="page-header-top">
           <div style={{ minWidth: 0 }}>
             <h1 className="page-title"><Icon name="trending" size={22} /> Lo mejor del momento</h1>
-            <p className="page-meta">Lo que mejor funciona en la competencia, la inspiración, los anuncios y lo tuyo, para recrearlo con la marca de cada cliente.</p>
+            <p className="page-meta">Lo que mejor funciona en el rubro de cada cliente, en su competencia, en lo que le inspira y en los anuncios, para recrearlo con su marca.</p>
           </div>
           {!lectura && (
             <button type="button" className="btn btn-secondary" onClick={() => abrirGuardarReferencia(cliente || null)}>
@@ -86,6 +88,12 @@ export default function LoMejor({ clients = [], pulso = 0, yo = null }) {
             </button>
           )}
         </div>
+      </div>
+
+      <div className="lo-mejor-grupos" role="group" aria-label="Qué tipo de pieza">
+        {GRUPOS_LO_MEJOR.map((g) => (
+          <button key={g.id || "todo"} type="button" className="filter-chip" aria-pressed={grupo === g.id} onClick={() => setGrupo(g.id)}>{g.nombre}</button>
+        ))}
       </div>
 
       <div id={`${ids}-filtros`} className="lo-mejor-filtros" role="group" aria-label="Filtros" hidden={telefono && !verFiltros}>
@@ -112,7 +120,7 @@ export default function LoMejor({ clients = [], pulso = 0, yo = null }) {
         <label className="sr-only" htmlFor={`${ids}-fuente`}>De dónde</label>
         <select id={`${ids}-fuente`} className="input" value={fuente} onChange={(e) => setFuente(e.target.value)}>
           <option value="">De todas partes</option>
-          {Object.entries(FUENTES).map(([id, f]) => <option key={id} value={id}>{f.nombre}</option>)}
+          {Object.entries(FUENTES).map(([id, f]) => <option key={id} value={id}>{id === "propia" ? "Lo tuyo (no sale si no lo pides)" : f.nombre}</option>)}
         </select>
       </div>
 
@@ -129,8 +137,8 @@ export default function LoMejor({ clients = [], pulso = 0, yo = null }) {
       {cargando && !datos && <p className="lo-mejor-vacio">Cargando…</p>}
       {!cargando && datos && !piezas.length && (
         <p className="lo-mejor-vacio">
-          Nada con estos filtros {ventana === "semana" ? "esta semana" : "en el último mes"}. Añade cuentas de competencia o inspiración a cada cliente
-          (Referencias → Lo mejor), guarda referencias con «Pegar un enlace» o búsquedas en la Biblioteca de anuncios.
+          Nada con estos filtros {ventana === "semana" ? "esta semana" : "en el último mes"}. Enciende el rubro de un cliente (Referencias → Lo mejor → Rubro),
+          añádele cuentas de competencia o inspiración, o guarda referencias con «Pegar un enlace».
         </p>
       )}
       {datos?.total > piezas.length && <p className="lo-mejor-nota">Las {piezas.length} mejores de {datos.total}.</p>}

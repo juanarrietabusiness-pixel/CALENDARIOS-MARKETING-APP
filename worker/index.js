@@ -58,6 +58,7 @@ import { rutasInspiracion } from "./rutas/inspiracion.js";
 import { inspiracionPendiente } from "./lib/inspiracion.js";
 import { rutasLoMejor } from "./rutas/loMejor.js";
 import { loMejorPendiente } from "./lib/loMejor.js";
+import { rubroPendiente } from "./lib/rubro.js";
 import { revision3qPendiente } from "./lib/revision3q.js";
 import { cerebroPendiente } from "./lib/cerebro/sincronizar.js";
 import { rutaModelos, rutaConsumo, rutaGasto } from "./rutas/iaEspacio.js";
@@ -744,6 +745,7 @@ const trabajador = {
         ["encargos", () => encargosDelCron(env, cuando)],
         ["inspiracion", () => inspiracionPendiente(env, cuando)],
         ["lo-mejor", () => loMejorPendiente(env, cuando)],
+        ["rubro", () => rubroPendiente(env, cuando)], // «Lo mejor» por rubro: UN cliente encendido que lleve su plazo
         ["cerebro", () => cerebroPendiente(env, cuando)], // el cerebro de UN cliente al día con GitHub
         ["3q", () => revision3qPendiente(env, cuando)],
         ["suscripciones", () => suscripcionesPendiente(env, cuando)],

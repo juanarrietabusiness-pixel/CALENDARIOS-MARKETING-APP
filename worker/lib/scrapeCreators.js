@@ -106,6 +106,9 @@ async function consultar(env, acceso, ruta, params, { horas = HORAS_CACHE, fuent
   return { datos, cache: false };
 }
 
+/** Un pedido cualquiera con la caché y la cuenta de créditos del espacio delante (lo usa el rubro: worker/lib/rubro.js). */
+export const consultarSC = consultar;
+
 const creditos = (d) => (Number.isFinite(Number(d?.credits_remaining)) ? Number(d.credits_remaining) : null);
 
 /** Empresas por su nombre: para escoger la buena antes de pedir sus anuncios. */
@@ -197,6 +200,7 @@ export async function creditosDeLaSemana(acceso, hoy = "") {
   return {
     semana, tope, manual, auto, total, libres: Math.max(0, tope - total), releidoAt: ajustes?.sc_releido_at ?? null,
     tendencias: ajustes ? ajustes.tiktok_tendencias !== 0 : true, lleno: ajustes?.sc_lleno === semana,
+    rubroCada: ["semana", "quincena", "mes"].includes(ajustes?.rubro_cada) ? ajustes.rubro_cada : "mes",
   };
 }
 

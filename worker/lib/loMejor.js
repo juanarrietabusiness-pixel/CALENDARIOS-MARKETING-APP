@@ -33,6 +33,8 @@ import { cambiarCalendario } from "./estudio/ponerEnPost.js";
 import { obtenerOCrearMes, ErrorMes } from "./meses.js";
 import { crearAcceso, tareasScPendientes, espaciosPorClasificar } from "./acceso.js";
 import { llamarIA, ErrorIA } from "./cerebro/ia.js";
+import { gustosDelEspacio, aprenderDe } from "./rubro.js";
+import { grupoDe, conGustos } from "../../src/lib/rubro.js";
 import { sinIADeTexto, prepararIA, hoyDe } from "./configIA.js";
 import { traerPublicacion, ErrorCompetencia } from "./competencia.js";
 import {
@@ -164,6 +166,31 @@ async function deTendencias(acceso, { cliente, desde, sc }) {
   });
 }
 
+/**
+ * Lo que se descubrió del RUBRO de cada cliente (worker/lib/rubro.js): TikTok e Instagram. Sale como «Tendencia del
+ * rubro»; cada red se mide con lo suyo (TikTok en vistas, Instagram en me gusta y comentarios) y su percentil es dentro
+ * de su red (`grupo`). De Instagram por hashtag Meta no dice de quién es: la cuenta queda vacía.
+ */
+async function deRubro(acceso, { cliente, desde, sc }) {
+  const filas = await acceso.leer("rubro_piezas", cliente ? { client_id: cliente } : {}, "visto_at desc", 2000).catch(() => []);
+  return filas.filter((v) => String(v.visto_at ?? "") >= desde).map((v) => {
+    const formato = formatoComun(v.formato);
+    const tiktok = v.red === "tiktok";
+    const interacciones = (Number(v.me_gusta) || 0) + (Number(v.comentarios) || 0);
+    return {
+      clave: tiktok ? claveDeTendencia(v) : `ig:${v.externo_id}`, fuente: "tendencia", grupo: `tendencia:${v.red}`, red: v.red, formato, formatoOriginal: v.formato,
+      cuenta: v.usuario ? `@${v.usuario}` : "", usuario: v.usuario, texto: corto(v.texto, 600), enlace: v.enlace,
+      fecha: v.visto_at, publicadaAt: v.publicada_at, miniaturaOriginal: v.miniatura, miniatura: proxyMiniatura(v.miniatura), video: proxyVideo(v.video),
+      conVideo: formato === "video" && (Boolean(v.video) || (tiktok && sc)), sinArchivo: formato === "video" && !v.video && !(tiktok && sc),
+      clientes: [v.client_id], rinde: null, senal: tiktok ? Number(v.vistas) || interacciones : interacciones,
+      cifras: { vistas: v.vistas, meGusta: v.me_gusta, comentarios: v.comentarios, compartidos: v.compartidos, palabra: v.palabra },
+      origenes: [tiktok
+        ? { fuente: "tendencia", id: v.id, clienteId: v.client_id, red: "tiktok", usuario: v.usuario, externoId: v.externo_id, video: v.video, imagen: v.miniatura, enlace: v.enlace, formato: v.formato }
+        : { fuente: "rubro", id: v.id, clienteId: v.client_id, red: "instagram", usuario: v.usuario, externoId: v.externo_id, video: v.video, imagen: v.miniatura, enlace: v.enlace }],
+    };
+  });
+}
+
 async function deAnuncios(acceso, { cliente, desde, hoy }) {
   const filas = await acceso.leer("lo_mejor_anuncios", cliente ? { client_id: cliente } : {}, "visto_at desc", 2000).catch(() => []);
   return filas.filter((a) => String(a.visto_at ?? "") >= desde).map((a) => {
@@ -260,6 +287,7 @@ export async function piezasDelEspacio(env, acceso, { cliente = "", sinFecha = f
   const opciones = { cliente: cliente || "", desde, hoy, sc: scConfigurado(env) };
   const listas = await Promise.all([
     deInspiracion(acceso, opciones), deAnuncios(acceso, opciones), dePropias(acceso, opciones), deReferencias(acceso, opciones), deTendencias(acceso, opciones),
+    deRubro(acceso, opciones),
   ]);
   const piezas = unirRepetidas(listas.flat().filter((p) => p.clave && !p.clave.endsWith(":undefined")));
   const sabidas = await clasificacionesDe(acceso, piezas.map((p) => p.clave));
@@ -269,16 +297,20 @@ export async function piezasDelEspacio(env, acceso, { cliente = "", sinFecha = f
     return {
       ...p,
       tipo: s?.tipo || "", etiqueta: datos.etiqueta ?? "", persona: Boolean(s?.persona), idea: s?.idea || p.idea || "",
-      camino: s?.camino || "", clasificada: Boolean(s?.clasificada_at), falloClasificar: s && !s.clasificada_at ? { at: s.updated_at, motivo: datos.fallo ?? "" } : null,
+      camino: s?.camino || "", clasificada: Boolean(s?.clasificada_at),
+      // «No me sirve»: la pieza deja de salir (y no se manda a clasificar: no es un fallo).
+      oculta: Boolean(datos.oculta),
+      falloClasificar: s && !s.clasificada_at && !datos.oculta ? { at: s.updated_at, motivo: datos.fallo ?? "" } : null,
     };
   });
 }
 
 /** Lo que va a la pantalla (sin lo que sólo usa el servidor para traer el archivo). */
 export function piezaPublica(p) {
-  const { origenes, falloClasificar: _f, ...resto } = p;
+  const { origenes, falloClasificar: _f, oculta: _o, grupo: _g, ...resto } = p;
   return {
     ...resto,
+    grupo: grupoDe(p),
     cifra: cifraDe(p),
     tipoNombre: nombreDelTipo(p),
     caminos: caminosPosibles(p),
@@ -292,11 +324,14 @@ export function piezaPublica(p) {
  * Una ventana ordenada y filtrada: { piezas, total, sinClasificar }. Con `pieza` (la clave de un aviso), esa va
  * primero aunque no entre en la ventana.
  */
-export async function loMejor(env, acceso, { ventana = "semana", cliente = "", red = "", formato = "", tipo = "", fuente = "", pieza = "", max = MAX_LISTA } = {}) {
+export async function loMejor(env, acceso, { ventana = "semana", cliente = "", red = "", formato = "", tipo = "", fuente = "", grupo = "", pieza = "", max = MAX_LISTA } = {}) {
   const v = VENTANAS.some((x) => x.id === ventana) ? ventana : "semana";
-  const todas = await piezasDelEspacio(env, acceso, { cliente });
-  const ordenadas = marcarMejoresPropias(ordenarLoMejor(todas, v), v);
-  const filtradas = filtrarLoMejor(ordenadas, { red, formato, tipo, fuente });
+  const [todas, gustos] = await Promise.all([piezasDelEspacio(env, acceso, { cliente }), gustosDelEspacio(acceso, cliente)]);
+  // «Lo tuyo» no sale si no se pide: aquí se viene a ver qué recrear, y lo propio hace ruido (está en Resultados). Lo que
+  // alguien marcó «No me sirve», tampoco.
+  const visibles = todas.filter((p) => !p.oculta && (fuente === "propia" || p.fuente !== "propia"));
+  const ordenadas = conGustos(marcarMejoresPropias(ordenarLoMejor(visibles, v), v), gustos, v);
+  const filtradas = filtrarLoMejor(ordenadas, { red, formato, tipo, fuente }).filter((p) => !grupo || grupoDe(p) === grupo);
   let lista = filtradas.slice(0, Math.max(1, Math.min(MAX_LISTA, Number(max) || MAX_LISTA)));
   if (pieza) {
     const destacada = todas.find((p) => p.clave === pieza);
@@ -308,6 +343,26 @@ export async function loMejor(env, acceso, { ventana = "semana", cliente = "", r
     sinClasificar: filtradas.filter((p) => !p.tipo).length,
     piezas: lista.map(piezaPublica),
   };
+}
+
+/**
+ * «No me sirve» (o deshacerlo): la pieza deja de salir en «Lo mejor» de todo el espacio y cada cliente suyo (o el que
+ * se diga) aprende que ese tipo y esa cuenta le interesan menos. → { oculta }.
+ */
+export async function noMeSirve(env, acceso, clave, { clienteId = "", deshacer = false } = {}) {
+  const p = (await piezasDelEspacio(env, acceso, { sinFecha: true })).find((x) => x.clave === clave);
+  if (!p) throw new ErrorLoMejor("Esa pieza ya no está.", 404);
+  if (Boolean(p.oculta) === !deshacer) return { oculta: !deshacer };
+  const id = `${acceso.ownerId}|${clave}`.slice(0, 200);
+  const previa = await acceso.leerUno("lo_mejor_piezas", { id });
+  const momento = ahora();
+  const datos = { ...leerJSON(previa?.datos, {}) };
+  if (deshacer) delete datos.oculta; else datos.oculta = true;
+  if (previa) await acceso.actualizar("lo_mejor_piezas", { id }, { datos: JSON.stringify(datos), updated_at: momento });
+  else await acceso.insertar("lo_mejor_piezas", { id, clave, tipo: "", camino: "", persona: 0, idea: "", datos: JSON.stringify(datos), clasificada_at: null, created_at: momento, updated_at: momento });
+  for (const c of clienteId ? [clienteId] : p.clientes ?? []) await aprenderDe(acceso, c, p, deshacer ? 1 : -1);
+  difundir(env, acceso.ownerId, { tipo: "lo-mejor", que: "oculta", por: { userId: "sistema", nombre: "Lo mejor", color: "", tab: null } });
+  return { oculta: !deshacer };
 }
 
 // ------------------------------------------------------------
@@ -561,6 +616,13 @@ export async function traerArchivo(env, acceso, cliente, p, { miniatura = false 
     if (tt) {
       return await traerTikTok(env, acceso, cliente, { id: tt.externoId, usuario: tt.usuario, video: tt.video, miniatura: tt.imagen, enlace: tt.enlace, formato: tt.formato }, { miniatura });
     }
+    // Instagram del rubro: no se sabe de quién es (Meta no lo dice), así que se baja por su dirección del CDN de Meta.
+    const rubro = (p.origenes ?? []).find((o) => o.fuente === "rubro");
+    if (rubro) {
+      const video = !miniatura && rubro.video;
+      if (!video && !rubro.imagen) return null;
+      return await traerAnuncio(env, acceso, cliente, { url: video ? rubro.video : rubro.imagen, tipo: video ? "video" : "imagen", id: rubro.externoId, pagina: rubro.usuario ? `@${rubro.usuario}` : "Instagram" });
+    }
     const ad = (p.origenes ?? []).find((o) => o.fuente === "anuncio");
     if (ad) {
       const video = !miniatura && ad.video;
@@ -646,7 +708,15 @@ function referenciaDe(p, archivo) {
  * Recrea una pieza para un cliente. Sin `confirmado: true`, lanza 409 «confirmar» con el costo, el día y el camino (la
  * pantalla y Claude lo enseñan antes). → { fecha, calendarId, postId, camino, encargoId?, videoId?, aviso }.
  */
-export async function recrear(env, acceso, usuario, { clave, clienteId, camino: pedido = "", productoId = "", confirmado = false }) {
+export async function recrear(env, acceso, usuario, pedido) {
+  const r = await recrearDeVerdad(env, acceso, usuario, pedido);
+  // Lo que se recrea enseña qué le sirve a ese cliente: sube lo parecido (worker/lib/rubro.js).
+  const p = (await piezasDelEspacio(env, acceso, { sinFecha: true }).catch(() => [])).find((x) => x.clave === String(pedido?.clave ?? ""));
+  if (p) await aprenderDe(acceso, String(pedido.clienteId), p, 1);
+  return r;
+}
+
+async function recrearDeVerdad(env, acceso, usuario, { clave, clienteId, camino: pedido = "", productoId = "", confirmado = false }) {
   const cliente = await acceso.leerUno("clients", { id: String(clienteId ?? "") });
   if (!cliente) throw new ErrorLoMejor("Escoge para qué cliente.", 404);
   const todas = await piezasDelEspacio(env, acceso, { sinFecha: true });

@@ -175,7 +175,9 @@ describe("reunir y ordenar", () => {
     const anuncio = d.piezas.find((p) => p.fuente === "anuncio");
     expect(anuncio.cifra.texto).toBe("63 días activo");
     expect(anuncio.cifra.detalle).toContain("3 versiones");
-    const propia = d.piezas.filter((p) => p.fuente === "propia");
+    // Lo propio hace ruido cuando lo que se busca es qué recrear (decisión de la agencia): sólo sale si se pide.
+    expect(d.piezas.some((p) => p.fuente === "propia")).toBe(false);
+    const propia = (await leer("?ventana=semana&fuente=propia")).piezas;
     expect(propia[0].cifra.texto).toBe("Tu mejor de la semana");
     // Lo de hace 20 días no está en «esta semana», sí en «este mes».
     expect(d.piezas.some((p) => p.clave === "ig:VIEJO4")).toBe(false);

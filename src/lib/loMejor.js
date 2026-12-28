@@ -42,7 +42,7 @@ export const VENTANAS = Object.freeze([
 export const FUENTES = Object.freeze({
   inspiracion: { nombre: "Inspiración", icono: "eye" },
   anuncio: { nombre: "Anuncio", icono: "megaphone" },
-  tendencia: { nombre: "Tendencia de TikTok", icono: "trending" },
+  tendencia: { nombre: "Tendencia del rubro", icono: "trending" },
   propia: { nombre: "Lo tuyo", icono: "star" },
   referencia: { nombre: "Guardada por el equipo", icono: "bookmark" },
 });
@@ -238,12 +238,14 @@ export function conPercentiles(items = []) {
   const porFuente = new Map();
   for (const it of items) {
     if (!Number.isFinite(it?.senal)) continue;
-    if (!porFuente.has(it.fuente)) porFuente.set(it.fuente, []);
-    porFuente.get(it.fuente).push(it.senal);
+    // `grupo`: dentro de una fuente, lo que se mide distinto (TikTok en vistas, Instagram en me gusta) no se compara.
+    const g = it.grupo ?? it.fuente;
+    if (!porFuente.has(g)) porFuente.set(g, []);
+    porFuente.get(g).push(it.senal);
   }
   for (const lista of porFuente.values()) lista.sort((a, b) => a - b);
   return items.map((it) => {
-    const lista = porFuente.get(it.fuente);
+    const lista = porFuente.get(it.grupo ?? it.fuente);
     if (!lista || !Number.isFinite(it.senal)) return { ...it, percentil: null };
     let menores = 0;
     let iguales = 0;
@@ -317,6 +319,13 @@ const veces = (r) => `${String(Math.round(r * 10) / 10).replace(".", ",")}×`;
  */
 export function cifraDe(it) {
   const c = it?.cifras ?? {};
+  if (it?.fuente === "tendencia" && it.red === "instagram") {
+    // De Instagram por hashtag no hay vistas: Meta da me gusta y comentarios.
+    return {
+      texto: `${cifraCorta(c.meGusta)} me gusta`,
+      detalle: [numero(c.comentarios) ? `${cifraCorta(c.comentarios)} comentarios` : "", c.palabra ? `por ${c.palabra}` : ""].filter(Boolean).join(" · "),
+    };
+  }
   if (it?.fuente === "tendencia") {
     const vistas = numero(c.vistas);
     return {

@@ -254,3 +254,36 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   filtros van detrás de «Filtros (n)» (`hidden` sobre el mismo bloque, así la computadora no cambia) y las cuentas y
   tendencias, detrás de «Mis cuentas». Sin cuentas ya NO se abren solas en el teléfono: el vacío lleva el botón «Añadir
   mis cuentas». En la computadora siguen abriéndose solas.
+- **«Lo mejor» por RUBRO (0103) nace APAGADO y NADA se ha probado contra los servicios reales.** `rubro_ajustes` (uno por
+  cliente) y `rubro_piezas`; la lógica pura en `src/lib/rubro.js`, el servidor en `worker/lib/rubro.js`, la pantalla en
+  `RubroPanel.jsx` («Lo mejor» del cliente → «Rubro»). Una vuelta es UNA palabra (rota con `turno`): TikTok
+  (`/v1/tiktok/search/keyword`, `sort_by=most-liked`) y anuncios (`/v1/facebook/adLibrary/search/ads`, `country=ALL`) por
+  Scrape Creators, un crédito cada uno; Instagram por hashtags de Meta (gratis) y, si Meta no deja, por
+  `/v2/instagram/reels/search` de Scrape Creators (un crédito). Los parámetros salen de su documentación (2026-12-28), no
+  de una llamada real: la primera búsqueda de verdad dirá si los nombres de los campos coinciden. Sin país a propósito
+  (decisión de la agencia: lo más creativo de donde sea; lo local se añade como cuenta en Inspiración).
+- **Los hashtags de Instagram necesitan «Instagram Public Content Access»** (revisión de la app en Meta), que no está en
+  `PERMISOS_META`. No hay forma de saberlo sin llamar: «Probar hashtags de Instagram» hace UNA búsqueda real y apunta
+  `lo_mejor_ajustes.ig_hashtags` (`si` / `no: <mensaje>`). Con `no`, no se vuelve a intentar hasta probar otra vez. Meta
+  limita a 30 hashtags distintos por cuenta cada 7 días: por eso van dos por vuelta (`HASHTAGS_POR_VUELTA`).
+- **Lo que da Meta por hashtag viene sin autor y con direcciones que caducan**: `top_media` no trae `username` ni
+  miniatura de los videos, y las direcciones del CDN duran horas. La tarjeta sale sin cuenta y la miniatura puede faltar;
+  el enlace al original siempre va. Los me gusta ocultos llegan sin cifra: esa pieza NO entra (no se puede saber si es viral).
+- **Sólo entra lo destacado** (`soloVirales`): un mínimo absoluto (`MINIMO_VIRAL`: 300 interacciones en Instagram, 10 000
+  vistas en TikTok) y, de lo que lo pasa, el 20 % de arriba. Bajar el mínimo ensucia «Lo mejor», que es justo lo que la
+  agencia no quiere.
+- **El costo de una vuelta se cuenta por lo PEOR** (`creditosPorVuelta`): mientras `ig_hashtags` no sea `si`, Instagram
+  cuenta un crédito. El cron no arranca una vuelta que no quepa entera en el tope semanal (`marcarLleno`); si se contara
+  «gratis» sin haberlo probado, se pasaría del tope en el primer cliente.
+- **«Lo tuyo» ya no sale en «Lo mejor» si no se pide** (`fuente=propia`): era ruido cuando lo que se busca es qué recrear.
+  Y los grupos de la pantalla (`grupoDe`: imágenes, carruseles, reels con código, reels UGC, anuncios) salen de la
+  clasificación de la IA: un video SIN clasificar todavía sólo sale en «Todo».
+- **«No me sirve» y recrear enseñan** (`rubro_ajustes.gustos`, por cliente): ±6 puntos de percentil por tipo y por cuenta,
+  con tope de ±24; una cuenta descartada tres veces deja de salir. Recrear sube el TIPO, no la cuenta (una pieza buena no
+  hace buena la cuenta entera). «Deshacer» devuelve el punto.
+- **Las palabras de «tendencias de TikTok» por cliente (0058) se quedaron sin pantalla**: `TendenciasTikTok.jsx` se quitó y
+  su interruptor de Ajustes también; el rubro las reemplaza. El servidor (`worker/lib/tendencias.js`) sigue por si hay
+  palabras guardadas (en producción no había ninguna el 2026-12-28).
+- **Para una empresa de la plataforma el rubro va con la función «Tendencias de su rubro»**: apagarla en /plataforma apaga
+  también sus `rubro_ajustes.activo`; cada cuánto se busca lo fija la plataforma (`lo_mejor_ajustes.rubro_cada`) y la
+  empresa no lo puede cambiar (la ruta ignora `cada` en modo negocio).

@@ -28,8 +28,8 @@ export const asignarPortafolio = (id, { redes, anuncios }) =>
 /** Lo que tiene apagado una empresa (0092). → { apagadas: { funciones, modelos } } */
 export const cargarFunciones = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/funciones`);
 /** Deja apagadas justo esas funciones y esos modelos del Estudio (lo demás, encendido). → { apagadas } */
-export const fijarFunciones = (id, { funciones, modelos }) =>
-  pedir(`/plataforma/espacios/${encodeURIComponent(id)}/funciones`, { method: "PUT", body: JSON.stringify({ funciones, modelos }) });
+export const fijarFunciones = (id, { funciones, modelos, rubroCada = "" }) =>
+  pedir(`/plataforma/espacios/${encodeURIComponent(id)}/funciones`, { method: "PUT", body: JSON.stringify({ funciones, modelos, ...(rubroCada ? { rubroCada } : {}) }) });
 /** Pone al día el método heredado de esa empresa (lo nuevo y lo mejorado, sin pisar lo suyo). → { empresa, nuevas, mejoras, suyas, estructuras, … } */
 export const copiarMetodo = (id) => pedir(`/plataforma/espacios/${encodeURIComponent(id)}/metodo`, { method: "POST" });
 /** Cómo ve la aplicación una empresa: «negocio» o «completo» (0095). → { modo } */

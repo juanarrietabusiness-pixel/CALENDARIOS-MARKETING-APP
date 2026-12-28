@@ -48,6 +48,7 @@ export const TAREAS_CRON = Object.freeze([
   { id: "encargos", nombre: "Encargos del Estudio", que: "Lotes, carruseles y reels que siguen en el servidor." },
   { id: "inspiracion", nombre: "Inspiración", que: "Lo que publican las cuentas que sigue cada cliente." },
   { id: "lo-mejor", nombre: "Lo mejor del momento", que: "Anuncios de las búsquedas guardadas, TikTok y clasificar." },
+  { id: "rubro", nombre: "Lo mejor por rubro", que: "Lo que está en tendencia del rubro de cada cliente que lo tiene encendido (TikTok, anuncios e Instagram)." },
   { id: "3q", nombre: "Revisión de campañas", que: "Lo grave de las campañas de un cliente al día." },
   { id: "suscripciones", nombre: "Planes y saldos", que: "Avisa de un plan por vencer, del 80 % de los créditos de una empresa y de un saldo bajo." },
   { id: "limpieza", nombre: "Limpieza diaria", que: "Las sesiones y los intentos vencidos." },

@@ -934,11 +934,17 @@ export async function funcionesDe(db, espacioId) {
   return limpiarApagadas(f?.apagadas, f?.modelos);
 }
 
+/** Cada cuánto se busca «Lo mejor» por rubro en una empresa (semana, quincena o mes): lo fija la plataforma. */
+export async function rubroCadaDe(db, espacioId) {
+  const f = await db.prepare("select rubro_cada from lo_mejor_ajustes where id = ?").bind(String(espacioId ?? "")).first();
+  return ["semana", "quincena", "mes"].includes(f?.rubro_cada) ? f.rubro_cada : "mes";
+}
+
 /**
  * Deja apagadas en una empresa justo esas funciones y esos modelos del Estudio (lo que no venga, encendido). Sin nada
  * apagado, se borra su fila: vuelve a tenerlo todo. A la agencia no se le apaga nada. → lo que queda apagado.
  */
-export async function fijarFunciones(db, espacioId, { funciones = [], modelos = [] } = {}, userId) {
+export async function fijarFunciones(db, espacioId, { funciones = [], modelos = [], rubroCada = "" } = {}, userId) {
   const nombre = await espacioDeEmpresa(db, espacioId, "A tu agencia no se le apaga nada: lo tiene todo.");
   const id = String(espacioId);
   if (!Array.isArray(funciones) || !Array.isArray(modelos)) throw new Error("Faltan las listas de funciones y de modelos.");
@@ -967,6 +973,10 @@ export async function fijarFunciones(db, espacioId, { funciones = [], modelos = 
     )
     .bind(id, id, limpias.funciones.includes("tendencias") ? 0 : 1, t)
     .run();
+  // «Lo mejor» por rubro gasta los mismos créditos: apagada la función, se apaga en sus clientes (no vuelve sola: al
+  // encenderla de nuevo, la empresa lo enciende cuando quiera). Y cada cuánto se busca lo fija la plataforma.
+  if (limpias.funciones.includes("tendencias")) await db.prepare("update rubro_ajustes set activo = 0, updated_at = ? where owner_id = ?").bind(t, id).run();
+  if (["semana", "quincena", "mes"].includes(rubroCada)) await db.prepare("update lo_mejor_ajustes set rubro_cada = ?, updated_at = ? where id = ?").bind(rubroCada, t, id).run();
   const nombres = limpias.funciones.map((f) => FUNCIONES_PLAN.find((x) => x.id === f)?.nombre ?? f);
   const detalle = hayApagadas(limpias)
     ? `Apagado: ${[...nombres, limpias.modelos.length ? `${limpias.modelos.length} modelo${limpias.modelos.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")}`

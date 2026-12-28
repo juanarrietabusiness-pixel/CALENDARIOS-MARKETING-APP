@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import Icon from "./Icon";
-import { leerCreditosSC, guardarTopeSC, guardarTendenciasSC, releerAnunciosSC } from "../lib/loMejorApi";
+import { leerCreditosSC, guardarTopeSC, releerAnunciosSC, guardarCadaRubro } from "../lib/loMejorApi";
+import { CADA_RUBRO } from "../lib/rubro";
 import "./LoMejor.css";
-import FilaInterruptor from "./Interruptor";
 
 // ============================================================
 // Ajustes → Integraciones: Scrape Creators (anuncios y TikTok)
@@ -14,7 +14,7 @@ import FilaInterruptor from "./Interruptor";
 // palabras. Todo comparte el MISMO tope y va lo más viejo primero; lo que no
 // cabe espera a la semana siguiente, y aquí se dice qué espera. Lo que se busca
 // a mano también suma al contador (no se bloquea): el automático se para antes.
-// 0 apaga lo automático. El interruptor apaga las tendencias de TikTok.
+// 0 apaga lo automático. «Lo mejor» por rubro se enciende cliente por cliente (RubroPanel.jsx); aquí, cada cuánto.
 // ============================================================
 
 /** «faltan 3 cuentas de TikTok por leer · 2 palabras de tendencia · los anuncios de 4 búsquedas». */
@@ -57,13 +57,6 @@ export default function SeccionScrapeCreators({ esAdmin = false, pulso = 0 }) {
       setAviso(Number(tope) === 0 ? "La relectura automática queda apagada." : `Tope guardado: ${tope} créditos por semana.`);
     });
   };
-  const cambiarTendencias = (e) => {
-    const activas = e.target.checked;
-    void hacer("tendencias", async () => {
-      await guardarTendenciasSC(activas);
-      setAviso(activas ? "Tendencias de TikTok encendidas: las palabras de cada cliente se buscan una vez por semana." : "Tendencias de TikTok apagadas.");
-    });
-  };
   const releer = () => hacer("releer", async () => {
     const r = await releerAnunciosSC();
     setAviso(`Releídas ${r.filtros} búsquedas: ${r.anuncios} anuncios, ${r.creditos} ${r.creditos === 1 ? "crédito" : "créditos"}.${r.sinCreditos ? " Se paró en el tope de la semana." : ""}${r.errores?.length ? ` No se pudo: ${r.errores.join("; ")}` : ""}`);
@@ -77,7 +70,7 @@ export default function SeccionScrapeCreators({ esAdmin = false, pulso = 0 }) {
           <p style={{ fontWeight: 600, fontSize: "var(--fs-sm)" }}>Scrape Creators (anuncios y TikTok)</p>
           <p style={{ fontSize: "var(--fs-2xs)", color: "var(--text-dim)" }}>
             La Biblioteca de anuncios entera y, en «Lo mejor», los anuncios de tus búsquedas guardadas, las cuentas de TikTok de cada
-            cliente y las tendencias de sus palabras, una vez por semana y dentro del tope. Instagram no gasta créditos: va por la API de Meta.
+            cliente y lo mejor del rubro de los clientes que lo tengan encendido, dentro del tope. Las cuentas de Instagram no gastan créditos: van por la API de Meta.
           </p>
         </div>
         {estado && (
@@ -121,14 +114,17 @@ export default function SeccionScrapeCreators({ esAdmin = false, pulso = 0 }) {
               </button>
             )}
           </form>
-          <FilaInterruptor
-            etiqueta="Tendencias de TikTok"
-            descripcion="Las palabras o #hashtags que cada cliente tiene en Inspiración → Cuentas: los videos con más vistas de la semana, un crédito por palabra."
-            encendido={estado.tendencias !== false}
-            disabled={!esAdmin || Boolean(trabajando)}
-            onCambiar={(si) => cambiarTendencias({ target: { checked: si } })}
-          />
-          {!esAdmin && <p className="hint" style={{ margin: 0 }}>El tope y las tendencias los cambia quien administra el espacio.</p>}
+          <div className="field">
+            <label className="label" htmlFor={`${ids}-rubro`}>«Lo mejor» por rubro se busca</label>
+            <select id={`${ids}-rubro`} className="input" style={{ width: "auto" }} value={estado.rubroCada ?? "mes"} disabled={!esAdmin || Boolean(trabajando)}
+              onChange={(e) => { const cada = e.target.value; void hacer("rubro", async () => { await guardarCadaRubro(cada); setAviso("Guardado: vale para los clientes que no digan otra cosa."); }); }}>
+              {CADA_RUBRO.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+            <p className="hint" style={{ margin: 0 }}>
+              Se enciende cliente por cliente (Referencias → Lo mejor → Rubro) y nace apagado. Cada búsqueda son hasta 3 créditos por cliente (TikTok, anuncios e Instagram si Meta no deja buscar por hashtag); cada cliente puede tener su propio ritmo.
+            </p>
+          </div>
+          {!esAdmin && <p className="hint" style={{ margin: 0 }}>El tope y cada cuánto se busca los cambia quien administra el espacio.</p>}
         </>
       )}
     </div>
