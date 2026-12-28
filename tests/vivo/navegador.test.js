@@ -327,7 +327,8 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       const errores = vigilar(pagina);
       try {
         await pagina.goto(`${espacio.base}/cliente/cliente-feed/${slugDeMes(ano, mes - 1)}`);
-        await pagina.locator("button.cal-post").first().waitFor({ timeout: 20_000 });
+        // En el teléfono el mes abre como agenda (docs/auditoria-movil-2026-12.md): la publicación es una tarjeta del día.
+        await pagina.locator("button.cal-post, .agenda-tarjeta-cuerpo").first().waitFor({ timeout: 20_000 });
         // En pantallas anchas está a la vista; en las demás, dentro de «···» (entrega 5 de interfaz).
         const verMes = pagina.getByRole("button", { name: "Ver el mes como se verá" });
         if (await verMes.isVisible()) await verMes.click();
@@ -832,9 +833,16 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       await pagina.getByRole("button", { name: /Entrar/ }).click();
       await pagina.getByRole("navigation").first().waitFor();
       await pagina.goto(casa);
-      const mas = pagina.getByRole("button", { name: /^Agregar publicación el/ }).first();
+      // En el teléfono el mes es una AGENDA (docs/auditoria-movil-2026-12.md): el día de hoy con su «Añadir publicación».
+      const mas = pagina.locator(".agenda-anadir").first();
       await mas.waitFor();
-      // El mes se ve sin bajar: antes empezaba a dos pantallas (1.963 px).
+      const tarjeta = pagina.locator(".agenda-tarjeta-cuerpo").first();
+      // «Eliminar» va, con su nombre, en el «···» del pie del panel.
+      const eliminar = async () => {
+        await panel.getByRole("button", { name: "Más de esta publicación" }).click();
+        await pagina.getByRole("menuitem", { name: /Eliminar/ }).click();
+      };
+      // El día se ve sin bajar: antes el mes empezaba a dos pantallas (1.963 px).
       expect((await mas.boundingBox()).y).toBeLessThan(600);
       for (const t of ["Calendario", "Crear", "Mi marca", "Resultados"]) await pagina.getByRole("button", { name: t, exact: true }).or(pagina.getByRole("tab", { name: t, exact: true })).or(pagina.getByRole("link", { name: t, exact: true })).first().waitFor();
       expect(await pagina.getByRole("button", { name: /Enviar al cliente|Preparar el mes/ }).count()).toBe(0);
@@ -849,28 +857,30 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
       await nueva();
       await panel.getByRole("textbox", { name: "¿De qué va?" }).fill("Los tacos del viernes");
       expect(await panel.getByText("¿Qué aprueba el cliente?").count()).toBe(0);
+      // En el teléfono el botón del pie es «lo que sigue»: con la idea escrita lleva a la pieza, y ahí es «Guardar cambios».
+      await panel.getByRole("button", { name: /^Sigue:/ }).click();
       await panel.getByRole("button", { name: "Guardar cambios" }).click();
       await pagina.waitForTimeout(2500);
       const antes = await mios();
       expect(antes).toBe(1);
       await nueva();
       await pagina.goto(casa);
-      await pagina.locator("button.cal-post").first().waitFor();
+      await tarjeta.waitFor();
       await pagina.waitForTimeout(1200);
       expect(await mios()).toBe(antes);
 
       // Eliminar ya no pregunta (sin nada programado): la quita y ofrece «Deshacer», que la devuelve.
-      await pagina.locator("button.cal-post").first().click();
+      await tarjeta.click();
       await panel.waitFor();
       expect(await pagina.getByRole("alertdialog").count()).toBe(0);
-      await panel.getByRole("button", { name: /Eliminar/ }).first().click();
+      await eliminar();
       await pagina.getByRole("button", { name: "Deshacer" }).click();
-      await pagina.locator("button.cal-post").first().waitFor();
+      await tarjeta.waitFor();
       await pagina.waitForTimeout(2500);
       expect(await mios()).toBe(1);
-      await pagina.locator("button.cal-post").first().click();
+      await tarjeta.click();
       await panel.waitFor();
-      await panel.getByRole("button", { name: /Eliminar/ }).first().click();
+      await eliminar();
       await pagina.waitForTimeout(2500);
       expect(await mios()).toBe(0);
 

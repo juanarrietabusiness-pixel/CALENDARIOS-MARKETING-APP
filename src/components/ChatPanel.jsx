@@ -1530,7 +1530,7 @@ ${INSTRUCCION_GUARDAR_CEREBRO}`;
         }}
       >
         {/* Cabecera */}
-        <div style={{
+        <div className="chat-cabecera" style={{
           padding: "var(--sp-3) var(--sp-4)",
           paddingTop: "calc(var(--sp-3) + var(--safe-top))",
           borderBottom: "1px solid var(--border)",
@@ -1554,7 +1554,7 @@ ${INSTRUCCION_GUARDAR_CEREBRO}`;
                 {isGlobal ? segun("Agente de la agencia", "Tu asistente") : fijaId ? "Asistente de esta publicación" : temaVisible === "diseno" ? segun(`Director creativo de ${client?.name || ""}`, "Tu diseñador") : `Asistente de ${client?.name || ""}`}
               </div>
               <div style={{ fontSize: "var(--fs-3xs)", color: "var(--text-faint)", display: "flex", alignItems: "center", gap: "var(--sp-1)", flexWrap: "wrap" }}>
-                <span>{isGlobal ? segun("Conoce todos tus clientes", "Conoce tu negocio y tu calendario") : fijaId ? "Cambia los textos, el diseño o una lámina de ESTE post, en vivo" : temaVisible === "diseno" ? "Dile qué quieres con tus palabras: él diseña, revisa y te enseña" : "Conversa, genera ideas y ejecuta acciones"}</span>
+                <span className="chat-cabecera-desc">{isGlobal ? segun("Conoce todos tus clientes", "Conoce tu negocio y tu calendario") : fijaId ? "Cambia los textos, el diseño o una lámina de ESTE post, en vivo" : temaVisible === "diseno" ? "Dile qué quieres con tus palabras: él diseña, revisa y te enseña" : "Conversa, genera ideas y ejecuta acciones"}</span>
                 {!modoNegocio() && <span
                   className="badge"
                   style={{ background: "var(--accent-soft)", color: "var(--accent)", fontSize: "var(--fs-3xs)" }}

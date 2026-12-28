@@ -692,3 +692,9 @@ flechas y «saltar a la siguiente por revisar» siguen el orden del MES, no el d
 - **«Ya se sabe / pregunta sólo esto» sale de `plan_semanal` SIN argumentos** (`textoParaPlanear`). Un dato nuevo que
   Claude pregunte cada vez se añade a `loQueSeSabe` (src/lib/preguntasPlan.js) con dónde se guarda; si no tiene dónde
   guardarse, se volverá a preguntar siempre. `respuestas` sólo acepta las claves declaradas: lo demás se ignora.
+- **En el teléfono el mes es una AGENDA** (`AgendaMovil.jsx`; docs/auditoria-movil-2026-12.md): la semana en una fila y
+  las publicaciones del día con UN botón, «lo que sigue» (`src/lib/loQueSigue.js`, que también decide el botón principal
+  del pie del panel). La vista `agenda` sólo existe por debajo de 1024 px y `list` sólo por encima: `viewMode` las cruza
+  al ensanchar o girar, y la agenda NO pasa por los filtros (no se enseñan ahí). La campaña del mes y el aviso de
+  temporada van plegados en «Este mes» y «Primeros pasos» baja al pie de la página. El menú «···» del pie del panel se
+  abre hacia arriba: hacia abajo quedaba fuera de la pantalla y Playwright no podía pulsarlo.

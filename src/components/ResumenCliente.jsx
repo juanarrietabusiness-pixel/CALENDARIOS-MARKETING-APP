@@ -15,7 +15,7 @@ const PrimerosPasos = lazy(() => import("./PrimerosPasos"));
 // mientras al cliente le falte algo para arrancar.
 // ============================================================
 
-export default function ResumenCliente({ client, calendar, pulso = 0, onIr, onPrepararMes }) {
+export default function ResumenCliente({ client, calendar, pulso = 0, onIr, onPrepararMes, pasos = true }) {
   const [atrasadas, setAtrasadas] = useState(0);
   const clientId = client?.dbId || client?.id;
 
@@ -59,7 +59,7 @@ export default function ResumenCliente({ client, calendar, pulso = 0, onIr, onPr
         <li className="resumen-cliente-ok"><Icon name="check" size={14} /> Todo al día</li>
       )}
     </ul>
-    <Suspense fallback={null}><PrimerosPasos key={clientId} client={client} pulso={pulso} onIr={onIr} onPrepararMes={onPrepararMes} /></Suspense>
+    {pasos && <Suspense fallback={null}><PrimerosPasos key={clientId} client={client} pulso={pulso} onIr={onIr} onPrepararMes={onPrepararMes} /></Suspense>}
     </>
   );
 }

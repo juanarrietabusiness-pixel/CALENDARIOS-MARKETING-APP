@@ -1,0 +1,22 @@
+/* La hoja de «＋ Crear» (teléfono). Sube desde abajo, por encima de la barra. */
+.overlay[data-hoja] { align-items: flex-end; justify-content: center; padding: 0; }
+.hoja { width: 100%; max-width: 560px; max-height: 88dvh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-bottom: none; border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--elev-2); padding: var(--sp-3) var(--sp-4) calc(var(--sp-4) + var(--safe-bottom)); animation: hoja-sube .18s ease-out; }
+@keyframes hoja-sube { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hoja { animation: none; } }
+.hoja-cabecera { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.hoja-titulo { font-size: var(--fs-lg); margin: 0; }
+.hoja-cliente { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0 var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
+.hoja-cliente .input { flex: 1; min-width: 0; }
+.hoja-nota { font-size: var(--fs-sm); color: var(--text-dim); margin: var(--sp-2) 0; }
+.hoja-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); margin-top: var(--sp-2); }
+.hoja-opcion { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: var(--sp-2); row-gap: 2px; align-items: center; text-align: left; min-height: 76px; padding: var(--sp-3); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); cursor: pointer; }
+.hoja-opcion:disabled { opacity: .5; cursor: default; }
+.hoja-opcion:active:not(:disabled) { background: var(--surface-3); }
+.hoja-opcion-icono { grid-row: 1 / span 2; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); }
+.hoja-opcion-titulo { font-size: var(--fs-sm); font-weight: 700; line-height: 1.2; align-self: end; }
+.hoja-opcion-nota { font-size: var(--fs-3xs); color: var(--text-dim); line-height: 1.25; align-self: start; }
+@media (max-width: 359px) { .hoja-opciones { grid-template-columns: 1fr; } }
+.hoja-opcion:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.hoja-opcion-archivo:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hoja-truco { display: flex; gap: var(--sp-2); align-items: flex-start; margin: var(--sp-3) 0 0; font-size: var(--fs-2xs); color: var(--text-dim); line-height: 1.4; }
+.hoja-truco svg { flex-shrink: 0; margin-top: 2px; }

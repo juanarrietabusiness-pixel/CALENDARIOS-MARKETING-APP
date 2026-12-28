@@ -1,3 +1,5 @@
+import { useEsTelefono } from "../hooks/useEsTelefono";
+import { tomarPedido } from "../lib/pedidoCalendario";
 import { preguntar } from "../lib/preguntar";
 import "./CalendarView.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } from "react";
@@ -40,8 +42,10 @@ import { ContentDisplay, OverflowMenu } from "./calendario/primitivas";
 let vistaRecordada = null;
 // Siempre el mes (la rejilla) al entrar: se probó abrir a un negocio por semanas en el teléfono y añadir a mano pasaba
 // de un toque a tres (semana → día → añadir). La lista queda a un toque, y lo escogido se recuerda.
-const vistaInicial = () => vistaRecordada ?? "grid";
+// En el teléfono (por debajo de 1024 px) el mes se abre como AGENDA (AgendaMovil.jsx): la rejilla de siete columnas no cabe.
+const vistaInicial = () => vistaRecordada ?? (typeof window !== "undefined" && window.matchMedia?.("(max-width: 1023px)").matches ? "agenda" : "grid");
 
+const AgendaMovil = lazy(() => import("./calendario/AgendaMovil"));
 const PostSidePanel = lazy(() => import("./calendario/PostSidePanel").then((m) => ({ default: m.PostSidePanel })));
 const ProgramarAprobadas = lazy(() => import("./calendario/programarAprobadas"));
 // «Enviar a cliente», en diferido: sólo hace falta al mandar el mes.
@@ -102,7 +106,10 @@ export default function CalendarView({
   // Mes por defecto, también en el móvil: es la vista que se usa. La lista
   // (por semanas) queda a un toque. Se recuerda al pasar de mes: la vista
   // se monta de nuevo en cada uno (App le da `key` por mes).
-  const [viewMode, setViewModeEstado] = useState(vistaInicial);
+  const telefono = useEsTelefono();
+  const [modoVista, setViewModeEstado] = useState(vistaInicial);
+  // La agenda es sólo del teléfono, y la lista sólo de la pantalla ancha: al girar o ensanchar, la que le toca.
+  const viewMode = modoVista === "agenda" && !telefono ? "grid" : modoVista === "list" && telefono ? "agenda" : modoVista;
   const setViewMode = (v) => { vistaRecordada = v; setViewModeEstado(v); };
   // Un mes sin cajón todavía (calendario siempre activo): se ve vacío y se
   // escribe en él; lo que necesita el cajón en la base espera a que exista.
@@ -290,6 +297,24 @@ export default function CalendarView({
   const [pasoAsistente, setPasoAsistente] = useState(null);
   const mesAbierto = useMemo(() => ({ year: cal.year, month: cal.month }), [cal.year, cal.month]);
   const abrirAsistente = useCallback((paso = null) => { setPasoAsistente(paso); setCapa("asistente"); }, []);
+  // En el teléfono, la publicación anterior y la siguiente del mes, sin cerrar el panel (que guarda al desmontarse).
+  const otrasDelPanel = (postId) => {
+    const todas = (cal.days || []).flatMap((d) => ordenarPorHora(d.posts).map((post) => ({ post, day: d })));
+    const i = todas.findIndex((x) => x.post.id === postId);
+    const ir = (o) => (o ? () => setSidePanel({ post: o.post, day: o.day }) : null);
+    return { anterior: ir(todas[i - 1]), siguiente: ir(todas[i + 1]) };
+  };
+  // Lo que pide «＋ Crear» desde la barra del teléfono (src/lib/pedidoCalendario.js): planear o la campaña de un producto.
+  useEffect(() => {
+    const tomar = () => {
+      const pedido = tomarPedido(client.id);
+      if (pedido === "planear") { if (negocio) setCapa("planear"); else abrirAsistente(); }
+      else if (pedido === "campana") setCapa("campana");
+    };
+    tomar();
+    window.addEventListener("calendario:pedido", tomar);
+    return () => window.removeEventListener("calendario:pedido", tomar);
+  }, [client.id, negocio, abrirAsistente]);
   // El botón PRINCIPAL del mes (B3): preparar mientras falte algo por escribir, aprobar por dentro o diseñar; después
   // enviar al cliente; con el mes enviado y algo aprobado sin programar, programar. Los otros dos quedan en «···».
   const principal = useMemo(() => {
@@ -1023,6 +1048,9 @@ export default function CalendarView({
       {/* El mes ya lo dice el navegador de arriba (‹ Octubre 2026 ›), y las
           cifras —aprobadas, por aprobar, a medias— la cabecera del cliente.
           Aquí va la campaña: la del mes, la de cada semana y las fechas. */}
+{/* En el teléfono la campaña y la temporada van plegadas en una fila (docs/auditoria-movil-2026-12.md): eran una
+          pantalla entera antes de la primera publicación. */}
+      <EnvolturaTelefono activo={telefono && !negocio} titulo="Este mes: campaña y fechas">
       {!negocio && <CampanaMes
         cal={cal}
         conceptos={conceptos}
@@ -1035,6 +1063,8 @@ export default function CalendarView({
         onSugerir={sugerirNombres}
         onFechas={() => abrirCapa("fechas")}
       />}
+      {!negocio && <Suspense fallback={null}><AvisoTemporada key={client?.id} client={client} /></Suspense>}
+      </EnvolturaTelefono>
 
       <RepeticionesMes
         pendientes={repeticiones}
@@ -1047,8 +1077,6 @@ export default function CalendarView({
         onEscribir={() => { setRepetidasHechas(0); void generateScripts(); }}
         onCerrarHechas={() => setRepetidasHechas(0)}
       />
-
-      {!negocio && <Suspense fallback={null}><AvisoTemporada key={client?.id} client={client} /></Suspense>}
 
       {/* Barra de herramientas: acción primaria, conmutador de vista y el
           resto agrupado. Antes eran siete botones idénticos que mezclaban
@@ -1070,14 +1098,15 @@ export default function CalendarView({
         )}
 
         <div className="segmented" role="group" aria-label="Vista del calendario" style={{ width: "auto", flexShrink: 0 }}>
-          <button
-            type="button"
-            className={`segmented-btn ${viewMode === "list" ? "active" : ""}`}
-            aria-pressed={viewMode === "list"}
-            onClick={() => setViewMode("list")}
-          >
-            <Icon name="list" size={16} /> Lista
-          </button>
+          {telefono ? (
+            <button type="button" className={`segmented-btn ${viewMode === "agenda" ? "active" : ""}`} aria-pressed={viewMode === "agenda"} onClick={() => setViewMode("agenda")}>
+              <Icon name="list" size={16} /> Agenda
+            </button>
+          ) : (
+            <button type="button" className={`segmented-btn ${viewMode === "list" ? "active" : ""}`} aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}>
+              <Icon name="list" size={16} /> Lista
+            </button>
+          )}
           <button
             type="button"
             className={`segmented-btn ${viewMode === "grid" ? "active" : ""}`}
@@ -1223,7 +1252,7 @@ export default function CalendarView({
           primera publicación fuera de la pantalla en móvil. Cada grupo es un
           role="group" con nombre y cada chip expone aria-pressed en lugar de
           depender sólo del color. */}
-      {!negocio && <div className="filters-panel">
+      {!negocio && viewMode !== "agenda" && <div className="filters-panel">
         <button
           type="button"
           className="filters-summary"
@@ -1359,7 +1388,19 @@ export default function CalendarView({
       <div className={`cal-layout${capa === "banco" || capa === "inspiracion" ? " bank-visible" : ""}`}>
       <div className="cal-layout-main">
       {/* Grid view */}
-      {viewMode === "grid" ? (
+      {viewMode === "agenda" ? (
+        <Suspense fallback={null}>
+          <AgendaMovil
+            key={mesDelCal}
+            cal={cal}
+            cola={cola}
+            hoy={fechaEnZona()}
+            fechas={fechasDia}
+            onAbrir={(post, day, pestana) => setSidePanel({ post, day, pestana })}
+            onAnadir={yoActual()?.soloLectura ? null : (date) => setAddingPostDay(date)}
+          />
+        </Suspense>
+      ) : viewMode === "grid" ? (
         <MonthGrid
           cal={{ ...cal, days: filteredDays }}
           cola={cola}
@@ -1662,7 +1703,7 @@ export default function CalendarView({
       )}
 
       {/* Add post inline for grid view */}
-      {addingPostDay && viewMode === "grid" && (
+      {addingPostDay && viewMode !== "list" && (
         <AddPostDialog
           date={addingPostDay}
           onElegir={(pestana) => addPost(addingPostDay, pestana)}
@@ -1815,6 +1856,7 @@ export default function CalendarView({
             post={sidePanel.post}
             day={sidePanel.day}
             pestanaInicial={sidePanel.pestana ?? null}
+            otras={telefono ? otrasDelPanel(sidePanel.post.id) : null}
             nueva={sidePanel.nueva ?? false}
             onDescartar={removePostFromDay}
             editandoOtros={editandoOtros}
@@ -1863,5 +1905,16 @@ export default function CalendarView({
         </>
       )}
     </div>
+  );
+}
+
+/** En el teléfono, lo que envuelve va plegado tras una fila; en pantalla ancha, tal cual. */
+function EnvolturaTelefono({ activo, titulo, children }) {
+  if (!activo) return children;
+  return (
+    <details className="plegado-mes plegado-telefono">
+      <summary><Icon name="megaphone" size={16} /> <span style={{ flex: 1 }}>{titulo}</span> <Icon name="chevronDown" size={16} /></summary>
+      {children}
+    </details>
   );
 }

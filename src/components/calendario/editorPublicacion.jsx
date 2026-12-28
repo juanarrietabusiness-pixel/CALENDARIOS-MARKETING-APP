@@ -40,7 +40,7 @@ const esVideoArchivo = (f) => f?.type?.startsWith("video/");
  *                       pone los suyos («Diseñar con el director», «Subir archivo», «De la galería» y «Más formas»).
  * @param abrirBancoRef  un ref donde se deja la función que abre «De Drive» / «Del banco» (para un botón de fuera).
  */
-export function EditorMedios({ post, clientId, client = null, driveFolder, onChange, onError, entradaRef = null, onPortada = null, onCrearConIA = null, onCrearCarrusel = null, onCrearReel = null, onVideoProducto = null, onVideoAnimado = null, onDeLaGaleria = null, onOtraVersion = null, onRecrear = null, onCrearAqui = null, onCorregir = null, onVerEnEstudio = null, versionando = null, botones = undefined, abrirBancoRef = null, debajo = null }) {
+export function EditorMedios({ archivosIniciales = null, post, clientId, client = null, driveFolder, onChange, onError, entradaRef = null, onPortada = null, onCrearConIA = null, onCrearCarrusel = null, onCrearReel = null, onVideoProducto = null, onVideoAnimado = null, onDeLaGaleria = null, onOtraVersion = null, onRecrear = null, onCrearAqui = null, onCorregir = null, onVerEnEstudio = null, versionando = null, botones = undefined, abrirBancoRef = null, debajo = null }) {
   const ids = useId();
   const [eligiendoPortada, setEligiendoPortada] = useState(null);
   const propia = useRef(null);
@@ -199,6 +199,16 @@ export function EditorMedios({ post, clientId, client = null, driveFolder, onCha
     const archivos = [...e.dataTransfer.files].filter((f) => /^(image|video)\//.test(f.type));
     if (archivos.length) void subir(archivos);
   };
+
+  // Lo que ya se escogió antes de abrir (la cámara o la galería del teléfono, desde «＋ Crear»): se sube al montar.
+  const yaIniciales = useRef(false);
+  useEffect(() => {
+    if (yaIniciales.current || !archivosIniciales?.length) return;
+    yaIniciales.current = true;
+    void subir(archivosIniciales);
+    // Sólo al montar: `subir` cambia en cada pintado y aquí se quiere una vez.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div

@@ -356,3 +356,23 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **«Deshacer» repone sobre lo que hay AHORA** (`ofrecerDeshacer`, CalendarView.jsx), no pega la foto del mes de antes;
   se va al cambiar de mes; y lo que está en la cola (programado o publicado) sigue preguntando antes de borrarse, porque
   cancelar su programación no vuelve con deshacer.
+- **La barra de abajo del teléfono son cinco botones con «＋ Crear» en el centro** (`BarraInferior.jsx`, `HojaCrear.jsx`;
+  docs/auditoria-movil-2026-12.md). Lo que empieza una pieza se añade a `opcionesDeCrear` (App.jsx), no como otro botón
+  de la barra. Lo que debe abrirse DENTRO del calendario de un cliente (planear, campaña) va por
+  `pedirAlCalendario(clienteId, capa)`: se pide, se navega y el calendario lo toma al montarse; lleva el cliente para que
+  el calendario de otro, todavía montado, no lo abra. Y la cabecera se esconde al bajar sólo por CSS
+  (`data-cabecera-oculta` en `<html>`, por debajo de 1024 px): lo que se pegue arriba con `top: var(--header-h)` queda
+  con ese hueco mientras está escondida.
+- **Lo del teléfono se decide con `useEsTelefono()`, y sin ventana NO es teléfono** (entregas 4–6 de
+  docs/auditoria-movil-2026-12.md). Las pruebas que pintan en el servidor (`renderToString`) no tienen `window`: el gancho
+  contesta «pantalla ancha» ahí, y por eso esas pruebas siguen viendo lo de la computadora. `useAnchoAmplio` a secas
+  reventaba con «window is not defined». Y los estilos nuevos del teléfono van en la hoja del componente (lazy), no en
+  `index.css`: la carga inicial de estilos está a 0,4 kB de su tope de 12 kB y ya se pasó una vez con esto.
+- **«Foto o video» de «＋ Crear» ES un campo de archivo** (`HojaCrear.jsx`, una `<label>` con su `<input type="file">`): el
+  iPhone sólo abre la galería si el toque cae en el campo; un `click()` desde código tras cerrar la hoja lo ignora. Los
+  archivos viajan a `SubirRapido` (`archivosIniciales`) y `EditorMedios` los sube al montar, una sola vez. Sin probar en
+  un teléfono real.
+- **Las pruebas de navegador en teléfono usan la agenda** (`tests/vivo/navegador.test.js`): la publicación es
+  `.agenda-tarjeta-cuerpo` (no `button.cal-post`), se añade con `.agenda-anadir`, «Eliminar» está en «Más de esta
+  publicación» y el botón del pie dice «Sigue: …» hasta que no queda paso (ahí, «Guardar cambios»). `npm run test:vivo`
+  hay que correrlo ANTES de subir: `verificar` del PR 353 salió rojo por darlo por bueno sin correrlo.

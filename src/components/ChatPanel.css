@@ -171,3 +171,15 @@
 .chat-incrustado { position: relative; height: min(78vh, 900px); min-height: 520px; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
 .chat-incrustado > [role="region"] { border-left: 0 !important; }
 .chat-atajos { display: flex; flex-wrap: wrap; gap: var(--sp-1); padding: var(--sp-2) var(--sp-4) 0; }
+
+/* El director incrustado en el teléfono (entrega 4 de docs/auditoria-movil-2026-12.md): el campo para escribir tiene que
+   verse sin desplazarse. Fuera la descripción, los atajos en una fila que se desliza y la caja a lo que queda de pantalla. */
+@media (max-width: 1023px) {
+  .chat-incrustado, .crear .chat-incrustado { height: calc(100dvh - 436px); min-height: 320px; }
+  .chat-incrustado .chat-cabecera { padding-top: var(--sp-2) !important; padding-bottom: var(--sp-2) !important; }
+  .chat-incrustado .chat-cabecera-desc { display: none; }
+  .chat-incrustado .chat-atajos { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--sp-1); scrollbar-width: none; }
+  .chat-incrustado .chat-atajos > * { flex-shrink: 0; }
+}
+/* El asistente a pantalla completa en el teléfono: la descripción sobraba antes del campo (entrega 6). */
+@media (max-width: 1023px) { .chat-cabecera-desc { display: none; } }

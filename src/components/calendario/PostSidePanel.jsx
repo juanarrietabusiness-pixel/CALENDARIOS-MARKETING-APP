@@ -55,6 +55,8 @@ import { LoLleva, EtapaPublicacion, HiloEquipo, TareasDePublicacion, HistorialPu
 import { apagada, modoNegocio, yoActual } from "../../lib/sesionActual";
 import { useEquipo } from "../../hooks/useEquipo";
 import { resumenCola } from "../../lib/cola";
+import { loQueSigue } from "../../lib/loQueSigue";
+import { OverflowMenu } from "../MenuMas";
 import { CopyButton } from "./primitivas";
 import { fieldHeaderStyle } from "./formato";
 import { SeRepite } from "./repeticionesMes";
@@ -76,7 +78,7 @@ const NOMBRE_CAMPO = { idea: "la idea", guion: "el guion", textoPieza: "el texto
 /** Lo que en la agencia va a la vista y en un negocio, plegado. */
 const Mas = ({ negocio, children }) => (negocio ? <Plegable titulo="Más opciones" icono="more">{children}</Plegable> : children);
 
-export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDate, onDuplicar = null, onSendToBank, onDescartar, suggestion, onAcceptSuggestion, onRejectSuggestion, client, cal, editandoOtros = {}, pulso = 0, publicacion = null, pestanaInicial = null, nueva = false }) {
+export function PostSidePanel({ otras = null, post, day, onUpdate, onClose, onDelete, onMoveDate, onDuplicar = null, onSendToBank, onDescartar, suggestion, onAcceptSuggestion, onRejectSuggestion, client, cal, editandoOtros = {}, pulso = 0, publicacion = null, pestanaInicial = null, nueva = false }) {
   const [form, setForm] = useState({ ...post });
   const [fieldLoading, setFieldLoading] = useState({});
   const [fieldError, setFieldError] = useState("");
@@ -96,6 +98,8 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
     return pestanaRecordada === "equipo" && modoNegocio() ? "idea" : pestanaRecordada;
   });
   const setPestana = (p) => { pestanaRecordada = p; setPestanaEstado(p); };
+  // Lo que sigue con esta pieza (lib/loQueSigue.js): el botón principal del pie en el teléfono.
+  const sigue = loQueSigue(form, resumenCola(publicacion?.filas ?? [], post.id));
   // Flechas a los lados (en círculo), Inicio y Fin: el patrón de pestañas de WAI-ARIA.
   const teclaPestana = (e) => {
     const otra = pestanaPorTecla(pestana, e.key, PESTANAS);
@@ -368,7 +372,7 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
           onClick={() => setPestana(k)}
           onKeyDown={teclaPestana}
         >
-          <Icon name={icono} size={16} /> {nombre}
+          <Icon name={icono} size={16} /> {!ancho && k === "equipo" ? "Equipo" : nombre}
         </button>
       ))}
     </div>
@@ -744,6 +748,7 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
             </button>
           </div>
         )}
+        {ancho ? (
         <div style={{ display: "flex", gap: "var(--sp-2)" }}>
           {/* Se guarda antes de preguntar: si se cancela el borrado, el
               panel se cierra igual y lo editado no se pierde. */}
@@ -784,6 +789,30 @@ export function PostSidePanel({ post, day, onUpdate, onClose, onDelete, onMoveDa
             Guardar cambios
           </button>
         </div>
+        ) : (
+          /* En el teléfono (docs/auditoria-movil-2026-12.md): la anterior y la siguiente, lo demás con su nombre en
+             «···» y UN botón principal: lo que sigue con esta pieza, o guardar. Antes eran cinco iconos sin nombre. */
+          <div className="panel-pie-telefono">
+            {otras && <button type="button" className="btn btn-secondary btn-sm" aria-label="Publicación anterior" disabled={!otras.anterior} onClick={() => otras.anterior?.()}><Icon name="chevronLeft" size={18} /></button>}
+            {otras && <button type="button" className="btn btn-secondary btn-sm" aria-label="Publicación siguiente" disabled={!otras.siguiente} onClick={() => otras.siguiente?.()}><Icon name="chevronRight" size={18} /></button>}
+            <OverflowMenu
+              etiqueta="Más de esta publicación"
+              items={[
+                { icon: "calendar", label: "Cambiar de día", onClick: () => setMoveDateOpen(true) },
+                onDuplicar && { icon: "copy", label: "Duplicar a otro día", onClick: () => setDuplicando(true) },
+                { icon: "bulb", label: "Enviar al banco de ideas", onClick: () => { save(); yaEscrito.current = true; onSendToBank?.(form, day.date); onClose(); } },
+                { icon: "trash", label: "Eliminar", danger: true, onClick: eliminar },
+              ].filter(Boolean)}
+            />
+            {sigue.pestana !== pestana && !["ver", "revisar"].includes(sigue.clave) ? (
+              <button type="button" className="btn btn-primary btn-sm panel-pie-principal" onClick={() => setPestana(sigue.pestana)}>
+                Sigue: {sigue.etiqueta.toLowerCase()} <Icon name="chevronRight" size={16} />
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary btn-sm panel-pie-principal" onClick={() => { save(); onClose(); }}>Guardar cambios</button>
+            )}
+          </div>
+        )}
       </div>}
       {/* Lo último que cambió el asistente se puede deshacer de un toque. */}
       {deshacer && (

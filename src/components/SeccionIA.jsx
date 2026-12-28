@@ -1,3 +1,4 @@
+import { useEsTelefono } from "../hooks/useEsTelefono";
 import { useState, useEffect, useCallback, useId } from "react";
 import Icon from "./Icon";
 import * as db from "../lib/db";
@@ -40,6 +41,7 @@ function Segmentado({ etiquetaId, opciones, valor, onCambiar, deshabilitado }) {
 }
 
 export default function SeccionIA({ esAdmin, pulso = 0 }) {
+  const telefono = useEsTelefono(); // ahí «(recomendado)» no cabía en el selector y cortaba el nombre; lo dice la línea de abajo
   const [config, setConfig] = useState(CONFIG_IA_POR_DEFECTO);
   const [modelos, setModelos] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -95,7 +97,7 @@ export default function SeccionIA({ esAdmin, pulso = 0 }) {
           </p>
           <Segmentado
             etiquetaId={`${ids}-modelo`}
-            opciones={generales.map((m) => ({ id: m.id, nombre: m.id === "sonnet" ? `${m.nombre} (recomendado)` : m.nombre }))}
+            opciones={generales.map((m) => ({ id: m.id, nombre: m.id === "sonnet" && !telefono ? `${m.nombre} (recomendado)` : m.nombre }))}
             valor={config.ia_modelo}
             onCambiar={(v) => cambiar("ia_modelo", v)}
             deshabilitado={!esAdmin || guardando}

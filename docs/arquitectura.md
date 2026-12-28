@@ -11,6 +11,8 @@ src/
   api.js                  Llama a las funciones del servidor (IA y ADN)
   index.css               Sistema de diseño: tokens y clases base
   hooks/useDialogA11y.js  Foco atrapado, Escape y bloqueo de scroll en diálogos
+  hooks/useEsTelefono.js   ¿Es la pantalla del teléfono (por debajo de 1024 px)?
+  hooks/useCabeceraQueSeEsconde.js  En el teléfono, la cabecera se esconde al bajar y vuelve al subir
   hooks/useConfigIA.js    El modelo y el razonamiento del espacio, releídos con `pulso`
   hooks/useFirma.js       La firma del espacio (0094) para las vistas previas de lo que verá el cliente: la empresa, con su
                           nombre y su logo; la agencia, null (Juancito Ads)
@@ -469,6 +471,8 @@ src/
     semanaTareas.js       «Mi día» por semanas: los días fijos de cada empresa, en qué día va cada tarea, qué cambia al
                           soltarla en una empresa (puro)
     foco.js               La empresa en foco de cada persona, por día
+    loQueSigue.js         «Lo que sigue» con una publicación (el botón de la agenda y del panel en el teléfono) y las semanas de un mes
+    pedidoCalendario.js   Lo que «＋ Crear» (barra del teléfono) le pide al calendario de un cliente: planear o campaña
     configIA.js           Nombres de modelos y niveles de razonamiento (puro)
     mensajeChat.js        Marcas del chat: piezas, imágenes, videos, contexto (puro)
     medios.js             Fotogramas de video, imagen para la IA, descarga a tamaño
@@ -768,6 +772,7 @@ src/
     InterruptorBandeja.jsx  El interruptor de la bandeja de un cliente: en la ficha y en la Bandeja
     ContadorBandeja.jsx   El número de pendientes sobre «Bandeja» en la navegación
     cerebro3d/escena.js   El lienzo del mapa: dibuja, gira, elige; sin librerías (canvas 2D)
+    HojaCrear.jsx         «＋ Crear»: la hoja de la barra de abajo del teléfono, con todo lo que empieza una pieza
     NavPrincipal.jsx / MenuCuenta.jsx / BarraInferior.jsx / Buscador.jsx
                           Armazón: secciones, cuenta, barra del móvil, Ctrl+K
     ClientModal.jsx       Alta y edición de cliente (5 pestañas)
@@ -783,6 +788,7 @@ src/
     calendario/GuionesParaGrabar.jsx  «Guiones para grabar»: los UGC del mes sin video, escoger y ordenar, copiar o compartir
                           todo en un mensaje; pasan a «En producción» (lazy)
     calendario/tipoContenido.jsx  «Tipo de contenido» del panel: tipo, producto, nivel, perfil y deseo
+    calendario/AgendaMovil.jsx  El mes en el teléfono: la semana en una fila y las publicaciones del día con «lo que sigue» (lazy)
     calendario/campanaMes.jsx   La tarjeta de la campaña: nombre del mes, semanas, ofertas, fechas
     calendario/repeticionesMes.jsx  Lo que se repite este mes (añadir, ahora no, no repetir más) y «Se repite» del panel
     calendario/ExportarContenido.jsx  «Exportar ideas y descripciones» (lazy: con su estado, fuera de la carga inicial)

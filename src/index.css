@@ -1181,19 +1181,6 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
 .campana-fecha[data-destacada] { background: var(--alt-soft); border-color: var(--accent-alt); color: var(--accent-alt); font-weight: 700; }
 .campana-fecha[data-delicada] { font-style: italic; }
 
-/* El diálogo de las fechas especiales (calendario/fechasEspeciales.jsx). */
-.fechas-ia { display: flex; gap: var(--sp-3); align-items: flex-start; flex-wrap: wrap; margin-bottom: var(--sp-2); }
-.fechas-titulo { font-size: var(--fs-xs); font-weight: 700; margin: var(--sp-4) 0 var(--sp-2); }
-.fechas-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
-.fechas-fila { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-2); background: var(--bg); border-radius: var(--radius-sm); }
-.fechas-fila[data-oculta] { opacity: .55; }
-.fechas-fila .filter-chip { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap-sm); }
-.fechas-fila-dia { flex: 0 0 52px; font-size: var(--fs-xs); font-weight: 700; }
-.fechas-fila-texto { flex: 1 1 180px; display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-xs); }
-.fechas-fila-tipo { font-size: var(--fs-3xs); color: var(--text-dim); }
-.fechas-nueva { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; margin-top: var(--sp-3); }
-.fechas-cada-anio { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-2xs); min-height: var(--tap-sm); }
-
 /* El chip de una publicación en la rejilla del mes.
    ES UN BOTÓN, y además arrastrable: medía 24px de alto, por debajo de
    `--tap-sm` (36) y de `--tap` (44). Y metía cinco cosas —punto, icono,
@@ -2369,9 +2356,15 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
 @media (max-width: 719px) {
   .pestana-cliente { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: var(--sp-1) 2px; font-size: var(--fs-3xs); white-space: nowrap; }
 }
-/* Con SEIS (la agencia: con Anuncios) no caben a partes iguales en 390 px: «Calendario» salía cortado. Cada una mide lo
-   suyo, la barra desliza y el borde derecho se desvanece para que se note (A3 de la auditoría de interfaz). */
-@media (max-width: 719px) {
+/* Con SEIS (la agencia: con Anuncios) no caben a partes iguales en 390 px («Calendario» salía cortado), pero sí cada una
+   a su medida y sin relleno: 291 px de nombres en 366. Antes deslizaban y la sexta quedaba fuera de la vista
+   (entrega 6 de docs/auditoria-movil-2026-12.md). */
+@media (min-width: 380px) and (max-width: 719px) {
+  .pestanas-cliente:has(> :nth-child(6)) .pestana-cliente { flex: 1 1 auto; padding: var(--sp-1) 2px; }
+  .pestanas-cliente:has(> :nth-child(6)) { gap: 0; }
+}
+/* Por debajo de 380 px (un teléfono de 360) ni así: ahí deslizan, con el borde derecho desvanecido para que se note. */
+@media (max-width: 379px) {
   .pestanas-cliente:has(> :nth-child(6)) .pestana-cliente { flex: 0 0 auto; padding: var(--sp-1) var(--sp-3); }
   .pestanas-cliente:has(> :nth-child(6)) { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
 }
@@ -2483,9 +2476,18 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
   .barra-inferior-icono { position: relative; display: inline-flex; }
   .barra-inferior-icono .contador-atrasadas { top: -6px; right: -12px; }
   .app-main { padding-bottom: calc(var(--barra-inferior-h) + var(--sp-6) + var(--safe-bottom)); }
-  /* El asistente ya tiene su botón abajo: el de la cabecera sobraría. */
+  /* «＋ Crear», en el centro y más alto que los demás: es lo que se viene a hacer. */
+  .barra-inferior-crear { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 0 7px; background: none; border: none; color: var(--text); font-size: var(--fs-3xs); font-weight: 700; cursor: pointer; }
+  .barra-inferior-crear-boton { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin-top: -22px; border-radius: var(--radius-pill); background: var(--accent); color: #fff; box-shadow: var(--elev-2); border: 3px solid var(--surface); }
+  .barra-inferior-crear:active .barra-inferior-crear-boton { transform: scale(.94); }
+  /* El asistente está dentro de «＋ Crear»: el de la cabecera sobraría. */
   .boton-asistente { display: none; }
+  /* Cabecera corta, y se esconde al bajar (src/hooks/useCabeceraQueSeEsconde.js): más pantalla para el contenido. */
+  :root { --header-h: 52px; }
+  .app-header { transition: transform .2s ease; }
+  :root[data-cabecera-oculta] .app-header { transform: translateY(-100%); }
 }
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) { .app-header { transition: none; } }
 
 /* El asistente acoplado (pantalla ancha) */
 .chat-acoplado {
@@ -2705,8 +2707,6 @@ a.btn, a.btn-icon { text-decoration: none; }
 /* Lo de /plataforma (y lo poco que usan Registro y «Tu plan y ayuda») vive en src/pages/Plataforma.css: no pesa en la
    carga inicial. */
 
-/* Quien lleva la plataforma, mirando como una empresa (0098): siempre a la vista, sin tapar la barra de arriba. */
-.barra-visita { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: calc(var(--sp-2) + var(--safe-top)) var(--sp-4) var(--sp-2); background: var(--surface-3); border-bottom: 2px solid var(--accent); font-size: var(--fs-sm); }
 
 
 /* Lo que va plegado bajo el mes de un negocio (A7 de la auditoría de interfaz): el tema y las fechas, a un toque. */
@@ -2726,9 +2726,6 @@ a.btn, a.btn-icon { text-decoration: none; }
   .menu-cuenta-medidor .medidor-ia-texto { display: inline; }
 }
 
-.barra-visita { flex-wrap: wrap; }
-/* «Ver en teléfono» sólo tiene sentido desde una pantalla grande. */
-@media (max-width: 719px) { .barra-visita-telefono { display: none; } }
 
 /* La vista por semanas de un mes vacío (CalendarView.jsx). */
 /* La barra del mes de la agencia (B3): «Ver el mes» e «Ideas» sólo a la vista donde caben; si no, en «···». */
@@ -2749,3 +2746,4 @@ a.btn, a.btn-icon { text-decoration: none; }
 .inicio-cliente-frase[data-tono="falta"] { color: var(--accent-alt); }
 .inicio-cliente-frase[data-tono="espera"] { color: var(--text-muted); }
 .inicio-cliente-frase[data-tono="bien"] { color: var(--success); }
+

@@ -31,6 +31,9 @@ import { vivo } from "./lib/vivo";
 import { empresaActual, modoNegocio, fijarYo, esAdmin, apagada } from "./lib/sesionActual";
 import { textoApagada } from "./lib/funcionesPlataforma";
 import { leerFoco, guardarFoco } from "./lib/foco";
+import { pedirAlCalendario } from "./lib/pedidoCalendario";
+import { useCabeceraQueSeEsconde } from "./hooks/useCabeceraQueSeEsconde";
+import { useEsTelefono } from "./hooks/useEsTelefono";
 import { fechaEnZona } from "./lib/agenda";
 import { resumenCalendario, fraseDelCliente } from "./lib/resumenCliente";
 import { calendarioVirtual, esVirtual, fusionarEnMes, mesDeFecha, mismoMes as esMismoMes } from "./lib/meses";
@@ -99,6 +102,8 @@ const Referencias = lazy(() => import("./components/cliente/Referencias"));
 const Marca = lazy(() => import("./components/cliente/Marca"));
 const Pregunta = lazy(() => import("./components/Pregunta"));
 const Buscador = lazy(() => import("./components/Buscador"));
+const PrimerosPasos = lazy(() => import("./components/PrimerosPasos"));
+const HojaCrear = lazy(() => import("./components/HojaCrear"));
 const SubirRapido = lazy(() => import("./components/SubirRapido"));
 const GuardarReferencia = lazy(() => import("./components/GuardarReferencia"));
 
@@ -411,6 +416,9 @@ function Workspace({ session, ruta, setSession }) {
   });
   const [showBuscador, setShowBuscador] = useState(false);
   const [showSubir, setShowSubir] = useState(false);
+  const [showCrear, setShowCrear] = useState(false);
+  useCabeceraQueSeEsconde();
+  const telefono = useEsTelefono();
   // «Guardar referencia»: null cerrado; si no, { clienteId } con el que abre (o null = sin escoger). Lo que llega
   // por «Compartir» (/compartir: el manifiesto en Android, el Atajo en el iPhone) lo abre ya relleno, y la dirección
   // vuelve al inicio para que recargar no lo abra otra vez.
@@ -1555,6 +1563,26 @@ function Workspace({ session, ruta, setSession }) {
   const pestanaVisible = pestanasDelCliente.some(([id]) => id === pestana);
   // En pantalla ancha el asistente se acopla a la derecha y el contenido
   // se aparta: se trabaja con el calendario a la vista, sin fondo oscuro.
+  // La barra de abajo del teléfono (docs/auditoria-movil-2026-12.md): «Calendario» abre el del cliente que se está
+  // viendo, o el último que se tocó, o el primero; y «＋ Crear» reúne todo lo que empieza una pieza.
+  const slugDe = (id) => slugsCliente.get(id) ?? id;
+  const irAlCalendarioDelTelefono = () => {
+    if (client) return irA(client.id, selectedCalId);
+    const id = (foco && clients.some((c) => c.id === foco) ? foco : null) ?? clients[0]?.id;
+    return id ? navegar(construirRuta({ cliente: slugDe(id) })) : navegar("/");
+  };
+  const alCalendarioCon = (capa) => (id) => { pedirAlCalendario(id, capa); navegar(construirRuta({ cliente: slugDe(id) })); };
+  const opcionesDeCrear = [
+    !yo.soloLectura && { id: "idea", icono: "bulb", titulo: "Una idea rápida", nota: "Anótala o pega un enlace", hacer: (id) => setGuardarRef({ clienteId: id }) },
+    !yo.soloLectura && { id: "subir", icono: "upload", titulo: "Foto o video", nota: "Del teléfono, a su día", archivos: true, hacer: (id, archivos = null) => setShowSubir({ clienteId: id, archivos }) },
+    !yo.soloLectura && { id: "disenar", icono: "wand", titulo: "Diseñar con IA", nota: "Dile qué quieres", pideCliente: true, hacer: (id) => navegar(construirRuta({ cliente: slugDe(id), pestana: "crear", seccion: "director" })) },
+    { id: "recrear", icono: "trending", titulo: "Recrear lo que funciona", nota: marcaUnica ? "De tu rubro" : "De la competencia y lo tuyo", hacer: (id) => (marcaUnica ? navegar(construirRuta({ cliente: marcaUnica, pestana: "referencias" })) : navegar(id && client ? construirRuta({ cliente: slugDe(id), pestana: "referencias", seccion: "inspiracion" }) : "/lo-mejor")) },
+    !yo.soloLectura && { id: "planear", icono: "calendar", titulo: marcaUnica ? "Planear la semana" : "Preparar el mes", nota: marcaUnica ? "O el mes, en cuatro pasos" : "De la estrategia al envío", pideCliente: true, hacer: alCalendarioCon("planear") },
+    !yo.soloLectura && !apagada("anuncios") && { id: "campana", icono: "megaphone", titulo: "Campaña de un producto", nota: "Tres piezas para pauta", pideCliente: true, hacer: alCalendarioCon("campana") },
+    marcaUnica
+      ? { id: "claude", icono: "sparkles", titulo: "Crear con Claude", nota: "Pedidos de un toque", hacer: () => navegar("/claude") }
+      : { id: "asistente", icono: "messageCircle", titulo: "Asistente", nota: "Pídeselo conversando", hacer: () => setShowChat(true) },
+  ].filter(Boolean);
   const chatAcoplado = showChat && anchoAmplio;
   const tareasAcopladas = showTareas && anchoAmplio;
 
@@ -1801,7 +1829,9 @@ function Workspace({ session, ruta, setSession }) {
                     </div>
                   </div>
 
-                  {!marcaUnica && <ResumenCliente client={client} calendar={calendar} pulso={pulso} onIr={irAPestana} onPrepararMes={abrirAsistenteDelMes} />}
+                  {/* En el teléfono «Primeros pasos» baja al pie de la página (docs/auditoria-movil-2026-12.md): arriba empujaba
+                      el contenido del día. */}
+                  {!marcaUnica && <ResumenCliente client={client} calendar={calendar} pulso={pulso} onIr={irAPestana} onPrepararMes={abrirAsistenteDelMes} pasos={!telefono} />}
 
                   {/* Las CINCO pestañas del cliente (lib/rutas.js). Cada una es una dirección —se recarga, se comparte,
                       atrás funciona— y además una pestaña de verdad (BarraPestanas: role="tab", flechas, foco). Las
@@ -1926,6 +1956,11 @@ function Workspace({ session, ruta, setSession }) {
                   /></Suspense>
                 ) : null)}
                 </div>
+                {telefono && !marcaUnica && (
+                  <div style={{ marginTop: "var(--sp-5)" }}>
+                    <Suspense fallback={null}><PrimerosPasos key={client.id} client={client} pulso={pulso} onIr={irAPestana} onPrepararMes={abrirAsistenteDelMes} /></Suspense>
+                  </div>
+                )}
               </>
             ) : marcaUnica ? (
               <Suspense fallback={<Cargando />}>
@@ -1950,16 +1985,27 @@ function Workspace({ session, ruta, setSession }) {
       <BarraInferior
         ruta={ruta}
         hayCliente={Boolean(client)}
-        chatAbierto={showChat}
         pulso={pulso}
-        onMiDia={() => navegar("/tareas")}
-        onCalendario={() => (client ? irA(client.id, selectedCalId) : navegar("/"))}
-        onChat={() => setShowChat((v) => !v)}
-        onSubir={() => setShowSubir(true)}
-        onProduccion={() => navegar("/produccion")}
-        negocio={marcaUnica ? { onInicio: () => navegar("/"), onCalendario: () => navegar(construirRuta({ cliente: marcaUnica })), onClaude: () => navegar("/claude") } : null}
+        negocio={Boolean(marcaUnica)}
+        crearAbierto={showCrear}
+        onHoy={() => navegar("/")}
+        onCalendario={irAlCalendarioDelTelefono}
+        onCrear={() => setShowCrear(true)}
+        onLoMejor={() => (marcaUnica ? navegar(construirRuta({ cliente: marcaUnica, pestana: "referencias" })) : navegar("/lo-mejor"))}
         onMas={() => setShowDrawer(true)}
       />
+
+      {showCrear && (
+        <Suspense fallback={null}>
+          <HojaCrear
+            clientes={clients}
+            clienteInicial={selectedClientId || foco || null}
+            negocio={Boolean(marcaUnica)}
+            opciones={opcionesDeCrear}
+            onCerrar={() => setShowCrear(false)}
+          />
+        </Suspense>
+      )}
 
       {showDrawer && (
         <ClientDrawer
@@ -1976,7 +2022,7 @@ function Workspace({ session, ruta, setSession }) {
         />
       )}
 
-      <BarreraErrores flotante llave={`${showBuscador}|${Boolean(guardarRef)}|${showSubir}|${showWizard}|${showClientModal}`}>
+      <BarreraErrores flotante llave={`${showBuscador}|${Boolean(guardarRef)}|${Boolean(showSubir)}|${showWizard}|${showClientModal}`}>
       <Suspense fallback={null}>
         {showBuscador && (
           <Buscador
@@ -2003,7 +2049,8 @@ function Workspace({ session, ruta, setSession }) {
         {showSubir && (
           <SubirRapido
             clients={clients}
-            clienteInicial={selectedClientId || foco}
+            clienteInicial={showSubir.clienteId || selectedClientId || foco}
+            archivosIniciales={showSubir.archivos ?? null}
             onCalendarioGuardado={calendarioGuardado}
             soltarPendiente={soltarPendiente}
             onAbrir={abrirPublicacionDeCola}

@@ -250,3 +250,7 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **«Ideas» del negocio es la pestaña `referencias`** con una sola vista (`Referencias.jsx` en `modoNegocio()` pinta
   `Inspiracion` sin sub-pestañas). Está en TRES sitios: `PESTANAS_DE_NEGOCIO`, `deNegocio` de NavPrincipal.jsx y la prueba
   `pantallaNegocio.test.js`.
+- **En el teléfono «Lo mejor» e «Ideas» enseñan las tarjetas primero** (entrega 5 de docs/auditoria-movil-2026-12.md): los
+  filtros van detrás de «Filtros (n)» (`hidden` sobre el mismo bloque, así la computadora no cambia) y las cuentas y
+  tendencias, detrás de «Mis cuentas». Sin cuentas ya NO se abren solas en el teléfono: el vacío lleva el botón «Añadir
+  mis cuentas». En la computadora siguen abriéndose solas.
