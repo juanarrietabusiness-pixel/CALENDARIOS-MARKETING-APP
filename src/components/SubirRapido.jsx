@@ -64,7 +64,7 @@ function proximaHora() {
   return `${String(siguiente).padStart(2, "0")}:00`;
 }
 
-export default function SubirRapido({ clients = [], clienteInicial = null, onCalendarioGuardado, soltarPendiente, onAbrir, onClose }) {
+export default function SubirRapido({ archivosIniciales = null, clients = [], clienteInicial = null, onCalendarioGuardado, soltarPendiente, onAbrir, onClose }) {
   const ids = useId();
   const ref = useDialogA11y(onClose);
   const ancho = useAnchoAmplio(1024);
@@ -272,6 +272,7 @@ export default function SubirRapido({ clients = [], clienteInicial = null, onCal
                 onChange={alCambiarMedios}
                 onError={setFallo}
                 entradaRef={entrada}
+                archivosIniciales={archivosIniciales}
                 onPortada={mediosDe(post).some((m) => m.tipo === "video") ? (c, { archivo } = {}) => {
                   // La de la galería del Estudio: su uso se apunta al guardar, como lo creado con «Crear con IA».
                   if (archivo?.id) delEstudio.current.set(archivo.src, archivo.id);

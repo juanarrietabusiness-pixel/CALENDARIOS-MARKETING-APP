@@ -1574,7 +1574,7 @@ function Workspace({ session, ruta, setSession }) {
   const alCalendarioCon = (capa) => (id) => { pedirAlCalendario(id, capa); navegar(construirRuta({ cliente: slugDe(id) })); };
   const opcionesDeCrear = [
     !yo.soloLectura && { id: "idea", icono: "bulb", titulo: "Una idea rápida", nota: "Anótala o pega un enlace", hacer: (id) => setGuardarRef({ clienteId: id }) },
-    !yo.soloLectura && { id: "subir", icono: "upload", titulo: "Foto o video", nota: "Del teléfono, a su día", hacer: () => setShowSubir(true) },
+    !yo.soloLectura && { id: "subir", icono: "upload", titulo: "Foto o video", nota: "Del teléfono, a su día", archivos: true, hacer: (id, archivos = null) => setShowSubir({ clienteId: id, archivos }) },
     !yo.soloLectura && { id: "disenar", icono: "wand", titulo: "Diseñar con IA", nota: "Dile qué quieres", pideCliente: true, hacer: (id) => navegar(construirRuta({ cliente: slugDe(id), pestana: "crear", seccion: "director" })) },
     { id: "recrear", icono: "trending", titulo: "Recrear lo que funciona", nota: marcaUnica ? "De tu rubro" : "De la competencia y lo tuyo", hacer: (id) => (marcaUnica ? navegar(construirRuta({ cliente: marcaUnica, pestana: "referencias" })) : navegar(id && client ? construirRuta({ cliente: slugDe(id), pestana: "referencias", seccion: "inspiracion" }) : "/lo-mejor")) },
     !yo.soloLectura && { id: "planear", icono: "calendar", titulo: marcaUnica ? "Planear la semana" : "Preparar el mes", nota: marcaUnica ? "O el mes, en cuatro pasos" : "De la estrategia al envío", pideCliente: true, hacer: alCalendarioCon("planear") },
@@ -2022,7 +2022,7 @@ function Workspace({ session, ruta, setSession }) {
         />
       )}
 
-      <BarreraErrores flotante llave={`${showBuscador}|${Boolean(guardarRef)}|${showSubir}|${showWizard}|${showClientModal}`}>
+      <BarreraErrores flotante llave={`${showBuscador}|${Boolean(guardarRef)}|${Boolean(showSubir)}|${showWizard}|${showClientModal}`}>
       <Suspense fallback={null}>
         {showBuscador && (
           <Buscador
@@ -2049,7 +2049,8 @@ function Workspace({ session, ruta, setSession }) {
         {showSubir && (
           <SubirRapido
             clients={clients}
-            clienteInicial={selectedClientId || foco}
+            clienteInicial={showSubir.clienteId || selectedClientId || foco}
+            archivosIniciales={showSubir.archivos ?? null}
             onCalendarioGuardado={calendarioGuardado}
             soltarPendiente={soltarPendiente}
             onAbrir={abrirPublicacionDeCola}

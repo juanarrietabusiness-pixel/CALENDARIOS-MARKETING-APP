@@ -92,3 +92,15 @@
 /* Marca de la agencia: los apartados del grupo abierto (Marca.jsx). */
 .marca-apartados { display: flex; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .marca-apartados .filter-chip { flex-shrink: 0; min-height: var(--tap); }
+
+/* «Crear» en el teléfono (entrega 4 de docs/auditoria-movil-2026-12.md): lo primero es el campo para pedir, no las
+   explicaciones. El aviso del kit, en una línea; el título y el párrafo, fuera. */
+@media (max-width: 1023px) {
+  .crear-titulo, .crear .diseno-cabecera > .hint { display: none; }
+  .crear .diseno-cabecera { justify-content: flex-end; margin-bottom: var(--sp-1) !important; }
+  .crear-indice { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .crear-indice > * { flex-shrink: 0; }
+  .crear .semaforo-aviso { flex-wrap: nowrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
+  .crear .semaforo-aviso > span { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-xs); }
+  .crear .semaforo-aviso > .btn { flex-shrink: 0; }
+}

@@ -30,13 +30,31 @@ export default function HojaCrear({ clientes = [], clienteInicial = null, negoci
         )}
         {!negocio && clientes.length === 0 && <p className="hoja-nota">Primero añade un cliente (en «Más»).</p>}
         <div className="hoja-opciones">
-          {opciones.map((o) => (
-            <button key={o.id} type="button" className="hoja-opcion" onClick={() => elegir(o)} disabled={o.pideCliente && !clienteId}>
-              <span className="hoja-opcion-icono" aria-hidden="true"><Icon name={o.icono} size={22} /></span>
-              <span className="hoja-opcion-titulo">{o.titulo}</span>
-              <span className="hoja-opcion-nota">{o.nota}</span>
-            </button>
-          ))}
+          {opciones.map((o) => {
+            const dentro = (
+              <>
+                <span className="hoja-opcion-icono" aria-hidden="true"><Icon name={o.icono} size={22} /></span>
+                <span className="hoja-opcion-titulo">{o.titulo}</span>
+                <span className="hoja-opcion-nota">{o.nota}</span>
+              </>
+            );
+            // «Foto o video»: la opción ES el campo de archivo, así el toque abre la cámara o la galería del teléfono
+            // sin un diálogo de por medio (un click() desde código, el iPhone lo ignora si no viene del toque).
+            if (o.archivos) {
+              return (
+                <label key={o.id} className="hoja-opcion hoja-opcion-archivo">
+                  {dentro}
+                  <input type="file" multiple accept="image/*,video/*" className="sr-only" aria-label={`${o.titulo}: escoger del teléfono`}
+                    onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) { onCerrar(); o.hacer(clienteId || null, fs); } }} />
+                </label>
+              );
+            }
+            return (
+              <button key={o.id} type="button" className="hoja-opcion" onClick={() => elegir(o)} disabled={o.pideCliente && !clienteId}>
+                {dentro}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
