@@ -19,12 +19,16 @@
 //                            revisión: lo que ella ya dice no se repite.
 //   · `formatoDominante()` — un formato (video, imagen o carrusel) que se lleva más del 80 % del gasto.
 //   · `alertasGravesDiarias()` — lo GRAVE y barato para el cron: el destino roto y el gasto adelantado más de un 30 %.
+//   · `alertasDeEventosDelPixel()` — cada evento de la web (visita, ver producto, carrito, pago, compra) de los últimos
+//                            7 días frente a los 7 anteriores, de la MISMA serie diaria (`eventosPorSemana`): el que cae
+//                            más de un 20 % sin que el gasto lo explique.
 //
 // Con pocos resultados no se concluye fuerte (`POCOS_RESULTADOS`): la pantalla lo dice. Las ideas vienen del curso de
 // campañas y de cómo Meta reparte el presupuesto, dichas con palabras propias.
 // ============================================================
 
-import { cifras3q, canalDeCampana, SEMAFOROS, POCOS_RESULTADOS } from "./tresQ.js";
+import { cifras3q, canalDeCampana, eventosWeb, SEMAFOROS, POCOS_RESULTADOS } from "./tresQ.js";
+import { UMBRALES_PIXEL } from "./umbrales3q.js";
 import { formatoMoneda, objetivoODAX } from "./anuncios.js";
 import { sumarDias, fechaEnZona } from "./agenda.js";
 
@@ -520,4 +524,104 @@ export function alertasDelPixel({ web = false, pixeles = null, ahora = Date.now(
     });
   }
   return salida;
+}
+
+// ------------------------------------------------------------
+// El píxel POR EVENTO: los últimos 7 días frente a los 7 anteriores
+// ------------------------------------------------------------
+
+/** Los eventos de la web que se comparan, en el orden del recorrido, con su nombre y por qué importa cada uno. */
+export const EVENTOS_PIXEL = Object.freeze([
+  { id: "visita", nombre: "visitas a la página", los: "Las", prueba: "entra desde el anuncio", evento: "PageView / visita a la página de destino", importa: "Sin las visitas contadas, Meta no sabe quién llega a la web y no puede buscar más gente como ésa." },
+  { id: "producto", nombre: "vistas de producto", los: "Las", prueba: "abre un producto", evento: "ViewContent", importa: "Es la señal de quién se interesa por un producto: con menos, Meta afina peor a quién enseñarle el anuncio." },
+  { id: "carrito", nombre: "agregados al carrito", los: "Los", prueba: "agrega algo al carrito", evento: "AddToCart", importa: "Es la señal más clara de que alguien quiere comprar: con menos, la campaña pierde su mejor pista antes de la compra." },
+  { id: "pago", nombre: "pagos iniciados", los: "Los", prueba: "empieza a pagar", evento: "InitiateCheckout", importa: "Dice quién estuvo a un paso de pagar: con menos, no se ve si la gente se cae justo al final." },
+  { id: "compra", nombre: "compras", los: "Las", prueba: "haz una compra de prueba", evento: "Purchase", importa: "Es lo que busca la campaña de ventas: con menos compras contadas, Meta aprende con menos y cada compra sale (o parece) más cara." },
+]);
+
+/** Cuántas filas da la serie diaria como mucho en una llamada (worker/lib/revision3q.js): con tantas, puede venir cortada. */
+export const TOPE_SERIE = 1000;
+
+/**
+ * Los eventos de la web de las dos últimas semanas, de la serie DIARIA por campaña que ya se lee (ni una llamada más):
+ * `actual` son los 7 días hasta ayer y `anterior`, los 7 de antes. De cada una, cuántos de cada evento (null si ningún
+ * día lo trajo) y el gasto de las campañas que llevan gente a la web (las que registraron algún evento en los 14 días).
+ * null si no hay serie, si viene cortada (`TOPE_SERIE`) o si no llega a cubrir los 14 días (`desde`). Pura.
+ *
+ * Son los eventos que Meta ATRIBUYE a los anuncios (`actions` de /insights), no todo lo que el píxel ve en la web: una
+ * venta que llega por otro lado no cuenta aquí. No se ha comparado con el Administrador de eventos de una cuenta real.
+ */
+export function eventosPorSemana(filas, hoy, { desde = "" } = {}) {
+  if (!Array.isArray(filas) || !/^\d{4}-\d{2}-\d{2}$/.test(String(hoy ?? "")) || filas.length >= TOPE_SERIE) return null;
+  const inicio = sumarDias(hoy, -14);
+  if (desde && desde > inicio) return null;
+  const corte = sumarDias(hoy, -7);
+  const vacio = () => ({ eventos: Object.fromEntries(EVENTOS_PIXEL.map((e) => [e.id, null])), gasto: 0 });
+  const semanas = { anterior: vacio(), actual: vacio() };
+  const leidas = [];
+  const conEventos = new Set();
+  for (const f of filas) {
+    const d = dia(f);
+    if (!(d >= inicio && d < hoy)) continue;
+    const e = eventosWeb(f);
+    if (EVENTOS_PIXEL.some((x) => e[x.id] !== null)) conEventos.add(String(f.campaign_id ?? ""));
+    leidas.push({ f, e, semana: d < corte ? "anterior" : "actual" });
+  }
+  for (const { f, e, semana } of leidas) {
+    const s = semanas[semana];
+    for (const x of EVENTOS_PIXEL) if (e[x.id] !== null) s.eventos[x.id] = (s.eventos[x.id] ?? 0) + e[x.id];
+    if (conEventos.has(String(f.campaign_id ?? ""))) s.gasto += num(f.spend);
+  }
+  return semanas;
+}
+
+/**
+ * El aviso del píxel POR EVENTO: qué evento de la web se registró menos en los últimos 7 días que en los 7 anteriores.
+ * Cuenta el que cae más de `caida` % habiendo tenido al menos `minimo` la semana anterior, y sólo si la caída no la
+ * explica el gasto (si se gastó un 40 % menos, que todo baje un 40 % no es del píxel). Un evento que esta semana no vino
+ * es 0: Meta omite lo que vale cero, y justo eso es lo que pasa cuando un evento deja de enviarse. `semanas`: lo de
+ * `eventosPorSemana`. Una sola alerta con todos los que cayeron (`eventos`), con la forma de las del día; grave (a la
+ * campana) si alguno cae `grave` % o más. Sólo para quien vende por la web. Pura.
+ */
+export function alertasDeEventosDelPixel({ web = false, semanas = null, moneda = "USD", u = UMBRALES_PIXEL } = {}) {
+  if (!web || !semanas?.actual || !semanas?.anterior) return [];
+  const gastoAntes = num(semanas.anterior.gasto);
+  const gastoAhora = num(semanas.actual.gasto);
+  const caidaGasto = gastoAntes > 0 ? Math.max(0, ((gastoAntes - gastoAhora) / gastoAntes) * 100) : 0;
+  const todos = EVENTOS_PIXEL.map((e) => {
+    const antes = semanas.anterior.eventos?.[e.id] ?? null;
+    const ahora = antes === null ? null : semanas.actual.eventos?.[e.id] ?? 0;
+    const caida = antes > 0 ? ((antes - ahora) / antes) * 100 : null;
+    return { ...e, antes, ahora, caida };
+  });
+  // Lo que cae más que el gasto (con margen): si se gastó menos, que baje a la par no es un fallo de la medición.
+  const caidos = todos.filter((e) => e.antes >= u.minimo && e.caida > u.caida && e.caida > caidaGasto + u.caida / 2);
+  if (!caidos.length) return [];
+  const grave = caidos.some((e) => e.caida >= u.grave);
+  const lista = caidos.map((e) => `${e.nombre} (de ${e.antes} a ${e.ahora})`);
+  const primero = caidos[0];
+  const arriba = todos[todos.findIndex((e) => e.id === primero.id) - 1];
+  const llegaIgual = arriba && arriba.antes >= u.minimo && !(arriba.caida > u.caida);
+  const delGasto = caidaGasto > u.caida / 2
+    ? ` Se gastó un ${coma(caidaGasto)} % menos, pero la caída es mayor que eso.`
+    : gastoAntes > 0 ? ` El gasto fue parecido (${formatoMoneda(gastoAhora, moneda)} frente a ${formatoMoneda(gastoAntes, moneda)}).` : "";
+  const causa = llegaIgual
+    ? `${arriba.los} ${arriba.nombre} no bajaron, así que la gente sigue llegando igual: o algo cambió en ese paso de la página, o el evento (${primero.evento}) dejó de enviarse.`
+    : "O está llegando gente menos interesada, o algo cambió en la página, o el evento dejó de enviarse.";
+  const ultimo = caidos[caidos.length - 1];
+  return [{
+    termino: "pixel", nivel: "cuenta", donde: "En el Administrador de eventos de Meta: Orígenes de datos → el píxel de la web → la gráfica de cada evento",
+    id: "pixel:evento", clave: `pixel:evento:${caidos.map((e) => e.id).join("+")}`, tipo: "pixel-evento", grave, semaforo: semaforo(grave ? "mala" : "vigilar"),
+    titulo: caidos.length === 1
+      ? `El píxel registró un ${coma(primero.caida)} % menos de ${primero.nombre} que la semana anterior`
+      : `El píxel registró menos ${caidos.map((e) => `${e.nombre} (−${coma(e.caida)} %)`).join(caidos.length === 2 ? " y " : ", ")} que la semana anterior`,
+    porque: `En los últimos 7 días frente a los 7 anteriores: ${lista.join("; ")}.${delGasto} ${causa} ${ultimo.importa}`,
+    pasos: [
+      `Haz tú ese paso en la web (${primero.prueba}) y mira en «Probar eventos» que llegue «${primero.evento.split(" / ")[0]}».`,
+      "Pregunta si esta semana se cambió algo en la web: el tema, la tienda, el botón de pago o un complemento.",
+      "Si el evento llega bien, el problema no es la medición: revisa ese paso de la página antes de tocar los anuncios.",
+    ],
+    eventos: caidos.map((e) => ({ id: e.id, nombre: e.nombre, antes: e.antes, ahora: e.ahora, caida: r1(e.caida) })),
+    cifras: { gastoAntes: r1(gastoAntes), gastoAhora: r1(gastoAhora), caidaGasto: r1(caidaGasto) },
+  }];
 }

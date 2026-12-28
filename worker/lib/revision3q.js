@@ -57,7 +57,8 @@ import {
   revisar, q1DeCuenta, alertasGraves, comoDiagnostico, pedidoRevisionIA, limpiarEtapas, etapaDeNombre, rankingsDe,
   sumarFilas, cifras3q, agenciaDelInforme, VENTANAS, PRESET_VENTANA, ETAPAS_REVISION, DIAS_PARA_REVISAR,
 } from "../../src/lib/tresQ.js";
-import { alertasDelDia, alertasGravesDiarias, alertasDelPixel, desdeDeLaSerie, DIAS_SERIE } from "../../src/lib/alertas3q.js";
+import { alertasDelDia, alertasGravesDiarias, alertasDelPixel, alertasDeEventosDelPixel, eventosPorSemana, desdeDeLaSerie, DIAS_SERIE } from "../../src/lib/alertas3q.js";
+import { kitVacio } from "../../src/lib/kitWhatsApp.js";
 import { presupuestoDelMes, temporadaDelMes, idDelPlanDelMes } from "../../src/lib/planCiclo.js";
 import { rechazoDelAnuncio } from "../../src/lib/rechazos.js";
 import { planParaCrecer } from "../../src/lib/planCrecer.js";
@@ -386,6 +387,7 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
   const presupuesto = await presupuestoDelCliente(acceso, cliente, fila, manual, hoy);
   const etapas = limpiarEtapas(leerJSON(fila?.etapas, {}));
   const total30 = cifras3q(sumarFilas(meta.filas.campaign[30]));
+  const negocioDelCliente = limpiarNegocio(leerJSON(fila?.negocio, {}));
   const { destino, numeros, numero, canales } = numerosDe(leerJSON(fila?.negocio, {}), {
     tasaDefecto: manual.tasaCierre, gasto: total30?.gasto ?? 0, lectura: { pctMensajes: total30?.pctMensajes ?? null }, nombre: cliente.name ?? "", moneda: cuenta.moneda,
   });
@@ -397,6 +399,10 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
     cliente: { id: cliente.id, nombre: cliente.name ?? "" },
     cuenta: { nombre: cuenta.nombre, externoId: cuenta.externo_id, moneda: cuenta.moneda, zona: cuenta.zona_horaria },
     hoy,
+    // Para «Revisar la página / el WhatsApp» (src/lib/revisarDestino.js): qué clase de negocio es, por dónde vende y si
+    // ya tiene su kit de WhatsApp. Sale de la fila que ya se leyó; no se manda ningún número del negocio de más.
+    negocio: { tipo: negocioDelCliente.tipo ?? "", destino: negocioDelCliente.destino ?? "" },
+    kitWhatsApp: !kitVacio(leerJSON(fila?.kit_whatsapp, null)),
     numero,
     numeros,
     q1Cuenta: q1DeCuenta(meta.filas.campaign, { destino: destino === "ambos" ? "whatsapp" : destino, numeros, mixto: destino === "ambos" }),
@@ -440,6 +446,12 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
       salida.alertasDia = [...delPixel, ...salida.alertasDia];
     } catch (e) {
       salida.pixel = { pixeles: [], leido: false, error: mensajeAnuncios(e) };
+    }
+    // El píxel POR EVENTO: los últimos 7 días frente a los 7 anteriores, de la serie diaria por campaña que ya se leyó
+    // (ni una llamada más). Si el píxel no existe o está callado, eso ya lo dice todo.
+    if (!salida.alertasDia.some((a) => a.tipo === "pixel-sin" || a.tipo === "pixel-callado")) {
+      const porEvento = alertasDeEventosDelPixel({ web: true, semanas: eventosPorSemana(meta.diario.campanas, hoy, { desde: desdeDeLaSerie(hoy) }), moneda: cuenta.moneda });
+      salida.alertasDia = [...porEvento, ...salida.alertasDia];
     }
   }
   salida.avisoDia = meta.diario.campanas === null ? "Meta no dio la serie de cada día: sin las alertas del día a día (el ritmo de gasto, el destino, el CPM)." : "";
@@ -628,8 +640,9 @@ export async function alertasDelCliente(env, acceso, clientId, { hoy = fechaEnZo
       graph(env, token, `/${act}/insights`, { params: { level: "campaign", date_preset: "last_7d", fields: "campaign_id,campaign_name,spend,actions", limit: 500 } }),
       manualDe(acceso),
       Promise.allSettled([deAnuncios("last_7d"), deAnuncios("last_30d")]),
-      // La serie diaria por campaña (una llamada): el destino roto y el gasto muy adelantado al plan.
-      serieDiaria(env, token, act, "campaign", desdeDeLaSerie(hoy, 4), ayer),
+      // La serie diaria por campaña (una llamada): el destino roto, el gasto muy adelantado al plan y el píxel por
+      // evento. Va 14 días atrás (antes, 4) para tener los 7 días anteriores SIN otra llamada: la misma, con más filas.
+      serieDiaria(env, token, act, "campaign", desdeDeLaSerie(hoy), ayer),
     ]);
     // El MISMO número mágico de la revisión y la ficha (sin ajuste por etapa: decisión del 14-nov).
     const { destino, numero, numeros } = numerosDe(leerJSON(fila?.negocio, {}), { tasaDefecto: manual.tasaCierre, nombre: cliente.name ?? "", moneda: cuenta.moneda });
@@ -661,12 +674,18 @@ export async function alertasDelCliente(env, acceso, clientId, { hoy = fechaEnZo
     }
     // El píxel que no existe o se calló, si vende por la web (una llamada; si falla, lo demás sigue).
     if (destino === "web" || destino === "ambos") {
+      const aLaCampana = (a) => ({ clave: a.clave, tipo: a.tipo, texto: `${cliente.name ?? "Un cliente"}: ${a.titulo.charAt(0).toLowerCase()}${a.titulo.slice(1)}. ${a.pasos[0]}` });
+      let delPixel = [];
       try {
-        for (const a of alertasDelPixel({ web: true, pixeles: await pixelesConSalud(env, token, cuenta) }).filter((x) => x.grave)) {
-          graves.push({ clave: a.clave, tipo: a.tipo, texto: `${cliente.name ?? "Un cliente"}: ${a.titulo.charAt(0).toLowerCase()}${a.titulo.slice(1)}. ${a.pasos[0]}` });
-        }
+        delPixel = alertasDelPixel({ web: true, pixeles: await pixelesConSalud(env, token, cuenta) }).filter((x) => x.grave);
+        graves.push(...delPixel.map(aLaCampana));
       } catch (e) {
         console.error("revisión 3Q, cron: el píxel", clientId, e?.message ?? e);
+      }
+      // Un evento que se hunde (los 7 días frente a los 7 anteriores), de la misma serie diaria: sin llamadas de más.
+      if (!delPixel.length) {
+        const porEvento = alertasDeEventosDelPixel({ web: true, semanas: eventosPorSemana(diaCampanas, hoy, { desde: desdeDeLaSerie(hoy) }), moneda: cuenta.moneda });
+        graves.push(...porEvento.filter((x) => x.grave).map(aLaCampana));
       }
     }
     // Lo que ya se avisó la última vez no se repite cada día: sigue en la revisión.

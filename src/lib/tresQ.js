@@ -174,6 +174,39 @@ const TIPOS_CLIENTE = ["lead", "onsite_conversion.lead_grouped", "offsite_conver
 /** Visitas de la página de destino y «agregar al carrito» (el primero que traiga la fila, como las compras). */
 const TIPOS_VISITA = ["omni_landing_page_view", "landing_page_view"];
 const TIPOS_CARRITO = ["omni_add_to_cart", "add_to_cart", "offsite_conversion.fb_pixel_add_to_cart"];
+/**
+ * «Ver un producto» e «iniciar el pago»: los otros dos pasos del recorrido de la web. Vienen en la MISMA lista `actions`
+ * que ya se pide (no se le pide nada nuevo a Meta). Los nombres son los de la API de insights; no se han visto llegar de
+ * una cuenta real: si Meta los llama de otra forma, el paso sale «sin dato», nunca 0.
+ */
+const TIPOS_VER_PRODUCTO = ["omni_view_content", "view_content", "offsite_conversion.fb_pixel_view_content"];
+const TIPOS_PAGO = ["omni_initiated_checkout", "initiate_checkout", "offsite_conversion.fb_pixel_initiate_checkout"];
+
+/** Los pasos del recorrido de la web que salen de `actions`, en orden, con los tipos de acción que los traen. */
+export const EVENTOS_WEB = Object.freeze([
+  { id: "clic", tipos: ["link_click"] },
+  { id: "visita", tipos: TIPOS_VISITA },
+  { id: "producto", tipos: TIPOS_VER_PRODUCTO },
+  { id: "carrito", tipos: TIPOS_CARRITO },
+  { id: "pago", tipos: TIPOS_PAGO },
+  { id: "compra", tipos: TIPOS_COMPRA },
+]);
+
+/**
+ * Los pasos del recorrido de la web de una fila de /insights: { clic, visita, producto, carrito, pago, compra }. Un paso
+ * que la fila NO trae va `null` («sin dato»): Meta omite las acciones en cero, así que no se sabe si es que no pasó o que
+ * el evento no está puesto. Quien lo pinta decide (lib/recorridoWeb.js mira si el evento existe en una ventana más larga).
+ * Pura.
+ */
+export function eventosWeb(fila) {
+  const lista = Array.isArray(fila?.actions) ? fila.actions : [];
+  const salida = {};
+  for (const e of EVENTOS_WEB) {
+    const hallada = e.tipos.map((t) => lista.find((a) => a?.action_type === t)).find(Boolean);
+    salida[e.id] = hallada ? num(hallada.value) : null;
+  }
+  return salida;
+}
 
 /**
  * Una fila de /insights con todo lo que mira la revisión. `null` donde el campo no llegó (Meta rechazó los nuevos y se
@@ -229,6 +262,10 @@ export function cifras3q(fila, objetivo = null, { tipo = "" } = {}) {
     visitasPagina: visitas,
     pctVisitas: visitas > 0 && clicsUnicos > 0 ? r1((visitas / clicsUnicos) * 100) : null,
     carritos: primeraDe(fila.actions, TIPOS_CARRITO),
+    vistasProducto: primeraDe(fila.actions, TIPOS_VER_PRODUCTO),
+    pagosIniciados: primeraDe(fila.actions, TIPOS_PAGO),
+    // El recorrido de la web paso a paso, con `null` donde la fila no trae el evento (lib/recorridoWeb.js).
+    embudo: eventosWeb(fila),
   };
 }
 

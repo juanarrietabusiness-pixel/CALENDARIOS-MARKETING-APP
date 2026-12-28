@@ -345,6 +345,14 @@ src/
                           plan del mes, el destino que falla (clics sin conversaciones, o menos por clic con el CTR igual), el CPM
                           fuera de lo normal (de fuera o suyo), el anuncio que se cansa y el formato que se lleva casi todo; lo
                           grave para el cron (puro; también el Worker)
+    consejos3q.js         CONSEJOS QUE LLEVAN A LA ACCIÓN: el mapa ÚNICO de lo que se puede hacer con cada acción de la Q3,
+                          cada veredicto y cada alerta del día a día (un botón a la pantalla donde se arregla, el enlace al
+                          Administrador de anuncios o de eventos, «Revisar la página / el WhatsApp» o el día en que se vuelve
+                          a mirar), y «antes de pausar» el único anuncio encendido de un conjunto (puro)
+    recorridoWeb.js       El recorrido de la web (clic → visita → ver producto → carrito → pago → compra): cuántos, qué parte
+                          pasa de cada paso al siguiente y en cuál se pierde más gente; «sin dato» lo que Meta no da (puro)
+    revisarDestino.js     Revisar el destino antes de culpar al anuncio: cuándo se ofrece, qué clase de destino es (tienda,
+                          formulario, WhatsApp, local) y la lista corta de arreglos con lo que los datos ya señalan (puro)
     revision3qApi.js      Cliente de /api/anuncios/clientes/<c>/revision, /etapas y /revision/pendientes
     planCiclo.js          El PLAN DE CAMPAÑAS (curso, entrega 6): las campañas del ciclo (presentación y evaluación en una cuenta
                           nueva, las cuatro con historial, y la de TEMPORADA si el mes trae oferta o fecha comercial), su
@@ -887,7 +895,13 @@ src/
                           teléfono) con su costo, dónde pierde y qué hacer; filtros por formato y etapa; abre el mismo panel 3Q (lazy)
     anuncios/DialogoColumnas.jsx  «Columnas» de Anuncios → Campañas: los conjuntos (de la casa y guardados), las casillas por
                           grupo, el orden y las métricas propias con su fórmula y «Así daría en…» (lazy)
-    anuncios/PanelTresQ.jsx  El panel lateral de una fila del árbol: veredicto, Q1 (30/14/7), Q2 (mide / mejorar), Q3 (lazy)
+    anuncios/PanelTresQ.jsx  El panel lateral de una fila del árbol: veredicto, Q1 (30/14/7), Q2 (mide / mejorar), el recorrido
+                          de la web y Q3 con los pasos de su consejo (lazy)
+    anuncios/PasosConsejo.jsx  Los pasos de un consejo, pintados (botón a la aplicación, enlace a Meta, «Revisar la página» o
+                          cuándo volver a mirar) y «Antes de cambiar el anuncio»: el panel 3Q y la revisión
+    anuncios/RecorridoWeb.jsx  El recorrido de la web en pantalla: cada paso con cuántos y qué parte pasa, y dónde se pierde más
+    anuncios/RevisarDestino.jsx  El diálogo «Revisar la página / el WhatsApp»: la lista corta de arreglos del destino (lazy)
+    anuncios/DialogoPausar.jsx  «Es el único anuncio encendido de este conjunto»: la única pausa que pregunta antes (lazy)
     cliente/AnunciosCliente.jsx  La pestaña Anuncios del cliente: Campañas (el árbol), Crear (con cuántos borradores), Números y
                           plan, Informes (lazy)
     anuncios/ManualCiclo.jsx  El reparto por etapa y los anuncios por conjunto en Ajustes → Manual de campañas

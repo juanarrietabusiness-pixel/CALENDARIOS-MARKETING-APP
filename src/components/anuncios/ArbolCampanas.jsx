@@ -10,8 +10,8 @@ import { olvidarEnPauta } from "../../lib/enPautaApi";
 import { formatoMoneda } from "../../lib/anuncios";
 import { numeroCorto } from "../../lib/resultados";
 import { fechaEnZona, sumarDias } from "../../lib/agenda";
-import { construirRuta, navegar } from "../../lib/rutas";
-import { etapaCiclo } from "../../lib/cicloVentas";
+import { navegar } from "../../lib/rutas";
+import { antesDePausar } from "../../lib/consejos3q";
 import { NOMBRE_CANAL } from "../../lib/numerosNegocio";
 import {
   armarArbol, conEstados, conPiezas, piezasDeLosAnuncios, delCanal, filasVisibles, buscarEnArbol, columnaDe, tonoDelCosto,
@@ -27,6 +27,7 @@ const DialogoActivar = lazy(() => import("./DialogoActivar"));
 const DialogoColumnas = lazy(() => import("./DialogoColumnas"));
 const CompararAnuncios = lazy(() => import("./CompararAnuncios"));
 const PlanParaCrecer = lazy(() => import("./PlanParaCrecer"));
+const DialogoPausar = lazy(() => import("./DialogoPausar"));
 
 // ============================================================
 // Anuncios → Campañas de un cliente: el ÁRBOL como el Ads Manager (campaña › conjunto › anuncio) con el veredicto 3Q
@@ -37,6 +38,8 @@ const PlanParaCrecer = lazy(() => import("./PlanParaCrecer"));
 //
 // El interruptor PAUSA o ENCIENDE en Meta al momento. Pausar lo hace quien puede escribir; encender gasta, así que lo
 // hace el administrador y pasa por el diálogo con el presupuesto a la vista (DialogoActivar, el 409 del servidor).
+// La única pausa que pregunta: la del ÚNICO anuncio encendido de un conjunto, que lo deja sin nada que mostrar
+// (lib/consejos3q.js `antesDePausar`, con lo que el árbol ya tiene cargado; DialogoPausar.jsx).
 // Nada se lee de nuevo con cada aviso del espacio: cada lectura son unas quince llamadas a Meta.
 //
 // La otra vista, «Comparar anuncios» (CompararAnuncios.jsx), es el mismo árbol aplanado: todos los anuncios encendidos en
@@ -136,6 +139,7 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
   const [aviso, setAviso] = useState("");
   const [trabajando, setTrabajando] = useState("");
   const [confirmar, setConfirmar] = useState(null);
+  const [pausar, setPausar] = useState(null);
   const [subir, setSubir] = useState(null);
   // Las columnas: lo escogido (recordado en este navegador), lo guardado por la agencia y la pieza de cada anuncio.
   const [eleccion, setEleccion] = useState(() => eleccionRecordada());
@@ -219,7 +223,12 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
   const ponerEstado = (id, status) => setEstados((x) => ({ ...x, [id]: status }));
 
   // El interruptor: pausar al momento; encender, con el gasto a la vista (sin `confirmado` el servidor contesta 409).
-  const onInterruptor = async (fila, encender) => {
+  // Antes de pausar el único anuncio encendido de su conjunto se pregunta (`seguro`: ya se dijo que sí).
+  const onInterruptor = async (fila, encender, seguro = false) => {
+    if (!encender && !seguro) {
+      const conjunto = antesDePausar(buscarEnArbol(arbol, fila.id) ?? {});
+      if (conjunto) { setPausar({ fila, conjunto }); return; }
+    }
     setTrabajando(fila.id);
     setFallo(null);
     try {
@@ -250,9 +259,19 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
     setConfirmar(null);
   };
 
+  const pausarConfirmado = async () => {
+    const { fila } = pausar;
+    await onInterruptor(fila, false, true);
+    setPausar(null);
+  };
+
   const slug = slugCliente || clientId;
   const ctx = {
     moneda, ventana, puedeLanzar, soloLectura, trabajando, puedeEncender: puedeLanzar, onInterruptor,
+    // Lo que necesitan los consejos del panel (lib/consejos3q.js): a dónde ir y lo que la revisión ya sabe del cliente.
+    slug, cuenta: revision?.cuenta?.externoId ?? lista?.cuenta?.externoId ?? "", hoy: revision?.hoy ?? fechaEnZona(),
+    negocio: revision?.negocio ?? null, kitWhatsApp: revision?.kitWhatsApp ?? null, alertasDia: revision?.alertasDia ?? [],
+    pixelId: revision?.pixel?.pixeles?.[0]?.id ?? "", ir: (ruta) => { if (ruta) navegar(ruta); },
     confirmarSubir: subir?.id ?? "", resumenSubir: subir?.resumen ?? "", aprendizajeSubir: Boolean(subir?.aprendizaje),
     onSubir: async (fila, confirmado = false) => {
       setTrabajando(fila.id);
@@ -267,16 +286,6 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
       setTrabajando("");
     },
     onNoSubir: () => setSubir(null),
-    // Lo creativo lleva a producir: el lote de anuncios del Estudio con el nivel de su etapa (lo mismo que la revisión).
-    irA: (a, campana) => {
-      if (a.ir === "video") { navegar(construirRuta({ cliente: slug, pestana: "crear", seccion: "director" })); return; }
-      const q = new URLSearchParams({ lote: "anuncios" });
-      const etapa = etapaCiclo(campana?.etapa);
-      if (a.ir === "ganchos" && etapa?.niveles?.length) q.set("niveles", etapa.niveles.join(","));
-      if (etapa) q.set("etapa", etapa.id);
-      if (a.pide) q.set("pide", `${a.pide} Para la campaña «${campana?.nombre ?? ""}».`.slice(0, 400));
-      navegar(`${construirRuta({ cliente: slug, pestana: "crear", seccion: "galeria" })}?${q}`);
-    },
   };
 
   return (
@@ -443,6 +452,10 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
           />
         )}
         {confirmar && <DialogoActivar confirmar={confirmar} onConfirmar={encenderConfirmado} onClose={() => setConfirmar(null)} />}
+        {pausar && (
+          <DialogoPausar anuncio={pausar.fila} conjunto={pausar.conjunto} trabajando={trabajando === pausar.fila.id}
+            onConfirmar={() => void pausarConfirmado()} onClose={() => setPausar(null)} />
+        )}
       </Suspense>
     </div>
   );

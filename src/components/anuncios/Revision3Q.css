@@ -106,3 +106,7 @@
 .r3q-alerta-titulo { flex: 1 1 200px; min-width: 0; margin: 0; font-size: var(--fs-sm); line-height: 1.35; overflow-wrap: anywhere; }
 .r3q-ojo { display: flex; align-items: flex-start; gap: var(--sp-1); }
 .r3q-ojo svg { flex: none; margin-top: 2px; }
+
+/* El recorrido de la web de una campaña y el enlace suelto al Ads Manager (consejos que llevan a la acción). */
+.r3q-recorrido { display: grid; gap: var(--sp-2); min-width: 0; }
+.r3q-enlace { align-self: flex-start; }

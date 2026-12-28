@@ -45,6 +45,7 @@ let motivoRechazo;
 let gastoAyer;
 let peticionesIA;
 let diario; // la serie diaria (`time_increment=1`) por nivel
+let pixeles; // los píxeles de la cuenta (/adspixels), para los clientes que venden por la web
 
 const respuesta = (datos, estado = 200) => new Response(JSON.stringify(datos), { status: estado, headers: { "content-type": "application/json" } });
 const sse = (tipo, datos) => `event: ${tipo}\ndata: ${JSON.stringify(datos)}\n\n`;
@@ -122,6 +123,7 @@ async function falso(entrada, init = {}) {
     const filtro = params.effective_status ? JSON.parse(params.effective_status) : null;
     return respuesta({ data: filtro ? todos.filter((a) => filtro.includes(a.effective_status)) : todos });
   }
+  if (ruta === "/act_111/adspixels") return respuesta({ data: pixeles });
   // Como Meta: sólo los campos que se piden (y los ids del nivel).
   if (ruta === "/act_111/insights" && params.time_increment) return respuesta({ data: diario[params.level] ?? [] });
   if (ruta === "/act_111/insights") {
@@ -184,6 +186,7 @@ beforeEach(async () => {
   gastoAyer = 5;
   peticionesIA = [];
   diario = { campaign: [], ad: [] };
+  pixeles = [{ id: "555", name: "Píxel web", last_fired_time: "2026-11-06T14:30:00+0000" }];
   vi.stubGlobal("fetch", vi.fn(falso));
   await sembrar();
 });
@@ -346,14 +349,15 @@ describe("el cron: lo grave de cada día", () => {
     estadoAnuncio = "DISAPPROVED";
     expect(await revision3qPendiente(env, a("2026-11-06T14:00:00.000Z"))).toBe(1); // 9:00
     // Las campañas, los anuncios encendidos (con su creativo), lo de 7 días por campaña y, para «En pauta» (entrega 7),
-    // lo de cada anuncio en 7 y 30 días, y la serie diaria por campaña (desde 4 días atrás o el 1 del mes).
-    // Y, como hay un anuncio rechazado, UNA más: su motivo (aquí Meta no acepta el campo y el aviso queda como antes).
-    // Su motivo se pide con el texto del anuncio; como Meta rechaza un campo, se repite UNA vez sin el texto.
+    // lo de cada anuncio en 7 y 30 días, y la serie diaria por campaña. La serie va 14 días atrás (antes, 4) para comparar
+    // los eventos del píxel de esta semana con la anterior SIN otra llamada.
+    // Y, como hay un anuncio rechazado, su motivo: se pide con el texto del anuncio y, como aquí Meta rechaza un campo,
+    // se repite UNA vez sin el texto. Ocho en total.
     expect(llamadas).toHaveLength(8);
     expect(llamadas.filter((l) => l.params.ids).map((l) => [l.params.ids, l.params.fields])).toEqual([
       ["9021", "ad_review_feedback,issues_info,creative{body,title}"], ["9021", "ad_review_feedback,issues_info"],
     ]);
-    expect(llamadas.find((l) => l.params.time_increment).params.time_range).toBe('{"since":"2026-11-01","until":"2026-11-05"}');
+    expect(llamadas.find((l) => l.params.time_increment).params.time_range).toBe('{"since":"2026-10-23","until":"2026-11-05"}');
     const lista = avisos();
     // No gastó ayer y un anuncio rechazado (la campaña 700 gasta y tiene conversaciones; nadie con el doble sin una).
     expect([...new Set(lista.map((x) => x.texto))]).toEqual([
@@ -529,5 +533,81 @@ describe("lo que se ve día a día (la serie diaria: src/lib/alertas3q.js)", () 
     expect(textos.some((t) => /van [\d,]+ % por encima del plan del mes: 200,00/.test(t))).toBe(true);
     const claves = JSON.parse(db.sqlite.prepare("select alertas from anuncios_clientes where client_id = 'c1'").get().alertas).claves;
     expect(claves).toEqual(expect.arrayContaining(["destino-roto:800", "ritmo:2026-11"]));
+  });
+});
+
+describe("consejos que llevan a la acción: lo que la revisión le da a la pantalla", () => {
+  // Un cliente que vende por la WEB. Del 23 al 29 de octubre el píxel registra 6 compras al día; del 30 al 5 de
+  // noviembre, 1 (la gente llega igual: mismas visitas, mismo gasto).
+  const WEB = { ...NUMEROS, destino: "web" };
+  const dias = [];
+  for (let d = new Date("2026-10-23T12:00:00Z"); d <= new Date("2026-11-05T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1)) dias.push(d.toISOString().slice(0, 10));
+  const acciones = (a) => Object.entries(a).map(([action_type, value]) => ({ action_type, value: String(value) }));
+  const deCampana = (f) => ({
+    date_start: f, date_stop: f, campaign_id: "800", campaign_name: "Café · Presentación · Octubre", objective: "OUTCOME_SALES",
+    spend: "40", impressions: "4000", clicks: "40", inline_link_clicks: "30",
+    actions: acciones({ landing_page_view: 30, view_content: 20, add_to_cart: 8, initiate_checkout: 7, purchase: f < "2026-10-30" ? 6 : 1 }),
+  });
+  const conNegocio = (negocio) => pedir(JEFE, "/anuncios/clientes/c1/negocio", { method: "PUT", body: { negocio } });
+
+  it("dice qué clase de negocio es, por dónde vende y si tiene kit de WhatsApp (sin mandar sus números de más)", async () => {
+    await conNumeros();
+    const d = await (await revision()).json();
+    expect(d.negocio).toEqual({ tipo: "productos", destino: "whatsapp" });
+    expect(d.kitWhatsApp).toBe(false);
+    db.sqlite.prepare("update anuncios_clientes set kit_whatsapp = ? where client_id = 'c1'").run(JSON.stringify({ bienvenida: "¡Hola! Gracias por escribir a Café Luna." }));
+    expect((await (await revision()).json()).kitWhatsApp).toBe(true);
+  });
+
+  it("el píxel por evento: las compras de esta semana frente a la anterior, de la serie que ya se lee (15 llamadas: ni una más)", async () => {
+    await conNegocio(WEB);
+    diario = { campaign: dias.map(deCampana), ad: [] };
+    llamadas.length = 0;
+    const d = await (await revision()).json();
+    // Las 14 de siempre y la del píxel (que ya existía para la web): la comparación por evento no añade ninguna.
+    expect(llamadas).toHaveLength(15);
+    expect(llamadas.filter((l) => l.ruta === "/act_111/adspixels")).toHaveLength(1);
+    const alerta = d.alertasDia.find((a) => a.tipo === "pixel-evento");
+    expect(alerta).toMatchObject({ grave: true, semaforo: { id: "mala" }, clave: "pixel:evento:compra" });
+    expect(alerta.eventos).toEqual([{ id: "compra", nombre: "compras", antes: 42, ahora: 7, caida: 83.3 }]);
+    expect(alerta.titulo).toBe("El píxel registró un 83,3 % menos de compras que la semana anterior");
+    expect(alerta.porque).toMatch(/Los pagos iniciados no bajaron/);
+    expect(alerta.pasos.length).toBeGreaterThan(1);
+    expect(d.negocio.destino).toBe("web");
+    expect(d.pixel).toMatchObject({ leido: true, pixeles: [{ id: "555" }] });
+  });
+
+  it("si el píxel calla, eso ya lo dice todo: no se añade el aviso por evento", async () => {
+    await conNegocio(WEB);
+    pixeles = [{ id: "555", name: "Píxel web", last_fired_time: "2026-11-01T00:00:00+0000" }];
+    diario = { campaign: dias.map(deCampana), ad: [] };
+    const tipos = (await (await revision()).json()).alertasDia.map((a) => a.tipo);
+    expect(tipos).toContain("pixel-callado");
+    expect(tipos).not.toContain("pixel-evento");
+  });
+
+  it("el cron: un evento que se hunde va a la campana, con las mismas llamadas de siempre (seis y la del píxel)", async () => {
+    await conNegocio(WEB);
+    diario = { campaign: dias.map(deCampana), ad: [] };
+    llamadas.length = 0;
+    await revision3qPendiente(env, new Date("2026-11-06T14:00:00.000Z"));
+    expect(llamadas).toHaveLength(7);
+    expect(llamadas.filter((l) => l.params.time_increment)).toHaveLength(1);
+    const textos = db.sqlite.prepare("select distinct texto from avisos").all().map((x) => x.texto);
+    expect(textos.some((t) => /^Café Luna: el píxel registró un 83,3 % menos de compras que la semana anterior\. Haz tú ese paso en la web/.test(t))).toBe(true);
+    const claves = JSON.parse(db.sqlite.prepare("select alertas from anuncios_clientes where client_id = 'c1'").get().alertas).claves;
+    expect(claves).toContain("pixel:evento:compra");
+    // Al día siguiente sigue igual: no se repite el aviso.
+    const antes = db.sqlite.prepare("select count(*) as n from avisos where texto like '%píxel registró%'").get().n;
+    await revision3qPendiente(env, new Date("2026-11-07T14:00:00.000Z"));
+    expect(db.sqlite.prepare("select count(*) as n from avisos where texto like '%píxel registró%'").get().n).toBe(antes);
+  });
+
+  it("una caída pequeña (o de un cliente de WhatsApp) no va a la campana", async () => {
+    await conNumeros(); // WhatsApp: el píxel no se mira
+    diario = { campaign: dias.map(deCampana), ad: [] };
+    await revision3qPendiente(env, new Date("2026-11-06T14:00:00.000Z"));
+    expect(llamadas.filter((l) => l.ruta === "/act_111/adspixels")).toHaveLength(0);
+    expect(db.sqlite.prepare("select count(*) as n from avisos where texto like '%píxel registró%'").get().n).toBe(0);
   });
 });

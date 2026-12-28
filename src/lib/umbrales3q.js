@@ -52,3 +52,27 @@ export function limpiarUmbrales3q(x) {
   }
   return salida;
 }
+
+/**
+ * EL RECORRIDO DE LA WEB (lib/recorridoWeb.js): cuánta gente tiene que haber para decir dónde se pierde, y qué parte se
+ * espera que pase de cada paso al siguiente. Son referencias PROPIAS, de sentido común de quien vende por internet y
+ * puestas a propósito por lo bajo (por debajo de ellas el paso está claramente mal); no salen de las cuentas de la
+ * agencia ni de ningún curso. No se cambian en el Manual: si se afinan, aquí.
+ */
+export const UMBRALES_RECORRIDO = Object.freeze({
+  /** Con menos gente llegando que esto (en la ventana), aún no se sabe dónde se pierde. */
+  minEntrada: 100,
+  /** Un paso se compara con el siguiente sólo si lo dieron al menos tantas personas. */
+  minPaso: 8,
+  /** Si al paso siguiente no llega nadie, se dice sólo si se esperaban al menos tantos (con 3 carritos, cero pagos no dice nada). */
+  minEsperados: 2,
+  /** De cada 100 que dan un paso, cuántos se espera (como poco) que den ESTE. */
+  esperado: Object.freeze({ visita: 60, producto: 25, carrito: 4, pago: 30, compra: 30 }),
+});
+
+/**
+ * EL PÍXEL POR EVENTO (lib/alertas3q.js, `alertasDeEventosDelPixel`): cada evento de los últimos 7 días frente a los 7
+ * anteriores. `caida`: a partir de qué % menos se avisa; `minimo`: cuántos tenía que haber la semana anterior para que
+ * la comparación diga algo (de 6 a 4 no es una caída: es ruido); `grave`: a partir de qué % va a la campana.
+ */
+export const UMBRALES_PIXEL = Object.freeze({ caida: 20, minimo: 20, grave: 60 });
