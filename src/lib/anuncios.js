@@ -567,7 +567,40 @@ export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC
  * WhatsApp. Con Instagram asignado al cliente, `instagram_user_id` (el nombre de antes, `instagram_actor_id`, ya no
  * se acepta).
  */
-export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatura = "", indice = 0 }) {
+// Los retoques automáticos de Meta que se APAGAN al crear (salvo que el borrador diga `retoques: "meta"`): los que
+// cambian cómo se ve o se lee la pieza. Los nombres son los de la tabla de «Advantage+ creative» de la documentación
+// de Meta (desde la v22 se apagan uno por uno; el interruptor único de antes ya no vale). SIN PROBAR contra Meta real:
+// si Meta rechaza el creativo con esto, el servidor lo crea sin ello y lo avisa (worker/lib/anuncios.js).
+const RETOQUES_TEXTO = ["text_optimizations", "enhance_cta", "inline_comment", "description_automation", "text_translation"];
+const RETOQUES_IMAGEN = ["image_touchups", "image_brightness_and_contrast", "image_templates", "image_uncrop", "image_animation", "image_background_gen", "add_text_overlay"];
+const RETOQUES_VIDEO = ["video_auto_crop", "video_uncrop", "video_filtering"];
+
+/** Los retoques que se apagan en un anuncio según su formato → el `degrees_of_freedom_spec` del creativo. Pura. */
+export function sinRetoquesDeMeta(a) {
+  const video = a?.formato !== "carrusel" && a?.medio?.tipo === "video";
+  const claves = [...RETOQUES_TEXTO, ...(video ? RETOQUES_VIDEO : RETOQUES_IMAGEN)];
+  return { creative_features_spec: Object.fromEntries(claves.map((k) => [k, { enroll_status: "OPT_OUT" }])) };
+}
+
+/**
+ * Las etiquetas de seguimiento del enlace (`url_tags`): de qué campaña y de qué anuncio vino la visita. Sólo a la web y
+ * sólo si el enlace no trae ya las suyas. Van escritas (no con las variables de Meta), para que sean las mismas que se
+ * ven en la revisión. Pura.
+ */
+export function etiquetasDelAnuncio(b, a, indice = 0) {
+  if (destinoDe(b) === "whatsapp") return "";
+  const enlaces = [a?.enlace, ...(a?.tarjetas ?? []).map((t) => t?.enlace)].filter(Boolean);
+  if (!enlaces.length || enlaces.some((e) => /[?&]utm_[a-z]+=/i.test(String(e)))) return "";
+  const limpio = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+  const partes = [["utm_source", "meta"], ["utm_medium", "anuncio"], ["utm_campaign", limpio(b?.nombre)], ["utm_content", limpio(a?.nombre || `anuncio-${indice + 1}`)]];
+  return partes.filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join("&");
+}
+
+/**
+ * @param conRetoques  false (lo normal): apaga los retoques automáticos de Meta salvo que el borrador pida `retoques:
+ *                     "meta"`. true: no manda nada de eso (el reintento del servidor si Meta lo rechaza).
+ */
+export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatura = "", indice = 0, conRetoques = false }) {
   const b = normalizarBorrador(entrada);
   const a = b.anuncios[indice];
   const whatsapp = destinoDe(b) === "whatsapp";
@@ -611,7 +644,12 @@ export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatur
       },
     };
   }
-  return { name: nombreDe(b, b.anuncios.length > 1 ? "Anuncio" : "Creativo", b.anuncios, indice), object_story_spec: json(historia) };
+  const etiquetas = etiquetasDelAnuncio(b, a, indice);
+  return {
+    name: nombreDe(b, b.anuncios.length > 1 ? "Anuncio" : "Creativo", b.anuncios, indice), object_story_spec: json(historia),
+    ...(etiquetas ? { url_tags: etiquetas } : {}),
+    ...(!conRetoques && b.retoques !== "meta" ? { degrees_of_freedom_spec: json(sinRetoquesDeMeta(a)) } : {}),
+  };
 }
 
 /** El anuncio: un creativo dentro de un conjunto. `nombre` lo arma quien crea (conjunto × anuncio). */

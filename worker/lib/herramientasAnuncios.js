@@ -316,12 +316,22 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
         throw new ErrorAnunciosMCP(`El borrador no está listo (se completa en Anuncios → Crear):\n${errores.map((e) => `  · ${e.mensaje}`).join("\n")}`);
       }
       const gasto = resumenDeLanzar(b, cuenta.moneda).texto;
+      // La revisión antes de publicar, con lo guardado (sin pedir nada a Meta): lo rojo no se crea y lo amarillo se
+      // le enseña a la persona junto con lo demás.
+      const { hechosGuardados } = await import("./revisionPrevia.js");
+      const { revisionPrevia, NOMBRE_LUZ } = await import("../../src/lib/revisionPrevia.js");
+      const revision = revisionPrevia({ borrador: b, moneda: cuenta.moneda, minimoDiario: cuenta.minimo_diario, hoy, hechos: (await hechosGuardados(acceso, { cliente: c, cuenta })).hechos });
+      const avisos = revision.puntos.filter((p) => p.luz === "rojo" || p.luz === "amarillo").map((p) => `  · ${NOMBRE_LUZ[p.luz]}: ${p.titulo}${p.texto ? `. ${p.texto}` : ""}`);
+      if (!revision.puedeSubir) {
+        throw new ErrorAnunciosMCP(`La revisión antes de publicar tiene algo en rojo y no se puede crear:\n${avisos.join("\n")}\nSe corrige en Anuncios → Crear (paso «Revisar»); si es una frase que el calendario entendió mal, ahí una persona la da por revisada.`);
+      }
       if (confirmado !== true) {
         return [
           "NO SE CREÓ NADA.",
           `Esto se crearía en el Ads Manager de ${c.name} (cuenta «${cuenta.nombre}»):`,
           ...resumenDelBorrador(b, cuenta.moneda),
           lanzar === true ? `Y se ENCENDERÍA: gasta ${gasto}.` : "Se crea EN PAUSA: no gasta hasta encenderla.",
+          ...(avisos.length ? ["La revisión antes de publicar avisa de esto (díselo a la persona):", ...avisos] : ["La revisión antes de publicar no ve nada delicado en los textos (el enlace, el píxel y lo escrito dentro de la pieza se miran en Anuncios → Crear → Revisar)."]),
           "",
           "Enséñaselo a la persona y, sólo con su sí, vuelve a llamar con lo mismo y confirmado: true.",
         ].join("\n");
@@ -331,7 +341,8 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       // Creada: el borrador sobra. Si no se puede borrar, se queda (no se pierde nada).
       await acceso.borrar("anuncios_borradores", { id: f.id, client_id: c.id }).catch(() => {});
       avisar(c);
-      if (lanzar !== true) return `Creada EN PAUSA la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]. No gasta hasta encenderla (activar_anuncios).`;
+      const retoques = creada.retoquesSinApagar ? " OJO: Meta no aceptó apagar sus retoques automáticos desde aquí; se apagan en el Ads Manager (en cada anuncio, «Mejoras de Advantage+»)." : "";
+      if (lanzar !== true) return `Creada EN PAUSA la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]. No gasta hasta encenderla (activar_anuncios).${retoques}`;
       try {
         const status = await lib.cambiarEstado(env, token, { campanaId: String(creada.campana_id), registro: creada, activar: true });
         await acceso.actualizar("campanas_anuncios", { id: creada.id }, {

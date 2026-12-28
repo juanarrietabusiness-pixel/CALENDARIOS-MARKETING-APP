@@ -21,6 +21,7 @@
 //   GET  /revision/agencia                         «Anuncios» de la agencia: cada cliente, su número mágico y lo grave (sólo D1)
 //   POST /clientes/:c/diagnostico { costoMax?, conIA? }   El de antes: la misma revisión con la forma de entonces.
 //                                                  Sin costoMax, el número mágico de los números del negocio
+//   POST /clientes/:c/revision-previa              La revisión antes de publicar un borrador: luces en verde, amarillo y rojo (sólo lee)
 //   POST /clientes/:c/objetos/:id/pausar           Pausar un conjunto o un anuncio de la cuenta del cliente
 //   POST /clientes/:c/conjuntos/:id/presupuesto { diario, confirmado }  Subir o bajar (quien puede lanzar, confirmando)
 //   GET|POST /clientes/:c/borradores · PUT|DELETE /clientes/:c/borradores/:id   Borradores de campaña (0086)
@@ -75,6 +76,7 @@ import { rutasNegocio } from "../lib/negocio.js";
 import { rutasRevision, rutasRevisionGlobal, rutaDiagnostico } from "../lib/revision3q.js";
 import { rutasCiclo } from "../lib/planCampanas.js";
 import { recorridoDelCliente } from "../lib/recorridoAnuncios.js";
+import { revisarBorrador } from "../lib/revisionPrevia.js";
 import { rutasEnPauta } from "../lib/enPauta.js";
 import { COLUMNAS } from "../../src/lib/arbolCampanas.js";
 import { ErrorFormula, limpiarMetrica, limpiarColumnas } from "../../src/lib/columnasAnuncios.js";
@@ -270,7 +272,15 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     if (!b.borrador || typeof b.borrador !== "object") return error("Falta el borrador de la campaña");
     const fila = await crearCampana(env, token, acceso, { cliente, cuenta, borrador: b.borrador, usuario });
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
-    return json({ id: fila.campana_id, nombre: fila.nombre, estado: fila.estado }, 201);
+    return json({ id: fila.campana_id, nombre: fila.nombre, estado: fila.estado, ...(fila.retoquesSinApagar ? { retoquesSinApagar: true } : {}) }, 201);
+  }
+
+  // La revisión antes de publicar (worker/lib/revisionPrevia.js): las luces del borrador. Sólo LEE (D1, Meta y el
+  // enlace del anuncio); no crea ni cambia nada.
+  if (sub === "revision-previa" && metodo === "POST") {
+    const b = (await cuerpo(req)) ?? {};
+    if (!b.borrador || typeof b.borrador !== "object") return error("Falta el borrador de la campaña");
+    return json(await revisarBorrador(env, acceso, { cliente, cuenta, borrador: b.borrador, token }));
   }
 
   if (sub === "campanas" && subId && (accion === "activar" || accion === "pausar") && metodo === "POST") {

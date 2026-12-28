@@ -43,6 +43,8 @@ import { claveDelCliente } from "./estudio/archivos.js";
 import { mediosDe } from "../../src/lib/publicacion.js";
 import { ahora, uuid } from "./ids.js";
 import { conexionEfectiva, DELEGADA } from "./plataforma.js";
+import { hechosGuardados } from "./revisionPrevia.js";
+import { revisionPrevia, rojosDeRevision } from "../../src/lib/revisionPrevia.js";
 
 export class ErrorAnuncios extends Error {
   constructor(mensaje, estado = 400, datos = null) {
@@ -441,6 +443,17 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
   const hoy = fechaEnZona(new Date(), cuenta.zona_horaria || "America/Panama");
   const errores = validarBorrador(entrada, { moneda: cuenta.moneda, minimoDiario: cuenta.minimo_diario, hoy });
   if (errores.length) throw new ErrorAnuncios(errores[0].mensaje, 400, { errores });
+  // La revisión antes de publicar, con lo que se sabe sin salir de la base: lo ROJO no se crea (una frase que habla de
+  // quien lee y nadie dio por revisada, una cuenta cerrada). Lo demás (enlaces, píxel) lo enseña la pantalla.
+  const { hechos } = await hechosGuardados(acceso, { cliente, cuenta });
+  // La página que falta tiene su propio aviso más abajo (409, con dónde se asigna).
+  const rojos = rojosDeRevision(revisionPrevia({ borrador: entrada, moneda: cuenta.moneda, minimoDiario: cuenta.minimo_diario, hoy, hechos })).filter((p) => p.id !== "pagina");
+  if (rojos.length) {
+    throw new ErrorAnuncios(
+      `La revisión antes de publicar tiene ${rojos.length === 1 ? "un punto" : `${rojos.length} puntos`} en rojo: ${rojos[0].titulo}. ${rojos[0].texto} ${rojos[0].aceptable ? "Corrígelo, o una persona lo da por revisado en Anuncios → Crear → Revisar." : ""}`.trim(),
+      400, { revision: rojos },
+    );
+  }
   const borrador = normalizarBorrador(entrada);
   const conjuntos = borrador.conjuntos.slice(0, MAX_CONJUNTOS);
   const anuncios = borrador.anuncios.slice(0, MAX_ANUNCIOS);
@@ -476,10 +489,21 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
     }
     // Un creativo por anuncio, que se reusa en todos los conjuntos: así Meta compara la misma pieza en cada público.
     const idsCreativos = [];
+    // Los retoques automáticos de Meta van APAGADOS (salvo `retoques: "meta"`). Eso nunca se probó contra Meta real:
+    // si rechaza el creativo con esa parte (un nombre que cambió, un formato que no la admite), se crea sin ella y se
+    // AVISA, en vez de dejar a la agencia sin campaña por un extra.
+    let retoquesSinApagar = false;
     for (const i of anuncios.keys()) {
-      const c = await graph(env, token, `/${act}/adcreatives`, {
-        metodo: "POST", params: cuerpoCreativo(borrador, { paginaId: pagina.externo_id, instagramId: instagram?.externo_id ?? null, miniatura: miniaturas[i] ?? "", indice: i }),
-      });
+      const opciones = { paginaId: pagina.externo_id, instagramId: instagram?.externo_id ?? null, miniatura: miniaturas[i] ?? "", indice: i };
+      const params = cuerpoCreativo(borrador, { ...opciones, conRetoques: retoquesSinApagar });
+      let c;
+      try {
+        c = await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params });
+      } catch (e) {
+        if (!params.degrees_of_freedom_spec || !(e instanceof ErrorMeta) || e.transitorio || e.codigo === 190) throw e;
+        retoquesSinApagar = true;
+        c = await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params: cuerpoCreativo(borrador, { ...opciones, conRetoques: true }) });
+      }
       idsCreativos.push(String(c.id));
     }
     const idsAnuncios = [];
@@ -509,9 +533,12 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
     await acceso.insertar("campanas_anuncios", fila);
     await apuntar(acceso, {
       clientId: cliente.id, campanaId, accion: "crear", usuario,
-      detalle: { nombre: fila.nombre, objetivo: fila.objetivo, destino: borrador.destino, presupuesto: JSON.parse(fila.presupuesto), conjuntos: idsConjuntos.length, anuncios: idsAnuncios.length },
+      detalle: {
+        nombre: fila.nombre, objetivo: fila.objetivo, destino: borrador.destino, presupuesto: JSON.parse(fila.presupuesto), conjuntos: idsConjuntos.length, anuncios: idsAnuncios.length,
+        ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}),
+      },
     });
-    return fila;
+    return retoquesSinApagar ? { ...fila, retoquesSinApagar: true } : fila;
   } catch (e) {
     // En pausa no gasta, pero una campaña a medias en la cuenta del
     // cliente es ruido: se borra (con sus hijos). Si el borrado también

@@ -132,6 +132,22 @@
 .anu-revision-anuncios img, .anu-revision-anuncios .anu-medio-video { width: 56px; height: 70px; object-fit: cover; border-radius: var(--radius-sm); flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--surface-3); }
 .anu-revision-anuncios div { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-xs); }
 .anu-revision-anuncios p { margin: var(--sp-1) 0 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* La revisión antes de publicar: las luces */
+.anu-luces { display: flex; flex-direction: column; gap: var(--sp-2); }
+.anu-luces-cabeza { display: flex; gap: var(--sp-2); align-items: flex-start; flex-wrap: wrap; }
+.anu-luces-cabeza .notice { flex: 1 1 260px; margin: 0; }
+.anu-luces-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.anu-luces-lista li { display: flex; gap: var(--sp-2); align-items: flex-start; padding: var(--sp-2); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--fs-xs); min-width: 0; }
+.anu-luces-lista li[data-luz="rojo"] { background: var(--danger-soft); }
+.anu-luces-lista li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.anu-luz { display: inline-flex; flex-shrink: 0; margin-top: 1px; }
+.anu-luz[data-luz="verde"] { color: var(--success); }
+.anu-luz[data-luz="amarillo"] { color: var(--accent-alt); }
+.anu-luz[data-luz="rojo"] { color: var(--danger); }
+.anu-luz[data-luz="manual"] { color: var(--text-dim); }
+.anu-luces-acciones { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; margin-top: var(--sp-1); }
+.anu-luces-visto { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--tap-sm); cursor: pointer; }
+.anu-retoques { margin-top: var(--sp-2); }
 .anu-chips .filter-chip { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .anu-sugeridos { display: flex; flex-direction: column; gap: var(--sp-1); }
 

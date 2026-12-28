@@ -743,6 +743,14 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         await pagina.getByText("Listo en Meta.").waitFor({ timeout: 10_000 });
         await pagina.getByRole("figure", { name: "Vista previa del anuncio" }).getByText("El sofá que se vuelve cama.").waitFor();
         await pagina.getByRole("radio", { name: /Lanzar ya/ }).waitFor();
+        // El paso «Revisar»: la lista en verde, amarillo y rojo (sin Meta conectado, lo que depende de Meta queda
+        // «revísalo tú») y el interruptor de los retoques de Meta.
+        await pagina.getByRole("button", { name: /^Revisar\s*Verde/ }).click();
+        const luces = pagina.getByRole("region", { name: "Revisión antes de publicar" });
+        await luces.getByText("Lo que está escrito dentro de la imagen o del video").waitFor({ timeout: 20_000 });
+        await luces.getByText(/Todavía no se puede subir a Meta|Se puede subir a Meta/).waitFor();
+        await pagina.getByRole("switch", { name: "Dejar que Meta retoque los anuncios" }).waitFor();
+        await noEnBlanco(pagina);
         await pagina.getByRole("button", { name: "Guardar el borrador" }).click();
         await pagina.getByText(/Borrador guardado/).waitFor({ timeout: 20_000 });
         await noEnBlanco(pagina);

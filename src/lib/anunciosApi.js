@@ -87,3 +87,5 @@ export const borrarBorrador = (clientId, id) => pedir(deCliente(clientId, `/borr
 
 // «Anuncios» de la agencia: cada cliente, su número mágico y lo grave del repaso diario (sólo D1).
 export const resumenAgencia = () => pedir("/anuncios/revision/agencia");
+/** La revisión antes de publicar un borrador: { puntos, cuenta, puedeSubir, resumen }. Sólo lee. */
+export const revisionPrevia = (clientId, borrador) => pedir(deCliente(clientId, "/revision-previa"), { method: "POST", body: { borrador } });
