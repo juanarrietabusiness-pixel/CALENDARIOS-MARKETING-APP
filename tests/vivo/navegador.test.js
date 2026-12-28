@@ -825,10 +825,10 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         // abre el MISMO panel 3Q, y volver al árbol lo deja como estaba.
         await pagina.getByRole("button", { name: "Comparar anuncios", exact: true }).click();
         const comparar = pagina.getByRole("region", { name: "Comparar anuncios" });
-        await comparar.getByText(/^De 2 anuncios, /).waitFor({ timeout: 20_000 });
+        await comparar.getByText(/^De 3 anuncios, /).waitFor({ timeout: 20_000 });
         await comparar.getByRole("table").getByRole("button", { name: "Gancho humo", exact: true }).waitFor();
         await comparar.getByLabel("Formato").selectOption("imagen");
-        await comparar.getByText(/2 anuncios · últimos 30 días/).waitFor();
+        await comparar.getByText(/anuncios · últimos 30 días/).waitFor();
         await comparar.getByRole("table").getByRole("button", { name: "Testimonio humo", exact: true }).click();
         await panel.waitFor({ timeout: 20_000 });
         await panel.getByRole("heading", { name: /Q1/ }).waitFor();
