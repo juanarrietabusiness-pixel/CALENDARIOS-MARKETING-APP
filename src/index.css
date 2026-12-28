@@ -2483,9 +2483,18 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
   .barra-inferior-icono { position: relative; display: inline-flex; }
   .barra-inferior-icono .contador-atrasadas { top: -6px; right: -12px; }
   .app-main { padding-bottom: calc(var(--barra-inferior-h) + var(--sp-6) + var(--safe-bottom)); }
-  /* El asistente ya tiene su botón abajo: el de la cabecera sobraría. */
+  /* «＋ Crear», en el centro y más alto que los demás: es lo que se viene a hacer. */
+  .barra-inferior-crear { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 0 7px; background: none; border: none; color: var(--text); font-size: var(--fs-3xs); font-weight: 700; cursor: pointer; }
+  .barra-inferior-crear-boton { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin-top: -22px; border-radius: var(--radius-pill); background: var(--accent); color: #fff; box-shadow: var(--elev-2); border: 3px solid var(--surface); }
+  .barra-inferior-crear:active .barra-inferior-crear-boton { transform: scale(.94); }
+  /* El asistente está dentro de «＋ Crear»: el de la cabecera sobraría. */
   .boton-asistente { display: none; }
+  /* Cabecera corta, y se esconde al bajar (src/hooks/useCabeceraQueSeEsconde.js): más pantalla para el contenido. */
+  :root { --header-h: 52px; }
+  .app-header { transition: transform .2s ease; }
+  :root[data-cabecera-oculta] .app-header { transform: translateY(-100%); }
 }
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) { .app-header { transition: none; } }
 
 /* El asistente acoplado (pantalla ancha) */
 .chat-acoplado {
@@ -2727,6 +2736,15 @@ a.btn, a.btn-icon { text-decoration: none; }
 }
 
 .barra-visita { flex-wrap: wrap; }
+.barra-visita-corto { display: none; }
+/* En el teléfono, una sola línea (docs/auditoria-movil-2026-12.md): con el texto largo se comía 109 px fijos. */
+@media (max-width: 719px) {
+  .barra-visita { flex-wrap: nowrap; gap: var(--sp-2); padding-left: var(--sp-3); padding-right: var(--sp-3); }
+  .barra-visita > span { flex: 1 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .barra-visita-largo { display: none; }
+  .barra-visita-corto { display: inline; }
+  .barra-visita .btn { flex-shrink: 0; }
+}
 /* «Ver en teléfono» sólo tiene sentido desde una pantalla grande. */
 @media (max-width: 719px) { .barra-visita-telefono { display: none; } }
 

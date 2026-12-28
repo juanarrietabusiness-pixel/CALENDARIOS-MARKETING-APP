@@ -34,13 +34,13 @@ export default function BarraVisita({ empresa, prueba = false }) {
       <Icon name={prueba ? "flask" : "eye"} size={18} />
       <span style={{ flex: "1 1 200px" }}>
         {prueba
-          ? <>Estás en tu <strong>negocio de prueba</strong>: lo ves como un cliente y todo funciona. Nada de aquí es real.</>
-          : <>Ves lo de <strong>{empresa}</strong>. Aquí no se cambia nada.</>}
+          ? <><span className="barra-visita-largo">Estás en tu <strong>negocio de prueba</strong>: lo ves como un cliente y todo funciona. Nada de aquí es real.</span><strong className="barra-visita-corto">Negocio de prueba</strong></>
+          : <>Ves lo de <strong>{empresa}</strong><span className="barra-visita-largo">. Aquí no se cambia nada.</span></>}
         {error ? ` ${error}` : ""}
       </span>
       <button type="button" className="btn btn-ghost btn-sm barra-visita-telefono" onClick={enTelefono}><Icon name="smartphone" size={14} /> Ver en teléfono</button>
-      {prueba && <button type="button" className="btn btn-ghost btn-sm" disabled={ocupado} onClick={deCero}>{ocupado ? "Empezando…" : "Empezar de cero"}</button>}
-      <button type="button" className="btn btn-secondary btn-sm" disabled={ocupado} onClick={salir}>{prueba ? "Volver a mi agencia" : "Salir"}</button>
+      {prueba && <button type="button" className="btn btn-ghost btn-sm" disabled={ocupado} onClick={deCero}>{ocupado ? "Empezando…" : <>{/* En el teléfono, una línea: el aviso se comía 109 px fijos. */}<span className="barra-visita-largo">Empezar de cero</span><span className="barra-visita-corto">De cero</span></>}</button>}
+      <button type="button" className="btn btn-secondary btn-sm" disabled={ocupado} onClick={salir}>{prueba ? <><span className="barra-visita-largo">Volver a mi agencia</span><span className="barra-visita-corto">Salir</span></> : "Salir"}</button>
     </div>
   );
 }

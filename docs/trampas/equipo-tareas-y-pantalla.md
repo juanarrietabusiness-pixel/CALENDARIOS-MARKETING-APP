@@ -356,3 +356,10 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **«Deshacer» repone sobre lo que hay AHORA** (`ofrecerDeshacer`, CalendarView.jsx), no pega la foto del mes de antes;
   se va al cambiar de mes; y lo que está en la cola (programado o publicado) sigue preguntando antes de borrarse, porque
   cancelar su programación no vuelve con deshacer.
+- **La barra de abajo del teléfono son cinco botones con «＋ Crear» en el centro** (`BarraInferior.jsx`, `HojaCrear.jsx`;
+  docs/auditoria-movil-2026-12.md). Lo que empieza una pieza se añade a `opcionesDeCrear` (App.jsx), no como otro botón
+  de la barra. Lo que debe abrirse DENTRO del calendario de un cliente (planear, campaña) va por
+  `pedirAlCalendario(clienteId, capa)`: se pide, se navega y el calendario lo toma al montarse; lleva el cliente para que
+  el calendario de otro, todavía montado, no lo abra. Y la cabecera se esconde al bajar sólo por CSS
+  (`data-cabecera-oculta` en `<html>`, por debajo de 1024 px): lo que se pegue arriba con `top: var(--header-h)` queda
+  con ese hueco mientras está escondida.

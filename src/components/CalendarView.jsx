@@ -1,3 +1,4 @@
+import { tomarPedido } from "../lib/pedidoCalendario";
 import { preguntar } from "../lib/preguntar";
 import "./CalendarView.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } from "react";
@@ -290,6 +291,17 @@ export default function CalendarView({
   const [pasoAsistente, setPasoAsistente] = useState(null);
   const mesAbierto = useMemo(() => ({ year: cal.year, month: cal.month }), [cal.year, cal.month]);
   const abrirAsistente = useCallback((paso = null) => { setPasoAsistente(paso); setCapa("asistente"); }, []);
+  // Lo que pide «＋ Crear» desde la barra del teléfono (src/lib/pedidoCalendario.js): planear o la campaña de un producto.
+  useEffect(() => {
+    const tomar = () => {
+      const pedido = tomarPedido(client.id);
+      if (pedido === "planear") { if (negocio) setCapa("planear"); else abrirAsistente(); }
+      else if (pedido === "campana") setCapa("campana");
+    };
+    tomar();
+    window.addEventListener("calendario:pedido", tomar);
+    return () => window.removeEventListener("calendario:pedido", tomar);
+  }, [client.id, negocio, abrirAsistente]);
   // El botón PRINCIPAL del mes (B3): preparar mientras falte algo por escribir, aprobar por dentro o diseñar; después
   // enviar al cliente; con el mes enviado y algo aprobado sin programar, programar. Los otros dos quedan en «···».
   const principal = useMemo(() => {
