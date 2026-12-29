@@ -26,6 +26,9 @@ import { guardarMp4, esCorteDelContainer } from "./render.js";
 import { claveDeArchivo, claveDelCliente } from "./archivos.js";
 import { planDeMejora, NOMBRE_MODO, esFotograma } from "../../../src/lib/mejoraVideo.js";
 import { kitDe } from "./kit.js";
+import { motorVideoDe } from "./motorVideo.js";
+import { apagadasDelEspacio } from "../configIA.js";
+import { modeloApagado } from "../../../src/lib/funcionesPlataforma.js";
 import { pedirAlContenedor, subirClips as subirAlContenedor } from "./cuadros.js";
 import { textoCosto } from "../../../src/lib/estudioCatalogo.js";
 
@@ -68,15 +71,19 @@ async function clavesDeFotos(acceso, cliente, ids = []) {
 
 /**
  * El plan y su costo SIN crear nada (para que la pantalla y Claude lo enseñen antes). → { plan, video }.
- * `cuerpo`: { archivoId (o clave), modo, look?, instruccion?, angulos?, referencias? (ids), factor? }.
+ * `cuerpo`: { archivoId (o clave), modo, look?, instruccion?, angulos?, referencias? (ids), factor?, modelo? }.
  */
 export async function planDelVideo(env, acceso, cliente, cuerpo = {}) {
   const { fila, video } = await videoDelCliente(env, acceso, cliente, cuerpo.archivoId, cuerpo.clave);
   const referencias = cuerpo.modo === "cambiar" ? await clavesDeFotos(acceso, cliente, cuerpo.referencias) : [];
   const activos = Object.fromEntries(Object.entries(estadoMotores(env)).map(([k, v]) => [k, Boolean(v.activo)]));
   const paleta = (kitDe(cliente)?.paleta ?? []).map((c) => c?.hex).filter(Boolean);
-  const plan = planDeMejora({ ...cuerpo, referencias, video, activos, paleta });
+  // El motor para todo del cliente o de la agencia; `cuerpo.modelo` es el que la persona escogió para ESTE video.
+  const [motor, apagadas] = await Promise.all([motorVideoDe(acceso, cliente), apagadasDelEspacio(acceso).catch(() => null)]);
+  const plan = planDeMejora({ ...cuerpo, modelo: String(cuerpo.modelo ?? "").slice(0, 80), motor, referencias, video, activos, paleta });
   if (!plan.ok) throw new ErrorEstudio(plan.error, 400);
+  // Lo que una empresa tiene apagado no se ofrece (crearTrabajo lo rechazaría).
+  plan.motores = (plan.motores ?? []).filter((m) => !modeloApagado(apagadas, { id: m.id, tipo: "video" }));
   return { plan, video, fila };
 }
 
@@ -114,6 +121,7 @@ export async function crearMejora(env, acceso, cliente, cuerpo = {}, { usuario =
   if (plan.costo > 0 && cuerpo.confirmado !== true) {
     throw new ErrorEstudio(`${plan.resumen} Confírmalo para seguir.`, 409, {
       codigo: "confirmar", costo: plan.costo, resumen: plan.resumen, aviso: plan.aviso ?? null,
+      motores: plan.motores, motor: plan.modelo?.id ?? null,
     });
   }
   if (plan.costo > 0) {

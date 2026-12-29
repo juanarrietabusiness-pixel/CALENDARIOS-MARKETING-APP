@@ -120,21 +120,26 @@ import {
   vaciarPapelera, crearCarpeta, renombrarCarpeta, ordenarCarpeta, ponerEnProyecto, borrarCarpeta, archivoPublico, clavesPerdidas,
   paginaDeGaleria, buscarEnGaleria,
 } from "../lib/estudio/galeria.js";
+import { motorVideoDe } from "../lib/estudio/motorVideo.js";
 import { crearMejora, muestraDeColor, textosDeGancho } from "../lib/estudio/mejoraVideo.js";
 import { crearEncargo, avanzarEncargo, cancelarEncargo, finalesDePaso, encargoPublico, encargoConArchivos, accionDeReel } from "../lib/estudio/encargos.js";
 import { ponerPiezasEnPost, ErrorPoner } from "../lib/estudio/ponerPiezas.js";
-import { topeSinPreguntar } from "../lib/configIA.js";
+import { topeSinPreguntar, leerConfigIA } from "../lib/configIA.js";
 
 const ID = /^[\w-]{1,80}$/;
 
 
 /** Una respuesta de error de este módulo: lleva además el `codigo` y el costo, que la pantalla usa para pedir confirmación. */
-const fallo = (e) => json({ error: e.message, ...(e.codigo ? { codigo: e.codigo } : {}), ...(e.costo != null ? { costo: e.costo } : {}), ...(e.usos != null ? { usos: e.usos } : {}), ...(e.que ? { que: e.que } : {}), ...(e.motivo ? { motivo: e.motivo } : {}), ...(e.resumen ? { resumen: e.resumen } : {}), ...(e.aviso ? { aviso: e.aviso } : {}) }, e.estado ?? 400);
+const fallo = (e) => json({ error: e.message, ...(e.codigo ? { codigo: e.codigo } : {}), ...(e.costo != null ? { costo: e.costo } : {}), ...(e.usos != null ? { usos: e.usos } : {}), ...(e.que ? { que: e.que } : {}), ...(e.motivo ? { motivo: e.motivo } : {}), ...(e.resumen ? { resumen: e.resumen } : {}), ...(e.aviso ? { aviso: e.aviso } : {}), ...(e.motores ? { motores: e.motores, motor: e.motor } : {}) }, e.estado ?? 400);
 
 export async function rutasEstudio(req, env, { acceso, usuario, partes, metodo }) {
   const [, a, b, c, d] = partes;
 
-  if (a === "motores" && !b && metodo === "GET") return json({ motores: estadoMotores(env) });
+  if (a === "motores" && !b && metodo === "GET") {
+    // `motorVideo`: el motor de la agencia para todos los videos («» = el recomendado; Ajustes → IA).
+    const config = await leerConfigIA(acceso).catch(() => null);
+    return json({ motores: estadoMotores(env), motorVideo: config?.motor_video ?? "" });
+  }
 
   if (!ID.test(String(a ?? ""))) return noEncontrado("Cliente");
   const cliente = await acceso.leerUno("clients", { id: a });
@@ -175,6 +180,8 @@ export async function rutasEstudio(req, env, { acceso, usuario, partes, metodo }
         // «Crear imágenes sin preguntar» del espacio (Ajustes → IA): el tope por pedido, 0 = apagado. El compositor lo
         // mira antes de su «¿Seguimos?» (src/lib/sinPreguntar.js).
         sinPreguntar: await topeSinPreguntar(acceso),
+        // El motor escogido para los videos de este cliente («» = el recomendado; src/lib/motorDeVideo.js).
+        motorVideo: await motorVideoDe(acceso, cliente),
       });
     }
 

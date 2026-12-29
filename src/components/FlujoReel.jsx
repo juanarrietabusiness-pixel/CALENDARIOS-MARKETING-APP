@@ -11,6 +11,7 @@ import { duracionesDeReel, haceDuracion, duracionDeClip, DURACION_REEL_POR_DEFEC
 import { resultadoDeReel, finalDePaso } from "../lib/encargoReelPuro";
 import { fraseDeAnimar } from "../lib/listoAnimar";
 import { lanzarReel, continuarReel, montarReel, fotogramaFinal, listarEncargos, leerEncargo, seguirEncargo } from "../lib/encargosApi";
+import { avisoDeMotor } from "../lib/motorDeVideo";
 import { textoDelGuionReel } from "../lib/montajeReel";
 import { crearZip } from "../lib/zip";
 import { CopyButton } from "./calendario/primitivas";
@@ -65,6 +66,8 @@ export default function FlujoReel({ client, estudio, inicial = {}, onPoner = nul
   const clienteId = client?.dbId || client?.id;
   const kit = limpiarKit(estudio?.kit);
   const activos = useMemo(() => estudio?.activos ?? {}, [estudio?.activos]);
+  // El motor para todo del cliente o de la agencia («» = el recomendado; lib/motorDeVideo.js).
+  const motor = estudio?.motorVideo ?? "";
   const [paso, setPaso] = useState("idea");
   const [idea, setIdea] = useState(inicial.idea ?? "");
   const [preset, setPreset] = useState(inicial.preset ?? "");
@@ -72,7 +75,7 @@ export default function FlujoReel({ client, estudio, inicial = {}, onPoner = nul
   const [productoId, setProductoId] = useState(inicial.productoId ?? "");
   const [personajes, setPersonajes] = useState([]);
   const [refsMano, setRefsMano] = useState([]); // de la galería, para los fotogramas
-  const rutas = useMemo(() => duracionesDeReel(activos), [activos]);
+  const rutas = useMemo(() => duracionesDeReel(activos, motor), [activos, motor]);
   const [duracion, setDuracion] = useState(() => (rutas.some((d) => d.segundos === DURACION_REEL_POR_DEFECTO) ? DURACION_REEL_POR_DEFECTO : rutas[0]?.segundos ?? DURACION_REEL_POR_DEFECTO));
   // Un anuncio que ya funciona (referencias analizadas del estudio de mercado): el guion sigue su estructura.
   const [referencias, setReferencias] = useState([]);
@@ -130,10 +133,16 @@ export default function FlujoReel({ client, estudio, inicial = {}, onPoner = nul
   const ruta = rutas.find((d) => d.segundos === segundos) ?? null;
   // UN video sólo con un modelo que haga esa duración exacta: lo que pasa de ahí, por clips.
   const modelosVideo = useMemo(() => modelosParaReel(activos).filter((m) => haceDuracion(m, segundos)), [activos, segundos]);
-  const modeloVideo = modelosVideo.find((m) => m.id === modeloVideoId) ?? modelosVideo.find((m) => m.id === ruta?.modelos?.[0]) ?? modelosVideo.find((m) => m.id === modeloRecomendadoParaReel(activos)?.id) ?? modelosVideo[0] ?? null;
+  const modeloVideo = modelosVideo.find((m) => m.id === modeloVideoId) ?? modelosVideo.find((m) => m.id === ruta?.modelos?.[0]) ?? modelosVideo.find((m) => m.id === modeloRecomendadoParaReel(activos, motor)?.id) ?? modelosVideo[0] ?? null;
   const modelosClips = useMemo(() => modelosParaClips(activos), [activos]);
-  const modeloClips = modelosClips.find((m) => m.id === modeloClipsId) ?? modeloParaClips(activos);
+  const modeloClips = modelosClips.find((m) => m.id === modeloClipsId) ?? modeloParaClips(activos, motor);
+  const sugeridoReel = modeloRecomendadoParaReel(activos)?.id;
+  const sugeridoClips = modeloParaClips(activos)?.id;
   const salidaReal = salida === "uno" && !modeloVideo ? "clips" : salida;
+  // El motor para todo que no puede con este reel se dice (si la persona no escogió otro a mano).
+  const avisoMotor = salidaReal === "uno"
+    ? (modeloVideoId ? "" : avisoDeMotor(motor, modeloVideo, { segundos }, activos))
+    : (modeloClipsId ? "" : avisoDeMotor(motor, modeloClips, { inicial: true }, activos));
   const paraTramo = modeloParaTramo(activos);
   const planos = guion?.planos ?? [];
   const estiloTexto = estiloDeMarca(kit, preset, { marca: client.name, rubro: client.industry ?? "", estilo });
@@ -537,15 +546,17 @@ export default function FlujoReel({ client, estudio, inicial = {}, onPoner = nul
         <div className="field">
           <label className="label" htmlFor={`${ids}-mv`}>Modelo del video</label>
           <select id={`${ids}-mv`} className="input" value={modeloVideo?.id ?? ""} onChange={(e) => setModeloVideoId(e.target.value)}>
-            {modelosVideo.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.motor === "prueba" ? "" : ` · ${etiquetaDeCosto(m)}`} · {m.referencias >= 2 ? "con el storyboard" : "desde el primer fotograma"}</option>)}
+            {modelosVideo.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.motor === "prueba" ? "" : ` · ${etiquetaDeCosto(m)}`} · {m.referencias >= 2 ? "con el storyboard" : "desde el primer fotograma"}{m.id === sugeridoReel ? " · recomendado" : ""}</option>)}
           </select>
+          {avisoMotor && <p className="hint" role="note">{avisoMotor}</p>}
         </div>
       ) : (
         <div className="field">
           <label className="label" htmlFor={`${ids}-mc`}>Modelo de los clips</label>
           <select id={`${ids}-mc`} className="input" value={modeloClips?.id ?? ""} onChange={(e) => setModeloClipsId(e.target.value)}>
-            {modelosClips.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.motor === "prueba" ? "" : ` · ${etiquetaDeCosto(m)}`}</option>)}
+            {modelosClips.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.motor === "prueba" ? "" : ` · ${etiquetaDeCosto(m)}`}{m.id === sugeridoClips ? " · recomendado" : ""}</option>)}
           </select>
+          {avisoMotor && <p className="hint" role="note">{avisoMotor}</p>}
           <p className="hint">Cada clip dura lo que su plano, en lo que el modelo admita.</p>
         </div>
       )}

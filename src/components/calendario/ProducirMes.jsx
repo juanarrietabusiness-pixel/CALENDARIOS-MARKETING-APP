@@ -141,7 +141,7 @@ export default function ProducirMes({ client, cal, onPoner, onClose, incrustado 
   useEffect(() => {
     vivo.current = true;
     Promise.all([api.leerEstudio(clienteId), api.leerMotores()])
-      .then(([g, m]) => setEstudio({ kit: limpiarKit(g.kit), motores: m.motores ?? {}, productos: g.productos ?? [], archivos: g.archivos ?? [] }))
+      .then(([g, m]) => setEstudio({ kit: limpiarKit(g.kit), motorVideo: g.motorVideo ?? "", motores: m.motores ?? {}, productos: g.productos ?? [], archivos: g.archivos ?? [] }))
       .catch((e) => setAviso({ ok: false, texto: e.message }));
     return () => { vivo.current = false; };
   }, [clienteId]);
@@ -163,7 +163,7 @@ export default function ProducirMes({ client, cal, onPoner, onClose, incrustado 
           return { date: d.date, post, tipo: "carrusel", modelo, laminas, costo: costoCarrusel(laminas, modelo.costo), error: "" };
         }
         const tipo = tipoDe(post.format);
-        const modelo = api.modeloPreferido(activos, tipo, estudio.kit?.modelos?.[tipo]);
+        const modelo = api.modeloPreferido(activos, tipo, tipo === "video" ? estudio.motorVideo : estudio.kit?.modelos?.[tipo]);
         const preset = presetDePilar(post.pilar, post.pilarSub) || "servicios";
         // El MISMO camino que una pieza hecha a mano (lib/pieza.js): las fotos REALES del producto primero, las
         // referencias del tipo, el logo si cabe, el estilo visual del tipo con su acabado, en alta resolución.

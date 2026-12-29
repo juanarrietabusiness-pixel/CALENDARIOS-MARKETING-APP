@@ -35,7 +35,7 @@ import "./EstudioLote.css";
 const PASOS = ["El anuncio", "La versión"];
 const FILTROS = [["todo", "Todo"], ["video", "Videos"], ["imagen", "Imágenes"]];
 
-export default function EstudioRecrear({ client, archivos = [], productosConFotos = [], inicial = null, activos = {}, onCerrar, onCrear }) {
+export default function EstudioRecrear({ client, archivos = [], productosConFotos = [], inicial = null, activos = {}, motorVideo = "", onCerrar, onCrear }) {
   const ids = useId();
   const clienteId = client.dbId || client.id;
   const [paso, setPaso] = useState(0);
@@ -67,7 +67,7 @@ export default function EstudioRecrear({ client, archivos = [], productosConFoto
   const video = archivo?.tipo === "video";
   const galeria = archivos.filter((a) => !a.borradoAt && (filtro === "todo" || a.tipo === filtro));
   const segundos = duracionDeReferencia(referencia);
-  const motor = video ? motorParaRecrear(activos, { modo, segundos }) : null;
+  const motor = video ? motorParaRecrear(activos, { modo, segundos, motor: motorVideo }) : null;
 
   const subir = async (lista, comoArchivo = (a) => a) => {
     if (!lista?.length) return;
@@ -273,7 +273,7 @@ export default function EstudioRecrear({ client, archivos = [], productosConFoto
                     </div>
                   )}
                   {video && motor && (
-                    <p className="hint" role="note"><strong>Motor recomendado: {motor.modelo.nombre}</strong> ({motor.segundos} s). {motor.porque}</p>
+                    <p className="hint" role="note"><strong>Motor: {motor.modelo.nombre}</strong> ({motor.segundos} s). {motor.porque} {motor.aviso} Lo puedes cambiar en el paso siguiente, antes de crear.</p>
                   )}
                   {video && !motor && <p className="cerebro-error" role="alert">No hay ningún modelo de video con llave que sirva para esto.</p>}
                   {version.descripcion && (

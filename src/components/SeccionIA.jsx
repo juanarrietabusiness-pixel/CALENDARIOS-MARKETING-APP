@@ -4,6 +4,7 @@ import Icon from "./Icon";
 import * as db from "../lib/db";
 import { MODELOS_IA, NIVELES_IA, CONFIG_IA_POR_DEFECTO, MODELOS_FUNCION, FUNCIONES_IA, MOTORES_IMAGEN, MOTORES_VIDEO } from "../lib/configIA";
 import SinPreguntarAjuste from "./SinPreguntarAjuste";
+import MotorVideoAjuste from "./MotorVideoAjuste";
 
 // ============================================================
 // Ajustes → Inteligencia artificial
@@ -58,7 +59,9 @@ export default function SeccionIA({ esAdmin, pulso = 0 }) {
   useEffect(() => { void cargar(); }, [cargar, pulso]);
 
   const cambiar = async (campo, valor) => {
-    if (!esAdmin || (campo !== "ia_modelos" && config[campo] === valor)) return;
+    if (!esAdmin) return false;
+    if (campo !== "ia_modelos" && config[campo] === valor) return true;
+    let bien = false;
     setGuardando(true);
     setFallo("");
     setMensaje("");
@@ -66,11 +69,13 @@ export default function SeccionIA({ esAdmin, pulso = 0 }) {
       const nuevo = await db.saveAjustes({ [campo]: valor });
       setConfig({ ...CONFIG_IA_POR_DEFECTO, ...nuevo });
       setMensaje("Guardado. Se aplica desde la próxima respuesta.");
+      bien = true;
       setModelos(await db.loadModelosIA().catch(() => modelos));
     } catch (e) {
       setFallo(e.message || "No se pudo guardar.");
     }
     setGuardando(false);
+    return bien;
   };
 
   const nivel = NIVELES_IA.find((n) => n.id === config.ia_razonamiento) ?? NIVELES_IA[2];
@@ -200,6 +205,9 @@ export default function SeccionIA({ esAdmin, pulso = 0 }) {
               : "Cada mensaje lleva el calendario entero como contexto. Si el gasto sube, bajar sólo el chat a Medio es lo que menos se nota."}
           </p>
         </div>
+
+        <MotorVideoAjuste valor={config.motor_video ?? ""} deshabilitado={!esAdmin || guardando} 
+          onGuardar={async (v) => { if (!(await cambiar("motor_video", v || null))) throw new Error("No se guardó el motor."); }} />
 
         <SinPreguntarAjuste
           valor={config.sin_preguntar_usd}

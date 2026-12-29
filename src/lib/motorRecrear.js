@@ -14,25 +14,26 @@
 // ============================================================
 
 import { modeloPorId } from "./estudioCatalogo";
+import { porQueNo, avisoDeMotor } from "./motorDeVideo";
 
-// Los motores de prioridad de la agencia (src/lib/motoresVideo.js) van primero. La única excepción es «mismo»:
-// EDITAR el video original sigue empezando por Omni 1.2, el único cuyo pedido con video se comprobó contra Kie (el
-// 17-11-2026; el Omni de calidad alta manda el video como el 1.1, sin probar). Detrás, el Omni completo y los demás.
+// Lo recomendado por la agencia (29-12-2026): MiniMax H3 y, para lo largo, Muse Video 2. Kling queda detrás, para
+// escogerlo a mano. Omni 1.2 (el único cuyo pedido con video se comprobó contra Kie) está en pausa: si vuelve, edita él.
 const PREFERENCIA = Object.freeze({
   mismo: [
-    ["gemini-omni-1-2-kie", "Gemini Omni 1.2 edita el video original (hasta 15 s): conserva el escenario, la cámara y la música, y cambia sólo lo que se le pide. Es el que edita con el pedido ya comprobado."],
-    ["gemini-omni-video-kie", "Gemini Omni en calidad alta (de prioridad): edita el video original conservando el escenario, con la física más creíble."],
-    ["kling-3-omni-kie", "Kling 3.0 Omni (de prioridad) sigue el video de referencia con las fotos del producto, con voz y labios en español."],
-    ["minimax-h3-kie", "MiniMax H3 (de prioridad) sigue el video de referencia en 2K con las fotos del producto."],
-    ["wan-3-kie", "Wan 3.0 (de prioridad) sigue el video de referencia a 1080p."],
+    ["gemini-omni-1-2-kie", "Gemini Omni 1.2 edita el video original (hasta 15 s): conserva el escenario, la cámara y la música, y cambia sólo lo que se le pide."],
+    ["minimax-h3-kie", "MiniMax H3 sigue el video de referencia (hasta 15 s) con las fotos del producto, que cuida bien."],
+    ["muse-video-2-kie", "Muse Video 2 sigue el video de referencia y es el que llega a 30 s, con las fotos del producto (en 720p)."],
+    ["gemini-omni-video-kie", "Gemini Omni en calidad alta: edita el video original conservando el escenario, con la física más creíble."],
+    ["wan-3-kie", "Wan 3.0 sigue el video de referencia a 1080p."],
+    ["kling-3-omni-kie", "Kling 3.0 Omni sigue el video de referencia con las fotos del producto, con voz y labios en español."],
     ["gemini-omni-kie", "Gemini Omni edita el video original: conserva el escenario, la cámara y la música, y cambia sólo lo que se le pide."],
   ],
   version: [
-    ["kling-3-omni-kie", "Kling 3.0 Omni (de prioridad) hace hasta 15 s con varios planos, voz y labios en español y las fotos del producto."],
-    ["gemini-omni-video-kie", "Gemini Omni en calidad alta (de prioridad): hasta 10 s con la física más creíble y las fotos del producto."],
-    ["minimax-h3-kie", "MiniMax H3 (de prioridad): hasta 15 s en 2K con las fotos del producto."],
-    ["wan-3-kie", "Wan 3.0 (de prioridad): 1080p con las fotos del producto de referencia."],
+    ["minimax-h3-kie", "MiniMax H3: hasta 15 s con las fotos del producto, que cuida bien, y cuesta poco."],
     ["muse-video-2-kie", "Muse Video 2 hace hasta 30 s en un solo pedido, con voz en español y las fotos del producto de referencia (en 720p)."],
+    ["gemini-omni-video-kie", "Gemini Omni en calidad alta: hasta 10 s con la física más creíble y las fotos del producto."],
+    ["wan-3-kie", "Wan 3.0: 1080p con las fotos del producto de referencia."],
+    ["kling-3-omni-kie", "Kling 3.0 Omni hace hasta 15 s con varios planos, voz y labios en español y las fotos del producto."],
     ["gemini-omni-1-2-kie", "Gemini Omni 1.2: hasta 15 s con varios planos y las fotos del producto."],
     ["gemini-omni-kie", "Gemini Omni: hasta 10 s con varios planos y las fotos del producto."],
   ],
@@ -50,16 +51,22 @@ export function duracionAdmitida(modelo, segundos = 10) {
 }
 
 /**
- * El motor para recrear: `{ modelo, segundos, porque }` o null si no hay ninguno con llave que sirva.
- * `activos`: { motor: bool }; `segundos`: lo que dura la referencia (del análisis). Pura.
+ * El motor para recrear: `{ modelo, segundos, porque, aviso }` o null si no hay ninguno con llave que sirva.
+ * `activos`: { motor: bool }; `segundos`: lo que dura la referencia (del análisis); `motor`: el motor para
+ * todo (lib/motorDeVideo.js), que va si puede con esto; si no, `aviso` dice por qué va otro. Pura.
  */
-export function motorParaRecrear(activos = {}, { modo = "version", segundos = 10 } = {}) {
+export function motorParaRecrear(activos = {}, { modo = "version", segundos = 10, motor = "" } = {}) {
   const lista = (PREFERENCIA[modo] ?? PREFERENCIA.version)
     .map(([id, porque]) => ({ modelo: modeloPorId(id), porque }))
     .filter(({ modelo }) => disponible(modelo, activos) && (modo !== "mismo" || modelo.video));
   if (!lista.length) return null;
   const quiero = Math.max(4, Math.round(Number(segundos) || 10));
-  // En «version», el primero que llegue a la duración de la referencia; si ninguno llega, el primero de la lista.
-  const elegido = (modo === "version" ? lista.find(({ modelo }) => (duraciones(modelo).at(-1) ?? 0) >= quiero) : null) ?? lista[0];
-  return { modelo: elegido.modelo, segundos: duracionAdmitida(elegido.modelo, quiero), porque: elegido.porque };
+  const necesita = { video: modo === "mismo", referencias: 1, segundos: Math.min(quiero, 30) };
+  if (motor && !porQueNo(motor, necesita, activos)) {
+    const modelo = modeloPorId(motor);
+    return { modelo, segundos: duracionAdmitida(modelo, quiero), porque: "Es tu motor para todo.", aviso: "" };
+  }
+  // El primero que llegue a la duración de la referencia; si ninguno llega, el primero de la lista.
+  const elegido = lista.find(({ modelo }) => (duraciones(modelo).at(-1) ?? 0) >= quiero) ?? lista[0];
+  return { modelo: elegido.modelo, segundos: duracionAdmitida(elegido.modelo, quiero), porque: elegido.porque, aviso: avisoDeMotor(motor, elegido.modelo, necesita, activos) };
 }

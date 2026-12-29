@@ -60,6 +60,8 @@ export const CONFIG_IA_POR_DEFECTO = Object.freeze({
   al_limite: "avisar",
   // «Crear imágenes sin preguntar»: el tope por pedido (0 = apagado; src/lib/sinPreguntar.js).
   sin_preguntar_usd: 0,
+  // El motor de los videos: null = el recomendado; un id = uno para todo (src/lib/motorDeVideo.js).
+  motor_video: null,
 });
 
 /** Qué pasa al llegar al presupuesto del mes. */

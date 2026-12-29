@@ -33,7 +33,7 @@ export default function ReelIA({ client, post, cal = null, forma = "guion", onPo
       .then(([g, m]) => {
         if (!vivo.current) return;
         setEstudio({
-          kit: limpiarKit(g.kit), productos: g.productos ?? [], archivos: g.archivos ?? [],
+          kit: limpiarKit(g.kit), motorVideo: g.motorVideo ?? "", productos: g.productos ?? [], archivos: g.archivos ?? [],
           activos: Object.fromEntries(Object.entries(m.motores ?? {}).map(([k, v]) => [k, v.activo])),
         });
       })

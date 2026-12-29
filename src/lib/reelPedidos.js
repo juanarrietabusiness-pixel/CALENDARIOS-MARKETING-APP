@@ -20,19 +20,18 @@ export function modelosParaReel(activos = {}) {
 }
 
 /**
- * El orden para UN video con todo (el storyboard de referencia): los motores de prioridad que aceptan un
- * storyboard (src/lib/motoresVideo.js) —Kling 3.0 Omni primero: 7 referencias y voz en
- * español; hasta el 29-12-2026 era Seedance 2.5, que Kie retiró—, y detrás los de antes (Omni 1.2, el 1.1, el Flash de Google) para una cuenta sin ellos.
+ * El orden para UN video con todo (el storyboard de referencia). Lo recomendado por la agencia (29-12-2026): MiniMax H3
+ * y, para lo que pasa de 15 s, Muse Video 2. Kling queda detrás: se escoge a mano.
  */
 export const PREFERIDOS_REEL = Object.freeze([
-  "kling-3-omni-kie", "gemini-omni-video-kie", "minimax-h3-kie", "wan-3-kie",
-  "kling-3-kie", "gemini-omni-1-2-kie", "gemini-omni-kie", "gemini-omni-flash",
+  "minimax-h3-kie", "muse-video-2-kie", "gemini-omni-video-kie", "wan-3-kie",
+  "kling-3-omni-kie", "kling-3-kie", "gemini-omni-1-2-kie", "gemini-omni-kie", "gemini-omni-flash",
 ]);
 
-/** El que se escoge si nadie escoge: el primero de `PREFERIDOS_REEL` con llave. */
-export function modeloRecomendadoParaReel(activos = {}) {
+/** El que se escoge si nadie escoge: el motor para todo (`motor`, lib/motorDeVideo.js) si sirve; si no, el primero de `PREFERIDOS_REEL` con llave. */
+export function modeloRecomendadoParaReel(activos = {}, motor = "") {
   const lista = modelosParaReel(activos);
-  return PREFERIDOS_REEL
+  return [motor, ...PREFERIDOS_REEL]
     .map((id) => lista.find((m) => m.id === id)).find(Boolean) ?? lista.find((m) => m.motor !== "prueba") ?? lista[0] ?? null;
 }
 
@@ -96,19 +95,17 @@ export function modelosParaClips(activos = {}) {
 }
 
 /**
- * El orden de los modelos para los CLIPS de un reel (cada uno arranca de su fotograma revisado). Los motores de
- * prioridad que animan una imagen (decisión de la agencia del 19-11-2026: alta gama, no el más barato): Kling 3.0
- * primero (hasta el 29-12-2026 era Seedance 2.5, que Kie retiró) y los que le siguen. Veo 3.1 Lite (~0,03 $/s, el de antes) y Hailuo quedan
- * detrás, para escogerlos a mano o para una cuenta sin los otros.
+ * El orden de los modelos para los CLIPS de un reel (cada uno arranca de su fotograma revisado). Lo recomendado por la
+ * agencia (29-12-2026): MiniMax H3 primero, que cuida el producto y cuesta poco. Kling queda para escogerlo a mano.
  */
 export const PREFERIDOS_CLIPS = Object.freeze([
-  "kling-3-kie", "minimax-h3-kie", "kling-3-omni-kie", "wan-3-kie", "veo-3-1-lite-kie", "hailuo-2-3-kie",
+  "minimax-h3-kie", "muse-video-2-kie", "wan-3-kie", "kling-3-kie", "kling-3-omni-kie", "veo-3-1-lite-kie", "hailuo-2-3-kie",
 ]);
 
-/** El que se escoge si nadie escoge: el primero de `PREFERIDOS_CLIPS` con llave. */
-export function modeloParaClips(activos = {}) {
+/** El que se escoge si nadie escoge: el motor para todo (`motor`) si anima una imagen; si no, el primero de `PREFERIDOS_CLIPS` con llave. */
+export function modeloParaClips(activos = {}, motor = "") {
   const lista = modelosParaClips(activos);
-  return PREFERIDOS_CLIPS
+  return [motor, ...PREFERIDOS_CLIPS]
     .map((id) => lista.find((m) => m.id === id)).find(Boolean) ?? lista.find((m) => m.motor !== "prueba") ?? lista[0] ?? null;
 }
 

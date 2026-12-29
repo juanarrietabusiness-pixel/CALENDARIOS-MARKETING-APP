@@ -65,9 +65,12 @@ describe("recrear un anuncio", () => {
     // Sin Kie no hay nada que sirva: nunca propone un modelo sin llave.
     expect(motorParaRecrear({ higgsfield: false }, { modo: "mismo" })).toBeNull();
     const mismo = motorParaRecrear({ kie: true }, { modo: "mismo", segundos: 25 });
-    // Omni 1.2 está en pausa (falló siempre contra Kie): el siguiente que edita un video.
-    expect(mismo.modelo.id).toBe("gemini-omni-video-kie");
-    expect(mismo.porque).toMatch(/conservando el escenario/);
+    // 25 s: el único que sigue un video y llega. Hasta 15 s, MiniMax H3 (Omni 1.2 está en pausa).
+    expect(mismo.modelo.id).toBe("muse-video-2-kie");
+    expect(motorParaRecrear({ kie: true }, { modo: "mismo", segundos: 12 }).modelo.id).toBe("minimax-h3-kie");
+    expect(motorParaRecrear({ kie: true }, { modo: "mismo", segundos: 12, motor: "wan-3-kie" }).modelo.id).not.toBe("wan-3-kie"); // hace hasta 10 s
+    expect(motorParaRecrear({ kie: true }, { modo: "mismo", segundos: 12, motor: "wan-3-kie" }).aviso).toMatch(/Wan 3.*hasta 10 s/);
+    expect(motorParaRecrear({ kie: true }, { modo: "version", segundos: 10, motor: "kling-3-omni-kie" }).modelo.id).toBe("kling-3-omni-kie");
     const largo = motorParaRecrear({ kie: true }, { modo: "version", segundos: 22 });
     expect(largo.modelo.id).toBe("muse-video-2-kie");
     // Muse admite cualquier segundo hasta 30: el catálogo trae más duraciones: 22 s exactos, sin pagar 30.

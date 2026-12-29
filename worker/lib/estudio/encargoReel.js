@@ -127,6 +127,8 @@ export function prepararReel(cuerpo = {}) {
     reel, comun, salida, revisar,
     video: { ...video, fase: revisar ? "espera" : "nuevo" },
     montaje,
+    // El motor de video que la persona pidió para ESTE reel (al seguirlo no se cambia por el recomendado).
+    ...(cuerpo.motorElegido ? { motorElegido: texto(cuerpo.motorElegido, 80) } : {}),
     calendarId: cuerpo.calendarId && postId ? texto(cuerpo.calendarId, 80) : null, postId,
     // Lo que sale se pone solo en la publicación (salvo que se diga que no).
     poner: Boolean(postId) && cuerpo.poner !== false,
@@ -572,6 +574,7 @@ export function reelPublico(datos = {}) {
     montaje: m ? { fase: m.fase, automatico: Boolean(m.automatico), videoId: m.videoId ?? null, error: m.error ?? "", nota: m.nota ?? "", costo: m.costo ?? null, costoTexto: m.costoTexto ?? "" } : null,
     postId: datos.postId ?? null, calendarId: datos.calendarId ?? null, puesto: datos.puesto ?? null, carpetaId: datos.carpetaId ?? null,
     comun: { modelo: datos.comun?.modelo ?? "" },
+    ...(datos.motorElegido ? { motorElegido: datos.motorElegido } : {}),
   };
 }
 

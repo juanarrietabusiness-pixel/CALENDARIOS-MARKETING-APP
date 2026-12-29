@@ -31,6 +31,8 @@ import { deconstruirVideo, desgloseGuardado } from "./deconstructor.js";
 import { sugerenciaDeDesglose, textoDeSugerencia } from "../../../src/lib/motoresVideo.js";
 import { extraerUgc, leerMercado, ErrorMercado } from "../mercado.js";
 import { kitDe } from "./kit.js";
+import { motorVideoDe } from "./motorVideo.js";
+import { porQueNo, avisoDeMotor } from "../../../src/lib/motorDeVideo.js";
 import { estadoMotores } from "./motores.js";
 import { ErrorEstudio } from "./trabajos.js";
 import { ErrorDiseno } from "./herramientasDiseno.js";
@@ -77,11 +79,11 @@ const enPreferencia = (lista) => {
  * El plan del reel con su costo (sin crear nada): cuántos fotogramas, por qué ruta sale (un video o clips y montaje),
  * con qué modelos y cuánto, más o menos. Pura salvo por los imports.
  */
-export function planDeReel({ guion, activos, kit, salida, modeloVideoId = "", montar = true }) {
+export function planDeReel({ guion, activos, kit, salida, modeloVideoId = "", motor = "", montar = true }) {
   const segundos = Number(guion?.segundos) || DURACION_REEL_POR_DEFECTO;
   const planos = guion?.planos ?? [];
   const imagen = modeloParaFotogramas(activos, kit);
-  const ruta = rutaDeDuracion(activos, segundos);
+  const ruta = rutaDeDuracion(activos, segundos, motor);
   const deUno = modelosParaReel(activos).filter((m) => haceDuracion(m, segundos));
   // Un video sólo con un modelo que haga ESA duración: si ninguno, por clips (nunca un guion de 30 s con uno de 10).
   const pedida = salida === "clips" || salida === "uno" ? salida : ruta?.segundos === segundos ? ruta.ruta : "clips";
@@ -89,7 +91,9 @@ export function planDeReel({ guion, activos, kit, salida, modeloVideoId = "", mo
   const elegido = modeloPorId(modeloVideoId);
   const video = s === "uno"
     ? (elegido && deUno.some((m) => m.id === elegido.id) ? elegido : deUno.find((m) => m.id === ruta?.modelos?.[0]) ?? deUno.find((m) => m.motor !== "prueba") ?? deUno[0] ?? null)
-    : (elegido?.inicial ? elegido : modeloParaClips(activos));
+    : (elegido?.inicial ? elegido : modeloParaClips(activos, motor));
+  // El motor para todo no pudo con este reel: se dice con cuál va, no se cambia a escondidas.
+  const avisoMotor = elegido ? "" : avisoDeMotor(motor, video, s === "uno" ? { segundos } : { inicial: true }, activos);
   const costoFotos = imagen ? planos.length * estimar(imagen, 1, { imageSize: "2K" }) : 0;
   // Con montaje, la toma FIJA (el producto, un beneficio, el cierre) va con su fotograma: ese clip no se paga.
   const conClip = montar ? planos.filter((p) => !esTomaFija(p)) : planos;
@@ -107,6 +111,7 @@ export function planDeReel({ guion, activos, kit, salida, modeloVideoId = "", mo
   ].filter((a) => a.costo > costoVideo);
   const cara = alternativas.sort((a, b) => b.costo - a.costo)[0] ?? null;
   return {
+    ...(avisoMotor ? { avisoMotor } : {}),
     segundos, salida: s, imagen, video, costoFotos, costoVideo, total: costoFotos + costoVideo, planos: planos.length,
     clips: s === "clips" ? conClip.length : 0, fijos: s === "clips" ? planos.length - conClip.length : 0,
     ...(cara ? { cara: { nombre: cara.nombre, costo: cara.costo, ahorro: cara.costo - costoVideo } } : {}),
@@ -164,6 +169,7 @@ export const DEFINICIONES_REEL_MCP = Object.freeze([
         estructura_id: { type: "string", description: "La ESTRUCTURA de guion de la agencia que sigue la voz en off (de ver_estructuras con para=voz). Si se omite, la IA escoge la que encaje y la respuesta dice cuál." },
         video_referencia: { type: "string", description: "Opcional: el ID de la galería de un video YA DESGLOSADO (deconstruir_video) cuya FORMA sigue el guion: el orden de las tomas, el ritmo de cortes, los planos y los movimientos de cámara, con la marca y el producto del cliente (nunca su marca, sus personas ni su texto)." },
         salida: { type: "string", enum: ["uno", "clips"], description: "uno: un solo video con todo; clips: un clip por plano (para montar). Si se omite, la que mejor sale con esa duración." },
+        modelo: { type: "string", description: "Otro motor de video SÓLO para este reel (un id de ver_estudio). Si se omite, el que tenga puesto el cliente o la agencia, o el recomendado." },
         montar: { type: "boolean", description: "true (por defecto): montarlo con la voz, el texto, los subtítulos y el logo, y renderizarlo a mp4." },
         revisar: { type: "boolean", description: "true (por defecto): se para tras el storyboard para que la persona lo revise ANTES de pagar el video (luego continuar_reel). false sólo si la persona pide saltarse la revisión." },
         voz: { type: "string", description: "Otra voz para ESTE reel (un id de ElevenLabs de listar_voces). Si se omite, la de la marca (voz_de_marca la cambia para todos)." },
@@ -277,6 +283,11 @@ export function crearHerramientasReel({ env, acceso, resolverCliente, usuario, b
     const d = await desgloseGuardado(acceso, clienteId, String(archivoId)).catch(() => null);
     return (d ? sugerenciaDeDesglose(d, activos, { conFotogramas: true }) : null)?.principal?.modelo ?? null;
   }
+  /** Un motor pedido a mano que no puede con el reel se dice: no se cambia por otro. */
+  const exigirMotor = (modelo, plan) => {
+    if (!modelo || plan.video?.id === modelo) return;
+    throw new ErrorReel(`${nombreDelModelo(modelo)} no puede con este reel: ${porQueNo(modelo, plan.salida === "uno" ? { segundos: plan.segundos } : { inicial: true }, activosDe(env)) || "no es un motor de video que valga aquí"}. Escoge otro (ver_estudio) o deja el de siempre.`);
+  };
   /** La línea del plan que dice que el video va con el motor del desglose (vacía si no fue así). */
   const lineaDelSugerido = (sugerido, plan) => (sugerido && plan.video?.id === sugerido.id
     ? `El video va con ${sugerido.nombre}: el motor principal que sugiere el desglose del video de referencia (de los de prioridad). Para otro, continuar_reel con modelo=<id>.`
@@ -324,7 +335,7 @@ export function crearHerramientasReel({ env, acceso, resolverCliente, usuario, b
   }
 
   return {
-    async crear_reel({ cliente, idea = "", segundos, planos: planosPedidos = 0, publicacion_id: postId = "", producto_id: productoId = "", estructura_id: estructuraId = "", video_referencia: videoReferenciaId = "", salida, montar = true, revisar = true, voz = "", guion: guionDado, confirmado, confirmado_voz: confirmadoVoz }) {
+    async crear_reel({ cliente, idea = "", segundos, planos: planosPedidos = 0, publicacion_id: postId = "", producto_id: productoId = "", estructura_id: estructuraId = "", video_referencia: videoReferenciaId = "", salida, modelo = "", montar = true, revisar = true, voz = "", guion: guionDado, confirmado, confirmado_voz: confirmadoVoz }) {
       const c = await resolverCliente(cliente);
       return conErrores(async () => {
         const activos = activosDe(env);
@@ -343,8 +354,11 @@ export function crearHerramientasReel({ env, acceso, resolverCliente, usuario, b
         }
         const revisa = revisar !== false;
         // Si el guion sigue un video desglosado, el video sale con el motor que sugiere su desglose (src/lib/motoresVideo.js).
-        const sugerido = await motorDelDesglose(guion, c.id, activos);
-        const plan = planDeReel({ guion, activos, kit, salida, modeloVideoId: sugerido?.id ?? "", montar: montar !== false });
+        // Un motor pedido para este reel, o el motor para todo, mandan sobre esa sugerencia.
+        const motor = await motorVideoDe(acceso, c);
+        const sugerido = modelo || motor ? null : await motorDelDesglose(guion, c.id, activos);
+        const plan = planDeReel({ guion, activos, kit, salida, modeloVideoId: modelo || sugerido?.id || "", motor, montar: montar !== false });
+        exigirMotor(modelo, plan);
         if (!plan.imagen) throw new ErrorReel("No hay ningún modelo de imagen con llave para los fotogramas (Ajustes → IA).");
         if (!plan.video) throw new ErrorReel("No hay ningún modelo de video con llave que haga esto (Ajustes → IA).");
         const cifra = textoDelPlan(plan, { revisar: revisa });
@@ -355,6 +369,7 @@ export function crearHerramientasReel({ env, acceso, resolverCliente, usuario, b
             `NO SE CREÓ NADA TODAVÍA${escrito ? " (sólo se escribió el guion)" : ""}. Plan del reel de ${c.name}: ${cifra}; unos ${textoCosto(total)} ahora${montar !== false ? ", más la voz del montaje (se confirma aparte)" : ""}. ${revisa ? "" : textoDelAhorro(plan)}`.trim(),
             saldo.texto,
             guion.sigueVideo ? `El guion sigue la forma del video ${guion.sigueVideo.archivoId}, toma por toma (${guion.sigueVideo.tomas} tomas).` : "",
+            plan.avisoMotor ?? "",
             lineaDelSugerido(sugerido, plan),
             textoDelGuion(guion),
             `Dile a la persona el guion y la cifra. Sólo si dice que sí, repite crear_reel con guion = este JSON (o corregido) y confirmado=true:\n${JSON.stringify(guion)}`,
@@ -374,6 +389,7 @@ export function crearHerramientasReel({ env, acceso, resolverCliente, usuario, b
           comun: { modelo: plan.imagen.id, estilo: estiloDeMarca(limpiarKit(kit), "", { marca: c.name, rubro: c.industry ?? "" }), fotos, personajes: [], referencias: [] },
           salida: plan.salida, revisar: revisa, video: { modelo: plan.video.id },
           montaje: montar !== false ? { automatico: true, confirmadoVoz: confirmadoVoz === true, vozId: voz } : null,
+          ...(modelo ? { motorElegido: modelo } : {}),
           ...(postId && calendarId ? { calendarId, postId: String(postId) } : {}),
         }, { usuario });
         const r = await estado(fila);
@@ -400,14 +416,19 @@ export function crearHerramientasReel({ env, acceso, resolverCliente, usuario, b
       return conErrores(async () => {
         const e = encargoPublico(fila);
         const activos = activosDe(env);
-        const sugerido = modelo ? null : await motorDelDesglose(e.reel?.reel, cliente.id, activos);
-        const plan = planDeReel({ guion: e.reel?.reel, activos, kit: kitDe(cliente), salida, modeloVideoId: modelo || sugerido?.id || "", montar: montar !== false });
+        // Primero el que se pide ahora; luego el que se escogió al crear el reel; luego el motor para todo.
+        const escogido = modelo || e.reel?.motorElegido || "";
+        const motor = await motorVideoDe(acceso, cliente);
+        const sugerido = escogido || motor ? null : await motorDelDesglose(e.reel?.reel, cliente.id, activos);
+        const plan = planDeReel({ guion: e.reel?.reel, activos, kit: kitDe(cliente), salida, modeloVideoId: escogido || sugerido?.id || "", motor, montar: montar !== false });
+        exigirMotor(modelo, plan);
         if (!plan.video) throw new ErrorReel("No hay ningún modelo de video con llave que haga esto (Ajustes → IA).");
         const saldo = await saldoParaElPlan({ ...plan, imagen: null }, plan.costoVideo);
         if (confirmado !== true) {
           const video = plan.salida === "uno" ? `Un video de ${plan.segundos} s` : `${plan.clips} clips${plan.fijos ? ` (y ${plan.fijos} plano${plan.fijos === 1 ? "" : "s"} de toma fija con su fotograma, sin clip)` : ""}`;
           return [
             `NO SE CREÓ NADA TODAVÍA. ${video} con ${nombreDelModelo(plan.video.id)}: unos ${textoCosto(plan.costoVideo)}${montar !== false ? ", más la voz del montaje (se confirma aparte)" : ""}. ${textoDelAhorro(plan)}`.trim(),
+            plan.avisoMotor ?? "",
             lineaDelSugerido(sugerido, plan),
             saldo.texto,
             "Sólo con el «sí» de la persona, repite con confirmado=true.",

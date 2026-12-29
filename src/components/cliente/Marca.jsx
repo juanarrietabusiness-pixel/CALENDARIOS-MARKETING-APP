@@ -41,6 +41,7 @@ const VozDeMarca = lazy(() => import("../VozDeMarca"));
 const MusicaDeMarca = lazy(() => import("../MusicaDeMarca"));
 // El estilo de los videos animados de la marca y sus imágenes de referencia (lo sigue la IA del guion como obligatorio).
 const EstiloVideoMarca = lazy(() => import("../EstiloVideoMarca"));
+const MotorVideoAjuste = lazy(() => import("../MotorVideoAjuste"));
 // Los ESTILOS DE VIDEO guardados de un video que salió bien (src/lib/estilosVideo.js): nombre, uso y quitar.
 const EstilosVideoGuardados = lazy(() => import("../EstilosVideoGuardados"));
 const IdentidadVideo = lazy(() => import("../IdentidadVideo"));
@@ -168,6 +169,12 @@ function KitYVoz({ client, estudio, lectura, onCambio, onError, parte = "todo" }
         </section>
         <section className="card" aria-label="Estilo de los videos">
           <EstiloVideoMarca kit={estudio.kit} archivos={estudio.archivos ?? []} lectura={lectura} onGuardar={guardar} />
+        </section>
+        <section className="card" aria-label="El motor de los videos">
+          <MotorVideoAjuste
+            key={client.id} cliente={client.name} valor={estudio.kit?.modelos?.video ?? ""} deshabilitado={lectura}
+            onGuardar={(v) => guardar({ ...(estudio.kit ?? {}), modelos: { ...(estudio.kit?.modelos ?? {}), video: v || undefined } })}
+          />
         </section>
         <section className="card" aria-label="Estilos de video guardados">
           <EstilosVideoGuardados client={client} lectura={lectura} />

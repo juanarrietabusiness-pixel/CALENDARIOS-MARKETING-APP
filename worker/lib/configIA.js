@@ -29,6 +29,7 @@
 import { localDelPais } from "./pais.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { limpiarSinPreguntar } from "../../src/lib/sinPreguntar.js";
+import { motorValido } from "../../src/lib/motorDeVideo.js";
 import { limpiarApagadas, hayApagadas, funcionApagada, modeloApagado, textoApagada } from "../../src/lib/funcionesPlataforma.js";
 import { ZONA_POR_DEFECTO, zonaOPorDefecto } from "../../src/lib/zona.js";
 
@@ -118,6 +119,8 @@ export const POR_DEFECTO = Object.freeze({
   al_limite: "avisar",
   // «Crear imágenes sin preguntar»: el tope por pedido en US$; 0 = apagado (src/lib/sinPreguntar.js, 0074).
   sin_preguntar_usd: 0,
+  // El motor de los videos del Estudio: null = el recomendado; un id = uno para todo (src/lib/motorDeVideo.js, 0106).
+  motor_video: null,
 });
 
 /**
@@ -219,6 +222,7 @@ export async function leerConfigIA(acceso) {
     presupuesto_usd: Number.isFinite(presupuesto) && presupuesto >= 0 && fila?.presupuesto_usd != null ? presupuesto : POR_DEFECTO.presupuesto_usd,
     al_limite: ACCIONES_LIMITE.includes(fila?.al_limite) ? fila.al_limite : POR_DEFECTO.al_limite,
     sin_preguntar_usd: limpiarSinPreguntar(fila?.sin_preguntar_usd),
+    motor_video: motorValido(fila?.motor_video) ? fila.motor_video : null,
     // Los créditos que puso la plataforma (0090). Sin plan (la agencia, y todo lo de antes) la clave ni aparece: lo que
     // contesta /api/ajustes a la agencia es lo mismo de siempre (tests/migracion/enrutado.test.js).
     ...(plan ? { plataforma: plan } : {}),

@@ -181,15 +181,15 @@ describe("el guion del montaje", () => {
 });
 
 describe("las duraciones por ruta, con las llaves que hay", () => {
-  it("B7 · con Kie, toda duración va por defecto por CLIPS con el primero de los motores de prioridad (Kling 3.0) y el montaje", () => {
+  it("B7 · con Kie, toda duración va por defecto por CLIPS con el primero de los motores de prioridad (MiniMax H3) y el montaje", () => {
     const lista = duracionesDeReel({ kie: true });
     expect(lista.map((d) => d.segundos)).toEqual(DURACIONES_OBJETIVO);
-    expect(CLIPS_POR_DEFECTO).toBe("kling-3-kie");
+    expect(CLIPS_POR_DEFECTO).toBe("minimax-h3-kie");
     // Veo 3.1 Lite (el de antes) sigue en la lista, para escogerlo.
     for (const d of lista) expect(d).toMatchObject({ ruta: "clips", modelos: expect.arrayContaining(["veo-3-1-lite-kie"]) });
     expect(lista.every((d) => d.modelos[0] === CLIPS_POR_DEFECTO)).toBe(true);
     // Los demás de clips siguen detrás, para escogerlos.
-    expect(lista[0].modelos).toContain("minimax-h3-kie");
+    expect(lista[0].modelos).toContain("kling-3-kie");
   });
   it("sin Kie, lo que un modelo hace en un video sale en UNO y lo demás por clips", () => {
     const lista = duracionesDeReel({ gemini: true });

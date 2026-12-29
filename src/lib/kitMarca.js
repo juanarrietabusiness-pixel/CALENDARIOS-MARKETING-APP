@@ -443,7 +443,7 @@ function limpiarEstiloPorTipo(entrada, estilos = []) {
 }
 
 const ID_MODELO = /^[a-z0-9][a-z0-9.-]{1,60}$/;
-/** { imagen?, video? } con ids que parecen de modelo; si el modelo ya no existe, el Estudio cae en el predeterminado. */
+/** { imagen?, video? } con ids que parecen de modelo (o «recomendado» en video: lib/motorDeVideo.js); si el modelo ya no existe, el Estudio cae en el predeterminado. */
 function limpiarModelosKit(entrada) {
   const e = entrada && typeof entrada === "object" ? entrada : {};
   // `historias`: el de las 3 historias con IA de un post (una imagen); se escoge junto a «Crear 3 con IA».

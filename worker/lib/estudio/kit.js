@@ -20,6 +20,7 @@ import { buscar as buscarCerebro } from "../cerebro/cerebro.js";
 import { pack } from "../cerebro/memoria.js";
 import { claveDelCliente } from "./archivos.js";
 import { modeloPorId, VOCES_OMNI } from "../../../src/lib/estudioCatalogo.js";
+import { RECOMENDADO } from "../../../src/lib/motorDeVideo.js";
 import { ErrorEstudio } from "./trabajos.js";
 import { aBase64 } from "./gemini.js";
 import { limpiarKit, kitVacio, pedidoDeKit, leerKit, pedidoDeRevision, leerRevision } from "../../../src/lib/kitMarca.js";
@@ -114,7 +115,8 @@ export async function guardarKit(env, acceso, cliente, entrada, { conEstilos = f
   }
   // El modelo fijado del cliente: sólo uno que exista en el catálogo y sea de ese tipo.
   // (el de las historias es una imagen)
-  kit.modelos = Object.fromEntries(Object.entries(kit.modelos).filter(([tipo, id]) => modeloPorId(id)?.tipo === (tipo === "historias" ? "imagen" : tipo)));
+  // «recomendado» en video: este cliente no sigue el motor único de la agencia (src/lib/motorDeVideo.js).
+  kit.modelos = Object.fromEntries(Object.entries(kit.modelos).filter(([tipo, id]) => (tipo === "video" && id === RECOMENDADO) || modeloPorId(id)?.tipo === (tipo === "historias" ? "imagen" : tipo)));
   // La fuente: el archivo tiene que estar en `fuentes/` de ESTE cliente y la muestra ser una imagen suya; si no, fuera.
   if (kit.fuente) {
     const f = kit.fuente;

@@ -15,7 +15,8 @@
 // Nada de esto se ha probado contra Kie todavía (sólo la unión, con ffmpeg).
 // ============================================================
 
-import { modeloPorId, estimar, costoUnitario, textoCosto } from "./estudioCatalogo.js";
+import { MODELOS, modeloPorId, porPrecio, estimar, costoUnitario, textoCosto } from "./estudioCatalogo.js";
+import { motorValido, porQueNo, avisoDeMotor, nombreCorto, porqueDe } from "./motorDeVideo.js";
 import { SIN_TEXTO_VIDEO } from "./videoLimpio.js";
 import { colorPorId } from "./coloresVideo.js";
 
@@ -90,26 +91,69 @@ export function duracionPara(modelo, segundos) {
   return lista.find((d) => d >= quiero) ?? lista.at(-1);
 }
 
-/** El modelo que edita un video de `segundos`: hasta 15 s, Omni 1.2 (si no está en pausa) o MiniMax H3; hasta 30 s, Muse Video 2. → modelo | null. Pura. */
-export function modeloQueEdita(segundos) {
-  const omni = modeloPorId("gemini-omni-1-2-kie");
-  if (segundos <= HASTA_OMNI) return omni.enPausa ? modeloPorId("minimax-h3-kie") : omni;
-  if (segundos <= HASTA_LARGO) return modeloPorId("muse-video-2-kie");
-  return null;
+/** ¿Se puede pedir con estas llaves? */
+const usable = (m, activos) => motorValido(m.id) && Boolean(activos[m.motor]);
+
+/**
+ * Los motores que pueden EDITAR un video de `segundos` con `referencias` fotos, el recomendado primero: hasta 15 s,
+ * Omni 1.2 (si no está en pausa) o MiniMax H3; hasta 30 s, Muse Video 2; los demás, del más barato al más caro. Pura.
+ */
+export function motoresQueEditan(segundos, activos = { kie: true }, referencias = 0) {
+  const lista = porPrecio(MODELOS.filter((m) => usable(m, activos) && !porQueNo(m.id, { video: true, referencias, segundos: Math.floor(segundos) })), activos);
+  const largo = segundos > HASTA_OMNI;
+  const primero = ["gemini-omni-1-2-kie", "minimax-h3-kie", "muse-video-2-kie"].map((id) => lista.find((m) => m.id === id))
+    .filter((m) => m && !(largo && m.id !== "muse-video-2-kie"));
+  return segundos > HASTA_LARGO ? [] : [...primero, ...lista.filter((m) => !primero.includes(m) && !(largo && duracionPara(m, segundos) < segundos))];
 }
 
-/** Los ajustes del modelo que edita para este video. Pura. */
-function ajustesDeEdicion(modelo, video) {
+/** El que se recomienda para editar un video de `segundos`. → modelo | null. Pura. */
+export const modeloQueEdita = (segundos, activos = { kie: true }) => motoresQueEditan(segundos, activos)[0] ?? null;
+
+/** Los que hacen un trozo nuevo desde un cuadro del video (`rol` start) o que termina en él (`rol` end), MiniMax H3 primero. Pura. */
+export function motoresDeCuadro(rol, activos = { kie: true }) {
+  const lista = porPrecio(MODELOS.filter((m) => usable(m, activos) && !porQueNo(m.id, rol === "end" ? { soloFinal: true } : { inicial: true })), activos);
+  const primero = lista.filter((m) => m.id === "minimax-h3-kie");
+  return [...primero, ...lista.filter((m) => !primero.includes(m))];
+}
+
+/** La resolución con que edita: buena y sin pagar de más (Omni a 1080p cuesta casi lo mismo; MiniMax en 2K, un 60 % más). */
+function resolucionPara(modelo) {
+  const valores = modelo.ajustes?.resolution?.valores ?? [];
+  const quiero = [...(modelo.id === "gemini-omni-1-2-kie" ? ["1080p"] : []), "720p", "720P", "768P", "1080p"].find((v) => valores.includes(v));
+  return quiero ? { resolution: quiero } : {};
+}
+
+/** Los ajustes de un motor para `segundos` de este video. Pura. */
+function ajustesDeEdicion(modelo, video, segundos = video.duracion, { conSonido = false } = {}) {
   const proporcion = proporcionPara(modelo, video.ancho, video.alto);
   return {
     ...(proporcion ? { aspectRatio: proporcion } : {}),
-    duration: String(duracionPara(modelo, video.duracion)),
-    // Omni a 1080p cuesta casi lo mismo que a 720p; MiniMax en 2K, un 60 % más; Muse sólo hace 720p.
-    resolution: { "gemini-omni-1-2-kie": "1080p", "minimax-h3-kie": "768P" }[modelo.id] ?? "720p",
-    // El sonido lo pone el ORIGINAL al unir: el del modelo no se usa.
-    ...(modelo.ajustes?.sonido ? { sonido: "no" } : {}),
+    duration: String(duracionPara(modelo, segundos)),
+    ...resolucionPara(modelo),
+    // El sonido lo pone el ORIGINAL al unir: el del modelo no se usa (salvo en un trozo nuevo, que lleva el suyo).
+    ...(modelo.ajustes?.sonido && !conSonido ? { sonido: "no" } : {}),
   };
 }
+
+/**
+ * Con qué motor va: el escogido para ESTE video (`pedido`), el motor para todo (`motor`) o el recomendado (el primero de
+ * `lista`). → { modelo, aviso, motores: [{ id, nombre, costo, recomendado, porque }] } o { error }. `necesita`: lo que
+ * hay que poder hacer (para decir por qué uno no puede). `veces`: cuántos videos se piden. Pura.
+ */
+function escogerMotor(lista, { pedido = "", motor = "", necesita = {}, ajustesDe, veces = 1 }) {
+  if (pedido && !lista.some((m) => m.id === pedido)) {
+    return { error: `${nombreCorto(modeloPorId(pedido)) || pedido} no puede con esto: ${porQueNo(pedido, necesita) || "no sirve para este video"}. Escoge otro motor.` };
+  }
+  const modelo = lista.find((m) => m.id === pedido) ?? lista.find((m) => m.id === motor) ?? lista[0];
+  return {
+    modelo, aviso: pedido ? "" : avisoDeMotor(motor, modelo, necesita),
+    motores: lista.map((m, i) => ({
+      id: m.id, nombre: nombreCorto(m), costo: Math.round(estimar(m, 1, ajustesDe(m)) * veces * 1000) / 1000,
+      recomendado: i === 0, porque: i === 0 ? porqueDe(m.id) : "",
+    })),
+  };
+}
+const juntar = (...avisos) => avisos.filter(Boolean).join(" ") || undefined;
 
 /** El prompt de un LOOK. Pura. */
 export const promptDeLook = (look) => [
@@ -208,12 +252,16 @@ const textosDe = (lista) => [...new Set((Array.isArray(lista) ? lista : [lista])
  * bytes }; `activos`: { motor: bool }; `paleta`: los colores del kit (para el texto del gancho). Pura: el Worker la usa
  * para crear el encargo (con la clave ya comprobada) y la pantalla para enseñar el costo antes.
  *
+ * `motor`: el motor para todo del cliente o de la agencia (lib/motorDeVideo.js); `modelo`: el escogido para ESTE video.
+ * El plan trae `motores`: los que pueden con esto, con el costo de cada uno, para poder cambiarlo antes de pagar.
+ *
  * Un tramo es un trozo de UN clip: `fuente` "original" o el índice del paso (lo que hizo el modelo), con `audio` si no
  * es el del original en ese segundo. Un fotograma (`fotograma:<s>`) en los medios lo cambia el servidor por su clave.
  */
 export function planDeMejora({
   modo, video = {}, look = "", instruccion = "", angulos = [], referencias = [], factor = "2", activos = {},
   color = "", textos = [], momento = null, saltar = 0, segundos = 6, hacia = "final", idea = "", paleta = [],
+  motor = "", modelo: pedido = "",
 } = {}) {
   if (!MODOS_MEJORA.includes(modo)) return { ok: false, error: "Escoge qué hacer con el video." };
   const duracion = Number(video.duracion) || 0;
@@ -260,54 +308,74 @@ export function planDeMejora({
     };
   }
 
-  // ---- Lo que hace MiniMax H3 (admite SÓLO el cuadro final) desde un FOTOGRAMA del original: alargar, una entrada nueva, un cierre nuevo.
+  // ---- Lo que se hace desde un FOTOGRAMA (los que terminan en un cuadro sin partir de otro: hoy, sólo MiniMax H3) del original: alargar, una entrada nueva, un cierre nuevo.
   if (["alargar", "gancho-ia", "cierre-ia"].includes(modo)) {
-    const modelo = modeloPorId("minimax-h3-kie");
-    const proporcion = proporcionPara(modelo, video.ancho, video.alto);
-    const base = { ...(proporcion ? { aspectRatio: proporcion } : {}), resolution: "768P" };
+    const alInicio = modo === "gancho-ia" || (modo === "alargar" && hacia === "inicio");
+    const rol = alInicio ? "end" : "start";
+    const necesita = alInicio ? { soloFinal: true } : { inicial: true };
+    const pedidos = modo === "alargar" ? (ALARGAR.includes(Number(segundos)) ? Number(segundos) : 6) : SEGUNDOS_GANCHO;
+    const ajustesPara = (m) => ajustesDeEdicion(m, video, pedidos, { conSonido: true });
     const extra = String(idea ?? "").trim().slice(0, 500);
+    const posibles = motoresDeCuadro(rol, activos);
+    if (!posibles.length) return { ok: false, error: "Ningún motor con llave puede hacer esto." };
     if (modo === "alargar") {
-      const s = ALARGAR.includes(Number(segundos)) ? Number(segundos) : 6;
-      const alInicio = hacia === "inicio";
-      const ajustes = { ...base, duration: String(s) };
+      const e = escogerMotor(posibles, { pedido, motor, necesita, ajustesDe: ajustesPara });
+      if (e.error) return { ok: false, error: e.error };
+      const { modelo } = e;
+      const ajustes = ajustesPara(modelo);
+      const s = Number(ajustes.duration);
       const costo = estimar(modelo, 1, ajustes);
       const prompt = alInicio ? promptDeAntes(extra) : promptDeSeguir(extra);
       return {
-        ok: true, modo, modelo, costo, titulo: `Alargado ${s} s ${alInicio ? "al principio" : "al final"}`,
-        resumen: `MiniMax H3 hace ${s} s más ${alInicio ? "ANTES del principio, terminando en su primer cuadro" : "desde el último cuadro, siguiendo la escena"}: ${textoCosto(costo)}. Tu audio suena donde estaba; en lo nuevo, el ambiente del modelo.`,
+        ok: true, modo, modelo, motores: e.motores, costo, titulo: `Alargado ${s} s ${alInicio ? "al principio" : "al final"}`,
+        resumen: `${nombreCorto(modelo)} hace ${s} s más ${alInicio ? "ANTES del principio, terminando en su primer cuadro" : "desde el último cuadro, siguiendo la escena"}: ${textoCosto(costo)}. Tu audio suena donde estaba; en lo nuevo, el ambiente de la escena.`,
+        aviso: juntar(e.aviso),
         pasos: [{ id: "alargar", titulo: `${s} s más`, pedido: { modelo: modelo.id, prompt, n: 1, ajustes, medios: alInicio ? { end: [fotogramaEn(0)] } : { start: [fotogramaEn(-0.05)] } } }],
         union: { versiones: [unaVersion(alInicio ? [delPaso(0, s), original(0, duracion)] : [original(0, duracion), delPaso(0, s)])] },
       };
     }
     const ideas = textosDe(textos.length ? textos : extra);
     if (!ideas.length) return { ok: false, error: modo === "cierre-ia" ? "Escribe qué pasa en el cierre nuevo." : "Escribe qué pasa en la entrada nueva (una idea por gancho)." };
-    const ajustes = { ...base, duration: String(SEGUNDOS_GANCHO) };
+    const e = escogerMotor(posibles, { pedido, motor, necesita, ajustesDe: ajustesPara, veces: ideas.length });
+    if (e.error) return { ok: false, error: e.error };
+    const { modelo } = e;
+    const ajustes = ajustesPara(modelo);
+    const largoNuevo = Number(ajustes.duration);
     const unidad = estimar(modelo, 1, ajustes);
     const costo = Math.round(unidad * ideas.length * 1000) / 1000;
     if (modo === "gancho-ia") {
       const corte = Math.max(0, Math.min(Number(saltar) || 0, duracion - 1));
       return {
-        ok: true, modo, modelo, costo, titulo: `${ideas.length} ${ideas.length === 1 ? "entrada nueva" : "entradas nuevas"} con IA`,
-        resumen: `MiniMax H3 hace ${ideas.length === 1 ? "una entrada nueva" : `${ideas.length} entradas nuevas`} de ${SEGUNDOS_GANCHO} s que ${ideas.length === 1 ? "termina" : "terminan"} justo en el cuadro donde sigue tu video${corte ? ` (segundo ${enSegundos(corte)})` : ""}: ${textoCosto(costo)}. Desde ahí, tu audio original.`,
-        aviso: "Si tu video empieza con alguien hablando a cámara, la voz de la entrada nueva no será la suya: mejor un gancho sin IA (el momento fuerte con texto).",
+        ok: true, modo, modelo, motores: e.motores, costo, titulo: `${ideas.length} ${ideas.length === 1 ? "entrada nueva" : "entradas nuevas"} con IA`,
+        resumen: `${nombreCorto(modelo)} hace ${ideas.length === 1 ? "una entrada nueva" : `${ideas.length} entradas nuevas`} de ${largoNuevo} s que ${ideas.length === 1 ? "termina" : "terminan"} justo en el cuadro donde sigue tu video${corte ? ` (segundo ${enSegundos(corte)})` : ""}: ${textoCosto(costo)}. Desde ahí, tu audio original.`,
+        aviso: juntar(e.aviso, "Si tu video empieza con alguien hablando a cámara, la voz de la entrada nueva no será la suya: mejor un gancho sin IA (el momento fuerte con texto)."),
         pasos: ideas.map((t, i) => ({ id: `gancho-${i + 1}`, titulo: `Entrada ${i + 1}`, pedido: { modelo: modelo.id, prompt: promptDeEntrada(t), n: 1, ajustes, medios: { end: [fotogramaEn(corte)] } } })),
-        union: { versiones: ideas.map((t, i) => unaVersion([delPaso(i, SEGUNDOS_GANCHO), original(corte, duracion)], { requiere: [i], titulo: t })) },
+        union: { versiones: ideas.map((t, i) => unaVersion([delPaso(i, largoNuevo), original(corte, duracion)], { requiere: [i], titulo: t })) },
       };
     }
     const fin = Math.max(1, duracion - Math.max(0, Math.min(Number(saltar) || 0, duracion - 1)));
     return {
-      ok: true, modo, modelo, costo, titulo: `${ideas.length} ${ideas.length === 1 ? "cierre nuevo" : "cierres nuevos"} con IA`,
-      resumen: `MiniMax H3 hace ${ideas.length === 1 ? "un cierre nuevo" : `${ideas.length} cierres nuevos`} de ${SEGUNDOS_GANCHO} s que ${ideas.length === 1 ? "sale" : "salen"} del cuadro del segundo ${enSegundos(fin)}: ${textoCosto(costo)}. Hasta ahí, tu video con su audio.`,
+      ok: true, modo, modelo, motores: e.motores, costo, titulo: `${ideas.length} ${ideas.length === 1 ? "cierre nuevo" : "cierres nuevos"} con IA`,
+      resumen: `${nombreCorto(modelo)} hace ${ideas.length === 1 ? "un cierre nuevo" : `${ideas.length} cierres nuevos`} de ${largoNuevo} s que ${ideas.length === 1 ? "sale" : "salen"} del cuadro del segundo ${enSegundos(fin)}: ${textoCosto(costo)}. Hasta ahí, tu video con su audio.`,
+      aviso: juntar(e.aviso),
       pasos: ideas.map((t, i) => ({ id: `cierre-${i + 1}`, titulo: `Cierre ${i + 1}`, pedido: { modelo: modelo.id, prompt: promptDeCierre(t), n: 1, ajustes, medios: { start: [fotogramaEn(fin)] } } })),
-      union: { versiones: ideas.map((t, i) => unaVersion([original(0, fin), delPaso(i, SEGUNDOS_GANCHO)], { requiere: [i], titulo: t })) },
+      union: { versiones: ideas.map((t, i) => unaVersion([original(0, fin), delPaso(i, largoNuevo)], { requiere: [i], titulo: t })) },
     };
   }
 
-  const modelo = modeloQueEdita(duracion);
-  if (!modelo) return { ok: false, error: `El video dura ${enSegundos(duracion)}: para cambiar la luz, algo de la escena o los ángulos, hasta ${HASTA_LARGO} s (recórtalo antes). Escalar y color sí admiten videos largos.` };
-  const ajustes = ajustesDeEdicion(modelo, { ...video, duracion });
+  const fotos = modo === "cambiar" ? [...new Set((referencias ?? []).filter(Boolean))].slice(0, MAX_REFERENCIAS_MEJORA) : [];
+  const elegidos = modo === "angulos" ? [...new Set(angulos ?? [])].map(anguloPorId).filter(Boolean) : [];
+  const posibles = motoresQueEditan(duracion, activos, fotos.length);
+  if (!posibles.length) return { ok: false, error: `El video dura ${enSegundos(duracion)}: para cambiar la luz, algo de la escena o los ángulos, hasta ${HASTA_LARGO} s (recórtalo antes). Escalar y color sí admiten videos largos.` };
+  const ajustesPara = (m) => ajustesDeEdicion(m, { ...video, duracion });
+  const e = escogerMotor(posibles, {
+    pedido, motor, necesita: { video: true, referencias: fotos.length, segundos: Math.ceil(duracion) }, ajustesDe: ajustesPara, veces: Math.max(1, elegidos.length),
+  });
+  if (e.error) return { ok: false, error: e.error };
+  const { modelo } = e;
+  const ajustes = ajustesPara(modelo);
   const unidad = estimar(modelo, 1, ajustes);
-  const nombreModelo = modelo.nombre.replace(/ \(Kie\).*/, "");
+  const nombreModelo = nombreCorto(modelo);
   const cubre = Number(ajustes.duration);
   const recorte = cubre < duracion ? ` El modelo hace ${cubre} s: lo que pase de ahí queda fuera.` : "";
   const uno = { versiones: [{ tramos: [{ fuente: 0, desde: 0, hasta: Math.min(duracion, cubre) }], copiar: true }] };
@@ -316,7 +384,7 @@ export function planDeMejora({
     const l = lookPorId(look);
     if (!l) return { ok: false, error: "Escoge un look." };
     return {
-      ok: true, modo, modelo, costo: unidad, titulo: `Look: ${l.nombre}`,
+      ok: true, modo, modelo, motores: e.motores, aviso: juntar(e.aviso), costo: unidad, titulo: `Look: ${l.nombre}`,
       resumen: `${nombreModelo} cambia la luz y el color («${l.nombre}», ${cubre} s): ${textoCosto(unidad)}. Conserva el audio original.${recorte}`,
       pasos: [{ id: "look", titulo: l.nombre, pedido: { modelo: modelo.id, prompt: promptDeLook(l), n: 1, ajustes, medios } }],
       union: uno,
@@ -327,9 +395,8 @@ export function planDeMejora({
     const que = String(instruccion ?? "").trim();
     if (que.length < 3) return { ok: false, error: "Escribe qué quieres cambiar del video." };
     if (que.length > 600) return { ok: false, error: "La instrucción es demasiado larga (600 caracteres como mucho)." };
-    const fotos = [...new Set((referencias ?? []).filter(Boolean))].slice(0, MAX_REFERENCIAS_MEJORA);
     return {
-      ok: true, modo, modelo, costo: unidad, titulo: "Cambio en el video",
+      ok: true, modo, modelo, motores: e.motores, aviso: juntar(e.aviso), costo: unidad, titulo: "Cambio en el video",
       resumen: `${nombreModelo} cambia «${que.slice(0, 80)}»${fotos.length ? ` con ${fotos.length === 1 ? "tu foto" : `${fotos.length} fotos`} de referencia` : ""} (${cubre} s): ${textoCosto(unidad)}. Conserva el audio original.${recorte}`,
       pasos: [{ id: "cambiar", titulo: "Cambio", pedido: { modelo: modelo.id, prompt: promptDeCambio(que, fotos.length > 0), n: 1, ajustes, medios: { ...medios, ...(fotos.length ? { reference: fotos } : {}) } } }],
       union: uno,
@@ -337,14 +404,13 @@ export function planDeMejora({
   }
 
   // Varios ángulos.
-  const elegidos = [...new Set(angulos ?? [])].map(anguloPorId).filter(Boolean);
   if (elegidos.length < MIN_ANGULOS || elegidos.length > MAX_ANGULOS) return { ok: false, error: `Escoge de ${MIN_ANGULOS} a ${MAX_ANGULOS} ángulos.` };
   const costo = Math.round(unidad * elegidos.length * 1000) / 1000;
   const largo = Math.min(duracion, cubre);
   return {
-    ok: true, modo, modelo, costo, titulo: `${elegidos.length} ángulos de la toma`,
+    ok: true, modo, modelo, motores: e.motores, costo, titulo: `${elegidos.length} ángulos de la toma`,
     resumen: `${nombreModelo} graba ${elegidos.length} cámaras nuevas de la misma toma (${cubre} s cada una): ${textoCosto(costo)}. Después se monta solo, saltando de cámara cada ${CORTE_ANGULOS} s, con el audio original.${recorte}`,
-    aviso: "Si en el video alguien habla a cámara, en los ángulos nuevos la boca no coincidirá con la voz: funciona mejor con tomas sin habla (producto, ambiente, acción) o con la voz en off.",
+    aviso: juntar(e.aviso, "Si en el video alguien habla a cámara, en los ángulos nuevos la boca no coincidirá con la voz: funciona mejor con tomas sin habla (producto, ambiente, acción) o con la voz en off."),
     pasos: elegidos.map((a) => ({ id: `angulo-${a.id}`, titulo: a.nombre, pedido: { modelo: modelo.id, prompt: promptDeAngulo(a), n: 1, ajustes, medios } })),
     union: { versiones: [unaVersion(tramosDeAngulos(largo, elegidos.length))] },
   };

@@ -1,6 +1,7 @@
 import "./MejorarVideo.css";
 import { Suspense, lazy, useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
+import SelectorMotorVideo from "./SelectorMotorVideo";
 import { useDialogA11y } from "../hooks/useDialogA11y";
 import { mejorarVideo, seguirEncargo, muestraDeColor } from "../lib/encargosApi";
 import { textoDePaso } from "../lib/encargos";
@@ -81,24 +82,27 @@ export default function MejorarVideo({ clienteId, archivo, cliente = null, onCer
     return () => { sigue = false; pedidas.current = false; };
   }, [modo, clienteId, archivo]);
 
-  const cuerpo = () => ({
+  // El motor escogido para ESTE video, en la caja del costo («» = el que toque: el motor para todo o el recomendado).
+  const [motor, setMotor] = useState("");
+  const cuerpo = (con = motor) => ({
+    ...(con ? { modelo: con } : {}),
     ...(archivo?.id ? { archivoId: archivo.id } : { clave: archivo?.clave ?? archivo?.src ?? "" }),
     modo, factor, look, instruccion, angulos, referencias: fotos.map((f) => f.id), seguido: true,
     color, segundos, hacia, idea,
   });
   // Cambiar lo escogido deja el costo de antes sin valor.
-  const cambiar = (fn) => (...args) => { setCosto(null); setError(""); fn(...args); };
+  const cambiar = (fn) => (...args) => { setCosto(null); setMotor(""); setError(""); fn(...args); };
 
-  const pedirCosto = async () => {
+  const pedirCosto = async (con = motor) => {
     if (ocupado) return;
     setOcupado(true);
     setError("");
     try {
       // Sin `confirmado`, el servidor nunca crea nada que cueste: contesta 409 con el costo. Lo gratis (el color) se hace ya.
-      const r = await mejorarVideo(clienteId, cuerpo());
+      const r = await mejorarVideo(clienteId, cuerpo(con));
       if (r?.encargo) { setOcupado(false); return seguir(r.encargo); }
     } catch (e) {
-      if (e?.estado === 409 && e.datos?.codigo === "confirmar") setCosto({ costo: e.datos.costo, resumen: e.datos.resumen ?? e.message, aviso: e.datos.aviso ?? null });
+      if (e?.estado === 409 && e.datos?.codigo === "confirmar") setCosto({ costo: e.datos.costo, resumen: e.datos.resumen ?? e.message, aviso: e.datos.aviso ?? null, motores: e.datos.motores ?? [], motor: e.datos.motor ?? "" });
       else setError(e.message);
     }
     setOcupado(false);
@@ -272,6 +276,7 @@ export default function MejorarVideo({ clienteId, archivo, cliente = null, onCer
               <div className="mejorar-video-costo" role="alertdialog" aria-labelledby={`${id}-c`}>
                 <p id={`${id}-c`} style={{ margin: 0 }}><strong>{costo.resumen}</strong></p>
                 {costo.aviso && <p className="hint" style={{ margin: 0 }}>{costo.aviso}</p>}
+                <SelectorMotorVideo motores={costo.motores} valor={costo.motor} disabled={ocupado} onCambiar={(m) => { setMotor(m); void pedirCosto(m); }} />
                 <div className="mejorar-video-botones">
                   <button type="button" className="btn btn-primary" onClick={confirmar} disabled={ocupado} aria-busy={ocupado || undefined}><Icon name="check" size={16} /> Sí, hacerlo</button>
                   <button type="button" className="btn btn-ghost" onClick={() => setCosto(null)} disabled={ocupado}>Cambiar algo</button>
@@ -279,7 +284,7 @@ export default function MejorarVideo({ clienteId, archivo, cliente = null, onCer
               </div>
             ) : (
               <div className="mejorar-video-botones">
-                <button type="button" className="btn btn-primary" onClick={pedirCosto} disabled={ocupado || !puedePedir} aria-busy={ocupado || undefined}>
+                <button type="button" className="btn btn-primary" onClick={() => pedirCosto()} disabled={ocupado || !puedePedir} aria-busy={ocupado || undefined}>
                   <Icon name="sparkles" size={16} /> {modo === "color" ? (ocupado ? "Poniendo el color…" : "Poner el color (gratis)") : ocupado ? "Calculando…" : "Ver cuánto cuesta"}
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={onCerrar}>Cancelar</button>

@@ -23,10 +23,10 @@ export function modelosParaProducto(activos = {}) {
   return porPrecio(MODELOS.filter((m) => !m.enPausa && sirveParaProducto(m) && duracionesDe(m).length && (m.motor === "prueba" || activos[m.motor])), activos);
 }
 
-/** El que se escoge si nadie escoge: el de la lista de preferencia con llave; si no, el primero que no sea de prueba. */
-export function modeloParaProducto(activos = {}) {
+/** El que se escoge si nadie escoge: el motor para todo (`motor`) si sirve; si no, el de la lista de preferencia con llave; si no, el primero que no sea de prueba. */
+export function modeloParaProducto(activos = {}, motor = "") {
   const lista = modelosParaProducto(activos);
-  return PREFERIDOS_PRODUCTO.map((id) => lista.find((m) => m.id === id)).find(Boolean) ?? lista.find((m) => m.motor !== "prueba") ?? lista[0] ?? null;
+  return [motor, ...PREFERIDOS_PRODUCTO].map((id) => lista.find((m) => m.id === id)).find(Boolean) ?? lista.find((m) => m.motor !== "prueba") ?? lista[0] ?? null;
 }
 
 /** Las fotos del producto como apoyos de una pieza, dejando un hueco para el logo si va. Pura. */
