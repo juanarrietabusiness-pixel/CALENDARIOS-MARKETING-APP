@@ -24,8 +24,9 @@
 // pago se leen como dice su documentación. Por eso lo que viene de esas lecturas nunca bloquea solo: va en amarillo.
 // ============================================================
 
-import { validarBorrador, normalizarBorrador, destinoDe, OBJETIVOS, CATEGORIAS_ESPECIALES, etiquetasDelAnuncio } from "./anuncios.js";
+import { validarBorrador, normalizarBorrador, destinoDe, variantesDe, anunciosDelConjunto, puntoDelLocal, OBJETIVOS, CATEGORIAS_ESPECIALES, etiquetasDelAnuncio } from "./anuncios.js";
 import { fraseQueCaduca, fraseSobreQuienLee, invitaAlDestino, primeraLinea, casiIguales, PRIMERA_LINEA } from "./pauta.js";
+import { ENLACE_CONDICIONES } from "./formulariosMeta.js";
 import { sinTildes, PROMESA, SENALES_CATEGORIA, tiposDeNegocioEn, MIRAR_EN_LA_PIEZA } from "./politicasAnuncio.js";
 
 export const LUCES = Object.freeze(["rojo", "amarillo", "manual", "verde"]);
@@ -57,9 +58,10 @@ const ESTADO_CUENTA = Object.freeze({
   101: ["rojo", "La cuenta publicitaria está cerrada."],
 });
 
-/** Los textos de un anuncio que lee quien lo ve (texto, título, descripción y los de las tarjetas). */
+/** Los textos de un anuncio que lee quien lo ve (todos sus textos, títulos y descripciones, y los de las tarjetas). */
 function textosDe(a) {
-  return [a?.texto, a?.titulo, a?.descripcion, ...(a?.tarjetas ?? []).flatMap((t) => [t?.titulo, t?.descripcion])]
+  const v = variantesDe(a);
+  return [...v.textos, ...v.titulos, ...v.descripciones, ...(a?.tarjetas ?? []).flatMap((t) => [t?.titulo, t?.descripcion])]
     .map((t) => String(t ?? "").trim()).filter(Boolean);
 }
 
@@ -90,6 +92,14 @@ function preciosDelCatalogo(catalogo) {
   return { publicos, privados };
 }
 
+/** Lo que se le pide hacer a quien ve el anuncio, por destino: [a qué no invita, qué decir]. */
+const LLAMADO = Object.freeze({
+  whatsapp: ["escribir", "En un anuncio de mensajes se paga por cada conversación: dilo («escríbenos»)."],
+  web: ["entrar a la web", "Di qué hacer al final: entrar, ver, pedir."],
+  formulario: ["dejar los datos", "Di qué pasa al tocar: «deja tus datos y te llamamos»."],
+  local: ["ir al local", "Di dónde estás y cuándo abres: «te esperamos en…»."],
+});
+
 const dominioDe = (enlace) => { try { return new URL(enlace).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
 /** Desde cuánto se avisa de que la página tarda (lo que tarda en CONTESTAR el servidor, medido desde el Worker). */
@@ -100,7 +110,7 @@ const TEXTO_PAGINA_LENTA = "Es lo que tardó el servidor de la página en contes
 /** Los enlaces distintos a los que manda un borrador a la web (los de los anuncios y los de las tarjetas). Pura. */
 export function enlacesDelBorrador(entrada) {
   const b = normalizarBorrador(entrada ?? {});
-  if (destinoDe(b) === "whatsapp") return [];
+  if (["whatsapp", "formulario"].includes(destinoDe(b))) return [];
   const todos = b.anuncios.flatMap((a) => [a.enlace, ...(a.tarjetas ?? []).map((t) => t.enlace)]).map((e) => String(e ?? "").trim()).filter(Boolean);
   return [...new Set(todos)];
 }
@@ -120,8 +130,8 @@ export function enlacesDelBorrador(entrada) {
 export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoDiario = null, hoy = "", hechos = {}, ahora = null } = {}) {
   const b = normalizarBorrador(entrada);
   const aceptados = new Set(Array.isArray(entrada?.revisados) ? entrada.revisados.map(String) : []);
-  const whatsapp = destinoDe(b) === "whatsapp";
-  const destino = whatsapp ? "whatsapp" : "web";
+  const destino = destinoDe(b);
+  const whatsapp = destino === "whatsapp";
   const puntos = [];
   const poner = (p) => {
     const aceptado = p.luz === "rojo" && p.aceptable && aceptados.has(p.id);
@@ -133,7 +143,7 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
   // ---- La campaña: que no falte nada, y la categoría especial ----
   const errores = validarBorrador(entrada, { moneda, minimoDiario, hoy });
   if (!errores.length) poner({ id: "completo", grupo: "campana", luz: "verde", titulo: "No falta ningún dato", texto: "Objetivo, fechas, presupuesto, públicos y anuncios están completos." });
-  errores.forEach((e, i) => poner({ id: `falta:${i}`, grupo: "campana", luz: "rojo", titulo: e.mensaje, texto: "", paso: e.paso, ...(e.indice != null && e.paso === 3 ? { anuncio: e.indice } : {}) }));
+  errores.forEach((e, i) => poner({ id: `falta:${i}`, grupo: "campana", luz: "rojo", titulo: e.mensaje, texto: "", paso: e.paso, campo: e.campo, ...(e.indice != null && e.paso === 3 ? { anuncio: e.indice } : {}) }));
 
   const todoElTexto = sinTildes([b.nombre, ...b.anuncios.flatMap(textosDe)].join(" \n "));
   const marcadas = new Set(Array.isArray(b.categorias) ? b.categorias : []);
@@ -201,7 +211,7 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
     }
     if (String(a.texto ?? "").trim() && !invitaAlDestino(junto, destino)) {
       avisosDeTexto++;
-      poner({ id: `llamado:${i}`, grupo: "anuncio", luz: "amarillo", paso: 3, anuncio: i, titulo: `${de}no invita a ${whatsapp ? "escribir" : "entrar a la web"}`, texto: whatsapp ? "En un anuncio de mensajes se paga por cada conversación: dilo («escríbenos»)." : "Di qué hacer al final: entrar, ver, pedir." });
+      poner({ id: `llamado:${i}`, grupo: "anuncio", luz: "amarillo", paso: 3, anuncio: i, titulo: `${de}no invita a ${LLAMADO[destino][0]}`, texto: LLAMADO[destino][1] });
     }
     if (hayCatalogo) {
       const dichos = [...new Set(textos.flatMap(preciosEn))];
@@ -218,8 +228,11 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
       }
     }
   });
+  // Con un conjunto por idea, dos anuncios de conjuntos distintos no compiten entre sí.
+  const porConjunto = b.conjuntos.map((_, k) => anunciosDelConjunto(b, k));
+  const juntos = (i, k) => porConjunto.some((l) => l.includes(i) && l.includes(k));
   for (let i = 0; i < b.anuncios.length; i++) {
-    const j = b.anuncios.findIndex((o, k) => k > i && String(o.texto ?? "").trim() && casiIguales(b.anuncios[i].texto, o.texto));
+    const j = b.anuncios.findIndex((o, k) => k > i && juntos(i, k) && String(o.texto ?? "").trim() && casiIguales(b.anuncios[i].texto, o.texto));
     if (j > 0) {
       avisosDeTexto++;
       poner({ id: `iguales:${i}`, grupo: "anuncio", luz: "amarillo", paso: 3, anuncio: j, titulo: `Los anuncios ${i + 1} y ${j + 1} dicen casi lo mismo`, texto: "Meta los trata como el mismo anuncio y reparte el dinero entre dos que no se diferencian. Cambia el arranque de uno." });
@@ -235,7 +248,7 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
   let repetida = false;
   for (let i = 0; i < b.anuncios.length && !repetida; i++) {
     const clave = claveDe(b.anuncios[i]);
-    const j = clave.replace(/\|/g, "") ? b.anuncios.findIndex((o, k) => k > i && claveDe(o) === clave) : -1;
+    const j = clave.replace(/\|/g, "") ? b.anuncios.findIndex((o, k) => k > i && juntos(i, k) && claveDe(o) === clave) : -1;
     if (j > 0) {
       repetida = true;
       poner({ id: `misma-pieza:${i}`, grupo: "anuncio", luz: "amarillo", paso: 3, anuncio: j, titulo: `Los anuncios ${i + 1} y ${j + 1} usan la misma ${b.anuncios[i].medio?.tipo === "video" ? "pieza de video" : "imagen"}`, texto: "Con la misma pieza, Meta casi no distingue uno del otro aunque cambie el texto: la prueba no enseña nada. Usa otra imagen u otro arranque del video en uno de los dos." });
@@ -262,6 +275,17 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
       titulo: "El saludo y el mensaje ya escrito del chat",
       texto: "Meta pone los suyos y desde aquí no se cambian. Después de crearla, míralos en el Ads Manager (en el anuncio → «Plantilla de mensaje»): que el mensaje ya escrito nombre el producto. Las preguntas frecuentes, sólo en campañas para quien ya conoce la marca.",
     });
+  } else if (destino === "formulario") {
+    if (hechos.formularios === null || hechos.formularios === undefined) poner({ id: "formulario", grupo: "destino", luz: "manual", paso: 1, titulo: `El formulario${b.formularioNombre ? ` «${b.formularioNombre}»` : ""}`, texto: "No se pudo leer desde aquí. Mira en Meta que esté activo y que pregunte lo que necesitas." });
+    else if (!b.formularioId) poner({ id: "formulario", grupo: "destino", luz: "rojo", paso: 1, titulo: "Falta escoger el formulario", texto: "" });
+    else if (hechos.formularios.some((f) => String(f.id) === String(b.formularioId))) poner({ id: "formulario", grupo: "destino", luz: "verde", titulo: "El formulario está activo en la página", texto: "" });
+    else poner({ id: "formulario", grupo: "destino", luz: "rojo", paso: 1, titulo: "El formulario escogido no está activo en la página del cliente", texto: "Escoge otro en el paso 1 o crea uno." });
+    poner({ id: "formulario-condiciones", grupo: "destino", luz: "manual", titulo: "Las condiciones de clientes potenciales de Meta", texto: `Las acepta una sola vez quien administra la página, en ${ENLACE_CONDICIONES}. Sin eso, Meta no deja crear el anuncio.` });
+    poner({ id: "formulario-contactos", grupo: "destino", luz: "manual", titulo: "Quién contesta los contactos", texto: "Los datos quedan en Meta (la página → Centro de clientes potenciales): el calendario no los trae. Decide quién los mira cada día: quien espera más de unas horas se enfría." });
+  } else if (destino === "local" && !enlacesDelBorrador(b).length) {
+    const p = puntoDelLocal(b);
+    if (p) poner({ id: "local", grupo: "destino", luz: "manual", paso: 2, titulo: `El punto del mapa${p.nombre ? `: ${p.nombre}` : ""} (a ${p.radio} km a la redonda)`, texto: `Ábrelo y mira que sea la puerta del local: https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}. El botón «Cómo llegar» lleva ahí.` });
+    poner({ id: "local-resultados", grupo: "destino", luz: "manual", titulo: "Lo que esta campaña no mide", texto: "Meta la muestra a la mayor cantidad de gente cercana, pero no dice cuántos fueron al local. Pregunta en la caja cómo se enteraron, o pon en el anuncio algo que se pida allí." });
   } else {
     const enlaces = enlacesDelBorrador(b);
     for (const [i, enlace] of enlaces.slice(0, 4).entries()) {
@@ -277,7 +301,7 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
       const yaTrae = b.anuncios.every((a, i) => !etiquetasDelAnuncio(b, a, i));
       poner({ id: "seguimiento", grupo: "destino", luz: "verde", titulo: yaTrae ? "Los enlaces ya traen sus etiquetas de seguimiento" : "Los enlaces salen con etiquetas de seguimiento", texto: yaTrae ? "" : "Se añaden solas (campaña y anuncio), para ver en las estadísticas de la web de dónde vino cada visita." });
     }
-    if (OBJETIVOS[b.objetivo]?.pixel && String(b.pixelId ?? "").trim()) {
+    if (destino === "web" && OBJETIVOS[b.objetivo]?.pixel && String(b.pixelId ?? "").trim()) {
       const lista = hechos.pixeles;
       const p = Array.isArray(lista) ? lista.find((x) => String(x.id) === String(b.pixelId)) : null;
       const t = ahora instanceof Date ? ahora.getTime() : null;

@@ -29,8 +29,13 @@ import { CONFIRMAR_DESDE } from "./sinPreguntar.js";
 // no hay sesión fijada y no filtra nada (allí se niega crearTrabajo, con configIA.js).
 import { modeloApagadoAqui } from "./sesionActual.js";
 
-/** De cuándo son los precios de abajo (AAAA-MM-DD). */
-export const PRECIOS_AL = "2026-09-30";
+/**
+ * De cuándo son los precios de abajo (AAAA-MM-DD). Revisión del 2026-12-29, en las páginas de precios de Google, Meta,
+ * fal.ai y Kie. Lo que NO se pudo confirmar ese día se quedó como estaba: Seedance por Kie (su página ya no sale), Veo 3.1
+ * Fast y Quality por Kie (sólo se lee el Lite), los que Kie enseña sólo «desde» (Topaz, Qwen, Wan imagen, Grok, Kling 2.6
+ * con movimiento a 1080p), Gemini Omni 1.1 por Google (su página ya sólo lista el 1.2) y Higgsfield, que no publica la tabla.
+ */
+export const PRECIOS_AL = "2026-12-29";
 
 /** Desde este costo el pedido pide una segunda confirmación (salvo «sin preguntar»: ver src/lib/sinPreguntar.js). */
 export { CONFIRMAR_DESDE };
@@ -106,13 +111,14 @@ export const MODELOS = Object.freeze([
   {
     id: "nano-banana-2", motor: "gemini", tipo: "imagen", gid: "gemini-3.1-flash-image", nombre: "Nano Banana 2",
     creador: "Google", calidad: 3, velocidad: "rápido", costo: 0.067, referencias: 14, estimado: true,
+    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.067, "2K": 0.101, "4K": 0.151 } },
     nota: "El todoterreno más nuevo de Google: hasta 14 referencias y hasta 4K. Precio aproximado; si tu cuenta de Google aún no lo tiene, dirá el motivo.",
     para: ["todo uso", "muchas referencias", "4K"],
     ajustes: { aspectRatio: enumerado(PROPORCIONES, "1:1"), imageSize: enumerado(TAMANOS, "1K") },
   },
   {
     id: "nano-banana-2-lite", motor: "gemini", tipo: "imagen", gid: "gemini-3.1-flash-lite-image", nombre: "Nano Banana 2 Lite",
-    creador: "Google", calidad: 2, velocidad: "muy rápido", costo: 0.02, referencias: 3, estimado: true,
+    creador: "Google", calidad: 2, velocidad: "muy rápido", costo: 0.034, referencias: 3, estimado: true,
     nota: "El más rápido y barato de Google: para probar ideas y hacer lotes. Precio aproximado.",
     para: ["bocetos", "lotes", "barato"],
     ajustes: { aspectRatio: enumerado(PROPORCIONES, "1:1") },
@@ -120,6 +126,7 @@ export const MODELOS = Object.freeze([
   {
     id: "nano-banana-pro", motor: "gemini", tipo: "imagen", gid: "gemini-3-pro-image-preview", nombre: "Nano Banana Pro",
     creador: "Google", calidad: 4, velocidad: "normal", costo: 0.134, referencias: 14, estimado: true,
+    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.134, "2K": 0.134, "4K": 0.24 } },
     nota: "El tope de Google: piensa la composición y escribe texto legible dentro de la imagen. Hasta 14 referencias y 4K. Precio aproximado.",
     para: ["texto legible", "composición compleja", "4K"],
     ajustes: { aspectRatio: enumerado(PROPORCIONES, "1:1"), imageSize: enumerado(TAMANOS, "1K") },
@@ -155,7 +162,7 @@ export const MODELOS = Object.freeze([
   // ---- fal.ai. Las imágenes contestan en el acto; el video va por su cola. Los precios son aproximados.
   {
     id: "nano-banana-fal", motor: "fal", tipo: "imagen", nombre: "Nano Banana (fal)",
-    creador: "Google", calidad: 3, velocidad: "rápido", costo: 0.039, referencias: 3, estimado: true,
+    creador: "Google", calidad: 3, velocidad: "rápido", costo: 0.04, referencias: 3, estimado: true,
     nota: "Nano Banana a través de tu llave de fal.ai. Edita y mezcla fotos: hasta 3 referencias. Precio aproximado.",
     para: ["editar fotos", "mezclar referencias"],
     ajustes: { aspectRatio: enumerado(["1:1", "4:5", "3:4", "9:16", "16:9", "4:3", "3:2", "2:3", "5:4", "21:9"], "1:1") },
@@ -197,7 +204,7 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "seedance-1-fal", motor: "fal", tipo: "video", nombre: "Seedance 1 Pro (fal)", cola: true,
-    creador: "ByteDance", calidad: 2, velocidad: "normal", costo: 0.12, por: "s", referencias: 0, inicial: 1, final: 1, estimado: true,
+    creador: "ByteDance", calidad: 2, velocidad: "normal", costo: 0.15, por: "s", referencias: 0, inicial: 1, final: 1, estimado: true,
     nota: "Anima una foto (con imagen final opcional) o crea desde texto; hasta 1080p. Precio aproximado, el de 1080p.",
     para: ["animar una foto"],
     ajustes: {
@@ -215,8 +222,8 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "veo-3-fast-fal", motor: "fal", tipo: "video", nombre: "Veo 3 Fast (fal)", cola: true,
-    creador: "Google", calidad: 3, velocidad: "normal", costo: 0.4, por: "s", referencias: 0, inicial: 1, final: 0, estimado: true,
-    nota: "Google Veo con voz y sonido, siempre de 8 s. Caro: cada video sale cerca de 3 $. Precio aproximado.",
+    creador: "Google", calidad: 3, velocidad: "normal", costo: 0.15, por: "s", referencias: 0, inicial: 1, final: 0, estimado: true,
+    nota: "Google Veo con voz y sonido, siempre de 8 s. Cada video sale cerca de 1,20 $. Precio aproximado.",
     para: ["con sonido", "anuncios"],
     ajustes: { aspectRatio: enumerado(["9:16", "16:9"], "9:16"), duration: enumerado(["8"], "8") },
   },
@@ -224,6 +231,7 @@ export const MODELOS = Object.freeze([
   {
     id: "gpt-image-2-kie", motor: "kie", tipo: "imagen", nombre: "GPT Image 2 (Kie)", cola: true,
     creador: "OpenAI", calidad: 4, velocidad: "normal", costo: 0.05, referencias: 8, estimado: true,
+    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.03, "2K": 0.05, "4K": 0.08 } },
     nota: "El de OpenAI por tu llave de Kie.ai: muy bueno con el texto dentro de la imagen y con fotos de referencia. Proporciones 1:1, 3:4, 9:16, 4:3 y 16:9: el 4:5 del feed sale 3:4. Precio aproximado (2K).",
     para: ["texto legible", "anuncios", "fiel a la referencia"],
     ajustes: { aspectRatio: enumerado(["3:4", "1:1", "9:16", "4:3", "16:9"], "3:4"), imageSize: enumerado(TAMANOS, "2K") },
@@ -231,6 +239,7 @@ export const MODELOS = Object.freeze([
   {
     id: "nano-banana-pro-kie", motor: "kie", tipo: "imagen", nombre: "Nano Banana Pro (Kie)", cola: true,
     creador: "Google", calidad: 4, velocidad: "normal", costo: 0.09, referencias: 8, estimado: true,
+    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.09, "2K": 0.09, "4K": 0.12 } },
     nota: "Nano Banana Pro por Kie.ai, más barato que por Google: compone bien, escribe texto legible y es muy fiel a la foto del producto. Hasta 8 referencias. Precio aproximado (1K–2K).",
     para: ["fiel al producto", "texto legible", "4K"],
     ajustes: { aspectRatio: enumerado(PROPORCIONES, "4:5"), imageSize: enumerado(TAMANOS, "2K") },
@@ -238,37 +247,39 @@ export const MODELOS = Object.freeze([
   {
     id: "nano-banana-2-kie", motor: "kie", tipo: "imagen", nombre: "Nano Banana 2 (Kie)", cola: true,
     creador: "Google", calidad: 3, velocidad: "rápido", costo: 0.04, referencias: 14, estimado: true,
+    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.04, "2K": 0.06, "4K": 0.09 } },
     nota: "Nano Banana 2 por Kie.ai: el todoterreno, hasta 14 referencias. Precio aproximado (1K).",
     para: ["todo uso", "muchas referencias", "lotes"],
     ajustes: { aspectRatio: enumerado(PROPORCIONES, "4:5"), imageSize: enumerado(TAMANOS, "1K") },
   },
   {
     id: "nano-banana-2-1-kie", motor: "kie", tipo: "imagen", nombre: "Nano Banana 2.1 (Kie)", cola: true,
-    creador: "Google", calidad: 4, velocidad: "rápido", costo: 0.06, referencias: 10, estimado: true,
-    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.04, "2K": 0.06, "4K": 0.1 } },
+    creador: "Google", calidad: 4, velocidad: "rápido", costo: 0.03, referencias: 10, estimado: true,
+    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.02, "2K": 0.03, "4K": 0.045 } },
     nota: "La versión más nueva de Nano Banana por Kie.ai: hasta 10 referencias, 4:5 exacto y hasta 4K. Muy fiel al producto y al personaje. Precio aproximado.",
     para: ["fiel al producto", "personajes", "4K"],
     ajustes: { aspectRatio: enumerado(PROPORCIONES, "4:5"), imageSize: enumerado(TAMANOS, "2K") },
   },
   {
     id: "gpt-image-2-5-kie", motor: "kie", tipo: "imagen", nombre: "GPT Image 2.5 (Kie)", cola: true,
-    creador: "OpenAI", calidad: 4, velocidad: "normal", costo: 0.07, referencias: 16, estimado: true,
-    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.04, "2K": 0.07, "4K": 0.12 } },
+    creador: "OpenAI", calidad: 4, velocidad: "normal", costo: 0.05, referencias: 16, estimado: true,
+    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.03, "2K": 0.05, "4K": 0.08 } },
     nota: "El más nuevo de OpenAI por Kie.ai: diseña piezas con el texto bien jerarquizado y sigue muy bien las referencias. Sin 4:5: el del feed sale 3:4. Precio aproximado.",
     para: ["texto legible", "diseño de anuncio", "fiel a la referencia"],
     ajustes: { aspectRatio: enumerado(["3:4", "1:1", "9:16", "4:3", "16:9"], "3:4"), imageSize: enumerado(TAMANOS, "2K") },
   },
   {
     id: "ideogram-3-kie", motor: "kie", tipo: "imagen", nombre: "Ideogram 3 (Kie)", cola: true,
-    creador: "Ideogram", calidad: 4, velocidad: "normal", costo: 0.06, referencias: 0, estimado: true,
-    costoSegun: { ajuste: "calidad", valores: { high: 0.09, low: 0.06 } },
+    creador: "Ideogram", calidad: 4, velocidad: "normal", costo: 0.05, referencias: 0, estimado: true,
+    costoSegun: { ajuste: "calidad", valores: { high: 0.05, low: 0.035 } },
     nota: "El que mejor escribe: titulares, precios y carteles tipográficos sin errores. No lleva referencias (ni el producto real): para piezas de texto y diseño gráfico. Sin 4:5: sale 3:4. Precio aproximado.",
     para: ["texto perfecto", "diseño gráfico", "promociones"],
     ajustes: { aspectRatio: enumerado(["3:4", "1:1", "9:16", "4:3", "16:9"], "3:4"), calidad: enumerado(["high", "low"], "high") },
   },
   {
     id: "seedream-5-pro-kie", motor: "kie", tipo: "imagen", nombre: "Seedream 5 Pro (Kie)", cola: true,
-    creador: "ByteDance", calidad: 4, velocidad: "normal", costo: 0.04, referencias: 10, estimado: true,
+    creador: "ByteDance", calidad: 4, velocidad: "normal", costo: 0.07, referencias: 10, estimado: true,
+    costoSegun: { ajuste: "calidad", valores: { high: 0.07, low: 0.035 } },
     nota: "Fotografía realista de alta gama, con hasta 10 referencias. Sin 4:5: el del feed sale 3:4. Precio aproximado.",
     para: ["fotografía realista", "producto", "alta resolución"],
     ajustes: { aspectRatio: enumerado(["3:4", "1:1", "4:3", "9:16", "16:9", "2:3", "3:2", "21:9"], "3:4"), calidad: enumerado(["high", "low"], "high") },
@@ -311,7 +322,7 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "seedream-4-5-kie", motor: "kie", tipo: "imagen", nombre: "Seedream 4.5 (Kie)", cola: true,
-    creador: "ByteDance", calidad: 3, velocidad: "normal", costo: 0.032, referencias: 14, estimado: true,
+    creador: "ByteDance", calidad: 3, velocidad: "normal", costo: 0.033, referencias: 14, estimado: true,
     nota: "Seedream 4.5: fotografía y edición con hasta 14 referencias. Sin 4:5: el del feed sale 3:4. Precio aproximado.",
     para: ["editar fotos", "muchas referencias", "producto"],
     ajustes: { aspectRatio: enumerado(["3:4", "1:1", "4:3", "9:16", "16:9", "2:3", "3:2", "21:9"], "3:4"), calidad: enumerado(["high", "low"], "high") },
@@ -349,8 +360,8 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "flux-3-klein-kie", motor: "kie", tipo: "imagen", nombre: "Flux 3 Klein (Kie)", cola: true,
-    creador: "Black Forest Labs", calidad: 3, velocidad: "rápido", costo: 0.015, referencias: 10, estimado: true,
-    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.015, "2K": 0.03, "4K": 0.06 } },
+    creador: "Black Forest Labs", calidad: 3, velocidad: "rápido", costo: 0.008, referencias: 10, estimado: true,
+    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.008, "2K": 0.0125, "4K": 0.0325 } },
     nota: "El Flux 3 pequeño: rápido y barato, edita con hasta 10 referencias y llega a 4K. Sin 4:5: sale 3:4. Precio aproximado.",
     para: ["barato", "editar fotos", "4K"],
     ajustes: { aspectRatio: enumerado(["3:4", "1:1", "4:3", "3:2", "2:3", "16:9", "9:16", "21:9"], "3:4"), imageSize: enumerado(TAMANOS, "1K") },
@@ -365,15 +376,15 @@ export const MODELOS = Object.freeze([
   {
     id: "gpt-image-1-5-kie", motor: "kie", tipo: "imagen", nombre: "GPT Image 1.5 (Kie)", cola: true,
     creador: "OpenAI", calidad: 3, velocidad: "normal", costo: 0.11, referencias: 16, estimado: true,
-    costoSegun: { ajuste: "calidad", valores: { high: 0.11, low: 0.03 } },
+    costoSegun: { ajuste: "calidad", valores: { high: 0.11, low: 0.02 } },
     nota: "La generación anterior de OpenAI: buena con texto y referencias, sólo en 2:3, 1:1 y 3:2 (el 4:5 sale 2:3). En calidad baja es barata. Precio aproximado.",
     para: ["texto legible", "fiel a la referencia"],
     ajustes: { aspectRatio: enumerado(["2:3", "1:1", "3:2"], "2:3"), calidad: enumerado(["high", "low"], "high") },
   },
   {
     id: "gpt-image-2-5-flare-kie", motor: "kie", tipo: "imagen", nombre: "GPT Image 2.5 Flare (Kie)", cola: true,
-    creador: "OpenAI", calidad: 4, velocidad: "normal", costo: 0.07, referencias: 16, estimado: true,
-    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.04, "2K": 0.07, "4K": 0.12 } },
+    creador: "OpenAI", calidad: 4, velocidad: "normal", costo: 0.05, referencias: 16, estimado: true,
+    costoSegun: { ajuste: "imageSize", valores: { "1K": 0.03, "2K": 0.05, "4K": 0.08 } },
     nota: "La otra variante de GPT Image 2.5 (Flare): misma familia que «GPT Image 2.5», otro acabado. Hasta 16 referencias. Sin 4:5: sale 3:4. Precio aproximado.",
     para: ["texto legible", "diseño de anuncio"],
     ajustes: { aspectRatio: enumerado(["3:4", "1:1", "9:16", "4:3", "16:9", "2:3", "3:2", "21:9"], "3:4"), imageSize: enumerado(TAMANOS, "2K") },
@@ -408,8 +419,8 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "ideogram-personaje-kie", motor: "kie", tipo: "imagen", nombre: "Ideogram Character (Kie) · el mismo personaje", cola: true, necesitaImagen: true,
-    creador: "Ideogram", calidad: 4, velocidad: "normal", costo: 0.18, referencias: 1, estimado: true,
-    costoSegun: { ajuste: "calidad", valores: { high: 0.18, low: 0.12 } },
+    creador: "Ideogram", calidad: 4, velocidad: "normal", costo: 0.12, referencias: 1, estimado: true,
+    costoSegun: { ajuste: "calidad", valores: { high: 0.12, low: 0.09 } },
     nota: "Pone a la MISMA persona o personaje de la foto de referencia en una escena nueva: para que el personaje de la marca sea siempre el mismo. Necesita una referencia (la del personaje). Sin 4:5: sale 3:4. Precio aproximado.",
     para: ["personajes", "el mismo personaje", "consistencia"],
     ajustes: { aspectRatio: enumerado(["3:4", "1:1", "9:16", "4:3", "16:9"], "3:4"), calidad: enumerado(["high", "low"], "high") },
@@ -456,8 +467,8 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "kling-3-kie", motor: "kie", tipo: "video", prioridad: 8, nombre: "Kling 3.0 (Kie)", cola: true,
-    creador: "Kling (Kuaishou)", calidad: 4, velocidad: "normal", costo: 0.07, por: "s", referencias: 0, inicial: 1, final: 1, estimado: true,
-    costoSegun: { ajuste: "modo", valores: { std: 0.07, pro: 0.1, "4K": 0.2 } },
+    creador: "Kling (Kuaishou)", calidad: 4, velocidad: "normal", costo: 0.114, por: "s", referencias: 0, inicial: 1, final: 1, estimado: true,
+    costoSegun: { ajuste: "modo", valores: { std: 0.114, pro: 0.151, "4K": 0.378 } },
     nota: "Kling 3.0 por Kie.ai: de 3 a 15 s, con sonido, desde texto o desde una imagen inicial (y final). Precio aproximado.",
     para: ["reels", "animar una foto", "con sonido"],
     ajustes: {
@@ -467,8 +478,8 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "kling-3-omni-kie", motor: "kie", tipo: "video", prioridad: 4, nombre: "Kling 3.0 Omni (Kie)", cola: true,
-    creador: "Kling (Kuaishou)", calidad: 4, velocidad: "lento", costo: 0.1, por: "s", referencias: 7, inicial: 1, final: 1, video: 1, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "720p": 0.1, "1080p": 0.14, "4k": 0.28 } },
+    creador: "Kling (Kuaishou)", calidad: 4, velocidad: "lento", costo: 0.101, por: "s", referencias: 7, inicial: 1, final: 1, video: 1, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "720p": 0.101, "1080p": 0.126, "4k": 0.378 } },
     nota: "Kling 3.0 Omni por Kie.ai: hasta 7 imágenes de referencia (personajes, producto, escena) o un video que seguir; de 3 a 15 s con sonido. Precio aproximado.",
     para: ["personajes", "referencias", "seguir un video"],
     ajustes: {
@@ -517,14 +528,16 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "hailuo-2-3-kie", motor: "kie", tipo: "video", nombre: "Hailuo 2.3 Pro (Kie)", cola: true, necesitaImagen: true,
-    creador: "MiniMax", calidad: 3, velocidad: "normal", costo: 0.05, por: "s", referencias: 0, inicial: 1, final: 0, estimado: true,
+    creador: "MiniMax", calidad: 3, velocidad: "normal", costo: 0.045, por: "s", referencias: 0, inicial: 1, final: 0, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "768P": 0.045, "1080P": 0.066 } },
     nota: "Anima una foto con movimiento muy natural; 6 o 10 s, sin sonido. Barato. Precio aproximado.",
     para: ["animar una foto", "barato"],
     ajustes: { duration: enumerado(["6", "10"], "10"), resolution: enumerado(["768P", "1080P"], "768P") },
   },
   {
     id: "wan-2-7-kie", motor: "kie", tipo: "video", nombre: "Wan 2.7 (Kie)", cola: true,
-    creador: "Alibaba", calidad: 3, velocidad: "normal", costo: 0.06, por: "s", referencias: 0, inicial: 1, final: 1, estimado: true,
+    creador: "Alibaba", calidad: 3, velocidad: "normal", costo: 0.12, por: "s", referencias: 0, inicial: 1, final: 1, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "720p": 0.08, "1080p": 0.12 } },
     nota: "Desde texto o con imagen inicial y final, de 2 a 15 s en 1080p. Para probar ideas barato. Precio aproximado.",
     para: ["barato", "pruebas"],
     ajustes: { aspectRatio: enumerado(["9:16", "16:9", "1:1", "3:4", "4:3"], "9:16"), duration: enumerado(["5", "8", "10", "15"], "10"), resolution: enumerado(["1080p", "720p"], "1080p") },
@@ -532,8 +545,8 @@ export const MODELOS = Object.freeze([
   // Los de la documentación de Kie de octubre de 2026 (docs/kie/).
   {
     id: "gemini-omni-video-kie", motor: "kie", tipo: "video", prioridad: 2, nombre: "Gemini Omni (Kie) · calidad alta", cola: true,
-    creador: "Google", calidad: 4, velocidad: "lento", costo: 0.15, por: "s", referencias: 7, video: 1, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "720p": 0.15, "1080p": 0.2, "4k": 0.4 } },
+    creador: "Google", calidad: 4, velocidad: "lento", costo: 0.045, por: "s", referencias: 7, video: 1, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "720p": 0.045, "1080p": 0.05, "4k": 0.11 } },
     nota: "El Omni completo (no el Flash): más calidad y hasta 4K; hasta 7 referencias o un video para corregirlo, con voz escogida. Sin imagen inicial (para eso, el Flash). Precio aproximado.",
     para: ["la mejor calidad", "storyboard", "corregir un video"],
     ajustes: {
@@ -565,24 +578,24 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "kling-3-turbo-kie", motor: "kie", tipo: "video", nombre: "Kling 3.0 Turbo (Kie)", cola: true,
-    creador: "Kling (Kuaishou)", calidad: 3, velocidad: "rápido", costo: 0.05, por: "s", referencias: 0, inicial: 1, final: 0, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "720p": 0.05, "1080p": 0.07 } },
+    creador: "Kling (Kuaishou)", calidad: 3, velocidad: "rápido", costo: 0.101, por: "s", referencias: 0, inicial: 1, final: 0, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "720p": 0.101, "1080p": 0.126 } },
     nota: "Kling 3.0 rápido: desde texto o animando una foto, 5 o 10 s. Más barato que el 3.0 normal. Precio aproximado.",
     para: ["animar una foto", "rápido", "barato"],
     ajustes: { aspectRatio: enumerado(["9:16", "16:9", "1:1"], "9:16"), duration: enumerado(["5", "10"], "10"), resolution: enumerado(["720p", "1080p"], "720p") },
   },
   {
     id: "kling-2-6-kie", motor: "kie", tipo: "video", nombre: "Kling 2.6 (Kie)", cola: true,
-    creador: "Kling (Kuaishou)", calidad: 3, velocidad: "normal", costo: 0.11, por: "s", referencias: 0, inicial: 1, final: 0, estimado: true,
-    costoSegun: { ajuste: "sonido", valores: { si: 0.11, no: 0.055 } },
+    creador: "Kling (Kuaishou)", calidad: 3, velocidad: "normal", costo: 0.126, por: "s", referencias: 0, inicial: 1, final: 0, estimado: true,
+    costoSegun: { ajuste: "sonido", valores: { si: 0.126, no: 0.063 } },
     nota: "Kling 2.6: desde texto o animando una foto, 5 o 10 s, con sonido o sin él (sin sonido cuesta la mitad). Precio aproximado.",
     para: ["animar una foto", "con sonido"],
     ajustes: { aspectRatio: enumerado(["9:16", "16:9", "1:1"], "9:16"), duration: enumerado(["5", "10"], "10"), sonido: enumerado(["si", "no"], "si") },
   },
   {
     id: "kling-2-6-movimiento-kie", motor: "kie", tipo: "video", prioridad: 10, nombre: "Kling 2.6 · copia el movimiento (Kie)", cola: true, necesitaVideo: true, necesitaImagen: true,
-    creador: "Kling (Kuaishou)", calidad: 3, velocidad: "normal", costo: 0.045, por: "s", segundos: 10, referencias: 1, inicial: 1, final: 0, video: 1, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "720p": 0.045, "1080p": 0.07 } },
+    creador: "Kling (Kuaishou)", calidad: 3, velocidad: "normal", costo: 0.063, por: "s", segundos: 10, referencias: 1, inicial: 1, final: 0, video: 1, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "720p": 0.063, "1080p": 0.1 } },
     nota: "Pone a la persona de TU foto a hacer los movimientos del video de referencia (un baile, un gesto, un recorrido). Necesita la foto (referencia o imagen inicial) y el video. Se cobra por lo que dura el video: el precio supone 10 s. Precio aproximado.",
     para: ["copiar un movimiento", "tendencias", "personajes"],
     ajustes: { resolution: enumerado(["720p", "1080p"], "720p"), orientacion: enumerado(["video", "image"], "video") },
@@ -596,8 +609,8 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "wan-3-kie", motor: "kie", tipo: "video", prioridad: 7, nombre: "Wan 3.0 (Kie)", cola: true,
-    creador: "Alibaba", calidad: 4, velocidad: "normal", costo: 0.08, por: "s", referencias: 10, inicial: 1, final: 1, video: 1, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "480P": 0.04, "720P": 0.06, "1080P": 0.08 } },
+    creador: "Alibaba", calidad: 4, velocidad: "normal", costo: 0.16, por: "s", referencias: 10, inicial: 1, final: 1, video: 1, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "480P": 0.04, "720P": 0.08, "1080P": 0.16 } },
     nota: "Wan 3.0: hasta 10 imágenes de referencia, un video que seguir o imagen inicial y final, con sonido. Precio aproximado.",
     para: ["referencias", "con sonido", "reels"],
     ajustes: {
@@ -607,8 +620,8 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "wan-3-prime-kie", motor: "kie", tipo: "video", nombre: "Wan 3.0 Prime (Kie)", cola: true,
-    creador: "Alibaba", calidad: 4, velocidad: "lento", costo: 0.15, por: "s", referencias: 10, inicial: 1, final: 1, video: 1, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "480P": 0.08, "720P": 0.11, "1080P": 0.15 } },
+    creador: "Alibaba", calidad: 4, velocidad: "lento", costo: 0.252, por: "s", referencias: 10, inicial: 1, final: 1, video: 1, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "480P": 0.0612, "720P": 0.126, "1080P": 0.252 } },
     nota: "Wan 3.0 en su mejor calidad (Prime): lo mismo que Wan 3.0 con más detalle y movimiento. Precio aproximado.",
     para: ["la mejor calidad", "referencias"],
     ajustes: {
@@ -618,15 +631,16 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "hailuo-2-3-std-kie", motor: "kie", tipo: "video", nombre: "Hailuo 2.3 Standard (Kie)", cola: true, necesitaImagen: true,
-    creador: "MiniMax", calidad: 3, velocidad: "normal", costo: 0.03, por: "s", referencias: 0, inicial: 1, final: 0, estimado: true,
+    creador: "MiniMax", calidad: 3, velocidad: "normal", costo: 0.026, por: "s", referencias: 0, inicial: 1, final: 0, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "768P": 0.026, "1080P": 0.044 } },
     nota: "Hailuo 2.3 en su versión normal: anima una foto con movimiento natural, más barato que el Pro. 6 o 10 s, sin sonido. Precio aproximado.",
     para: ["animar una foto", "barato"],
     ajustes: { duration: enumerado(["6", "10"], "10"), resolution: enumerado(["768P", "1080P"], "768P") },
   },
   {
     id: "minimax-h3-kie", motor: "kie", tipo: "video", prioridad: 5, nombre: "MiniMax H3 (Kie)", cola: true,
-    creador: "MiniMax", calidad: 4, velocidad: "normal", costo: 0.1, por: "s", referencias: 9, inicial: 1, final: 1, video: 1, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "768P": 0.05, "2K": 0.1 } },
+    creador: "MiniMax", calidad: 4, velocidad: "normal", costo: 0.04, por: "s", referencias: 9, inicial: 1, final: 1, video: 1, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "768P": 0.04, "2K": 0.065 } },
     nota: "MiniMax H3: hasta 2K, de 4 a 15 s; desde texto, con imagen inicial y final, o con hasta 9 referencias y un video. Precio aproximado.",
     para: ["referencias", "2K", "videos largos"],
     ajustes: {
@@ -636,8 +650,8 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "pixverse-6-kie", motor: "kie", tipo: "video", nombre: "PixVerse V6 (Kie)", cola: true,
-    creador: "PixVerse", calidad: 3, velocidad: "rápido", costo: 0.06, por: "s", referencias: 0, inicial: 1, final: 1, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "360p": 0.03, "540p": 0.04, "720p": 0.06, "1080p": 0.1 } },
+    creador: "PixVerse", calidad: 3, velocidad: "rápido", costo: 0.048, por: "s", referencias: 0, inicial: 1, final: 1, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "360p": 0.028, "540p": 0.036, "720p": 0.048, "1080p": 0.092 } },
     nota: "PixVerse V6: desde texto, animando una foto o haciendo la transición entre dos (inicial y final); con sonido si se quiere. Precio aproximado.",
     para: ["transiciones", "animar una foto", "rápido"],
     ajustes: {
@@ -647,8 +661,8 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "happyhorse-1-1-kie", motor: "kie", tipo: "video", nombre: "HappyHorse 1.1 (Kie)", cola: true,
-    creador: "HappyHorse", calidad: 3, velocidad: "normal", costo: 0.08, por: "s", referencias: 9, inicial: 1, final: 0, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "720p": 0.05, "1080p": 0.08 } },
+    creador: "HappyHorse", calidad: 3, velocidad: "normal", costo: 0.145, por: "s", referencias: 9, inicial: 1, final: 0, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "720p": 0.1125, "1080p": 0.145 } },
     nota: "HappyHorse 1.1: desde texto, animando una foto o con hasta 9 referencias; tiene 4:5 exacto. De 3 a 15 s. Precio aproximado.",
     para: ["4:5", "referencias", "animar una foto"],
     ajustes: {
@@ -669,8 +683,8 @@ export const MODELOS = Object.freeze([
   },
   {
     id: "vidu-q4-kie", motor: "kie", tipo: "video", nombre: "Vidu Q4 (Kie)", cola: true, necesitaImagen: true,
-    creador: "Vidu (Shengshu)", calidad: 4, velocidad: "normal", costo: 0.06, por: "s", referencias: 15, inicial: 1, final: 0, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "540p": 0.04, "720p": 0.06, "1080p": 0.09, "2k": 0.14, "4k": 0.2 } },
+    creador: "Vidu (Shengshu)", calidad: 4, velocidad: "normal", costo: 0.076, por: "s", referencias: 15, inicial: 1, final: 0, estimado: true,
+    costoSegun: { ajuste: "resolution", valores: { "540p": 0.036, "720p": 0.076, "1080p": 0.096, "2k": 0.152, "4k": 0.312 } },
     nota: "Vidu Q4: anima una foto o junta hasta 15 referencias en un video de 3 a 16 s, con sonido y hasta 4K. Necesita una imagen. Precio aproximado.",
     para: ["muchas referencias", "4K", "con sonido"],
     ajustes: {

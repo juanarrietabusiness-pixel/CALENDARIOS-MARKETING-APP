@@ -48,7 +48,7 @@ export const PARA_QUE_CAMPANA = Object.freeze({
 const corto = (t, n) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, n).trim();
 const conLineas = (t, n) => String(t ?? "").replace(/\\n/g, "\n").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, n).trim();
 const esObjeto = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
-const ID_HUECO = /^(presentacion|evaluacion|conversion|ascension|temporada):a([1-9])$/;
+const ID_HUECO = /^(presentacion|evaluacion|conversion|ascension|temporada):a([1-9]|1[0-2])$/;
 
 /** El id de un hueco de anuncio («presentacion:a2»): el mismo que el paso de la guía. Pura. */
 export const idDeHueco = (campana, n) => `${campana}:a${n}`;
@@ -179,6 +179,7 @@ export function casillaDeTextos(anuncio, campana, post = null, { artes = [], ang
     slot: anuncio.slot, campana: campana.id, etapa: campana.etapa === "temporada" ? "conversion" : campana.etapa, nombreEtapa: campana.nombreEtapa,
     para: PARA_QUE_CAMPANA[campana.id] ?? "",
     nivel: anuncio.nivel || "", como,
+    ...(anuncio.persona?.nombre ? { persona: corto(`${anuncio.persona.nombre}${anuncio.persona.quien ? `: ${anuncio.persona.quien}` : ""}`, 300) } : {}),
     ...(angulo?.linea ? { angulo: { linea: conLineas(angulo.linea, 1200), ganchos: (Array.isArray(angulo.ganchos) ? angulo.ganchos : []).map((g) => corto(g, 220)).filter(Boolean).slice(0, 5) } } : {}),
     ...(conPost ? {
       pieza: {
@@ -197,9 +198,9 @@ export function casillaDeTextos(anuncio, campana, post = null, { artes = [], ang
 /** La línea de cada anuncio en el pedido. */
 function lineaDeAnuncio(c, i) {
   const nivel = nombreNivelTexto(c.nivel);
-  const angulo = c.angulo?.linea
+  const angulo = (c.persona ? `\n   Le habla a este tipo de cliente (se nota en la situación y las palabras, sin nombrarlo ni decirle quién es): ${c.persona}` : "") + (c.angulo?.linea
     ? `\n   Ángulo de venta que prueba este anuncio (todo lo que escribas lo cuenta, cada texto de otra forma): ${c.angulo.linea}${c.angulo.ganchos?.length ? `\n   Ganchos de ese ángulo (inspiración, no se copian): ${c.angulo.ganchos.map((g) => `«${g}»`).join(" · ")}` : ""}`
-    : "";
+    : "");
   const cabeza = `${i + 1}. Campaña de ${c.nombreEtapa.toLowerCase()} (${c.para.replace(/\.$/, "")}) · nivel ${nivel || "el de su etapa"}.${angulo}`;
   if (c.como === "publicacion") {
     return [

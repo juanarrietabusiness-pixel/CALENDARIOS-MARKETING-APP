@@ -82,6 +82,29 @@ export const INVERSION_ASCENSION = 1000;
 export const INVERSION_CRECER = 1000;
 /** Desde cuántos anuncios por conjunto se deja una mitad de reserva. */
 export const MIN_ANUNCIOS_RESERVA = 4;
+/**
+ * Un CONJUNTO POR IDEA («para crecer», en presentación): de MIN_IDEAS a MAX_IDEAS ángulos de venta, cada uno en su
+ * conjunto con sus propios anuncios (MIN_ANUNCIOS_IDEA o más), así el dinero de cada idea se ve por separado. Sólo si a
+ * cada conjunto le toca un presupuesto que sirva. `MAX_ANUNCIOS_IDEAS`: los de toda la campaña (lo que se crea de una vez).
+ */
+export const MIN_IDEAS = 2;
+export const MAX_IDEAS = 3;
+export const MIN_ANUNCIOS_IDEA = 3;
+export const MAX_ANUNCIOS_IDEAS = 12;
+/** A cuántos TIPOS DE CLIENTE del estudio les habla el plan. */
+export const MIN_PERSONAS = 2;
+export const MAX_PERSONAS = 4;
+/** Cuántos anuncios distintos lleva una campaña: los de cada conjunto o, con un conjunto por idea, los de todas. Pura. */
+export const huecosDeCampana = (c) => c?.huecos ?? c?.anunciosPorConjunto ?? 0;
+/**
+ * El conjunto de un anuncio en una campaña con un conjunto por idea: el de SU ángulo y, si el suyo no es de ninguno, el
+ * que le toca por su sitio. "" si la campaña no va por ideas (todos los anuncios van en todos). Pura.
+ */
+export function ideaDelHueco(c, i, angulo = c?.angulosHuecos?.[i]) {
+  if (!c?.porIdea) return "";
+  const suya = claveAngulo(angulo);
+  return c.conjuntos.find((x) => x.idea && x.idea === suya)?.idea ?? c.conjuntos[Math.floor(i / c.anunciosPorConjunto)]?.idea ?? "";
+}
 /** Sin número mágico, por debajo de esto al día un conjunto rinde muy poco (aviso de presupuesto bajo). */
 export const DIARIO_POCO = 3;
 /** Con número mágico: menos de esto a la semana (uno al día) y Meta casi no aprende. */
@@ -359,9 +382,14 @@ export const anunciosDeEtapa = (etapa, delManual) => Math.min(limpiarAnunciosPor
  * La EDAD (`edad`: { min, max } o null) y el GÉNERO (`genero`: "mujeres", "hombres" o "todos") sólo los llevan los de
  * intereses: los del perfil del estudio («Mamás de 30 a 45») o, si no hay perfil, los del público del producto
  * (`edadPublico`, `generoPublico`). Los demás van abiertos (un público de quien ya interactuó no se recorta) y su
- * nombre no lleva edad: decir «18-65+» de todos no decía nada. Pura.
+ * nombre no lleva edad: decir «18-65+» de todos no decía nada.
+ *
+ * `chico(idPublico)`: ¿se sabe que ese público de la cuenta es demasiado pequeño? Un similar que no se puede usar pasa a
+ * ser otro grupo de intereses. `sinConversion`: el plan no arma conversión porque su público es pequeño, así que
+ * evaluación no excluye a quien escribió. `ideas`: los ángulos de «un conjunto por idea» (dos o más): presentación lleva
+ * un conjunto por idea, abierto (Meta busca a quién), en vez de uno por público. Pura.
  */
-export function conjuntosDeEtapa(etapa, { nueva = false, web = false, perfiles = [], rubro = "", objetivo = "", edadPublico = null, generoPublico = "", juntar = false, similarDe = "" } = {}) {
+export function conjuntosDeEtapa(etapa, { nueva = false, web = false, perfiles = [], rubro = "", objetivo = "", edadPublico = null, generoPublico = "", juntar = false, similarDe = "", chico = () => false, sinConversion = false, ideas = [] } = {}) {
   // La tienda en línea (objetivo de ventas) tiene carrito; un servicio que capta con un formulario, no.
   const tienda = web && objetivo !== "clientes";
   const sobre = rubro ? ` relacionados con ${rubro.toLowerCase()}` : " relacionados con lo que se vende";
@@ -371,6 +399,14 @@ export function conjuntosDeEtapa(etapa, { nueva = false, web = false, perfiles =
     const intereses = (n, perfil) => c(`c${n}`, "intereses", perfil ? `Intereses · ${enPalabra(perfil.nombre, 40)}` : nueva ? `Intereses · grupo ${n}` : "Intereses",
       { texto: `Segmentación detallada con intereses amplios${sobre}${perfil?.quien ? `, pensados para ${enPalabra(perfil.quien, 160).replace(/\.$/, "")}` : ""}.`, publicos: [], advantage: false }, fria,
       "", edadDeTexto(perfil?.quien) ?? edadPublico, (perfil?.quien ? generoDeTexto(perfil.quien) : generoPublico) || "todos");
+    if (ideas.length >= MIN_IDEAS) {
+      return ideas.map((a, i) => ({
+        ...c(`c${i + 1}`, "idea", `Idea · ${enPalabra(a.nombre, 40)}`,
+          { texto: `Público Advantage+ (Meta busca a quién mostrarlo). Lo que cambia entre conjuntos es la IDEA: aquí sólo van los anuncios de «${a.nombre}».`, publicos: [], advantage: true }, fria,
+          "Un conjunto por idea: a los 7 días se ve cuál vende. A la que gane se le hacen más anuncios; la que no, se apaga entera."),
+        idea: claveAngulo(a), nombreIdea: a.nombre,
+      }));
+    }
     if (nueva) {
       return [
         intereses(1, perfiles[0]),
@@ -379,7 +415,14 @@ export function conjuntosDeEtapa(etapa, { nueva = false, web = false, perfiles =
           "En una cuenta nueva, Advantage+ va sólo como conjunto de prueba: a los 7 días se compara con los de intereses."),
       ];
     }
-    const similares = similarDe === "clientes"
+    // Un similar sale de un público con gente: si se sabe que el de compradores es pequeño, el de quien interactuó; y si
+    // ése tampoco llega, otro grupo de intereses.
+    const pequeno = (id, origenes) => chico(id) || (origenes.length > 0 && origenes.every(chico));
+    const conClientes = similarDe === "clientes" && !pequeno("similares-clientes", ["compradores-180", "clientes"]);
+    const sinSimilares = !conClientes && pequeno("similares-1", ["interaccion-90"]);
+    const similares = sinSimilares
+      ? { ...intereses(2, perfiles[1]), nota: "Va en lugar de los similares: los públicos de la cuenta todavía son pequeños para sacar uno parecido." }
+      : conClientes
       ? c("c2", "similares", "Similares 1 %", { texto: "Público similar al 1 % de quienes ya compraron (los compradores de 180 días y la lista de clientes).", publicos: ["similares-clientes"], advantage: false }, fria,
         "Sale de quienes compraron, no de quien sólo interactuó: se parece más a un comprador. Sólo con más de 1.500 personas en el público de origen; si no llega, usa el similar de quienes interactuaron u otro grupo de intereses.")
       : c("c2", "similares", "Similares 1 %", { texto: "Público similar al 1 % de quien ya interactuó.", publicos: ["similares-1"], advantage: false }, fria,
@@ -404,7 +447,7 @@ export function conjuntosDeEtapa(etapa, { nueva = false, web = false, perfiles =
     }
     // En la web, quien visitó la web ya es de conversión: evaluación le habla a quien interactuó o vio videos, y lo
     // excluye. «Escribieron» no existe en la web.
-    const base = web ? ["visitas-30", "clientes"] : ["mensajes-30", "clientes"];
+    const base = sinConversion ? ["clientes"] : web ? ["visitas-30", "clientes"] : ["mensajes-30", "clientes"];
     // El de 90 días CONTIENE al de 30: sin excluirlos, los dos conjuntos pujan por la misma persona y se encarecen.
     return [
       c("c1", "interaccion", "Interactuaron · 30 días", { texto: `Quien interactuó con la página o la cuenta, o vio tus videos, en los últimos 30 días. ${sinAdvantage}`, publicos: ["interaccion-30"], advantage: false }, { publicos: base }),
@@ -423,7 +466,7 @@ export function conjuntosDeEtapa(etapa, { nueva = false, web = false, perfiles =
   if (etapa === "ascension") {
     return [c("c1", "clientes", "Clientes y compradores", { texto: `Quien ya compró: los compradores de los últimos 180 días y la lista de clientes. ${sinAdvantage}`, publicos: ["compradores-180", "clientes"], advantage: false },
       { publicos: [], nota: "Sin exclusiones, salvo que se anuncie a quien compró un producto concreto." },
-      "Antes de montarla, comprueba en el Ads Manager que el público de clientes tenga tamaño suficiente: esta aplicación no lee el tamaño de los públicos, y con pocas personas Meta casi no la muestra.")];
+      "Con pocas personas en el público de clientes, Meta casi no la muestra: el plan mira su tamaño cuando ese público ya existe en la cuenta.")];
   }
   // La temporada: una oferta con fecha cierra mejor con quien ya conoce la marca.
   return [c("c1", "temporada", "Ya te conocen · 90 días", { texto: "Quien interactuó en los últimos 90 días y la lista de clientes: la oferta con fecha cierra mejor con quien ya conoce la marca.", publicos: ["interaccion-90", "clientes"], advantage: false },
@@ -519,11 +562,14 @@ export function repartoDelPlan(reparto, cuenta, soloIds = null) {
  * `cliente`: { nombre, rubro, lugar?, pais? } (`lugar`: lo escrito en «Lo esencial» de la marca; `pais`: { id, nombre }
  * de una empresa de la plataforma: de ahí sale DÓNDE se muestran los anuncios, que no se inventa); `estudioAprobado`:
  * el estudio APROBADO (sólo de él salen los ÁNGULOS DE VENTA de cada hueco y las palabras de los INTERESES; sin
- * pasarlo, el `estudio` si está aprobado). Pura.
+ * pasarlo, el `estudio` si está aprobado). `tamanos`: el tamaño real de los públicos de la cuenta (`tamanosDelPlan` de
+ * publicosMeta.js; null = no se han leído: el plan sale como si no se supiera). `desatendidas`: los nombres de las
+ * personas que el cuadro «¿A quién no le estás hablando?» marca como desatendidas o sin ningún anuncio: van primero.
+ * `ajustes.porIdea: false` vuelve a un conjunto por público. Pura.
  */
 export function planDelCiclo({
   negocio = null, numeros = {}, manual = null, reparto: repartoPropio = null, mes = "", hoy = "", calendario = null, kit = null, estudio = null,
-  estudioAprobado, catalogo = null, temporada = null, ajustes = {}, cliente = {}, moneda = "USD", canal = "",
+  estudioAprobado, catalogo = null, temporada = null, ajustes = {}, cliente = {}, moneda = "USD", canal = "", tamanos = null, desatendidas = [],
 } = {}) {
   // Con los dos canales (WhatsApp y web), un ciclo por canal: el de `canal` (si no, el principal) con SUS números y su
   // parte de los costos fijos. Con uno, el negocio tal cual.
@@ -572,8 +618,16 @@ export function planDelCiclo({
   let sinEscoger = deLaCuenta;
   let pocas = null;
   const recompra = todo.recompra === "si" || todo.recompra === "no" ? todo.recompra : "";
+  // El tamaño REAL de los públicos: sólo cuenta lo que se leyó y existe. Un público que todavía no está en la cuenta no
+  // es «pequeño»: no se sabe.
+  const deCuenta = (id) => tamanos?.porId?.[id] ?? null;
+  const chico = (id) => Boolean(deCuenta(id)?.existe && deCuenta(id).chico);
+  const todosChicos = (ids) => { const hay = ids.filter((id) => deCuenta(id)?.existe); return hay.length > 0 && hay.every(chico); };
+  const dichoDe = (ids) => lista(ids.filter((id) => deCuenta(id)?.existe).map((id) => `«${publicoDe(id)?.nombre}»`));
   // Por qué no se arma ascensión aunque la cuenta la traiga (vacío: se arma, o no le toca a la cuenta).
   let sinAscension = [];
+  // Las campañas que no se arman porque su público es pequeño (leído de Meta).
+  const chicas = [];
   if (!que.campanas.length) {
     if (recompra === "no") sinEscoger = sinEscoger.filter((e) => e.id !== "ascension");
     // Lo que armaría «Armar las cuatro»: las de la cuenta, menos ascensión si no vuelven a comprar.
@@ -591,6 +645,18 @@ export function planDelCiclo({
         sinAscension = recompra ? motivos : [...motivos, "saber si sus clientes vuelven a comprar"];
         sinEscoger = sinEscoger.filter((e) => e.id !== "ascension");
       }
+    }
+    // Lo que Meta dice de los públicos manda: a una campaña cuyo público no llega al mínimo casi no la muestra.
+    if (!decidido) {
+      const sinGente = (etapa, ids, queda) => {
+        if (!sinEscoger.some((x) => x.id === etapa) || !todosChicos(ids)) return;
+        sinEscoger = sinEscoger.filter((x) => x.id !== etapa);
+        chicas.push(etapa);
+        avisos.push({ codigo: "publico-chico", grave: false, campana: etapa, texto: `El plan no arma la campaña de ${etapaCiclo(etapa).nombre.toLowerCase()}: Meta dice que ${dichoDe(ids)} ${ids.filter((id) => deCuenta(id)?.existe).length > 1 ? "tienen" : "tiene"} menos de unas 1.000 personas y casi no la mostraría. ${queda} Si aun así la quieres, márcala en «¿Qué vas a hacer?».` });
+      };
+      sinGente("ascension", ["compradores-180", "clientes"], "Ese dinero va a las demás hasta que haya más clientes en la lista.");
+      sinGente("conversion", web ? (ciclo.objetivo === "clientes" ? ["visitas-30"] : ["pago-30", "carrito-30", "producto-30", "visitas-30"]) : ["mensajes-30"], "A esas personas les habla la de evaluación.");
+      if (sinEscoger.some((x) => x.id === "presentacion")) sinGente("evaluacion", ["interaccion-90"], "Primero hay que traer gente nueva: su dinero va a presentación.");
     }
     if (inversion > 0 && inversion <= INVERSION_DOS_CAMPANAS && !decidido) {
       const quedan = inversion <= INVERSION_UNA_CAMPANA ? ["presentacion"] : ["presentacion", "evaluacion"];
@@ -613,7 +679,9 @@ export function planDelCiclo({
     avisos.push({ codigo: "sin-ascension", grave: false, texto: `El plan no arma la campaña de ascensión (venderle otra vez a quien ya compró). Pide cuatro cosas juntas: que sus clientes vuelvan a comprar, una cuenta con historial, más de ${dinero(INVERSION_ASCENSION, moneda)} al mes y un público de clientes de buen tamaño. Aquí falta ${lista(sinAscension)}. Ese dinero va a las demás campañas; si aun así quieres hacerla, márcala en «¿Qué vas a hacer?».` });
   }
   if (etapas.some((e) => e.id === "ascension")) {
-    avisos.push({ codigo: "ascension-publico", grave: false, campana: "ascension", texto: "Ascensión: antes de montarla, comprueba en el Ads Manager que el público de clientes tenga tamaño suficiente (esta aplicación no lee el tamaño de los públicos). Con pocas personas, Meta casi no la muestra." });
+    avisos.push({ codigo: "ascension-publico", grave: false, campana: "ascension", texto: `${deCuenta("clientes")?.existe || deCuenta("compradores-180")?.existe
+      ? `Ascensión: el público de clientes tiene ${[deCuenta("clientes"), deCuenta("compradores-180")].filter((x) => x?.existe).map((x) => x.dicho).join(" y ")}.`
+      : `Ascensión: ${tamanos?.leidoAt ? "el público de clientes todavía no existe en la cuenta: créalo en Anuncios → Crear → Públicos" : "todavía no se ha leído el tamaño del público de clientes"}. Con pocas personas, Meta casi no la muestra.`}` });
   }
   if (cuenta === "nueva" && etapas.some((e) => e.id === "conversion" || e.id === "ascension")) {
     avisos.push({ codigo: "nueva-con-conversion", grave: false, texto: "Escogiste conversión o ascensión con una cuenta nueva: hacen falta públicos de quien ya interactuó o escribió (unas 1.000 personas) y una lista de clientes; si son pequeños, Meta casi no los muestra." });
@@ -623,7 +691,10 @@ export function planDelCiclo({
   const reparto = soloTemporada ? [] : repartoDelPlan(delCliente.reparto, cuenta, que.campanas.length ? escogidas : etapas.length < deLaCuenta.length ? etapas.map((e) => e.id) : null);
   const anuncios = limpiarAnunciosPorConjunto(m.anunciosPorConjunto);
   const e = limpiarEstudio(estudio);
-  const perfiles = e?.general?.perfiles ?? [];
+  // Los TIPOS DE CLIENTE, con los desatendidos primero (el cuadro «¿A quién no le estás hablando?»).
+  const olvidadas = new Set((Array.isArray(desatendidas) ? desatendidas : []).map(sinTildes));
+  const conOlvidadas = (ps) => [...ps.filter((p) => olvidadas.has(sinTildes(p.nombre))), ...ps.filter((p) => !olvidadas.has(sinTildes(p.nombre)))];
+  const perfiles = conOlvidadas(e?.general?.perfiles ?? []);
   const artesMarca = limpiarTiposArte(kit?.tiposArte);
   const est = esObjeto(calendario?.opciones?.estrategia) ? calendario.opciones.estrategia : null;
   const productos = productosActivos(catalogo);
@@ -661,6 +732,11 @@ export function planDelCiclo({
   const conAngulos = (delPlan.length ? delPlan : productos.filter((p) => angulosDeProducto(aprobado, p.id).length)).slice(0, 3);
   const angulos = intercalar(conAngulos.map((p) => angulosDeProducto(aprobado, p.id).map((a) => ({ ...a, productoId: p.id, producto: p.nombre }))));
   const usoAngulos = new Map();
+  // Un anuncio por tipo de cliente, rotando: a quién le habla cada hueco. Sólo del estudio APROBADO.
+  const personas = conOlvidadas(aprobado?.general?.perfiles ?? []).slice(0, MAX_PERSONAS).map((p) => ({ nombre: p.nombre, quien: corto(p.quien, 200), ...(olvidadas.has(sinTildes(p.nombre)) ? { desatendida: true } : {}) }));
+  if (personas.length === 1) avisos.push({ codigo: "una-persona", grave: false, texto: `El estudio de mercado sólo tiene un tipo de cliente («${personas[0].nombre}») y el plan reparte los anuncios entre ${MIN_PERSONAS} y ${MAX_PERSONAS}. Añade otro en Marca → Cerebro → Estudio de mercado si de verdad te compra gente distinta.` });
+  const faltaHablar = personas.filter((p) => p.desatendida);
+  if (personas.length > 1) avisos.push({ codigo: "personas", grave: false, texto: `Los anuncios se reparten entre ${personas.length} tipos de cliente: ${lista(personas.map((p) => `«${p.nombre}»`))}.${faltaHablar.length ? ` ${lista(faltaHablar.map((p) => `«${p.nombre}»`))} ${faltaHablar.length === 1 ? "va primero: hoy es a quien" : "van primero: hoy son a quienes"} menos le hablas.` : ""}` });
   // Las palabras para buscar los INTERESES en Meta: sólo del estudio aprobado (su rubro, los productos del plan con
   // estudio y su competencia). Sin de dónde sacarlas, se dice que faltan.
   const intereses = interesesDelEstudio(aprobado, delPlan.length ? delPlan : productos);
@@ -669,8 +745,21 @@ export function planDelCiclo({
   // Un plan del mes en curso arranca HOY (las campañas no se montan con fecha pasada).
   const desde = mm && /^\d{4}-\d{2}-\d{2}$/.test(hoy) && hoy > primerDia && hoy <= ultimoDia(mm) ? hoy : primerDia;
 
+  const nm = numeroMagicoDelCliente(n, { tasaDefecto: numeros?.tasaDefecto, moneda });
+  const magico = nm?.valor > 0 ? nm.valor : null;
+  // Un conjunto por IDEA en presentación: con historial, INVERSION_CRECER al mes o más, dos ideas o más para quien no
+  // conoce la marca y un presupuesto que alcance para cada una. `ajustes.porIdea: false` lo apaga.
+  const ideasDePresentacion = (mensual) => {
+    if (!paraCrecer || ajustes?.porIdea === false) return [];
+    const aptas = [...angulos.filter((a) => a.publico === "frio"), ...angulos.filter((a) => !a.publico)];
+    const minimo = Math.max(MIN_DIARIO, magico ? (magico * RESULTADOS_SEMANA_MIN) / 7 : DIARIO_POCO);
+    const k = Math.min(MAX_IDEAS, aptas.length, Math.floor(mensual / DIAS_DEL_MES / minimo));
+    return k >= MIN_IDEAS ? aptas.slice(0, k) : [];
+  };
+
   const campana = ({ id, etapa, nombreEtapa, pct, mensual, inicio, fin = "", contenido = "", lleva = "", artes, niveles, extra = {} }) => {
-    const conjuntos = conjuntosDeEtapa(etapa === "temporada" ? "temporada" : etapa, { nueva: cuenta === "nueva", web, perfiles, rubro: cliente?.rubro ?? "", objetivo: ciclo.objetivo, edadPublico, generoPublico, juntar, similarDe });
+    const ideas = etapa === "presentacion" ? ideasDePresentacion(mensual) : [];
+    const conjuntos = conjuntosDeEtapa(etapa === "temporada" ? "temporada" : etapa, { chico, sinConversion: chicas.includes("conversion"), ideas, nueva: cuenta === "nueva", web, perfiles, rubro: cliente?.rubro ?? "", objetivo: ciclo.objetivo, edadPublico, generoPublico, juntar, similarDe });
     const en = PRESUPUESTO_EN[etapa] ?? "conjunto";
     const dias = fin ? diasEntre(inicio, fin) + 1 : DIAS_DEL_MES;
     const diario = mensual > 0 ? r2(mensual / dias) : null;
@@ -691,7 +780,9 @@ export function planDelCiclo({
     // la etapa no trae no se fuerzan.
     const deLaEtapa = limpiarTiposArte(artes);
     const ordenados = [...deLaEtapa.filter((a) => artesMarca.includes(a)), ...deLaEtapa.filter((a) => !artesMarca.includes(a))];
-    const porConjuntoAnuncios = anunciosDeEtapa(etapa, anuncios);
+    const porConjuntoAnuncios = ideas.length ? Math.min(Math.max(MIN_ANUNCIOS_IDEA, anuncios), Math.floor(MAX_ANUNCIOS_IDEAS / ideas.length)) : anunciosDeEtapa(etapa, anuncios);
+    // Los anuncios distintos de la campaña: los mismos en cada conjunto o, por idea, los suyos en cada uno.
+    const huecos = ideas.length ? ideas.length * porConjuntoAnuncios : porConjuntoAnuncios;
     // Cuántos van ENCENDIDOS: todos, o la mitad «para crecer» (los demás se suben apagados, de reserva).
     const encendidos = paraCrecer && porConjuntoAnuncios >= MIN_ANUNCIOS_RESERVA ? Math.ceil(porConjuntoAnuncios / 2) : porConjuntoAnuncios;
     return {
@@ -703,12 +794,16 @@ export function planDelCiclo({
       ubicaciones: "Advantage+ (automáticas)",
       contenido, lleva, artes: ordenados, niveles,
       // En qué nivel de consciencia se escribe cada anuncio (la regla de 100 dentro de su etapa: lib/textosNivel.js).
-      nivelesAnuncios: nivelesParaHuecos(etapa, porConjuntoAnuncios),
+      nivelesAnuncios: nivelesParaHuecos(etapa, huecos),
       // El ÁNGULO DE VENTA que prueba cada anuncio (los del estudio aprobado; vacío sin ángulos).
-      angulosHuecos: angulosParaCampana(angulos, etapa, porConjuntoAnuncios, usoAngulos),
-      conjuntos: conNombres, anunciosPorConjunto: porConjuntoAnuncios,
+      angulosHuecos: ideas.length
+        ? Array.from({ length: huecos }, (_, i) => { const a = ideas[Math.floor(i / porConjuntoAnuncios)]; usoAngulos.set(claveAngulo(a), (usoAngulos.get(claveAngulo(a)) ?? 0) + 1); return refAngulo(a); })
+        : angulosParaCampana(angulos, etapa, huecos, usoAngulos),
+      // A qué tipo de cliente le habla cada anuncio (vacío sin estudio aprobado).
+      personasHuecos: Array.from({ length: huecos }, (_, i) => personas[i % Math.max(1, personas.length)] ?? null),
+      conjuntos: conNombres, anunciosPorConjunto: porConjuntoAnuncios, huecos, ...(ideas.length ? { porIdea: true } : {}),
       // Los primeros `encendidos` se suben encendidos; los demás, apagados (de reserva). Sin reserva, todos.
-      encendidos, reservas: Array.from({ length: porConjuntoAnuncios }, (_, i) => i >= encendidos),
+      encendidos, reservas: Array.from({ length: huecos }, (_, i) => i % porConjuntoAnuncios >= encendidos),
       anuncios: [], faltan: null,
       ...extra,
     };
@@ -769,13 +864,11 @@ export function planDelCiclo({
     const reserva = conReserva.length
       ? ` Al montar, sube todos los anuncios de cada conjunto y deja encendida la mitad (${lista(conReserva.map((c) => `${c.nombreEtapa.toLowerCase()}: ${c.encendidos} de ${c.anunciosPorConjunto}`))}); los demás quedan apagados, de reserva, para relevar al que se canse sin tener que producir uno nuevo. El plan marca cuáles son.`
       : "";
-    avisos.push({ codigo: "crecer", grave: false, texto: `Con historial y ${dinero(inversion, moneda)} al mes ya se puede montar para crecer: cuando una idea (un ángulo de venta) funcione, dale su propio conjunto con tres anuncios o más de esa misma idea, hechos con piezas distintas.${reserva}` });
+    avisos.push({ codigo: "crecer", grave: false, texto: `Con historial y ${dinero(inversion, moneda)} al mes ya se puede montar para crecer: cuando una idea (un ángulo de venta) funcione, dale su propio conjunto con tres anuncios o más de esa misma idea, hechos con piezas distintas.${campanas.some((c) => c.porIdea) ? " Presentación ya va así: un conjunto por idea, cada uno con sus anuncios." : ""}${reserva}` });
   }
 
   // Presupuestos que casi no salen: con poco al día, Meta casi no muestra el conjunto y no sale de la fase de
   // aprendizaje. Con el número mágico se dice cuántos resultados daría a la semana.
-  const nm = numeroMagicoDelCliente(n, { tasaDefecto: numeros?.tasaDefecto, moneda });
-  const magico = nm?.valor > 0 ? nm.valor : null;
   const nombreResultado = nm?.nombreMetrica || "resultado";
   const bajas = [];
   for (const c of campanas) {
@@ -827,6 +920,11 @@ export function planDelCiclo({
     sinAscension,
     // Dónde se muestran los anuncios ({ texto, de, pais, falta }) y las palabras de los intereses (del estudio aprobado).
     lugar, intereses,
+    // El tamaño real de los públicos: cuándo se leyó, cada uno de los del plan y, si no se pudo, por qué.
+    tamanos: tamanos ? { leidoAt: tamanos.leidoAt ?? null, fallo: tamanos.fallo ?? "", porId: Object.fromEntries(publicos.map((p) => [p.id, tamanos.porId?.[p.id]]).filter(([, x]) => x)) } : null,
+    chicas,
+    // Los tipos de cliente entre los que se reparten los anuncios (los desatendidos, primero).
+    personas,
     // «Para crecer» (historial e INVERSION_CRECER o más): la mitad de los anuncios de cada conjunto va de reserva.
     paraCrecer,
     // En qué nivel de consciencia está su mercado según el estudio APROBADO (de información: el reparto no cambia).
@@ -1046,7 +1144,7 @@ export function conPiezas(plan, candidatas = [], { ofertas = "", codigo = "", ho
   const masCaro = deArte("peores");
   const peso = (a) => (masBarato.includes(a) ? 0 : masCaro.includes(a) ? 2 : 1);
   const mes = plan.mes;
-  const huecos = new Map(plan.campanas.map((c) => [c.id, Array(c.anunciosPorConjunto).fill(null)]));
+  const huecos = new Map(plan.campanas.map((c) => [c.id, Array(huecosDeCampana(c)).fill(null)]));
   const parecidas = [];
   const conOferta = candidatas.map((p) => ({ ...p, deOferta: deLaOferta(p.post ?? {}, { ofertas, codigo }) }));
   const porClave = new Map(conOferta.map((p) => [claveDe(p), p]));
@@ -1066,7 +1164,9 @@ export function conPiezas(plan, candidatas = [], { ofertas = "", codigo = "", ho
     const lista = huecos.get(campanaId);
     if (!c || !lista || usadas.has(claveDe(p))) return false;
     if (vencidaEn(p, c)) { vencidas.set(claveDe(p), p); return false; }
-    const libre = lista.indexOf(null);
+    // Con un conjunto por idea, la pieza va a una idea de SU producto si queda sitio; si no, al primer hueco.
+    const deSuIdea = c.porIdea && p.productoId ? lista.findIndex((x, i) => x === null && c.angulosHuecos[i]?.productoId === p.productoId) : -1;
+    const libre = deSuIdea >= 0 ? deSuIdea : lista.indexOf(null);
     if (libre < 0) return false;
     const k = claveDiversidad(p);
     const igual = k && lista.find((x) => x?.pieza && claveDiversidad(x.pieza) === k);
@@ -1155,7 +1255,7 @@ export function conPiezas(plan, candidatas = [], { ofertas = "", codigo = "", ho
     const angulosHuecos = lista.map((x, i) => anguloDelHueco(c, i, x, entradaDe(x, i), pool));
     lista.forEach((x, i) => {
       if (!x) { vacios.push(i); return; }
-      const a = anuncioDe(x, c, plan, i, { hoy, entrada: entradaDe(x, i), angulo: angulosHuecos[i] });
+      const a = { ...anuncioDe(x, c, plan, i, { hoy, entrada: entradaDe(x, i), angulo: angulosHuecos[i] }), ...(c.personasHuecos?.[i] ? { persona: c.personasHuecos[i] } : {}) };
       if (faltanTextos(a)) faltanTextosTotal += 1;
       anuncios.push(a);
     });
@@ -1457,7 +1557,7 @@ export function guiaDeMontaje(plan) {
     ];
     const [primero, ...resto] = c.conjuntos;
     if (primero) pasos.push({ id: `${c.id}:${primero.id}`, nivel: "conjunto", grupo: c.id, titulo: `Crear el conjunto 1 · ${primero.nombreCorto}`, campos: conjuntoCampos(primero), nota: primero.nota ?? "" });
-    for (let i = 0; i < c.anunciosPorConjunto; i++) {
+    for (let i = 0; i < huecosDeCampana(c); i++) {
       const a = anuncioEn(c, i + 1);
       const campos = [{ etiqueta: "Nombre", valor: a?.nombre ?? `${i + 1} · (por producir)`, copiar: Boolean(a) }];
       if (!a) {
@@ -1475,6 +1575,10 @@ export function guiaDeMontaje(plan) {
         campos.push({ etiqueta: "Pieza", valor: textoDeLaPieza(a) });
         campos.push(...camposDeTextos(a, plan.destino));
       }
+      const deIdea = c.porIdea ? c.conjuntos.find((x) => x.idea === ideaDelHueco(c, i)) : null;
+      if (deIdea) campos.splice(1, 0, { etiqueta: "Conjunto", valor: `Sólo en «${deIdea.nombre}»` });
+      const persona = c.personasHuecos?.[i];
+      if (persona) campos.splice(1, 0, { etiqueta: "A quién le habla", valor: persona.quien ? `${persona.nombre}: ${persona.quien}` : persona.nombre });
       if (a?.angulo) campos.splice(1, 0, { etiqueta: "Ángulo de venta que prueba", valor: textoAngulo(conProducto(a.angulo, plan)) });
       if (a) campos.push({ etiqueta: "Multianunciante", valor: "Activado" });
       // «Para crecer»: la mitad se sube apagada, de reserva.
@@ -1489,8 +1593,8 @@ export function guiaDeMontaje(plan) {
         nota: a ? "Revisa cómo sale en historias y reels, y las mejoras automáticas de la pieza: activa sólo las que convengan." : "",
       });
     }
-    resto.forEach((x) => pasos.push({ id: `${c.id}:${x.id}`, nivel: "conjunto", grupo: c.id, titulo: `Duplicar el conjunto 1 · ${x.nombreCorto}`,
-      campos: conjuntoCampos(x), nota: `Duplica el conjunto 1 con sus anuncios y cambia el nombre, el público${enCampana ? "" : " y el presupuesto"}.${x.nota ? ` ${x.nota}` : ""}` }));
+    resto.forEach((x) => pasos.push({ id: `${c.id}:${x.id}`, nivel: "conjunto", grupo: c.id, titulo: c.porIdea ? `Crear el conjunto · ${x.nombreCorto}` : `Duplicar el conjunto 1 · ${x.nombreCorto}`,
+      campos: conjuntoCampos(x), nota: c.porIdea ? `Duplica el conjunto 1 SIN sus anuncios y cambia el nombre: aquí van sólo los de su idea.${x.nota ? ` ${x.nota}` : ""}` : `Duplica el conjunto 1 con sus anuncios y cambia el nombre, el público${enCampana ? "" : " y el presupuesto"}.${x.nota ? ` ${x.nota}` : ""}` }));
   }
   return pasos;
 }
@@ -1543,7 +1647,8 @@ const conProducto = (a, plan) => (a ? { ...a, producto: a.producto || (plan?.ang
 /**
  * Las hojas del Excel de estrategia de la agencia, hoja por hoja como la suya (`estrategia.txt`): arriba el
  * presupuesto mensual; luego «Campaña / Conjunto de anuncios / Anuncios», las columnas y una fila por conjunto, con lo
- * que es de la campaña (y los anuncios, los mismos en todos los conjuntos) en celdas combinadas.
+ * que es de la campaña (y los anuncios, los mismos en todos los conjuntos) en celdas combinadas. Con un conjunto por idea,
+ * cada fila lleva sólo los anuncios de la suya.
  *   · Presentación: A Objetivo, B «Presupuesto de la campaña Advantage+» (No), C App de mensajes, D Objetivo de
  *     rendimiento, E Presupuesto Diario (el de cada conjunto), F Calendario, G Público, H Exclusiones, I Ubicaciones.
  *   · Las demás: A Objetivo, B «Presupuesto de la campaña Advantage+» (Sí/No), C Presupuesto diario (el de la campaña),
@@ -1555,7 +1660,7 @@ const conProducto = (a, plan) => (a ? { ...a, producto: a.producto || (plan?.ang
 export function hojasDelPlan(plan) {
   const hojas = Object.entries(HOJAS_EXCEL).map(([id, nombre]) => {
     const c = plan?.campanas.find((x) => x.id === id) ?? null;
-    const anuncios = c?.anunciosPorConjunto ?? ANUNCIOS_DE_LA_HOJA[id];
+    const anuncios = c ? huecosDeCampana(c) : ANUNCIOS_DE_LA_HOJA[id];
     const presentacion = id === "presentacion";
     const cabecera = presentacion
       ? ["Objetivo", "Presupuesto de la campaña Advantage+", "App de Mensajes", "Objetivo de rendimiento", "Presupuesto Diario", "Calendario", "Público", "Exclusiones", "Ubicaciones"]
@@ -1587,13 +1692,13 @@ export function hojasDelPlan(plan) {
         const fila = presentacion
           ? [k === 0 ? c.nombreObjetivo : "", k === 0 ? advantage : "", k === 0 ? app : "", c.rendimiento, x.presupuestoDiario ?? "", ...resto]
           : [k === 0 ? c.nombreObjetivo : "", k === 0 ? advantage : "", k === 0 ? c.presupuesto.diario ?? "" : "", k === 0 ? app : "", c.rendimiento, ...resto];
-        filas.push([...fila, ...(k === 0 ? piezas : Array(anuncios).fill(""))]);
+        filas.push([...fila, ...(c.porIdea ? piezas.map((p, i) => (ideaDelHueco(c, i) === x.idea ? p : "")) : k === 0 ? piezas : Array(anuncios).fill(""))]);
       });
       // Lo que es de la campaña (y los anuncios, los mismos en cada conjunto) va en celdas combinadas, como en su Excel.
       const ultima = primera + c.conjuntos.length - 1;
       if (ultima > primera) {
         const deCampana = presentacion ? [0, 1, 2, 5, 7, 8] : [0, 1, 2, 3, 5, 7, 8];
-        for (const i of [...deCampana, ...Array.from({ length: anuncios }, (_, k) => cabecera.length + k)]) combinadas.push(`${col(i)}${primera}:${col(i)}${ultima}`);
+        for (const i of [...deCampana, ...(c.porIdea ? [] : Array.from({ length: anuncios }, (_, k) => cabecera.length + k))]) combinadas.push(`${col(i)}${primera}:${col(i)}${ultima}`);
       }
       filas.push([], ["Nombres para el Ads Manager"], ["Campaña", c.nombre]);
       c.conjuntos.forEach((x, k) => filas.push([`Conjunto ${k + 1}`, x.nombre]));
@@ -1620,7 +1725,7 @@ export function hojaDeTextos(plan) {
       const t = a.textos;
       filas.push([
         c.nombre,
-        c.conjuntos.map((x) => x.nombre).join("\n"),
+        c.conjuntos.filter((x) => !c.porIdea || x.idea === ideaDelHueco(c, a.n - 1)).map((x) => x.nombre).join("\n"),
         a.nombre,
         a.nuevo ? "Anuncio nuevo (sin publicación)" : `«${a.pieza.titulo}»${a.pieza.fecha ? ` (${diaCorto(a.pieza.fecha)})` : ""}${a.pieza.enlaces?.instagram || a.pieza.enlaces?.facebook ? `\n${a.pieza.enlaces.instagram || a.pieza.enlaces.facebook}` : ""}`,
         a.como === "publicacion" ? "Usar la publicación existente" : "Subir la pieza",
@@ -1658,7 +1763,8 @@ export function planATextoCiclo(plan, { ids = false } = {}) {
   if (plan.que?.logro) l.push(`Lo que se quiere lograr: ${plan.que.logro}`);
   if (plan.angulos?.length) l.push(`Ángulos de venta que se prueban: ${plan.angulos.map((a) => `${textoAngulo(a)}${ids && claveAngulo(a) ? ` [${claveAngulo(a)}]` : ""}`).join(", ")}`);
   if (plan.avisos.length) l.push("", "AVISOS", ...plan.avisos.map((a) => `- ${a.grave ? "[!] " : ""}${a.texto}`));
-  if (plan.publicos.length) l.push("", "PÚBLICOS PERSONALIZADOS A CREAR", ...plan.publicos.map((p) => `- ${p.nombre}: ${p.que}`));
+  if (plan.publicos.length) l.push("", "PÚBLICOS PERSONALIZADOS A CREAR", ...plan.publicos.map((p) => `- ${p.nombre}: ${p.que}${plan.tamanos?.porId?.[p.id] ? ` En la cuenta: ${plan.tamanos.porId[p.id].dicho}.` : ""}`));
+  if (plan.tamanos?.fallo) l.push(`(No se pudo leer el tamaño de los públicos: ${plan.tamanos.fallo})`);
   for (const c of plan.campanas) {
     l.push("", `${c.nombreEtapa.toUpperCase()} · ${c.nombre}`);
     if (c.para) l.push(c.para);
@@ -1667,13 +1773,13 @@ export function planATextoCiclo(plan, { ids = false } = {}) {
     if (c.contenido) l.push(`Qué dicen sus anuncios: ${c.contenido}`);
     l.push(`Tipos de arte: ${c.artes.map((a) => tipoArteDe(a)?.nombre).filter(Boolean).join(", ") || "—"} · niveles: ${c.niveles.map(nombreDeNivel).filter(Boolean).join(", ")}`);
     c.conjuntos.forEach((x, k) => l.push(`  Conjunto ${k + 1} · ${x.nombre}${c.presupuesto.en === "conjunto" ? ` · ${dinero(x.presupuestoDiario, moneda)} al día` : ""}`, `    Público: ${textoPublico(x)}`, `    Excluir: ${textoExcluye(x)}`));
-    l.push(`  Anuncios (${c.anunciosPorConjunto} por conjunto, los mismos en todos${c.encendidos < c.anunciosPorConjunto ? `; ${c.encendidos} encendidos y ${c.anunciosPorConjunto - c.encendidos} de reserva` : ""}):`);
-    for (let i = 0; i < c.anunciosPorConjunto; i++) {
+    l.push(`  Anuncios (${c.anunciosPorConjunto} por conjunto, ${c.porIdea ? "los de su idea en cada uno" : "los mismos en todos"}${c.encendidos < c.anunciosPorConjunto ? `; ${c.encendidos} encendidos y ${c.anunciosPorConjunto - c.encendidos} de reserva` : ""}):`);
+    for (let i = 0; i < huecosDeCampana(c); i++) {
       const a = anuncioEn(c, i + 1);
       const ang = a?.angulo ?? c.angulosHuecos?.[i];
       const hueco = ids ? `[hueco ${idDeHueco(c.id, i + 1)}] ` : "";
       const publicacion = ids && a?.pieza?.postId ? ` · publicación ${a.pieza.postId}` : "";
-      l.push(`    ${i + 1}. ${hueco}${a ? `${a.nombre} — ${textoDeLaPieza(a)}${publicacion} · nivel ${nombreDeNivel(a.nivel).toLowerCase()}` : "por producir"}${ang ? ` · ángulo ${textoAngulo(conProducto(ang, plan))}` : ""}${c.reservas?.[i] ? " · de reserva (se sube apagado)" : ""}`);
+      l.push(`    ${i + 1}. ${hueco}${a ? `${a.nombre} — ${textoDeLaPieza(a)}${publicacion} · nivel ${nombreDeNivel(a.nivel).toLowerCase()}` : "por producir"}${ang ? ` · ángulo ${textoAngulo(conProducto(ang, plan))}` : ""}${c.personasHuecos?.[i] ? ` · para ${c.personasHuecos[i].nombre}` : ""}${c.reservas?.[i] ? " · de reserva (se sube apagado)" : ""}`);
       if (a) {
         const t = textosATexto(a.textos, { conCaption: a.como === "publicacion" ? a.caption || "(el de la publicación)" : "" });
         if (t) l.push(t.split("\n").map((x) => `       ${x}`).join("\n"));

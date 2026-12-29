@@ -6,7 +6,7 @@ import * as api from "../../lib/anunciosApi";
 import { navegar } from "../../lib/rutas";
 import {
   OBJETIVOS, CATEGORIAS_ESPECIALES, PAISES, EDAD_MIN, EDAD_MAX, RADIO_MIN_ESPECIAL_KM,
-  DESTINOS, TIPOS_CONJUNTO, MAX_CONJUNTOS, MAX_ANUNCIOS, PASOS_CAMPANA,
+  DESTINOS, admiteDestino, optimizacionDe, anunciosDelConjunto, variantesDe, TIPOS_CONJUNTO, MAX_CONJUNTOS, MAX_ANUNCIOS, MAX_ANUNCIOS_CONJUNTO, PASOS_CAMPANA,
   borradorVacio, normalizarBorrador, conjuntoVacio, anuncioVacio, validarBorrador, erroresDelPaso,
   formatoMoneda, nombrePais, diasEntre, deMenores, destinoDe, presupuestoDelBorrador, MODOS_GUARDAR, resumenDeLanzar,
 } from "../../lib/anuncios";
@@ -16,6 +16,11 @@ import FilaInterruptor from "../Interruptor";
 import { Selector, EditorAnuncio, ListaDeRevision, VistaPrevia } from "./EditorAnuncio";
 import { useMediosDelAnuncio } from "../../hooks/useMediosDelAnuncio";
 import { zonaDelEspacio } from "../../lib/zona";
+import { piezasPorSubir, conMedioSubido } from "../../lib/loteABorrador";
+import { tamanoDicho } from "../../lib/publicosMeta";
+import { CrearPublico } from "./PublicosMeta";
+import FormularioMeta from "./FormularioMeta";
+import PuntosDelMapa from "./PuntosDelMapa";
 
 // ============================================================
 // Anuncios → Crear: el editor de una campaña, en tres columnas
@@ -60,11 +65,11 @@ function Errores({ lista }) {
 // 1. Objetivo
 // ------------------------------------------------------------
 
-function PasoObjetivo({ b, poner, ids, pixelesCuenta }) {
+function PasoObjetivo({ b, poner, ids, pixelesCuenta, clientId }) {
   const especial = b.categorias.length > 0;
-  const whatsappPosible = DESTINOS.whatsapp.objetivos.includes(b.objetivo);
+  const destinos = Object.entries(DESTINOS).filter(([id]) => admiteDestino(b.objetivo, id));
   const destino = destinoDe(b);
-  const conPixel = destino === "web" && OBJETIVOS[b.objetivo]?.pixel;
+  const conPixel = Boolean(optimizacionDe(b)?.pixel);
   const dias = b.fin ? diasEntre(b.inicio, b.fin) : 0;
   return (
     <>
@@ -84,11 +89,11 @@ function PasoObjetivo({ b, poner, ids, pixelesCuenta }) {
           ))}
         </div>
       </fieldset>
-      {whatsappPosible && (
+      {destinos.length > 1 && (
         <fieldset className="anu-fieldset">
           <legend className="label">¿A dónde lleva el anuncio?</legend>
           <div className="segmented" role="group" aria-label="A dónde lleva el anuncio">
-            {Object.entries(DESTINOS).map(([id, d]) => (
+            {destinos.map(([id, d]) => (
               <button key={id} type="button" className={`segmented-btn ${destino === id ? "active" : ""}`} aria-pressed={destino === id} onClick={() => poner({ destino: id })}>
                 {id === "whatsapp" && <Icon name="message" size={14} />} {d.nombre}
               </button>
@@ -97,10 +102,11 @@ function PasoObjetivo({ b, poner, ids, pixelesCuenta }) {
           <p className="hint">
             {destino === "whatsapp"
               ? "El botón abre WhatsApp con el número conectado a la página del cliente (se conecta una vez en el Administrador de anuncios). Meta optimiza por conversaciones."
-              : DESTINOS.web.descripcion}
+              : DESTINOS[destino].descripcion}
           </p>
         </fieldset>
       )}
+      {destino === "formulario" && <FormularioMeta clientId={clientId} valor={b.formularioId} onEscoger={(f) => poner({ formularioId: f.id, formularioNombre: f.nombre })} />}
       {conPixel && (
         <div className="field">
           <label className="label" htmlFor={`${ids}-pixel`}>Píxel de Meta de la web</label>
@@ -108,17 +114,17 @@ function PasoObjetivo({ b, poner, ids, pixelesCuenta }) {
             <option value="">{pixelesCuenta === null ? "Cargando píxeles…" : pixelesCuenta.length ? "Escoge el píxel" : "Esta cuenta no tiene píxel"}</option>
             {(pixelesCuenta ?? []).map((p) => <option key={p.id} value={p.id}>{p.nombre || p.id}</option>)}
           </select>
-          {pixelesCuenta?.length === 0 && <p className="hint">Sin píxel no se miden los resultados en la web. Lleva la campaña a WhatsApp, usa «Tráfico» o instala el píxel primero.</p>}
+          {pixelesCuenta?.length === 0 && <p className="hint">Sin píxel no se miden los resultados en la web. Lleva la campaña a WhatsApp o al formulario de Meta, usa «Tráfico» o instala el píxel primero.</p>}
         </div>
       )}
       <div className="anu-fechas">
         <div className="field">
           <span className="label">Empieza</span>
-          <SelectorFecha value={b.inicio || null} onChange={(f) => poner({ inicio: f || "" })} etiqueta="Fecha de inicio" vacio="Sin fecha" prefijo="El" />
+          <SelectorFecha value={b.inicio || null} onChange={(f) => poner({ inicio: f || "" })} etiqueta="Fecha de inicio" vacio="Sin fecha" prefijo="" />
         </div>
         <div className="field">
           <span className="label">Termina <span className="hint">(opcional con presupuesto diario)</span></span>
-          <SelectorFecha value={b.fin || null} onChange={(f) => poner({ fin: f || "" })} etiqueta="Fecha de fin" vacio="Sin fecha de fin" prefijo="El" />
+          <SelectorFecha value={b.fin || null} onChange={(f) => poner({ fin: f || "" })} etiqueta="Fecha de fin" vacio="Sin fecha de fin" prefijo="" />
         </div>
       </div>
       {dias > 0 && <p className="hint">{dias} días.</p>}
@@ -204,14 +210,14 @@ const millones = (n) => (n ? ` · ${n >= 1e6 ? `${Math.round(n / 1e5) / 10} M` :
 function ChipsPublicos({ etiqueta, publicos, elegidos, onCambiar, deshabilitados = [] }) {
   if (publicos === null) return <p className="hint" role="status">Cargando los públicos de la cuenta…</p>;
   const lista = (publicos ?? []).filter((p) => !p.similar);
-  if (!lista.length) return <p className="hint">Esta cuenta no tiene públicos personalizados. Créalos en el Administrador de anuncios y vuelve.</p>;
+  if (!lista.length) return <p className="hint">Esta cuenta no tiene públicos personalizados. Créalos en «Crear un público», aquí abajo.</p>;
   const on = (p) => elegidos.some((x) => String(x.id) === String(p.id));
   return (
     <div className="anu-chips" role="group" aria-label={etiqueta}>
       {lista.map((p) => (
         <button key={p.id} type="button" className="filter-chip" aria-pressed={on(p)} disabled={!on(p) && deshabilitados.includes(String(p.id))}
           onClick={() => onCambiar(on(p) ? elegidos.filter((x) => String(x.id) !== String(p.id)) : [...elegidos, { id: String(p.id), nombre: p.nombre }])}>
-          {p.nombre}{p.tamano ? ` · ${p.tamano.toLocaleString("es")}` : ""}
+          {p.nombre} · {tamanoDicho(p)}
         </button>
       ))}
     </div>
@@ -329,7 +335,7 @@ function EditorConjunto({ c, i, especial, cuenta, ids, clientId, ponerC, publico
           <select id={`${id}-sim`} className="input" value={pub.similares[0]?.id ?? ""}
             onChange={(e) => { const p = (publicos ?? []).find((x) => x.id === e.target.value); ponerPub({ similares: p ? [{ id: p.id, nombre: p.nombre }] : [] }); }}>
             <option value="">{publicos === null ? "Cargando públicos…" : "Escoge un público"}</option>
-            {(publicos ?? []).map((p) => <option key={p.id} value={p.id}>{p.nombre}{p.similar ? " (similar)" : ""}{p.tamano ? ` · ${p.tamano.toLocaleString("es")} personas` : ""}</option>)}
+            {(publicos ?? []).map((p) => <option key={p.id} value={p.id}>{p.nombre}{p.similar ? " (similar)" : ""} · {tamanoDicho(p)}</option>)}
           </select>
           {(publicos ?? []).some((p) => !p.similar) && (
             <div className="anu-similar-nuevo">
@@ -344,7 +350,7 @@ function EditorConjunto({ c, i, especial, cuenta, ids, clientId, ponerC, publico
               <p className="hint">Un público no gasta nada. Meta tarda unas horas en llenarlo.</p>
             </div>
           )}
-          {publicos?.length === 0 && <p className="hint">Esta cuenta no tiene públicos. Créalos en el Administrador de anuncios (clientes, quien escribió por WhatsApp, quien vio un video) y vuelve.</p>}
+          {publicos?.length === 0 && <p className="hint">Esta cuenta no tiene públicos. Crea uno en «Crear un público», aquí abajo.</p>}
           {fallo && <p className="hint" role="alert">{fallo}</p>}
         </div>
       )}
@@ -363,6 +369,11 @@ function EditorConjunto({ c, i, especial, cuenta, ids, clientId, ponerC, publico
           deshabilitados={(c.tipo === "personalizados" ? pub.personalizados ?? [] : []).map((x) => String(x.id))} onCambiar={(l) => ponerPub({ excluidos: l })} />
       </fieldset>
 
+      <details className="anu-mas">
+        <summary>Crear un público (interactuaron, escribieron, visitaron la web, compraron, lista de clientes, similar)</summary>
+        <div className="anu-mas-cuerpo"><CrearPublico clientId={clientId} publicos={publicos ?? []} onCreado={() => { api.publicos(clientId).then(onPublicos).catch(() => {}); }} /></div>
+      </details>
+
       {c.delPlan && (
         <div className="anu-del-plan">
           <p><Icon name="info" size={14} /> <strong>Del plan:</strong> {c.delPlan.texto || "—"}</p>
@@ -373,6 +384,8 @@ function EditorConjunto({ c, i, especial, cuenta, ids, clientId, ponerC, publico
           )}
         </div>
       )}
+
+      <PuntosDelMapa clientId={clientId} puntos={pub.puntos ?? []} especial={especial} onCambiar={(puntos) => ponerPub({ puntos, ...(puntos.length ? { paises: [] } : {}) })} />
 
       <fieldset className="anu-fieldset">
         <legend className="label">Países</legend>
@@ -464,7 +477,7 @@ function PasoPublicos({ b, poner, ids, clientId, cuenta }) {
   return (
     <>
       <p className="hint" style={{ marginTop: 0 }}>
-        Cada conjunto es un público con su presupuesto; los anuncios van en todos. Lo habitual en ventas: uno por intereses, uno
+        Cada conjunto es un público con su presupuesto; {b.conjuntos.some((x) => x.idea) ? "esta campaña lleva los anuncios de cada idea en su conjunto." : "los anuncios van en todos."} Lo habitual en ventas: uno por intereses, uno
         Advantage+ y uno de similares.
       </p>
       <Selector etiqueta="Conjuntos" lista={b.conjuntos} activo={i} onActivo={setActivo} max={MAX_CONJUNTOS} onAnadir={anadir} textoAnadir="Añadir público"
@@ -492,7 +505,29 @@ function PasoPublicos({ b, poner, ids, clientId, cuenta }) {
 function PasoAnuncios({ b, poner, ids, clientId, activo, setActivo, onSalir }) {
   const { lista, fuente, setFuente, subiendo, fallo, subir } = useMediosDelAnuncio(clientId);
   const i = Math.min(activo, b.anuncios.length - 1);
-  const whatsapp = destinoDe(b) === "whatsapp";
+  const [subiendoTodas, setSubiendoTodas] = useState("");
+  const [falloTodas, setFalloTodas] = useState("");
+  const porSubir = piezasPorSubir(b);
+  /** Sube a la cuenta publicitaria las piezas ya escogidas (las de un lote), una tras otra. No crea anuncios ni gasta. */
+  const subirTodas = async () => {
+    setFalloTodas("");
+    const fallos = [];
+    for (const [k, p] of porSubir.entries()) {
+      setSubiendoTodas(`Subiendo ${k + 1} de ${porSubir.length}…`);
+      try {
+        const r = await api.prepararMedio(clientId, p.clave);
+        poner((x) => conMedioSubido(x, p, { ...r, src: `/api/media/${p.clave}` }));
+      } catch (e) { fallos.push(`Anuncio ${p.anuncio + 1}: ${e.message}`); }
+    }
+    setFalloTodas(fallos.join(" "));
+    setSubiendoTodas("");
+  };
+  const ideaDeConjunto = (x, k) => x.idea || `conjunto-${k + 1}`;
+  /** En qué conjunto va este anuncio: en todos o sólo en uno (que entonces se queda con los suyos). */
+  const ponerEnConjunto = (valor) => poner((p) => ({
+    conjuntos: p.conjuntos.map((x, k) => (valor !== "" && ideaDeConjunto(x, k) === valor ? { ...x, idea: valor } : x)),
+    anuncios: p.anuncios.map((x, j) => (j === i ? { ...x, idea: valor } : x)),
+  }));
   const ponerA = (cambios) => poner((p) => ({
     anuncios: p.anuncios.map((x, j) => (j === i ? { ...x, ...(typeof cambios === "function" ? cambios(x) : cambios) } : x)),
   }));
@@ -500,13 +535,29 @@ function PasoAnuncios({ b, poner, ids, clientId, activo, setActivo, onSalir }) {
   return (
     <>
       <p className="hint" style={{ marginTop: 0 }}>
-        De 4 a 6 anuncios distintos (foto del producto, reel, carrusel…) para que Meta encuentre el que mejor funciona. Cada
-        anuncio va en todos los públicos.
+        De 4 a 6 anuncios distintos (foto del producto, reel, carrusel…) para que Meta encuentre el que mejor funciona: como mucho
+        {" "}{MAX_ANUNCIOS_CONJUNTO} por conjunto. {b.conjuntos.some((x) => x.idea) ? "Aquí cada idea va en su conjunto." : "Cada anuncio va en todos los públicos."}
       </p>
+      {porSubir.length > 0 && (
+        <div className="anu-del-plan">
+          <p><Icon name="info" size={14} /> {porSubir.length === 1 ? "Falta 1 pieza por subir" : `Faltan ${porSubir.length} piezas por subir`} a la cuenta publicitaria. No publica nada ni gasta.</p>
+          <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(subiendoTodas)} onClick={subirTodas}><Icon name="upload" size={14} /> {subiendoTodas || (porSubir.length === 1 ? "Subir la pieza" : `Subir las ${porSubir.length} piezas`)}</button>
+        </div>
+      )}
+      {falloTodas && <p role="alert" className="notice notice-error">{falloTodas}</p>}
       <Selector etiqueta="Anuncios" lista={b.anuncios} activo={i} onActivo={setActivo} max={MAX_ANUNCIOS} textoAnadir="Añadir anuncio"
         onAnadir={() => { poner((p) => ({ anuncios: [...p.anuncios, { ...anuncioVacio(), texto: p.anuncios[i]?.texto ?? "", enlace: p.anuncios[i]?.enlace ?? "", boton: p.anuncios[i]?.boton ?? "LEARN_MORE" }] })); setActivo(b.anuncios.length); }}
         nombreDe={(x, k) => x.nombre || `${k + 1}. ${x.formato === "carrusel" ? "Carrusel" : x.medio?.tipo === "video" ? "Video" : "Imagen"}`} />
-      <EditorAnuncio key={i} a={b.anuncios[i]} i={i} ids={ids} whatsapp={whatsapp} lista={lista} subir={subir} subiendo={subiendo} ponerA={ponerA}
+      {b.conjuntos.length > 1 && (
+        <div className="field">
+          <label className="label" htmlFor={`${ids}-enconj`}>En qué conjunto va este anuncio</label>
+          <select id={`${ids}-enconj`} className="input" value={b.anuncios[i].idea ?? ""} onChange={(e) => ponerEnConjunto(e.target.value)}>
+            <option value="">En todos</option>
+            {b.conjuntos.map((x, k) => <option key={k} value={ideaDeConjunto(x, k)}>Sólo en «{x.nombre || `Conjunto ${k + 1}`}»</option>)}
+          </select>
+        </div>
+      )}
+      <EditorAnuncio key={i} a={b.anuncios[i]} i={i} ids={ids} destino={destinoDe(b)} lista={lista} subir={subir} subiendo={subiendo} ponerA={ponerA}
         fuente={fuente} onFuente={setFuente} onSalir={onSalir} />
       {fallo && <p className="hint" role="alert">{fallo}</p>}
       {b.anuncios.length > 1 && (
@@ -525,14 +576,16 @@ function PasoAnuncios({ b, poner, ids, clientId, activo, setActivo, onSalir }) {
 function PasoRevisar({ b, cuenta, poner, revision, revisando, falloRevision, onIr, onAceptar, onRevisar }) {
   const obj = OBJETIVOS[b.objetivo];
   const total = presupuestoDelBorrador(b);
-  const lugares = (pub) => [...pub.paises.map(nombrePais), ...pub.ciudades.map((c) => `${c.nombre}${c.radio ? ` (+${c.radio} km)` : ""}`)].join(", ");
+  const deConjunto = b.conjuntos.map((_, i) => anunciosDelConjunto(b, i).length);
+  const enMeta = deConjunto.reduce((s, n) => s + n, 0);
+  const lugares = (pub) => [...(pub.puntos ?? []).map((p) => `a ${p.radio} km de ${p.nombre || `${p.lat}, ${p.lng}`}`), ...pub.paises.map(nombrePais), ...pub.ciudades.map((c) => `${c.nombre}${c.radio ? ` (+${c.radio} km)` : ""}`)].join(", ");
   const filas = [
     ["Campaña", b.nombre],
-    ["Objetivo", `${obj?.nombre}${destinoDe(b) === "whatsapp" ? " · a WhatsApp" : ""}`],
+    ["Objetivo", `${obj?.nombre}${destinoDe(b) !== "web" ? ` · ${DESTINOS[destinoDe(b)].nombre}${destinoDe(b) === "formulario" && b.formularioNombre ? ` «${b.formularioNombre}»` : ""}` : ""}`],
     ["Categoría especial", b.categorias.length ? CATEGORIAS_ESPECIALES.filter((c) => b.categorias.includes(c.id)).map((c) => c.nombre).join(", ") : "Ninguna"],
     ["Presupuesto", [total.diario && `${formatoMoneda(total.diario, cuenta.moneda)} al día`, total.total && `${formatoMoneda(total.total, cuenta.moneda)} en total`].filter(Boolean).join(" + ")],
     ["Fechas", `${b.inicio}${b.fin ? ` → ${b.fin}` : " · sin fecha de fin"}`],
-    ["En Meta", `${b.conjuntos.length} ${b.conjuntos.length === 1 ? "conjunto" : "conjuntos"} × ${b.anuncios.length} ${b.anuncios.length === 1 ? "anuncio" : "anuncios"} = ${b.conjuntos.length * b.anuncios.length} anuncios`],
+    ["En Meta", `${b.conjuntos.length} ${b.conjuntos.length === 1 ? "conjunto" : "conjuntos"}${deConjunto.length > 1 ? ` con ${deConjunto.join(" + ")}` : ""} = ${enMeta} ${enMeta === 1 ? "anuncio" : "anuncios"}`],
   ];
   return (
     <>
@@ -572,6 +625,7 @@ function PasoRevisar({ b, cuenta, poner, revision, revisando, falloRevision, onI
                 <strong>{a.nombre || `Anuncio ${i + 1}`}</strong>
                 <span className="hint">{a.formato === "carrusel" ? `Carrusel de ${a.tarjetas.length}` : a.medio?.tipo === "video" ? "Video" : "Imagen"}{a.titulo ? ` · ${a.titulo}` : ""}</span>
                 <p>{a.texto}</p>
+                {variantesDe(a).varios && <span className="hint">Con {variantesDe(a).textos.length} textos, {variantesDe(a).titulos.length} títulos y {variantesDe(a).descripciones.length} descripciones.</span>}
               </div>
             </li>
           );
@@ -593,7 +647,7 @@ function resumenDelPaso(n, b, moneda) {
     const obj = OBJETIVOS[b.objetivo]?.nombre ?? "";
     const { diario, total } = presupuestoDelBorrador(b);
     const dinero = diario ? `${formatoMoneda(diario, moneda)}/día` : total ? `${formatoMoneda(total, moneda)} en total` : "";
-    return [obj, destinoDe(b) === "whatsapp" ? "WhatsApp" : "", dinero].filter(Boolean).join(" · ");
+    return [obj, destinoDe(b) !== "web" ? DESTINOS[destinoDe(b)].nombre : "", dinero].filter(Boolean).join(" · ");
   }
   if (n === 2) return b.conjuntos.map((c) => c.nombre || TIPOS_CONJUNTO[c.tipo]?.nombre).filter(Boolean).join(" · ");
   if (n === 3) {
@@ -653,8 +707,7 @@ export default function AsistenteCampana({
     } catch (e) { setFalloRevision(e.message); return null; } finally { setRevisando(false); }
   }, [clientId]);
   const delPaso = paso < PASOS_CAMPANA.length ? erroresDelPaso(errores, paso) : errores;
-  const necesitaPixel = destinoDe(b) === "web" && Boolean(OBJETIVOS[b.objetivo]?.pixel);
-  const whatsapp = destinoDe(b) === "whatsapp";
+  const necesitaPixel = Boolean(optimizacionDe(b)?.pixel);
 
   useEffect(() => {
     if (!necesitaPixel || pixelesCuenta !== null) return;
@@ -799,7 +852,7 @@ export default function AsistenteCampana({
 
       <div className="anu-crear-cuerpo card" ref={cuerpoRef}>
         <h3 className="anu-crear-titulo">Paso {paso} de {PASOS_CAMPANA.length}: {PASOS_CAMPANA[paso - 1]}</h3>
-        {paso === 1 && <PasoObjetivo b={b} poner={poner} ids={ids} pixelesCuenta={pixelesCuenta} />}
+        {paso === 1 && <PasoObjetivo clientId={clientId} b={b} poner={poner} ids={ids} pixelesCuenta={pixelesCuenta} />}
         {paso === 2 && <PasoPublicos b={b} poner={poner} ids={ids} clientId={clientId} cuenta={cuenta} />}
         {paso === 3 && <PasoAnuncios b={b} poner={poner} ids={ids} clientId={clientId} activo={activo} setActivo={setActivo} onSalir={salir} />}
         {paso === 4 && (
@@ -819,7 +872,7 @@ export default function AsistenteCampana({
 
       <aside className="anu-crear-lado card">
         <h3 className="anu-crear-titulo">Vista previa</h3>
-        <VistaPrevia a={anuncioPrevio} cliente={cliente} whatsapp={whatsapp} />
+        <VistaPrevia a={anuncioPrevio} cliente={cliente} destino={destinoDe(b)} />
         <fieldset className="anu-modos">
           <legend className="anu-crear-titulo">¿Cómo lo guardo?</legend>
           {modos.map(([id, m]) => (

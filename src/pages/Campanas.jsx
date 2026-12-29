@@ -312,6 +312,9 @@ export default function Campanas({ clients = [], pulso = 0, yo = {}, onClienteNu
                 <Icon name="refresh" size={16} /> {sincronizando ? "Leyendo…" : "Actualizar cuentas"}
               </button>
             )}
+            {esAdmin && estado?.conectado && !estado?.delegada && !(faltan?.length) && (
+              <a className="btn btn-secondary" href={api.urlPermisosFormularios()} title="Para ver y crear formularios de Meta en las páginas"><Icon name="lock" size={16} /> Conceder permiso de formularios</a>
+            )}
             <button type="button" className="btn btn-secondary" onClick={() => setDiagnostico(true)} disabled={!listo}>
               <Icon name="chart" size={16} /> Revisión 3Q
             </button>

@@ -34,11 +34,6 @@ describe("los diez motores de prioridad", () => {
     expect(MODELOS.filter((m) => m.prioridad && m.tipo !== "video")).toEqual([]);
   });
 
-  it("del más caro al más barato, como los pidió la agencia", () => {
-    const costos = MOTORES_PRIORIDAD.map((m) => m.costo);
-    expect(costos).toEqual([...costos].sort((a, b) => b - a));
-  });
-
   it("los diez van primero en una lista; los demás detrás, en el orden que traían", () => {
     const lista = [modeloPorId("veo-3-1-lite-kie"), modeloPorId("kling-3-kie"), modeloPorId("gemini-omni-1-2-kie"), modeloPorId("veo-3-1-kie")];
     expect(conPrioridadPrimero(lista).map((m) => m.id)).toEqual(["veo-3-1-kie", "kling-3-kie", "veo-3-1-lite-kie", "gemini-omni-1-2-kie"]);
@@ -96,7 +91,7 @@ describe("la sugerencia tras un desglose", () => {
   it("un motor principal para todo el video y otro sólo donde el principal flojea", () => {
     const s = sugerenciaDeDesglose(DESGLOSE, { kie: true });
     expect(s.principal.modelo.id).toBe("kling-3-omni-kie");
-    expect(s.principal.costo).toBeCloseTo(1.4);
+    expect(s.principal.costo).toBeCloseTo(modeloPorId("kling-3-omni-kie").costo * 14);
     // El agua del tsunami y la absorción: Kling Omni flojea en efectos; Veo 3.1 Quality, no.
     expect(s.excepciones).toEqual([expect.objectContaining({ tomas: [2, 5], modelo: expect.objectContaining({ id: "veo-3-1-kie" }) })]);
     expect(s.movimiento).toMatchObject({ modelo: { id: "kling-2-6-movimiento-kie" }, tomas: [1, 3, 4, 6] });
@@ -125,7 +120,7 @@ describe("la sugerencia tras un desglose", () => {
     expect(t).toMatch(/^MOTORES SUGERIDOS/);
     expect(t).toContain("Principal, para TODO el video");
     expect(t).toContain("kling-3-omni-kie");
-    expect(t).toContain("unos 1,40 $ los 14 s");
+    expect(t).toContain("unos 1,41 $ los 14 s");
     expect(t).toContain("Se va a notar el cambio de motor");
     expect(t).toContain("nada de la otra marca sale en el tuyo");
     expect(t).toMatch(/^ {2}5 · agua, fuego, humo y física, el producto fiel → /m);

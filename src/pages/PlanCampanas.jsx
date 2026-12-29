@@ -365,6 +365,9 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
               {textoDelTotal(plan) && <div><dt>Total del mes</dt><dd>{textoDelTotal(plan, dinero)}</dd></div>}
               <div><dt>Reparto{plan.repartoAMano ? " (a mano)" : ""}</dt><dd>{plan.reparto.map((r) => `${r.nombre} ${String(r.pct).replace(".", ",")} %`).join(" · ") || "—"}</dd></div>
               <div><dt>Anuncios por conjunto</dt><dd>{plan.anunciosPorConjunto} <span className="hint">(evaluación 4 como mucho, ascensión 3)</span></dd></div>
+              {plan.personas?.length > 0 && <div><dt>A quién le hablan</dt><dd>{plan.personas.map((p) => `${p.nombre}${p.desatendida ? " (hoy, a quien menos le hablas)" : ""}`).join(" · ")}</dd></div>}
+              {plan.tamanos?.leidoAt && <div><dt>Tamaño de los públicos</dt><dd>{plan.publicos.filter((p) => plan.tamanos.porId[p.id]).map((p) => `${p.nombre}: ${plan.tamanos.porId[p.id].dicho}`).join(" · ") || "Todavía no existen en la cuenta"}</dd></div>}
+              {plan.tamanos?.fallo && <div><dt>Tamaño de los públicos</dt><dd>No se pudo leer: {plan.tamanos.fallo}</dd></div>}
             </dl>
             {!soloLectura && (
               <form className="plan-ajuste" onSubmit={(e) => { e.preventDefault(); void guardarAjustes({ inversion: Number(inversion) || null }); }}>
@@ -393,6 +396,23 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
                 <button type="button" className="btn btn-secondary btn-sm" disabled={guardandoAjustes}
                   onClick={() => void guardarAjustes({ todas: plan.pocas ? true : undefined })}>
                   {plan.pocas ? `Armar las ${plan.pocas.todas.length}` : "Volver a lo recomendado"}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {!soloLectura && (plan.campanas.some((c) => c.porIdea) || datos?.guardado?.ajustes?.porIdea === false) && (
+            <section className="plan-tarjeta" aria-labelledby={`${ids}-idea`}>
+              <h2 id={`${ids}-idea`}>{datos?.guardado?.ajustes?.porIdea === false ? "Presentación con un conjunto por público" : "Presentación con un conjunto por idea"}</h2>
+              <div className="plan-pregunta">
+                <p className="hint" style={{ margin: 0, flex: "1 1 260px" }}>
+                  {datos?.guardado?.ajustes?.porIdea === false
+                    ? "Lo escogiste para este mes. Con historial y buen presupuesto, un conjunto por idea dice cuál vende."
+                    : "La cuenta tiene historial y presupuesto: cada idea de venta va en su conjunto, con sus anuncios, y así se ve cuál vende."}
+                </p>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={guardandoAjustes}
+                  onClick={() => void guardarAjustes({ porIdea: datos?.guardado?.ajustes?.porIdea === false ? undefined : false })}>
+                  {datos?.guardado?.ajustes?.porIdea === false ? "Volver a uno por idea" : "Usar uno por público"}
                 </button>
               </div>
             </section>
@@ -746,8 +766,8 @@ function Campana({ c, plan, cliente, dinero, soloLectura, ocupado, armando, onAr
             <Icon name="megaphone" size={16} /> {armando ? "Armando el borrador…" : "Armar en Anuncios → Crear"}
           </button>
           <QueEs titulo="¿Qué lleva el borrador y qué no?">
-            <p>Lleva la campaña, sus conjuntos con el lugar, la edad, el género y los públicos que encuentre en la cuenta, y cada anuncio con su pieza, su primer texto y su primer título.</p>
-            <p>Los intereses van como palabras para buscar (se escogen en el editor). Los textos 2 al 5 de cada anuncio se guardan con el borrador pero el editor crea el anuncio con uno: los demás se añaden en el Ads Manager.{c.encendidos < c.anunciosPorConjunto ? " Los anuncios de reserva llevan «reserva» en el nombre: todo se crea en pausa y ésos se dejan apagados." : ""}</p>
+            <p>Lleva la campaña, sus conjuntos con el lugar, la edad, el género y los públicos que encuentre en la cuenta, y cada anuncio con su pieza, sus textos y sus títulos.</p>
+            <p>Los intereses van como palabras para buscar (se escogen en el editor). {c.encendidos < c.anunciosPorConjunto ? " Los anuncios de reserva llevan «reserva» en el nombre: todo se crea en pausa y ésos se dejan apagados." : ""}</p>
           </QueEs>
         </>
       )}

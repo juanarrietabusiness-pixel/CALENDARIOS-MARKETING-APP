@@ -36,8 +36,9 @@ import { graph, urlGraph, urlGraphVideo, ErrorMeta, mensajeMeta, descifrarMeta, 
 import {
   permisosAnunciosQueFaltan, CAMPOS_INSIGHTS, modificadorInsights, validarBorrador,
   cuerpoCampana, cuerpoConjunto, cuerpoCreativo, cuerpoAnuncio, normalizarBorrador, presupuestoDelBorrador,
-  MAX_CONJUNTOS, MAX_ANUNCIOS, deMenores, aMenores, formatoMoneda, resumenPresupuesto,
+  MAX_CONJUNTOS, MAX_ANUNCIOS, anunciosDelConjunto, variantesDe, deMenores, aMenores, formatoMoneda, resumenPresupuesto,
 } from "../../src/lib/anuncios.js";
+import { publicoDeMeta } from "../../src/lib/publicosMeta.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { claveDelCliente } from "./estudio/archivos.js";
 import { mediosDe } from "../../src/lib/publicacion.js";
@@ -327,37 +328,39 @@ export async function buscarIntereses(env, token, texto) {
   }));
 }
 
-/** Los públicos de la cuenta (personalizados y similares), para el conjunto «Similares». */
+/** Los públicos de la cuenta (personalizados y similares) con el rango de su tamaño y si se pueden usar. */
 export async function publicosDeLaCuenta(env, token, cuenta) {
   const r = await graph(env, token, `/${cuenta.externo_id}/customaudiences`, {
-    params: { fields: "id,name,subtype,approximate_count_lower_bound,lookalike_spec", limit: 100 },
+    params: { fields: "id,name,subtype,approximate_count_lower_bound,approximate_count_upper_bound,delivery_status,operation_status", limit: 100 },
   });
-  return (r?.data ?? []).map((x) => ({
-    id: String(x.id), nombre: x.name ?? "", tipo: x.subtype ?? "", similar: x.subtype === "LOOKALIKE",
-    tamano: Number(x.approximate_count_lower_bound ?? 0) > 0 ? Number(x.approximate_count_lower_bound) : null,
-  }));
+  return (r?.data ?? []).map(publicoDeMeta);
 }
 
 /**
  * Crea un público similar (LOOKALIKE) a partir de uno de la cuenta. No gasta nada: es un público, no una campaña.
  * `porcentaje` va de 1 a 10 (el 1 % más parecido es lo más usado).
  */
-export async function crearSimilar(env, token, cuenta, { origenId, pais = "PA", porcentaje = 1 }) {
+export async function crearSimilar(env, token, cuenta, { origenId, pais = "PA", porcentaje = 1, publicos = null }) {
   if (!/^\d{1,30}$/.test(String(origenId ?? ""))) throw new ErrorAnuncios("Escoge el público de origen.", 400);
   if (!/^[A-Z]{2}$/.test(String(pais))) throw new ErrorAnuncios("País no válido.", 400);
   const ratio = Math.min(10, Math.max(1, Math.round(Number(porcentaje) || 1))) / 100;
-  const publicos = await publicosDeLaCuenta(env, token, cuenta);
-  const origen = publicos.find((x) => x.id === String(origenId));
+  const origen = (publicos ?? await publicosDeLaCuenta(env, token, cuenta)).find((x) => x.id === String(origenId));
   if (!origen) throw new ErrorAnuncios("Ese público no es de esta cuenta publicitaria.", 404);
-  const r = await graph(env, token, `/${cuenta.externo_id}/customaudiences`, {
+  const crear = (spec) => graph(env, token, `/${cuenta.externo_id}/customaudiences`, {
     metodo: "POST",
     params: {
       name: `Similar ${Math.round(ratio * 100)} % ${pais} · ${origen.nombre}`.slice(0, 120), subtype: "LOOKALIKE",
-      origin_audience_id: origen.id, lookalike_spec: JSON.stringify({ country: pais, ratio }),
+      origin_audience_id: origen.id, lookalike_spec: JSON.stringify(spec),
     },
   });
+  // Las versiones nuevas de la API ya no aceptan el país en el similar (sale del lugar del conjunto): si lo dice, sin él.
+  let r;
+  try { r = await crear({ country: pais, ratio }); } catch (e) {
+    if (!(e instanceof ErrorMeta) || e.transitorio || !/country/i.test(`${e.message} ${e.detalle}`)) throw e;
+    r = await crear({ ratio });
+  }
   if (!r?.id) throw new ErrorAnuncios("Meta no devolvió el público.", 502);
-  return { id: String(r.id), nombre: `Similar ${Math.round(ratio * 100)} % ${pais} · ${origen.nombre}`, tipo: "LOOKALIKE", similar: true, tamano: null };
+  return { id: String(r.id), nombre: `Similar ${Math.round(ratio * 100)} % ${pais} · ${origen.nombre}`, tipo: "LOOKALIKE", similar: true, tamano: null, max: null, estado: "llenando" };
 }
 
 /**
@@ -476,6 +479,39 @@ export async function estadoVideo(env, token, videoId) {
 // Crear (en pausa), activar y pausar
 // ------------------------------------------------------------
 
+/** ¿Vale la pena reintentar sin una parte del cuerpo? Lo que Meta rechaza, sí; un corte o el token caducado, no. */
+export const reintentable = (e) => e instanceof ErrorMeta && !e.transitorio && e.codigo !== 190;
+
+/**
+ * Crea UN creativo bajando escalones si Meta lo rechaza: hay partes del cuerpo que nunca se probaron contra Meta real, y
+ * no se deja a la agencia sin anuncio por un extra. `armar(opciones)` devuelve los parámetros. El orden:
+ *   1. Los retoques de Meta: todo apagado → sólo los de siempre → sin apagar nada.
+ *   2. Los textos: varios por anuncio → sólo el primero (y otra vez los retoques apagados).
+ *   3. «Cómo llegar» (el local) → «Más información» con el mapa.
+ * `nivel` ({ retoques, textoUnico, sinMapa }) se queda como terminó y vale para los anuncios que siguen: así sólo el
+ * primero paga los reintentos. Si el error de Meta nombra la parte, se va directo a ella.
+ */
+export async function crearCreativo(env, token, act, armar, nivel) {
+  for (;;) {
+    const params = armar({ soloBase: nivel.retoques >= 1, conRetoques: nivel.retoques >= 2, textoUnico: nivel.textoUnico, sinMapa: nivel.sinMapa });
+    try {
+      return await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params });
+    } catch (e) {
+      if (!reintentable(e)) throw e;
+      const dicho = [e.message, e.detalle, e.titulo].filter(Boolean).join(" ");
+      const varios = Boolean(params.asset_feed_spec);
+      const conMapa = String(params.object_story_spec).includes("GET_DIRECTIONS");
+      if (varios && /asset_?feed|DEGREES_OF_FREEDOM/i.test(dicho)) nivel.textoUnico = true;
+      else if (conMapa && /GET_DIRECTIONS|fbgeo|call_to_action/i.test(dicho)) nivel.sinMapa = true;
+      else if (params.degrees_of_freedom_spec && nivel.retoques < 2) nivel.retoques += 1;
+      else if (varios) { nivel.textoUnico = true; nivel.retoques = 0; }
+      else if (conMapa) { nivel.sinMapa = true; nivel.retoques = 0; }
+      else throw e;
+    }
+  }
+}
+export const nivelCreativo = () => ({ retoques: 0, textoUnico: false, sinMapa: false });
+
 /**
  * Crea la campaña → sus conjuntos → un creativo por anuncio → un anuncio por conjunto y creativo, TODO en pausa, y
  * apunta la campaña (con todos los ids, para activarla entera) y la acción en D1. Lo que valida la pantalla se valida
@@ -544,33 +580,22 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
     paso = "anuncio";
     // Un creativo por anuncio, que se reusa en todos los conjuntos: así Meta compara la misma pieza en cada público.
     const idsCreativos = [];
-    // Los retoques automáticos de Meta van APAGADOS (salvo `retoques: "meta"`). Eso nunca se probó contra Meta real:
-    // si rechaza el creativo con esa parte (un nombre que cambió, un formato que no la admite), se crea sin ella y se
-    // AVISA, en vez de dejar a la agencia sin campaña por un extra.
-    // Tres escalones: todo apagado (los retoques y lo que Meta añade solo) → sólo los retoques de siempre → nada.
-    let escalon = 0;
-    const reintentable = (e) => e instanceof ErrorMeta && !e.transitorio && e.codigo !== 190;
+    // Los retoques automáticos de Meta van APAGADOS (salvo `retoques: "meta"`) y cada anuncio sube todos sus textos.
+    const nivel = nivelCreativo();
     for (const i of anuncios.keys()) {
       const opciones = { paginaId: pagina.externo_id, instagramId: instagram?.externo_id ?? null, miniatura: miniaturas[i] ?? "", indice: i };
-      let c = null;
-      for (;;) {
-        const params = cuerpoCreativo(borrador, { ...opciones, soloBase: escalon >= 1, conRetoques: escalon >= 2 });
-        try {
-          c = await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params });
-          break;
-        } catch (e) {
-          if (!params.degrees_of_freedom_spec || escalon >= 2 || !reintentable(e)) throw e;
-          escalon++;
-        }
-      }
+      const c = await crearCreativo(env, token, act, (extra) => cuerpoCreativo(borrador, { ...opciones, ...extra }), nivel);
       idsCreativos.push(String(c.id));
     }
-    const retoquesSinApagar = escalon >= 2;
-    const anadidosSinApagar = escalon === 1 && borrador.retoques !== "meta";
+    const retoquesSinApagar = nivel.retoques >= 2;
+    const anadidosSinApagar = nivel.retoques === 1 && borrador.retoques !== "meta";
+    const textosSinSubir = nivel.textoUnico && anuncios.some((a) => variantesDe(a).varios);
     const idsAnuncios = [];
     const nombreBase = String(borrador.nombre).trim();
     for (const [j, conjuntoId] of idsConjuntos.entries()) {
-      for (const [i, creativoId] of idsCreativos.entries()) {
+      // Con «un conjunto por idea», cada conjunto lleva sólo los anuncios de la suya; si no, todos.
+      for (const i of anunciosDelConjunto(borrador, j)) {
+        const creativoId = idsCreativos[i];
         const unico = idsConjuntos.length === 1 && idsCreativos.length === 1;
         const nombre = unico ? "" : `${nombreBase} · ${String(conjuntos[j].nombre || `Conjunto ${j + 1}`).trim()} · ${String(anuncios[i].nombre || `Anuncio ${i + 1}`).trim()}`;
         const a = await graph(env, token, `/${act}/ads`, { metodo: "POST", params: cuerpoAnuncio(borrador, { conjuntoId, creativoId, nombre }) });
@@ -599,12 +624,13 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
         ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}),
         ...(anadidosSinApagar ? { anadidosSinApagar: true } : {}),
         ...(conWhatsApp ? { conWhatsApp: true } : {}),
+        ...(textosSinSubir ? { textosSinSubir: true } : {}),
       },
     });
     // Se vuelve a LEER lo creado (una petición) para decir qué quedó, qué no y qué falta a mano. Si la lectura falla,
     // la campaña ya está creada: no se tumba nada, sólo se dice que no se pudo comprobar.
     const leido = await graph(env, token, `/${campanaId}`, { params: { fields: CAMPOS_COMPROBAR } }).catch(() => null);
-    const comprobacion = comprobarLoCreado({ borrador, leido, avisos: { retoquesSinApagar, anadidosSinApagar, conWhatsApp } });
+    const comprobacion = comprobarLoCreado({ borrador, leido, avisos: { retoquesSinApagar, anadidosSinApagar, conWhatsApp, textosSinSubir, sinMapa: nivel.sinMapa } });
     return { ...fila, comprobacion, ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}) };
   } catch (e) {
     // En pausa no gasta, pero una campaña a medias en la cuenta del

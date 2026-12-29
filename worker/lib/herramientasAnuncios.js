@@ -26,10 +26,11 @@ import { difundir } from "./vivo.js";
 import { ahora } from "./ids.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
-  formatoMoneda, estadoAnuncio, rangoInsights, validarBorrador, normalizarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO,
+  formatoMoneda, estadoAnuncio, rangoInsights, DESTINOS, destinoDe, variantesDe, anunciosDelConjunto, validarBorrador, normalizarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO,
 } from "../../src/lib/anuncios.js";
 import { armarArbol } from "../../src/lib/arbolCampanas.js";
 import { textoDeLoCreado } from "../../src/lib/despuesDeCrear.js";
+import { DEFINICIONES_PUBLICOS, crearHerramientasPublicos } from "./herramientasPublicos.js";
 import { DEFINICIONES_BORRADOR, crearHerramientasBorrador, COMO_SE_DA_POR_REVISADO } from "./herramientasBorradorAnuncios.js";
 
 /** Un error del pedido: vuelve a Claude con `isError`, no como fallo del servidor. */
@@ -119,6 +120,7 @@ export const DEFINICIONES_ANUNCIOS = Object.freeze([
     annotations: escribeMeta,
   },
   ...DEFINICIONES_BORRADOR,
+  ...DEFINICIONES_PUBLICOS,
 ]);
 
 const cifrasEnTexto = (n, moneda) => {
@@ -141,7 +143,7 @@ const fila = (n, moneda, que) => {
 function resumenDelBorrador(b, moneda) {
   const objetivo = OBJETIVOS[b.objetivo]?.nombre ?? b.objetivo;
   const l = [
-    `«${b.nombre || "Sin nombre"}» · ${objetivo}${b.destino === "whatsapp" ? " · a WhatsApp" : b.destino ? ` · a ${b.destino}` : ""}`,
+    `«${b.nombre || "Sin nombre"}» · ${objetivo}${` · a dónde lleva: ${DESTINOS[destinoDe(b)].nombre}`}${b.formularioNombre ? ` «${b.formularioNombre}»` : b.formularioId ? ` ${b.formularioId}` : ""}`,
     `Fechas: desde el ${b.inicio || "—"}${b.fin ? ` hasta el ${b.fin}` : ", sin fecha de fin"}`,
     `Conjuntos (${b.conjuntos.length}):`,
   ];
@@ -153,9 +155,11 @@ function resumenDelBorrador(b, moneda) {
     const monto = Number(c.presupuesto?.monto) || 0;
     l.push(`  ${i + 1}. ${c.nombre ? `${c.nombre} · ` : ""}${TIPOS_CONJUNTO[c.tipo]?.nombre ?? c.tipo}${quien ? ` (${quien})` : ""}`
       + ` · ${monto ? `${formatoMoneda(monto, moneda)} ${c.presupuesto?.tipo === "total" ? "en total" : "al día"}` : "sin presupuesto"}`
-      + ` · ${pub.edadMin ?? "?"}–${pub.edadMax ?? "?"} años${(pub.excluidos ?? []).length ? ` · sin ${(pub.excluidos ?? []).map((x) => x.nombre).join(", ")}` : ""}`);
+      + ` · ${pub.edadMin ?? "?"}–${pub.edadMax ?? "?"} años${(pub.excluidos ?? []).length ? ` · sin ${(pub.excluidos ?? []).map((x) => x.nombre).join(", ")}` : ""}`
+      + ((pub.puntos ?? []).length ? ` · ${pub.puntos.map((p) => `a ${p.radio} km de ${p.nombre || `${p.lat}, ${p.lng}`}`).join(", ")}` : "")
+      + (c.idea ? ` · idea «${c.idea}»: anuncios ${anunciosDelConjunto(b, i).map((k) => k + 1).join(", ") || "ninguno"}` : ""));
   }
-  l.push(`Anuncios (${b.anuncios.length}): ${b.anuncios.map((a, i) => `${i + 1}. ${a.nombre || a.titulo || "sin nombre"}${a.medio?.clave ? "" : " (sin pieza)"}`).join(" · ")}`);
+  l.push(`Anuncios (${b.anuncios.length}): ${b.anuncios.map((a, i) => `${i + 1}. ${a.nombre || a.titulo || "sin nombre"}${a.medio?.clave ? "" : a.piezaClave || a.piezaPostId || a.tarjetas?.some((t) => t.piezaClave) ? " (pieza por subir)" : " (sin pieza)"}${variantesDe(a).varios ? ` (${variantesDe(a).textos.length} textos, ${variantesDe(a).titulos.length} títulos)` : ""}`).join(" · ")}`);
   return l;
 }
 
@@ -185,12 +189,13 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
   };
   const avisar = (c) => difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: c.id, por: firma });
 
-  const { herramientas, conVideosAlDia } = crearHerramientasBorrador({
+  const { herramientas, conVideosAlDia, ayudas, hoyDe, cuentaDe } = crearHerramientasBorrador({
     env, acceso, resolverCliente, buscarPublicacion, origen, conMeta, deMeta, avisar, sinPermiso, puedeLanzar, quien, ErrorMCP: ErrorAnunciosMCP, resumenDelBorrador,
   });
 
   return {
     ...herramientas,
+    ...crearHerramientasPublicos({ env, acceso, resolverCliente, conMeta, deMeta, avisar, quien, ErrorMCP: ErrorAnunciosMCP, resumenDelBorrador, ayudas, hoyDe, cuentaDe }),
 
     ver_anuncios: ({ cliente, campana } = {}) => conMeta(async (lib) => {
       const { c, cuenta, token } = await deMeta(lib, cliente);
@@ -306,7 +311,7 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
         const filas = await acceso.leer("anuncios_borradores", { client_id: c.id }, "updated_at desc", 100);
         if (!filas.length) return `${c.name} no tiene borradores de campaña. Se arman desde el plan del mes con plan_a_borrador_anuncios, desde cero con editar_borrador_anuncios o en Anuncios → Crear.`;
         return [`Borradores de campaña de ${c.name}:`, ...filas.map((f) =>
-          `[borrador ${f.id}] «${f.nombre || "Sin nombre"}»${f.origen === "plan" ? " (del plan de campañas)" : ""} · cambiado ${String(f.updated_at).slice(0, 10)}${f.cambiado_por ? ` por ${f.cambiado_por}` : ""}`)].join("\n");
+          `[borrador ${f.id}] «${f.nombre || "Sin nombre"}»${f.origen === "plan" ? " (del plan de campañas)" : f.origen === "lote" ? " (de un lote de piezas)" : ""} · cambiado ${String(f.updated_at).slice(0, 10)}${f.cambiado_por ? ` por ${f.cambiado_por}` : ""}`)].join("\n");
       }
       const f = await acceso.leerUno("anuncios_borradores", { id: String(borrador), client_id: c.id });
       if (!f) throw new ErrorAnunciosMCP(`El borrador ${borrador} no es de ${c.name}.`);

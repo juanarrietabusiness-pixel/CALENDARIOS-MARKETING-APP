@@ -60,7 +60,7 @@ export const OBJETIVOS = Object.freeze({
     acciones: [ACCION_MENSAJE, "post_engagement", "page_engagement"],
   },
   OUTCOME_LEADS: {
-    nombre: "Clientes potenciales", descripcion: "Contactos en la web (necesita el píxel de Meta).",
+    nombre: "Clientes potenciales", descripcion: "Contactos: con el formulario de Meta (sin web) o con el de tu web (necesita el píxel).",
     optimizacion: "OFFSITE_CONVERSIONS", destino: "WEBSITE", pixel: "LEAD", resultado: "Clientes potenciales",
     acciones: ["lead", "offsite_conversion.fb_pixel_lead", "onsite_conversion.lead_grouped"],
   },
@@ -106,6 +106,10 @@ export const BOTONES = Object.freeze([
   { id: "SUBSCRIBE", nombre: "Suscribirte" },
   { id: "APPLY_NOW", nombre: "Solicitar" },
 ]);
+/** Los botones que Meta admite en un anuncio de formulario (de los de arriba). */
+export const BOTONES_FORMULARIO = Object.freeze(["SIGN_UP", "GET_QUOTE", "APPLY_NOW", "SUBSCRIBE", "LEARN_MORE"]);
+/** El botón de un anuncio de formulario: el escogido si Meta lo admite ahí; si no, «Registrarte». Pura. */
+export const botonDeFormulario = (boton) => (BOTONES_FORMULARIO.includes(boton) ? boton : "SIGN_UP");
 
 /** Los países que más usa la agencia; el resto se escribe por su código ISO. */
 export const PAISES = Object.freeze([
@@ -209,33 +213,53 @@ export function diasEntre(desde, hasta) {
 // ------------------------------------------------------------
 
 export const MAX_CONJUNTOS = 3;
-export const MAX_ANUNCIOS = 6;
+/** Los anuncios de un borrador (con «un conjunto por idea», cada conjunto lleva los suyos) y los de un solo conjunto. */
+export const MAX_ANUNCIOS = 12;
+export const MAX_ANUNCIOS_CONJUNTO = 6;
+/** Cuántos textos, títulos y descripciones admite Meta en UN anuncio, contando el primero. */
+export const MAX_VARIANTES = 5;
+export const MAX_DESCRIPCION = 255;
+/** Los puntos del mapa de un conjunto («gente cerca del local») y su radio en kilómetros (lo que admite Meta). */
+export const MAX_PUNTOS = 10;
+export const RADIO_MIN_KM = 1;
+export const RADIO_MAX_KM = 80;
 export const MIN_TARJETAS = 2;
 export const MAX_TARJETAS = 10;
 export const MAX_INTERESES = 25;
 /** La dirección que lleva un anuncio a WhatsApp: el número es el de la página conectada. */
 export const ENLACE_WHATSAPP = "https://api.whatsapp.com/send";
 
-/** A dónde lleva el anuncio. WhatsApp sólo con los objetivos que Meta deja (conversaciones o clics). */
+/** El enlace que pide Meta en un anuncio de formulario (no lleva a ninguna parte: el botón abre el formulario). */
+export const ENLACE_FORMULARIO = "http://fb.me/";
+
+/** A dónde lleva el anuncio, y con qué objetivos lo deja Meta (sin `objetivos`, con todos). */
 export const DESTINOS = Object.freeze({
   web: { nombre: "Web o tienda", descripcion: "El botón abre un enlace." },
   whatsapp: { nombre: "WhatsApp", descripcion: "El botón abre una conversación con el número de la página.", objetivos: ["OUTCOME_ENGAGEMENT", "OUTCOME_SALES", "OUTCOME_TRAFFIC"] },
+  formulario: { nombre: "Formulario de Meta", descripcion: "El botón abre un formulario dentro de Facebook o Instagram, con los datos de la persona ya puestos. No hace falta web.", objetivos: ["OUTCOME_LEADS"] },
+  local: { nombre: "Tu local", descripcion: "Lo ve la gente que está cerca y el botón le dice cómo llegar.", objetivos: ["OUTCOME_AWARENESS"] },
 });
 
-/** El destino que vale para este borrador: WhatsApp sólo si el objetivo lo admite. */
-export const destinoDe = (b) => (b?.destino === "whatsapp" && DESTINOS.whatsapp.objetivos.includes(b?.objetivo) ? "whatsapp" : "web");
+/** ¿Ese objetivo admite ese destino? Pura. */
+export const admiteDestino = (objetivo, destino) => Boolean(DESTINOS[destino]) && (!DESTINOS[destino].objetivos || DESTINOS[destino].objetivos.includes(objetivo));
+/** El destino que vale para este borrador: si el objetivo no admite el escogido, la web. */
+export const destinoDe = (b) => (admiteDestino(b?.objetivo, b?.destino) ? b.destino : "web");
 
 /**
  * Qué se optimiza y con qué destino, según el objetivo y a dónde lleva. Con WhatsApp: conversaciones (ventas,
- * interacción) o clics (tráfico), y nada de píxel.
+ * interacción) o clics (tráfico), y nada de píxel. Con el formulario de Meta, contactos dentro de Meta; con el local,
+ * alcance. `pagina`: el conjunto anuncia la PÁGINA (`promoted_object`).
  */
 export function optimizacionDe(b) {
   const obj = OBJETIVOS[b?.objetivo];
   if (!obj) return null;
-  if (destinoDe(b) === "whatsapp") {
+  const destino = destinoDe(b);
+  if (destino === "formulario") return { optimizacion: "LEAD_GENERATION", destino: "ON_AD", pixel: null, conversaciones: false, pagina: true };
+  if (destino === "local") return { optimizacion: "REACH", destino: null, pixel: null, conversaciones: false, pagina: true };
+  if (destino === "whatsapp") {
     return b.objetivo === "OUTCOME_TRAFFIC"
       ? { optimizacion: "LINK_CLICKS", destino: "WHATSAPP", pixel: null, conversaciones: false }
-      : { optimizacion: "CONVERSATIONS", destino: "WHATSAPP", pixel: null, conversaciones: true };
+      : { optimizacion: "CONVERSATIONS", destino: "WHATSAPP", pixel: null, conversaciones: true, pagina: true };
   }
   return { optimizacion: obj.optimizacion, destino: obj.destino, pixel: obj.pixel, conversaciones: false };
 }
@@ -249,10 +273,51 @@ export const TIPOS_CONJUNTO = Object.freeze({
   abierto: { nombre: "Abierto", ayuda: "Sólo lugar, edad y sexo." },
 });
 
-const publicoVacio = () => ({ paises: [localActual()?.id ?? "PA"], ciudades: [], edadMin: EDAD_MIN, edadMax: EDAD_MAX, sexo: "todos", intereses: [], similares: [], personalizados: [], excluidos: [] });
+const publicoVacio = () => ({ paises: [localActual()?.id ?? "PA"], ciudades: [], puntos: [], edadMin: EDAD_MIN, edadMax: EDAD_MAX, sexo: "todos", intereses: [], similares: [], personalizados: [], excluidos: [] });
 export const conjuntoVacio = (tipo = "intereses") => ({ nombre: "", tipo, presupuesto: { tipo: "diario", monto: "" }, publico: publicoVacio() });
 export const tarjetaVacia = () => ({ medio: null, titulo: "", descripcion: "", enlace: "" });
-export const anuncioVacio = () => ({ nombre: "", formato: "unico", medio: null, tarjetas: [], texto: "", titulo: "", descripcion: "", enlace: "", boton: "LEARN_MORE" });
+export const anuncioVacio = () => ({ nombre: "", formato: "unico", medio: null, tarjetas: [], texto: "", titulo: "", descripcion: "", textos: [], titulos: [], descripciones: [], enlace: "", boton: "LEARN_MORE" });
+
+/**
+ * Los textos de un anuncio tal como van a Meta: el principal primero y detrás los demás, sin vacíos ni repetidos y con
+ * el tope de Meta. Meta enseña a cada persona la combinación que mejor le funciona. Un CARRUSEL lleva uno (sus títulos
+ * son los de las tarjetas). → { textos, titulos, descripciones, varios }. Pura.
+ */
+export function variantesDe(a) {
+  const juntar = (primero, mas) => {
+    const vistos = new Set();
+    return [primero, ...(Array.isArray(mas) ? mas : [])].map((t) => String(t ?? "").trim()).filter((t) => t && !vistos.has(t) && vistos.add(t)).slice(0, MAX_VARIANTES);
+  };
+  const v = { textos: juntar(a?.texto, a?.textos), titulos: juntar(a?.titulo, a?.titulos), descripciones: juntar(a?.descripcion, a?.descripciones) };
+  return { ...v, varios: a?.formato !== "carrusel" && (v.textos.length > 1 || v.titulos.length > 1 || v.descripciones.length > 1) };
+}
+
+/**
+ * Los anuncios de UN conjunto (sus índices en el borrador). Con «un conjunto por idea», un anuncio y un conjunto llevan
+ * la misma `idea` y el anuncio va sólo ahí; un anuncio sin idea va en todos, como siempre; y un conjunto sin idea
+ * recibe sólo los anuncios sin idea. Pura.
+ */
+export function anunciosDelConjunto(b, indice) {
+  const idea = b?.conjuntos?.[indice]?.idea || "";
+  return (b?.anuncios ?? []).map((a, i) => (!a?.idea || a.idea === idea ? i : -1)).filter((i) => i >= 0);
+}
+
+/** Las coordenadas que trae un texto: «8.98, -79.52» o el enlace largo de Google Maps. → { lat, lng } o null. Pura. */
+export function coordenadasDe(texto) {
+  const t = decodeURIComponent(String(texto ?? "").replace(/%(?![0-9a-f]{2})/gi, "%25"));
+  const n = "(-?\\d{1,3}\\.\\d+)";
+  // En un enlace de Maps, `!3d…!4d…` es el punto del sitio y `@…` el centro del mapa: el primero manda.
+  const m = new RegExp(`!3d${n}!4d${n}`).exec(t) ?? new RegExp(`[?&](?:q|query|ll|destination)=${n}\\s*,\\s*${n}`).exec(t)
+    ?? new RegExp(`@${n},${n}`).exec(t) ?? new RegExp(`^\\s*\\(?${n}\\s*,\\s*${n}\\)?\\s*$`).exec(t);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+/** El enlace de Google Maps que lleva a un punto. Pura. */
+export const enlaceDelMapa = (p) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+/** El punto al que lleva «Cómo llegar»: el primero de los conjuntos. Pura. */
+export const puntoDelLocal = (b) => (b?.conjuntos ?? []).flatMap((c) => c?.publico?.puntos ?? [])[0] ?? null;
 
 export function borradorVacio(hoy = "") {
   return {
@@ -264,6 +329,8 @@ export function borradorVacio(hoy = "") {
     inicio: hoy,
     fin: "",
     pixelId: "",
+    formularioId: "",
+    formularioNombre: "",
     conjuntos: [conjuntoVacio("abierto")],
     anuncios: [anuncioVacio()],
   };
@@ -282,7 +349,10 @@ export function normalizarBorrador(b = {}) {
     ...b,
     destino: destinoDe(b),
     conjuntos: conjuntos.map((c) => ({ ...conjuntoVacio(c?.tipo), ...c, publico: { ...publicoVacio(), ...(c?.publico ?? {}) } })),
-    anuncios: anuncios.map((a) => ({ ...anuncioVacio(), ...a, tarjetas: Array.isArray(a?.tarjetas) ? a.tarjetas : [] })),
+    anuncios: anuncios.map((a) => ({
+      ...anuncioVacio(), ...a, tarjetas: Array.isArray(a?.tarjetas) ? a.tarjetas : [],
+      textos: Array.isArray(a?.textos) ? a.textos : [], titulos: Array.isArray(a?.titulos) ? a.titulos : [], descripciones: Array.isArray(a?.descripciones) ? a.descripciones : [],
+    })),
   };
 }
 
@@ -322,18 +392,22 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
   const mal = (paso, campo, mensaje, indice) => e.push({ paso, campo, mensaje, ...(indice != null ? { indice } : {}) });
   const obj = OBJETIVOS[b.objetivo];
   const opt = optimizacionDe(b);
-  const whatsapp = destinoDe(b) === "whatsapp";
+  const destino = destinoDe(b);
+  const whatsapp = destino === "whatsapp";
 
   // 1. Objetivo, nombre, destino y fechas
   if (!obj) mal(1, "objetivo", "Escoge un objetivo.");
   if (!String(b.nombre ?? "").trim()) mal(1, "nombre", "Ponle un nombre a la campaña.");
   else if (String(b.nombre).length > 200) mal(1, "nombre", "El nombre es demasiado largo (máximo 200 caracteres).");
   if (entrada.destino === "whatsapp" && !whatsapp) mal(1, "destino", "WhatsApp sólo va con Ventas, Interacción o Tráfico.");
+  if (entrada.destino === "formulario" && destino !== "formulario") mal(1, "destino", "El formulario de Meta sólo va con Clientes potenciales.");
+  if (entrada.destino === "local" && destino !== "local") mal(1, "destino", "«Tu local» sólo va con Reconocimiento (que lo vea la gente de cerca).");
+  if (destino === "formulario" && !/^\d{1,30}$/.test(String(b.formularioId ?? ""))) mal(1, "formularioId", "Escoge el formulario de Meta (o crea uno).");
   const categorias = Array.isArray(b.categorias) ? b.categorias : [];
   const validas = new Set(CATEGORIAS_ESPECIALES.map((c) => c.id));
   if (categorias.some((c) => !validas.has(c))) mal(1, "categorias", "Hay una categoría especial que no existe.");
   if (categorias.length && !/^[A-Z]{2}$/.test(String(b.paisCategoria ?? ""))) mal(1, "paisCategoria", "Di en qué país aplica la categoría especial.");
-  if (opt?.pixel && !String(b.pixelId ?? "").trim()) mal(1, "pixelId", `Para «${obj.nombre}» en la web hace falta el píxel de Meta de la web del cliente (o lleva la campaña a WhatsApp).`);
+  if (opt?.pixel && !String(b.pixelId ?? "").trim()) mal(1, "pixelId", `Para «${obj.nombre}» en la web hace falta el píxel de Meta de la web del cliente (o ${b.objetivo === "OUTCOME_LEADS" ? "usa el formulario de Meta, que no necesita web" : "lleva la campaña a WhatsApp"}).`);
   if (!FECHA.test(b.inicio ?? "")) mal(1, "inicio", "Escoge la fecha de inicio.");
   else if (hoy && b.inicio < hoy) mal(1, "inicio", "La fecha de inicio ya pasó.");
   if (b.fin && !FECHA.test(b.fin)) mal(1, "fin", "La fecha de fin no es válida.");
@@ -366,7 +440,14 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
     const pub = c.publico ?? {};
     const paises = Array.isArray(pub.paises) ? pub.paises : [];
     const ciudades = Array.isArray(pub.ciudades) ? pub.ciudades : [];
-    if (!paises.length && !ciudades.length) m2("paises", "Escoge al menos un país o una ciudad.");
+    const puntos = Array.isArray(pub.puntos) ? pub.puntos : [];
+    if (destino === "local" && !puntos.length) m2("puntos", "Di dónde está el local y a cuántos kilómetros a la redonda se muestra.");
+    else if (!paises.length && !ciudades.length && !puntos.length) m2("paises", "Escoge al menos un país, una ciudad o un punto del mapa.");
+    if (puntos.length > MAX_PUNTOS) m2("puntos", `Como mucho ${MAX_PUNTOS} puntos del mapa por conjunto.`);
+    if (puntos.some((x) => !Number.isFinite(x?.lat) || !Number.isFinite(x?.lng) || Math.abs(x.lat) > 90 || Math.abs(x.lng) > 180)) m2("puntos", "Hay un punto del mapa sin coordenadas: pega el enlace de Google Maps o la latitud y la longitud.");
+    if (puntos.some((x) => !(Number(x?.radio) >= RADIO_MIN_KM && Number(x?.radio) <= RADIO_MAX_KM))) m2("puntos", `La distancia va de ${RADIO_MIN_KM} a ${RADIO_MAX_KM} km.`);
+    if (puntos.length && paises.length) m2("puntos", "Meta no admite un país entero y un punto del mapa a la vez: quita el país.");
+    if (categorias.length && puntos.some((x) => Number(x?.radio) < RADIO_MIN_ESPECIAL_KM)) m2("puntos", `Con categoría especial, la distancia es de ${RADIO_MIN_ESPECIAL_KM} km o más.`);
     if (paises.some((x) => !/^[A-Z]{2}$/.test(String(x)))) m2("paises", "Hay un código de país que no es válido (dos letras, como PA).");
     if (ciudades.some((x) => !x?.key)) m2("ciudades", "Hay una ciudad sin identificador de Meta: búscala otra vez.");
     const repetidas = ciudades.filter((x) => paises.includes(x.pais)).map((x) => x.nombre);
@@ -403,6 +484,13 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
 
   // 3. Los anuncios
   if (b.anuncios.length > MAX_ANUNCIOS) mal(3, "anuncios", `Como mucho ${MAX_ANUNCIOS} anuncios por campaña.`);
+  b.conjuntos.slice(0, MAX_CONJUNTOS).forEach((c, i) => {
+    const n = anunciosDelConjunto(b, i).length;
+    const cual = varios ? `El conjunto ${i + 1}${c.nombre ? ` («${String(c.nombre).slice(0, 60)}»)` : ""}` : "La campaña";
+    if (!n) mal(3, "anuncios", `${cual} se queda sin anuncios: los que hay son de otra idea.`);
+    else if (n > MAX_ANUNCIOS_CONJUNTO) mal(3, "anuncios", `${cual} lleva ${n} anuncios: como mucho ${MAX_ANUNCIOS_CONJUNTO} por conjunto. Reparte los anuncios por idea (cada idea, en su conjunto) o quita alguno.`);
+  });
+  const ideas = new Set(b.conjuntos.map((c) => c.idea).filter(Boolean));
   const variosA = b.anuncios.length > 1;
   b.anuncios.slice(0, MAX_ANUNCIOS).forEach((a, i) => {
     const m3 = (campo, mensaje) => mal(3, campo, variosA ? `Anuncio ${i + 1}: ${mensaje.charAt(0).toLowerCase()}${mensaje.slice(1)}` : mensaje, variosA ? i : undefined);
@@ -422,7 +510,13 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
     if (!String(a.texto ?? "").trim()) m3("texto", "Escribe el texto del anuncio.");
     else if (String(a.texto).length > MAX_TEXTO) m3("texto", `El texto pasa de ${MAX_TEXTO} caracteres.`);
     if (String(a.titulo ?? "").length > MAX_TITULO) m3("titulo", `El título pasa de ${MAX_TITULO} caracteres.`);
-    if (!whatsapp) {
+    if (a.textos.some((t) => String(t ?? "").length > MAX_TEXTO)) m3("textos", `Uno de los otros textos pasa de ${MAX_TEXTO} caracteres.`);
+    if (a.titulos.some((t) => String(t ?? "").length > MAX_TITULO)) m3("titulos", `Uno de los otros títulos pasa de ${MAX_TITULO} caracteres.`);
+    if ([a.descripcion, ...a.descripciones].some((t) => String(t ?? "").length > MAX_DESCRIPCION)) m3("descripciones", `Una descripción pasa de ${MAX_DESCRIPCION} caracteres.`);
+    if (a.idea && !ideas.has(a.idea)) m3("idea", "Es de una idea que no tiene conjunto: ponla en un conjunto o quítale la idea.");
+    if (destino === "local") {
+      if (a.enlace && !esEnlace(a.enlace)) m3("enlace", "El enlace no es una dirección web (déjalo vacío para que el botón diga cómo llegar).");
+    } else if (destino === "web") {
       if (!esEnlace(a.enlace)) m3("enlace", "Escribe el enlace completo, con https://.");
       if (!BOTONES.some((x) => x.id === a.boton)) m3("boton", "Escoge el botón.");
     }
@@ -480,7 +574,8 @@ export function cuerpoCampana(b) {
 /**
  * El público, como lo quiere `targeting`. `tipo` es el del conjunto:
  *   · intereses → `flexible_spec` con los intereses; el público es exactamente ese.
- *   · advantage → `advantage_audience: 1`: Meta amplía; los intereses van como sugerencia.
+ *   · advantage → `advantage_audience: 1`: Meta amplía; los intereses, los similares y los públicos de la cuenta van
+ *     como sugerencia (el lugar, la edad mínima y las exclusiones sí se respetan).
  *   · similares → `custom_audiences` con el público similar.
  *   · personalizados → `custom_audiences` con los públicos de la cuenta escogidos.
  *   · con cualquiera, `excluidos` → `excluded_custom_audiences` (que no lo vean).
@@ -489,11 +584,19 @@ export function cuerpoCampana(b) {
 export function segmentacion(publico = {}, { especial = false, tipo = "abierto", sinWhatsApp = false } = {}) {
   const paises = Array.isArray(publico.paises) ? publico.paises : [];
   const ciudades = Array.isArray(publico.ciudades) ? publico.ciudades : [];
+  const puntos = Array.isArray(publico.puntos) ? publico.puntos : [];
   const geo = {
     ...(paises.length ? { countries: paises } : {}),
     ...(ciudades.length ? {
       cities: ciudades.map((c) => ({
         key: String(c.key), radius: Math.max(especial ? RADIO_MIN_ESPECIAL_KM : 0, Number(c.radio ?? 10)) || 10, distance_unit: "kilometer",
+      })),
+    } : {}),
+    // «Gente cerca de»: un punto del mapa y su radio en kilómetros.
+    ...(puntos.length ? {
+      custom_locations: puntos.slice(0, MAX_PUNTOS).map((p) => ({
+        latitude: Number(p.lat), longitude: Number(p.lng), radius: Math.max(especial ? RADIO_MIN_ESPECIAL_KM : RADIO_MIN_KM, Number(p.radio) || 5), distance_unit: "kilometer",
+        ...(String(p.nombre ?? "").trim() ? { name: String(p.nombre).trim().slice(0, 100) } : {}),
       })),
     } : {}),
     location_types: ["home", "recent"],
@@ -513,6 +616,7 @@ export function segmentacion(publico = {}, { especial = false, tipo = "abierto",
     ...((tipo === "intereses" || advantage) && intereses.length ? { flexible_spec: [{ interests: intereses }] } : {}),
     ...(tipo === "similares" && similares.length ? { custom_audiences: similares } : {}),
     ...(tipo === "personalizados" && personalizados.length ? { custom_audiences: personalizados } : {}),
+    ...(advantage && (similares.length || personalizados.length) ? { custom_audiences: [...similares, ...personalizados] } : {}),
     // Excluir vale con cualquier tipo: el plan de la agencia excluye a quien ya está en otra etapa.
     ...(excluidos.length ? { excluded_custom_audiences: excluidos } : {}),
     // Desde la v23 hay que decirlo al crear: 0 = el público es EXACTAMENTE
@@ -544,7 +648,7 @@ export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC
   // hora de inicio que ya pasó la rechaza Meta en algunos casos.
   const empiezaHoy = !b.inicio || (hoy && b.inicio <= hoy);
   const promovido = opt.pixel ? { pixel_id: String(b.pixelId), custom_event_type: opt.pixel }
-    : opt.conversaciones && paginaId ? { page_id: String(paginaId) } : null;
+    : opt.pagina && paginaId ? { page_id: String(paginaId) } : null;
   return {
     name: nombreDe(b, "Conjunto", b.conjuntos, indice),
     campaign_id: campanaId,
@@ -610,7 +714,8 @@ export const PLATAFORMAS_SIN_WHATSAPP = Object.freeze(["facebook", "instagram", 
  * ven en la revisión. Pura.
  */
 export function etiquetasDelAnuncio(b, a, indice = 0) {
-  if (destinoDe(b) === "whatsapp") return "";
+  const destino = destinoDe(b);
+  if (destino === "whatsapp" || destino === "formulario") return "";
   const enlaces = [a?.enlace, ...(a?.tarjetas ?? []).map((t) => t?.enlace)].filter(Boolean);
   if (!enlaces.length || enlaces.some((e) => /[?&]utm_[a-z]+=/i.test(String(e)))) return "";
   const limpio = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
@@ -622,15 +727,31 @@ export function etiquetasDelAnuncio(b, a, indice = 0) {
  * @param conRetoques  false (lo normal): apaga los retoques automáticos de Meta salvo que el borrador pida `retoques:
  *                     "meta"`. true: no manda nada de eso (el reintento del servidor si Meta lo rechaza).
  * @param soloBase     true: apaga sólo los retoques de siempre, sin «lo que Meta añade» (el primer reintento).
+ * @param textoUnico   true: manda sólo el primer texto, título y descripción (el reintento si Meta rechaza varios).
+ * @param sinMapa      true: en «Tu local», el botón es «Más información» con el enlace de Google Maps (el reintento si
+ *                     Meta rechaza «Cómo llegar»).
  */
-export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatura = "", indice = 0, conRetoques = false, soloBase = false }) {
+export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatura = "", indice = 0, conRetoques = false, soloBase = false, textoUnico = false, sinMapa = false }) {
   const b = normalizarBorrador(entrada);
   const a = b.anuncios[indice];
-  const whatsapp = destinoDe(b) === "whatsapp";
-  const enlace = whatsapp ? ENLACE_WHATSAPP : a.enlace;
-  const boton = whatsapp
-    ? { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } }
-    : { type: a.boton, value: { link: a.enlace } };
+  const destino = destinoDe(b);
+  const whatsapp = destino === "whatsapp";
+  const formulario = destino === "formulario";
+  // En «Tu local», sin enlace propio, el anuncio lleva al mapa: el botón «Cómo llegar» abre la ruta en el teléfono.
+  const punto = destino === "local" && !a.enlace ? puntoDelLocal(b) : null;
+  const mapa = punto ? enlaceDelMapa(punto) : "";
+  const enlace = whatsapp ? ENLACE_WHATSAPP : formulario ? ENLACE_FORMULARIO : mapa || a.enlace;
+  const botonCon = (link) => {
+    if (whatsapp) return { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } };
+    if (formulario) return { type: botonDeFormulario(a.boton), value: { lead_gen_form_id: String(b.formularioId), link: ENLACE_FORMULARIO } };
+    if (punto && link === mapa) {
+      return sinMapa ? { type: "LEARN_MORE", value: { link: mapa } }
+        : { type: "GET_DIRECTIONS", value: { link: `fbgeo://${punto.lat},${punto.lng},"${String(punto.direccion || punto.nombre || "").replace(/"/g, "")}"` } };
+    }
+    return { type: a.boton, value: { link } };
+  };
+  const boton = botonCon(enlace);
+  const v = variantesDe(a);
   const base = { page_id: String(paginaId), ...(instagramId ? { instagram_user_id: String(instagramId) } : {}) };
   let historia;
   if (a.formato === "carrusel") {
@@ -639,11 +760,11 @@ export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatur
       link_data: {
         link: enlace, message: a.texto,
         child_attachments: a.tarjetas.map((t) => {
-          const propio = !whatsapp && t.enlace ? t.enlace : enlace;
+          const propio = !whatsapp && !formulario && t.enlace ? t.enlace : enlace;
           return {
             link: propio, image_hash: String(t.medio.hash),
             ...(t.titulo ? { name: t.titulo } : {}), ...(t.descripcion ? { description: t.descripcion } : {}),
-            call_to_action: whatsapp ? boton : { type: a.boton, value: { link: propio } },
+            call_to_action: botonCon(propio),
           };
         }),
         // El orden de las tarjetas es el que se escribió (un carrusel cuenta algo: gancho, desarrollo y cierre); sólo
@@ -656,7 +777,7 @@ export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatur
       ...base,
       video_data: {
         video_id: String(a.medio.videoId), image_url: miniatura || a.medio.miniatura || "",
-        message: a.texto, ...(a.titulo ? { title: a.titulo } : {}), ...(a.descripcion ? { link_description: a.descripcion } : {}), call_to_action: boton,
+        message: a.texto, ...(v.titulos[0] ? { title: v.titulos[0] } : {}), ...(v.descripciones[0] ? { link_description: v.descripciones[0] } : {}), call_to_action: boton,
       },
     };
   } else {
@@ -664,13 +785,23 @@ export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatur
       ...base,
       link_data: {
         image_hash: String(a.medio.hash), link: enlace, message: a.texto,
-        ...(a.titulo ? { name: a.titulo } : {}), ...(a.descripcion ? { description: a.descripcion } : {}), call_to_action: boton,
+        ...(v.titulos[0] ? { name: v.titulos[0] } : {}), ...(v.descripciones[0] ? { description: v.descripciones[0] } : {}), call_to_action: boton,
       },
     };
   }
   const etiquetas = etiquetasDelAnuncio(b, a, indice);
+  // Varios textos en un anuncio: el anuncio completo con su primer texto y, aparte, las opciones. Sin
+  // `is_dynamic_creative` (eso es otro formato, de un anuncio por conjunto). SIN PROBAR contra Meta real: si lo
+  // rechaza, el servidor sube el primero y avisa de los que no subieron.
+  const opciones = v.varios && !textoUnico ? {
+    optimization_type: "DEGREES_OF_FREEDOM",
+    bodies: v.textos.map((text) => ({ text })),
+    ...(v.titulos.length ? { titles: v.titulos.map((text) => ({ text })) } : {}),
+    ...(v.descripciones.length ? { descriptions: v.descripciones.map((text) => ({ text })) } : {}),
+  } : null;
   return {
     name: nombreDe(b, b.anuncios.length > 1 ? "Anuncio" : "Creativo", b.anuncios, indice), object_story_spec: json(historia),
+    ...(opciones ? { asset_feed_spec: json(opciones) } : {}),
     ...(etiquetas ? { url_tags: etiquetas } : {}),
     ...(!conRetoques && b.retoques !== "meta" ? { degrees_of_freedom_spec: json(sinRetoquesDeMeta(a, { extras: !soloBase })) } : {}),
   };

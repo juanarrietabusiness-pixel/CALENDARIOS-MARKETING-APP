@@ -393,8 +393,11 @@ const LLAMADO_WEB = /(\bweb\b|tienda en l[ií]nea|sitio|p[aá]gina|link|enlace|w
 export const fraseQueCaduca = (texto) => CADUCA.exec(String(texto ?? ""))?.[1]?.trim() ?? "";
 /** La frase que dice algo de quien lee (atributos personales: Meta la rechaza) o "". Pura. */
 export const fraseSobreQuienLee = (texto) => PERSONAL.exec(String(texto ?? ""))?.[1]?.trim() ?? "";
-/** ¿El texto invita a escribir (WhatsApp) o a entrar (web)? Pura. */
-export const invitaAlDestino = (texto, destino = "") => (destino === "web" ? LLAMADO_WEB : LLAMADO_WHATSAPP).test(String(texto ?? ""));
+const LLAMADO_FORMULARIO = /(tus datos|formulario|reg[ií]str|inscr[ií]b|cotiza|solicita|p[ií]de|ped[ií]|agenda|reserva|ll[eé]na|completa|te (?:llamamos|contactamos|escribimos))/i;
+const LLAMADO_LOCAL = /(vis[ií]ta|\bven\b|te esperamos|estamos en|p[aá]sa (?:por|a)|p[aá]sate|encu[eé]ntranos|c[oó]mo llegar|acércate|nuestr[ao] (?:local|tienda|sucursal))/i;
+const LLAMADOS = { web: LLAMADO_WEB, formulario: LLAMADO_FORMULARIO, local: LLAMADO_LOCAL };
+/** ¿El texto invita a escribir (WhatsApp), a entrar (web), a dejar los datos (formulario) o a ir (local)? Pura. */
+export const invitaAlDestino = (texto, destino = "") => (LLAMADOS[destino] ?? LLAMADO_WHATSAPP).test(String(texto ?? ""));
 
 /** La primera línea de un caption (lo que se ve antes de «más»). Pura. */
 export const primeraLinea = (texto) => String(texto ?? "").trim().split(/\n/)[0].trim();
