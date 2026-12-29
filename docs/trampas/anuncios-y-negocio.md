@@ -944,10 +944,12 @@ y la Biblioteca.
   escondía las sueltas en Anuncios → Crear y en `buscar_para_anuncios`. Y donde el MCP pide la «clave» de una pieza acepta
   también su ID de la galería (`claveValida`, asíncrona: siempre con `await`).
 - **El número de WhatsApp va en el CONJUNTO y no se puede cambiar** (`promoted_object.whatsapp_phone_number`; Meta: «immutable»).
-  Sin él lo pone Meta, y NO siempre el de la página: una campaña de Baby Caleb salió con un número de prueba. `borrador.whatsapp` se escoge
+  Sin él lo pone Meta, y NO siempre el de la página: una campaña de Baby Caleb salió con un número de prueba. `borrador.whatsapp` es OBLIGATORIO, se escoge
   antes, sale en Revisar y en el resumen de `crear_campana_anuncios`, y al crear se vuelve a leer. Meta no documenta el formato
   (se mandan sólo dígitos con código de país) ni qué contesta si el número no está vinculado: SIN PROBAR contra Meta real.
 - **Agregar conjuntos a una campaña que ya existe es el mismo borrador con `enCampana`** (src/lib/enCampana.js). `crearCampana` borra lo
   que dejó a medias si algo falla: ahí borra SÓLO los conjuntos nuevos, nunca la campaña, que ya corre. No se guarda en
   `campanas_anuncios` (es única por campaña y «Activar» encendería lo de otro). Con presupuesto de campaña, Meta no deja
   presupuesto por conjunto: se dice y no se crea. «Lanzar» no va ahí: encendería la campaña entera. SIN PROBAR contra Meta real.
+- **El número de WhatsApp de cada cliente se guarda** (`anuncios_clientes.whatsapp_anuncios`, 0107): la primera vez se escoge, después sale
+  puesto (pantalla y Claude) y al crear queda el último que se usó. Un borrador de antes, sin número, no se crea hasta escogerlo.

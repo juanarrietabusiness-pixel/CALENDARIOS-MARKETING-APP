@@ -278,10 +278,10 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
   if (whatsapp) {
     const numero = whatsappDe(b.whatsapp);
     const dePagina = whatsappDe(hechos.whatsappNumero);
-    // El número escogido manda; sin escoger lo pone Meta, y no siempre el de la página: después de crear no se puede cambiar.
+    // El número escogido manda; sin él no se crea: después de crear no se puede cambiar.
     if (numero && dePagina && numero !== dePagina) poner({ id: "whatsapp", grupo: "destino", luz: "amarillo", titulo: `Escribirán al WhatsApp ${verWhatsApp(numero)}, que no es el de la página`, texto: `La página tiene conectado el ${verWhatsApp(dePagina)}. Si el escogido no está vinculado a la página, Meta puede no dejar crear la campaña. Después de crearla no se puede cambiar.` });
     else if (numero && hechos.whatsapp !== false) poner({ id: "whatsapp", grupo: "destino", luz: dePagina ? "verde" : "manual", titulo: `Escribirán al WhatsApp ${verWhatsApp(numero)}`, texto: b.whatsappFijo ? "Es el del conjunto: el anuncio lo hereda." : `${dePagina ? "Es el conectado a la página." : "Mira que sea el correcto y que esté vinculado a la página de Facebook."} Después de crear la campaña no se puede cambiar.` });
-    else if (!b.whatsappFijo && hechos.whatsapp !== false) poner({ id: "whatsapp", grupo: "destino", luz: "amarillo", titulo: "No escogiste el número de WhatsApp", texto: `Lo pondrá Meta y puede no ser el de la página${dePagina ? ` (${verWhatsApp(dePagina)})` : ""}. Escógelo antes: después de crear la campaña no se puede cambiar.` });
+    else if (!numero && !b.whatsappFijo && hechos.whatsapp !== false) { /* Falta el número: ya sale en rojo arriba (validarBorrador). */ }
     else if (hechos.whatsapp === true) poner({ id: "whatsapp", grupo: "destino", luz: "verde", titulo: "La página tiene su WhatsApp conectado", texto: "El botón del anuncio abre un chat con ese número." });
     else if (hechos.whatsapp === false) poner({ id: "whatsapp", grupo: "destino", luz: "amarillo", titulo: "Meta no muestra un WhatsApp conectado a la página", texto: "Sin número conectado, el anuncio de mensajes no se puede publicar. Míralo en la página de Facebook → Configuración → WhatsApp." });
     else poner({ id: "whatsapp", grupo: "destino", luz: "manual", titulo: "El WhatsApp conectado a la página", texto: "No se pudo leer desde aquí. Antes de encender, mira en la página de Facebook que el número de WhatsApp sea el correcto." });

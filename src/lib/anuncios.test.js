@@ -315,7 +315,7 @@ describe("varios conjuntos y anuncios, WhatsApp y carrusel", () => {
     ...borradorVacio(HOY),
     nombre: "Sofá · Ventas",
     objetivo: "OUTCOME_SALES",
-    destino: "whatsapp",
+    destino: "whatsapp", whatsapp: "+507 6123-4567",
     conjuntos: [
       { ...conjuntoVacio("intereses"), nombre: "Intereses", presupuesto: { tipo: "diario", monto: "5" }, publico: { ...publico, intereses: [{ id: "6003", nombre: "Muebles" }] } },
       { ...conjuntoVacio("advantage"), nombre: "Advantage+", presupuesto: { tipo: "diario", monto: "5" }, publico: { ...publico, edadMin: 25 } },
@@ -340,7 +340,7 @@ describe("varios conjuntos y anuncios, WhatsApp y carrusel", () => {
     const [a, b, c] = [0, 1, 2].map((indice) => cuerpoConjunto(campana(), { ...opciones, indice }));
     for (const x of [a, b, c]) {
       expect(x).toMatchObject({ status: "PAUSED", optimization_goal: "CONVERSATIONS", destination_type: "WHATSAPP", daily_budget: expect.any(String) });
-      expect(JSON.parse(x.promoted_object)).toEqual({ page_id: "PAG" });
+      expect(JSON.parse(x.promoted_object)).toEqual({ page_id: "PAG", whatsapp_phone_number: "50761234567" });
     }
     expect(a.name).toBe("Sofá · Ventas · Intereses");
     const ta = JSON.parse(a.targeting);
@@ -358,7 +358,7 @@ describe("varios conjuntos y anuncios, WhatsApp y carrusel", () => {
   it("tráfico a WhatsApp optimiza por clics; a la web con píxel, el de siempre", () => {
     const t = cuerpoConjunto(campana({ objetivo: "OUTCOME_TRAFFIC" }), { campanaId: "c", hoy: HOY, paginaId: "PAG" });
     expect(t).toMatchObject({ optimization_goal: "LINK_CLICKS", destination_type: "WHATSAPP" });
-    expect(t).not.toHaveProperty("promoted_object");
+    expect(JSON.parse(t.promoted_object)).toEqual({ page_id: "PAG", whatsapp_phone_number: "50761234567" });
     // Clientes potenciales no va a WhatsApp: se queda en la web y pide el píxel.
     const errores = val(campana({ objetivo: "OUTCOME_LEADS" }));
     expect(errores.map((x) => x.campo)).toEqual(expect.arrayContaining(["destino", "pixelId", "enlace"]));

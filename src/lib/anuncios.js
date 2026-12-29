@@ -342,7 +342,7 @@ export function borradorVacio(hoy = "") {
     pixelId: "",
     formularioId: "",
     formularioNombre: "",
-    // El número al que escriben (destino WhatsApp). Vacío lo pone Meta, y no siempre el de la página. Meta no deja cambiarlo después.
+    // El número al que escriben (destino WhatsApp). Obligatorio con ese destino: Meta no deja cambiarlo después.
     whatsapp: "",
     conjuntos: [conjuntoVacio("abierto")],
     anuncios: [anuncioVacio()],
@@ -419,7 +419,9 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
   if (entrada.destino === "formulario" && destino !== "formulario") mal(1, "destino", "El formulario de Meta sólo va con Clientes potenciales.");
   if (entrada.destino === "local" && destino !== "local") mal(1, "destino", "«Tu local» sólo va con Reconocimiento (que lo vea la gente de cerca).");
   if (destino === "formulario" && !/^\d{1,30}$/.test(String(b.formularioId ?? ""))) mal(1, "formularioId", "Escoge el formulario de Meta (o crea uno).");
-  if (whatsapp && String(b.whatsapp ?? "").trim() && !whatsappDe(b.whatsapp)) mal(1, "whatsapp", "El número de WhatsApp no está completo: escríbelo con su código de país (+507 6123-4567).");
+  // Obligatorio: sin él lo pone Meta (una campaña salió con un número de prueba) y después no se puede cambiar.
+  if (whatsapp && !String(b.whatsapp ?? "").trim()) mal(1, "whatsapp", "Escoge el número de WhatsApp al que van a escribir. Si no, lo pone Meta y después no se puede cambiar.");
+  else if (whatsapp && !whatsappDe(b.whatsapp)) mal(1, "whatsapp", "El número de WhatsApp no está completo: escríbelo con su código de país (+507 6123-4567).");
   const categorias = Array.isArray(b.categorias) ? b.categorias : [];
   const validas = new Set(CATEGORIAS_ESPECIALES.map((c) => c.id));
   if (categorias.some((c) => !validas.has(c))) mal(1, "categorias", "Hay una categoría especial que no existe.");
