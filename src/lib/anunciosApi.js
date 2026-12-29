@@ -63,8 +63,8 @@ export const borrarPlan = (id) => pedir(`/anuncios/planes/${encodeURIComponent(i
 export const diagnostico = (clientId, { costoMax = 0, conIA = false } = {}) => pedir(deCliente(clientId, "/diagnostico"), post({ costoMax, conIA }));
 export const pausarObjeto = (clientId, id) => pedir(deCliente(clientId, `/objetos/${encodeURIComponent(id)}/pausar`), post());
 /** Encender un conjunto o un anuncio. Sin `confirmado`, el servidor contesta 409 con lo que va a gastar. */
-export const activarObjeto = (clientId, id, nivel, confirmado = false) =>
-  pedir(deCliente(clientId, `/objetos/${encodeURIComponent(id)}/activar`), post({ nivel, ...(confirmado ? { confirmado: true } : {}) }));
+export const activarObjeto = (clientId, id, nivel, confirmado = false, anuncios = []) =>
+  pedir(deCliente(clientId, `/objetos/${encodeURIComponent(id)}/activar`), post({ nivel, ...(confirmado ? { confirmado: true, anuncios } : {}) }));
 /** Sin `confirmado`, el servidor contesta 409 con el resumen («De 10 a 12 al día»). */
 export const presupuestoConjunto = (clientId, id, diario, confirmado = false) =>
   pedir(deCliente(clientId, `/conjuntos/${encodeURIComponent(id)}/presupuesto`), post({ diario, ...(confirmado ? { confirmado: true } : {}) }));

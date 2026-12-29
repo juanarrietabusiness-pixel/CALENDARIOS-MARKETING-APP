@@ -72,7 +72,7 @@ import {
   ErrorAnuncios, mensajeAnuncios, conexionMeta, cuentaPublica, sincronizarCuentasAnuncios, clienteYCuenta,
   listarCampanas, campanaDeLaCuenta, detalleCampana, estadisticasCuenta, buscarCiudades, pixelesDeLaCuenta,
   mediosDelCliente, prepararMedio, estadoVideo, crearCampana, apuntar, cambiarEstado,
-  buscarIntereses, crearSimilar, objetoDeLaCuenta, datosDeBorrador, pausarObjeto, presupuestoDeConjunto, activarObjeto, objetoParaActivar, resumenDeActivar,
+  buscarIntereses, crearSimilar, objetoDeLaCuenta, datosDeBorrador, pausarObjeto, presupuestoDeConjunto, activarConAnuncios, anunciosPorEncender, objetoParaActivar, resumenDeActivar,
   campanaPublica, detallePublico, cambioDePresupuesto, exigirPermisos, resumenDeCampana,
 } from "../lib/anuncios.js";
 import { whatsappsDelCliente, whatsappGuardado } from "../lib/whatsappAnuncios.js";
@@ -349,14 +349,19 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     const nivel = b.nivel === "anuncio" ? "anuncio" : "conjunto";
     const o = await objetoParaActivar(env, token, cuenta, subId, nivel);
     if (!o) return noEncontrado(nivel === "anuncio" ? "Anuncio" : "Conjunto");
-    const resumen = resumenDeActivar(o, nivel, cuenta.moneda);
+    // Un conjunto recién agregado se enciende con sus anuncios: el resumen los nombra antes del sí.
+    const conAnuncios = anunciosPorEncender(o, nivel);
+    const resumen = resumenDeActivar(o, nivel, cuenta.moneda, conAnuncios);
     if (b.confirmado !== true) {
-      return json({ error: "Encender gasta dinero: confirma el presupuesto.", confirmar: { campana: o.name ?? "", resumen, moneda: cuenta.moneda } }, 409);
+      return json({ error: "Encender gasta dinero: confirma el presupuesto.", confirmar: { campana: o.name ?? "", resumen, moneda: cuenta.moneda, anuncios: conAnuncios.map((a) => a.id) } }, 409);
     }
-    await activarObjeto(env, token, o.id);
+    // Sólo los que la persona vio al confirmar.
+    const vistos = new Set(Array.isArray(b.anuncios) ? b.anuncios.map(String) : []);
+    const van = conAnuncios.filter((a) => vistos.has(a.id));
+    await activarConAnuncios(env, token, o.id, van);
     await apuntar(acceso, { clientId: cliente.id, campanaId: o.id, accion: "activar", usuario, detalle: { nombre: o.name ?? "", resumen } });
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
-    return json({ ok: true, estado: "ACTIVE" });
+    return json({ ok: true, estado: "ACTIVE", anuncios: van.map((a) => a.id) });
   }
 
   if (sub === "conjuntos" && subId && accion === "presupuesto" && metodo === "POST") {

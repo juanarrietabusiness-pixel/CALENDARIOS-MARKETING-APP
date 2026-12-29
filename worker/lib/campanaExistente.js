@@ -10,7 +10,7 @@ import { noEsDeAqui, ErrorAnuncios } from "./anuncios.js";
 import { campanaDelBorrador, categoriasDeCampana, problemasDeCampana, reparteDe } from "../../src/lib/enCampana.js";
 
 const CAMPOS = "id,name,account_id,status,objective,buying_type,bid_strategy,daily_budget,lifetime_budget,special_ad_categories,special_ad_category_country";
-const CAMPOS_NUEVO = "id,status,targeting,promoted_object,ads.limit(20){id,status,creative{url_tags,degrees_of_freedom_spec,asset_feed_spec}}";
+const CAMPOS_NUEVO = "id,status,targeting,promoted_object,start_time,end_time,ads.limit(20){id,status,creative{id,object_story_spec,url_tags,degrees_of_freedom_spec,asset_feed_spec}}";
 
 /** La campaña, sólo si es de esta cuenta (si no, 404). */
 export async function leerCampanaExistente(env, token, cuenta, id) {

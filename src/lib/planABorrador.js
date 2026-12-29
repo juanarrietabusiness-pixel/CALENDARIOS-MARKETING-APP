@@ -97,7 +97,7 @@ const tipoDelEditor = (x) => (x.tipo === "intereses" || x.tipo === "advantage" ?
  * Devuelve el borrador (normalizado) y `avisos` (lo que no se pudo pasar).
  */
 export function borradorDelPlan(c, { hoy = "", anuncios = {}, publicos = [] } = {}) {
-  const base = borradorVacio(hoy);
+  const base = borradorVacio();
   const destino = c?.appMensajes === "WhatsApp" ? "whatsapp" : "web";
   const avisos = [];
   const delPlan = (c?.conjuntos ?? []).slice(0, MAX_CONJUNTOS);
@@ -192,7 +192,7 @@ export function borradorDelPlan(c, { hoy = "", anuncios = {}, publicos = [] } = 
   if (conjuntos.some((x) => x.delPlan.lugar === "")) avisos.push("El plan no sabe dónde se muestran los anuncios: revisa el país o la ciudad de cada conjunto.");
   if (conjuntos.some((x) => x.delPlan.intereses?.length)) avisos.push("Los intereses del plan son palabras para buscar: en el conjunto de intereses, búscalas y escoge los que Meta ofrezca.");
 
-  const inicio = c?.calendario?.inicio && c.calendario.inicio >= hoy ? c.calendario.inicio : hoy;
+  const inicio = c?.calendario?.inicio && c.calendario.inicio >= hoy ? c.calendario.inicio : "";
   return {
     borrador: normalizarBorrador({
       ...base,
@@ -200,7 +200,7 @@ export function borradorDelPlan(c, { hoy = "", anuncios = {}, publicos = [] } = 
       objetivo: c?.objetivoMeta || base.objetivo,
       destino,
       inicio,
-      fin: c?.calendario?.fin && c.calendario.fin >= inicio ? c.calendario.fin : "",
+      fin: c?.calendario?.fin && c.calendario.fin >= (inicio || hoy) ? c.calendario.fin : "",
       conjuntos: conjuntos.length ? conjuntos : base.conjuntos,
       anuncios: lista,
     }),

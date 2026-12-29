@@ -28,6 +28,7 @@ import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
   formatoMoneda, estadoAnuncio, rangoInsights, DESTINOS, destinoDe, verWhatsApp, variantesDe, anunciosDelConjunto, validarBorrador, normalizarBorrador, resumenDeLanzar, reparteLaCampana, textoReparte, OBJETIVOS, TIPOS_CONJUNTO,
 } from "../../src/lib/anuncios.js";
+import { saludoDe } from "../../src/lib/saludoAnuncio.js";
 import { campanaDelBorrador } from "../../src/lib/enCampana.js";
 import { armarArbol } from "../../src/lib/arbolCampanas.js";
 import { textoDeLoCreado } from "../../src/lib/despuesDeCrear.js";
@@ -72,7 +73,7 @@ export const DEFINICIONES_ANUNCIOS = Object.freeze([
     description:
       "Enciende una campaña, un conjunto o un anuncio del Ads Manager del cliente. GASTA DINERO DEL CLIENTE. Sin confirmado: true NO " +
       "enciende nada: devuelve qué va a gastar (presupuesto y fechas); enséñaselo a la persona y, sólo con su sí, vuelve a llamar " +
-      "con confirmado: true. Exige poder lanzar (el administrador o a quien él se lo dio en Equipo).",
+      "con confirmado: true. Un conjunto cuyos anuncios están todos en pausa se enciende CON sus anuncios (los nombra antes). Exige poder lanzar (el administrador o a quien él se lo dio en Equipo).",
     inputSchema: { type: "object", properties: { cliente: clienteP, id: idP, nivel: nivelP, confirmado: confirmadoP }, required: ["cliente", "id", "nivel"] },
     annotations: escribeMeta,
   },
@@ -149,7 +150,8 @@ function resumenDelBorrador(b, moneda, { dePagina = "" } = {}) {
     ...(destinoDe(b) === "whatsapp" ? [`Número de WhatsApp: ${verWhatsApp(b.whatsapp) || `FALTA escogerlo (whatsapp en editar_borrador_anuncios)${dePagina ? `; el de la página es ${verWhatsApp(dePagina)}` : ""}`}. Después de crearla no se puede cambiar.`] : []),
     ...(campanaDelBorrador(b) ? [`NO es una campaña nueva: ${b.conjuntos.length === 1 ? "el conjunto va" : "los conjuntos van"} DENTRO de «${b.enCampana.nombre}» [campaña ${b.enCampana.id}], en pausa. Lo que ya corre ahí no se toca.`] : []),
     ...(reparte ? [`Presupuesto: SIN presupuesto propio. La campaña reparte ${textoReparte(reparte, moneda)} entre todos sus conjuntos y eso no cambia; al encender los nuevos, los que ya corren pueden recibir menos.`] : []),
-    `Fechas: desde el ${b.inicio || "—"}${b.fin ? ` hasta el ${b.fin}` : ", sin fecha de fin"}`,
+    ...(destinoDe(b) === "whatsapp" ? [(() => { const s = saludoDe(b, b.anuncios[0]); return s.saludo ? `Saludo del chat: «${s.saludo}» · Mensaje ya escrito: «${s.mensaje}»${b.anuncios.some((a) => a.saludo || a.mensajeChat) ? " (algún anuncio lleva el suyo)" : ""}` : "Saludo del chat: el de Meta (saludo y mensaje_chat en editar_borrador_anuncios)"; })()] : []),
+    `Fechas: ${b.inicio ? `desde el ${b.inicio}` : "desde que se encienda"}${b.fin ? ` hasta el ${b.fin}` : ", sin fecha de fin"}`,
     `Conjuntos (${b.conjuntos.length}):`,
   ];
   for (const [i, c] of b.conjuntos.entries()) {
@@ -162,6 +164,7 @@ function resumenDelBorrador(b, moneda, { dePagina = "" } = {}) {
       + ` · ${reparte ? "sin presupuesto propio" : monto ? `${formatoMoneda(monto, moneda)} ${c.presupuesto?.tipo === "total" ? "en total" : "al día"}` : "sin presupuesto"}`
       + ` · ${pub.edadMin ?? "?"}–${pub.edadMax ?? "?"} años${(pub.excluidos ?? []).length ? ` · sin ${(pub.excluidos ?? []).map((x) => x.nombre).join(", ")}` : ""}`
       + ((pub.puntos ?? []).length ? ` · ${pub.puntos.map((p) => `a ${p.radio} km de ${p.nombre || `${p.lat}, ${p.lng}`}`).join(", ")}` : "")
+      + ((pub.ciudades ?? []).length ? ` · ${pub.ciudades.map((x) => `${x.nombre || x.key} (${Number(x.radio) > 0 ? `+${x.radio} km` : "sólo la ciudad"})`).join(", ")}` : "")
       + (c.idea ? ` · idea «${c.idea}»: anuncios ${anunciosDelConjunto(b, i).map((k) => k + 1).join(", ") || "ninguno"}` : ""));
   }
   l.push(`Anuncios (${b.anuncios.length}): ${b.anuncios.map((a, i) => `${i + 1}. ${a.nombre || a.titulo || "sin nombre"}${a.medio?.clave ? "" : a.piezaClave || a.piezaPostId || a.tarjetas?.some((t) => t.piezaClave) ? " (pieza por subir)" : " (sin pieza)"}${variantesDe(a).varios ? ` (${variantesDe(a).textos.length} textos, ${variantesDe(a).titulos.length} títulos)` : ""}`).join(" · ")}`);
@@ -194,13 +197,13 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
   };
   const avisar = (c) => difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: c.id, por: firma });
 
-  const { herramientas, conVideosAlDia, ayudas, hoyDe, cuentaDe } = crearHerramientasBorrador({
+  const { herramientas, conVideosAlDia, ayudas, cuentaDe } = crearHerramientasBorrador({
     env, acceso, resolverCliente, buscarPublicacion, origen, conMeta, deMeta, avisar, sinPermiso, puedeLanzar, quien, ErrorMCP: ErrorAnunciosMCP, resumenDelBorrador,
   });
 
   return {
     ...herramientas,
-    ...crearHerramientasPublicos({ env, acceso, resolverCliente, conMeta, deMeta, avisar, quien, ErrorMCP: ErrorAnunciosMCP, resumenDelBorrador, ayudas, hoyDe, cuentaDe }),
+    ...crearHerramientasPublicos({ env, acceso, resolverCliente, conMeta, deMeta, avisar, quien, ErrorMCP: ErrorAnunciosMCP, resumenDelBorrador, ayudas, cuentaDe }),
 
     ver_anuncios: ({ cliente, campana } = {}) => conMeta(async (lib) => {
       const { c, cuenta, token } = await deMeta(lib, cliente);
@@ -280,12 +283,13 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       }
       const o = await lib.objetoParaActivar(env, token, cuenta, id, nivel);
       if (!o) throw new ErrorAnunciosMCP(`${nivel === "anuncio" ? "El anuncio" : "El conjunto"} ${id} no es de la cuenta de ${c.name}.`);
-      const resumen = lib.resumenDeActivar(o, nivel, cuenta.moneda);
+      const conAnuncios = lib.anunciosPorEncender(o, nivel);
+      const resumen = lib.resumenDeActivar(o, nivel, cuenta.moneda, conAnuncios);
       if (confirmado !== true) {
         return ["NO SE ENCENDIÓ NADA.", `Encender ${nivel === "anuncio" ? "el anuncio" : "el conjunto"} «${o.name}» de ${c.name}: ${resumen}.`, "",
           "Enséñaselo a la persona y, sólo con su sí, vuelve a llamar con confirmado: true."].join("\n");
       }
-      await lib.activarObjeto(env, token, o.id);
+      await lib.activarConAnuncios(env, token, o.id, conAnuncios);
       await lib.apuntar(acceso, { clientId: c.id, campanaId: o.id, accion: "activar", usuario: quien, detalle: { nombre: o.name ?? "", resumen } });
       avisar(c);
       return `Encendido ${nivel === "anuncio" ? "el anuncio" : "el conjunto"} «${o.name}» de ${c.name}. ${resumen}.`;
@@ -338,7 +342,7 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       const c = await resolverCliente(cliente);
       const f = await acceso.leerUno("anuncios_borradores", { id: String(borrador), client_id: c.id });
       if (!f) throw new ErrorAnunciosMCP(`El borrador ${borrador} no es de ${c.name}.`);
-      if (lanzar === true && campanaDelBorrador(JSON.parse(f.borrador || "{}"))) throw new ErrorAnunciosMCP("Los conjuntos que se agregan a una campaña que ya existe nacen en pausa. Llama sin lanzar; después se encienden con activar_anuncios (el conjunto y sus anuncios), con el sí de la persona.");
+      if (lanzar === true && campanaDelBorrador(JSON.parse(f.borrador || "{}"))) throw new ErrorAnunciosMCP("Los conjuntos que se agregan a una campaña que ya existe nacen en pausa. Llama sin lanzar; después se encienden con activar_anuncios (el conjunto, que enciende también sus anuncios), con el sí de la persona.");
       const { cuenta } = await lib.clienteYCuenta(acceso, c.id);
       const b = await conVideosAlDia(lib, c, normalizarBorrador(JSON.parse(f.borrador || "{}")));
       const hoy = fechaEnZona(new Date(), cuenta.zona_horaria || "America/Panama");
@@ -390,7 +394,7 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       // Qué quedó, qué no y qué falta a mano (se volvió a leer la campaña en Meta): díselo a la persona tal cual.
       const quedo = creada.comprobacion ? `\n${textoDeLoCreado(creada.comprobacion)}` : "";
       if (creada.enCampana) {
-        return `${creada.conjuntos.length === 1 ? "Agregado 1 conjunto" : `Agregados ${creada.conjuntos.length} conjuntos`} EN PAUSA a la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]: ${creada.conjuntos.map((x) => `[conjunto ${x}]`).join(" ")} con ${creada.anuncios.map((x) => `[anuncio ${x}]`).join(" ")}. No gastan hasta encender cada conjunto Y sus anuncios (activar_anuncios).${creada.comprobacion ? "" : retoques}${quedo}`;
+        return `${creada.conjuntos.length === 1 ? "Agregado 1 conjunto" : `Agregados ${creada.conjuntos.length} conjuntos`} EN PAUSA a la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]: ${creada.conjuntos.map((x) => `[conjunto ${x}]`).join(" ")} con ${creada.anuncios.map((x) => `[anuncio ${x}]`).join(" ")}. No gastan hasta encender cada conjunto (activar_anuncios con su id: enciende también sus anuncios).${creada.comprobacion ? "" : retoques}${quedo}`;
       }
       if (lanzar !== true) return `Creada EN PAUSA la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]. No gasta hasta encenderla (activar_anuncios).${creada.comprobacion ? "" : retoques}${quedo}`;
       try {

@@ -952,11 +952,22 @@ y la Biblioteca.
   `campanas_anuncios` (es única por campaña y «Activar» encendería lo de otro). Con presupuesto de campaña
   (`enCampana.reparte`), los conjuntos van SIN presupuesto ni puja propios y el de la campaña no se toca: comparten ése. Se compara
   con Meta al crear: si la campaña cambió de tipo desde que se armó el borrador, no se crea. «Lanzar» no va ahí: encendería la campaña entera. Probado en Meta real
-  (2026-12-29) con presupuesto por conjunto; con presupuesto de campaña, SIN PROBAR.
+  (2026-12-29) con presupuesto por conjunto y con presupuesto de campaña.
 - **El número de WhatsApp de cada cliente se guarda** (`anuncios_clientes.whatsapp_anuncios`, 0107): la primera vez se escoge, después sale
   puesto (pantalla y Claude) y al crear queda el último que se usó. Un borrador de antes, sin número, no se crea hasta escogerlo.
-- **Quitar WhatsApp de las ubicaciones obliga a ESCRIBIR las posiciones de Facebook e Instagram** (`POSICIONES`, src/lib/anuncios.js). Con sólo
-  `publisher_platforms`, la documentación de Meta dice «todas las posiciones», pero en el Ads Manager cuatro conjuntos salieron con el
-  feed, Marketplace y las historias apagados (2026-12-29). Al crear se vuelve a leer y se dice si el feed y las historias quedaron. Una
-  posición que dependa del objetivo (columna derecha, video dentro de otros) haría rechazar el conjunto entero: no va en la lista. SIN
-  PROBAR contra Meta real con las posiciones escritas.
+- **Las ubicaciones van ESCRITAS y son pocas** (`POSICIONES`, src/lib/anuncios.js): feed, historias y reels de Facebook e Instagram, sin
+  WhatsApp. Con sólo `publisher_platforms`, cuatro conjuntos salieron en el Ads Manager con el feed y las historias apagados; con la lista
+  larga (Explorar, Marketplace, búsqueda, Messenger, Threads…), uno acabó en automático CON WhatsApp y no se supo por qué, porque el
+  rechazo no se guardaba (2026-12-29). Por eso ahora lo que contesta Meta se guarda y se enseña con sus palabras (`nivel.rechazos`).
+- **«Sólo la ciudad» de verdad va SIN `radius`** (antes se mandaban 10 km callando). La documentación siempre lo enseña con radio y admite
+  de 17 a 80 km: si Meta lo rechaza, `crearConjunto` (worker/lib/conjuntoEnMeta.js) repite con 17 km y lo dice. Baja sólo lo que el error
+  nombra: rechazar el radio no debe hacer perder las ubicaciones, ni al revés.
+- **El saludo del chat y el mensaje ya escrito** (src/lib/saludoAnuncio.js) van en `page_welcome_message`, un JSON pasado como TEXTO dentro
+  de `link_data` o `video_data`. Documentado para imagen a WhatsApp; en video y carrusel, no. Van los dos o ninguno. El tope de 300 es nuestro.
+- **Apagar los textos con IA** (`text_generation: OPT_OUT`): Meta documenta encenderlos, no apagarlos. Que lo ACEPTE no dice que lo guarde:
+  sólo se da por apagado si vuelve al leer el anuncio. Tiene su propio escalón, para no perder los demás retoques si lo rechaza.
+- **`execution_options: ["validate_only"]` pregunta sin hacer el cambio** (documentado en /adsets y en /adcreatives; contesta
+  `{ success: true }`). Lo usa `revisar_borrador_anuncios` con `probar_en_meta: true`. Un conjunto sólo se prueba dentro de una campaña que
+  ya existe, y si Meta devolviera un id se para. Es la validación de campos: que la pase no garantiza la revisión del anuncio.
+- **Encender un conjunto recién agregado enciende sus anuncios** (`anunciosPorEncender`): sólo si NINGUNO está encendido. Si hay alguno
+  encendido, los que están en pausa los pausó alguien. Primero los anuncios y al final el conjunto: si uno falla, no gasta nada.

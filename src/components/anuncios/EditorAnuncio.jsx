@@ -2,6 +2,7 @@ import { useState } from "react";
 import Icon from "../Icon";
 import { BOTONES, BOTONES_FORMULARIO, botonDeFormulario, MAX_TEXTO, MAX_TITULO, MAX_DESCRIPCION, MAX_TARJETAS, MAX_VARIANTES, PASOS_CAMPANA, tarjetaVacia } from "../../lib/anuncios";
 import { GRUPOS_REVISION, NOMBRE_LUZ } from "../../lib/revisionPrevia";
+import SaludoWhatsApp from "./SaludoWhatsApp";
 import { deLaFuente } from "../../hooks/useMediosDelAnuncio";
 import "./PublicosMeta.css";
 
@@ -128,6 +129,7 @@ export function EditorAnuncio({ a, i, ids, destino = "web", lista, subir, subien
   const whatsapp = destino === "whatsapp";
   const conEnlace = destino === "web" || destino === "local";
   const [tarjeta, setTarjeta] = useState(0);
+  const [saludoAbierto, setSaludoAbierto] = useState(Boolean(a.saludo || a.mensajeChat));
   const t = Math.min(tarjeta, Math.max(0, a.tarjetas.length - 1));
   const estado = (m) => (!m ? "" : m.tipo === "video" && !m.listo ? "Meta está procesando el video…" : m.hash || m.listo ? "Listo en Meta." : "Subiendo a Meta…");
 
@@ -244,7 +246,15 @@ export function EditorAnuncio({ a, i, ids, destino = "web", lista, subir, subien
     </div>
   );
 
-  const deWhatsapp = <p className="hint"><Icon name="message" size={14} /> El botón es «Enviar mensaje de WhatsApp».</p>;
+  const deWhatsapp = (
+    <>
+      <p className="hint"><Icon name="message" size={14} /> El botón es «Enviar mensaje de WhatsApp».</p>
+      <details className="anu-mas" open={saludoAbierto} onToggle={(e) => setSaludoAbierto(e.currentTarget.open)}>
+        <summary>Saludo y mensaje del chat de este anuncio</summary>
+        <div className="anu-mas-cuerpo"><SaludoWhatsApp saludo={a.saludo} mensaje={a.mensajeChat} onCambiar={ponerA} delAnuncio={!plegado} /></div>
+      </details>
+    </>
+  );
   const deLocal = destino === "local" && !a.enlace ? <p className="hint"><Icon name="info" size={14} /> Sin enlace, el botón dice «Cómo llegar» y abre el mapa en tu local.</p> : null;
   const enlace = (
     <div className="field">

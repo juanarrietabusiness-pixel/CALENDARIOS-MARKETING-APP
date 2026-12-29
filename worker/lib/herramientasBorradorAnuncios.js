@@ -48,6 +48,7 @@ const CAMPOS_DEL_ANUNCIO = {
   titulos: lista({ type: "string" }, "Más títulos, igual."), descripciones: lista({ type: "string" }, "Más descripciones, igual."),
   enlace: texto("Con https://. Sólo si lleva a la web (en local es opcional)."), boton: { type: "string", enum: BOTONES.map((b) => b.id) },
   publicacion_id: texto("La pieza: una publicación del cliente (su ID)."), clave: texto("O un archivo suyo: su ID de la galería o su clave (clientes/…)."),
+  saludo: texto("Con WhatsApp: el saludo del chat de este anuncio (sin él, el de la campaña)."), mensaje_chat: texto("Con WhatsApp: el mensaje ya escrito del cliente; que nombre el producto."),
   carrusel: { type: "boolean", description: "true: todas las imágenes de esa publicación, como carrusel." },
   tarjetas: lista(tarjetaP, `Un carrusel a mano: de 2 a ${MAX_TARJETAS} tarjetas.`),
 };
@@ -100,15 +101,16 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
         en_campana: texto("Para AGREGAR conjuntos a una campaña que ya existe: su id (ver_anuncios). No crea otra: nacen en pausa dentro de ésa, con su objetivo (y sin presupuesto propio si lo reparte ella). \"\" vuelve a campaña nueva."),
         copiar_de: texto("Sin borrador: empieza con una copia de una campaña creada desde el calendario (su id): conjuntos, piezas y textos."),
         destino: { type: "string", enum: Object.keys(DESTINOS), description: "formulario: el de Meta (objetivo OUTCOME_LEADS). local: gente cerca de un punto (OUTCOME_AWARENESS)." },
-        formulario_id: texto("Con destino formulario (buscar_para_anuncios, formularios)."), inicio: texto("AAAA-MM-DD"), fin: texto("AAAA-MM-DD; \"\" la quita."), pixel_id: texto(),
+        formulario_id: texto("Con destino formulario (buscar_para_anuncios, formularios)."), inicio: texto("AAAA-MM-DD. Opcional: sin ella (o con \"\"), empieza al encenderla."), fin: texto("AAAA-MM-DD; \"\" la quita."), pixel_id: texto(),
         whatsapp: texto("El número al que escriben (+507 6123-4567), con destino whatsapp. Meta no deja cambiarlo después: que lo diga la persona. Obligatorio; la primera vez queda guardado para ese cliente y después sale puesto."),
+        saludo: texto("Con WhatsApp: el saludo que se lee al abrir el chat, en todos los anuncios. Enséñaselo a la persona."), mensaje_chat: texto("Con WhatsApp: lo que el cliente ya tiene escrito para enviar. Va junto con saludo."),
         categorias: lista({ type: "string", enum: CATEGORIAS_ESPECIALES.map((c) => c.id) }, "Sólo si es vivienda, empleo, finanzas o política."),
         conjuntos: lista({
           type: "object",
           properties: {
             n: { type: "integer" }, quitar: { type: "boolean" }, nombre: texto(), tipo: { type: "string", enum: Object.keys(TIPOS_CONJUNTO) },
             presupuesto: { type: "number", description: "En la moneda de la cuenta." }, presupuesto_tipo: { type: "string", enum: ["diario", "total"] },
-            paises: lista({ type: "string" }, "Dos letras (PA)."), ciudades: lista({ type: "object", properties: { key: texto(), nombre: texto(), pais: texto(), radio: { type: "number", description: "km" } }, required: ["key"] }),
+            paises: lista({ type: "string" }, "Dos letras (PA)."), ciudades: lista({ type: "object", properties: { key: texto(), nombre: texto(), pais: texto(), radio: { type: "number", description: "km alrededor (17 a 80). Sin él, sólo la ciudad." } }, required: ["key"] }),
             puntos: lista({ type: "object", properties: { nombre: texto(), lat: { type: "number" }, lng: { type: "number" }, mapa: texto("O el enlace largo de Google Maps."), radio: { type: "number", description: `km, de ${RADIO_MIN_KM} a ${RADIO_MAX_KM}` } } }, "Gente cerca de un punto del mapa (sin el país)."),
             idea: texto("Un conjunto por idea: los anuncios con esta misma idea van sólo aquí."),
             edad_min: { type: "integer" }, edad_max: { type: "integer" }, sexo: { type: "string", enum: ["todos", "hombres", "mujeres"] },
@@ -127,8 +129,8 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
     name: "revisar_borrador_anuncios",
     description:
       "La REVISIÓN ANTES DE PUBLICAR de un borrador de campaña, con las luces de Anuncios → Crear → Revisar: textos delicados, precios, enlace, " +
-      "píxel, WhatsApp, cuenta y pago, y lo que una persona tiene que mirar. Lo rojo no se puede crear. Sólo lee. Enséñasela a la persona antes de crear_campana_anuncios.",
-    inputSchema: { type: "object", properties: { cliente: clienteP, borrador: borradorP }, required: ["cliente", "borrador"] },
+      "píxel, WhatsApp, cuenta y pago, y lo que una persona tiene que mirar. Lo rojo no se puede crear. Sólo lee. Enséñasela a la persona antes de crear_campana_anuncios. Con probar_en_meta: true, además le pregunta a Meta si lo aceptaría (sólo valida: no crea ni gasta).",
+    inputSchema: { type: "object", properties: { cliente: clienteP, borrador: borradorP, probar_en_meta: { type: "boolean" } }, required: ["cliente", "borrador"] },
     annotations: lee,
   },
   {
@@ -261,6 +263,8 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
     const x = { ...a };
     for (const k of ["nombre", "texto", "titulo", "descripcion", "enlace", "boton", "idea", "perfil"]) if (e[k] !== undefined) x[k] = String(e[k] ?? "");
     for (const k of ["textos", "titulos", "descripciones"]) if (e[k] !== undefined) x[k] = (Array.isArray(e[k]) ? e[k] : []).map((t) => String(t ?? "").trim()).filter(Boolean).slice(0, MAX_VARIANTES - 1);
+    if (e.saludo !== undefined) x.saludo = String(e.saludo ?? "");
+    if (e.mensaje_chat !== undefined) x.mensajeChat = String(e.mensaje_chat ?? "");
     if (e.formulario_id !== undefined) x.formularioId = String(e.formulario_id ?? "");
     let delTexto = "";
     if (Array.isArray(e.tarjetas) && e.tarjetas.length) {
@@ -423,16 +427,16 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
           return `Borrado el borrador «${f.nombre}» de ${c.name}. En el Ads Manager no cambió nada.`;
         }
         const cuenta = await cuentaDe(c);
-        let b = normalizarBorrador(f ? JSON.parse(f.borrador || "{}") : borradorVacio(hoyDe(cuenta)));
+        let b = normalizarBorrador(f ? JSON.parse(f.borrador || "{}") : borradorVacio());
         if (e.copiar_de) {
           if (f) throw new ErrorMCP("copiar_de empieza un borrador nuevo: llámalo sin borrador.");
           const de = await acceso.leerUno("campanas_anuncios", { campana_id: String(e.copiar_de), client_id: c.id });
           if (!de) throw new ErrorMCP(`La campaña ${e.copiar_de} de ${c.name} no se creó desde el calendario: no hay de dónde copiarla.`);
           const hoy = hoyDe(cuenta);
           b = normalizarBorrador(JSON.parse(de.borrador || "{}"));
-          b = { ...b, inicio: b.inicio > hoy ? b.inicio : hoy, fin: b.fin > hoy ? b.fin : "" };
+          b = { ...b, inicio: b.inicio > hoy ? b.inicio : "", fin: b.fin > hoy ? b.fin : "" };
         }
-        for (const [k, de] of [["nombre", "nombre"], ["objetivo", "objetivo"], ["destino", "destino"], ["inicio", "inicio"], ["fin", "fin"], ["pixelId", "pixel_id"]]) {
+        for (const [k, de] of [["nombre", "nombre"], ["objetivo", "objetivo"], ["destino", "destino"], ["inicio", "inicio"], ["fin", "fin"], ["pixelId", "pixel_id"], ["saludo", "saludo"], ["mensajeChat", "mensaje_chat"]]) {
           if (e[de] !== undefined) b[k] = String(e[de] ?? "");
         }
         if (e.formulario_id !== undefined && String(e.formulario_id) !== String(b.formularioId ?? "")) { b.formularioId = String(e.formulario_id ?? ""); b.formularioNombre = ""; }
@@ -521,7 +525,7 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
         ].join("\n");
       }),
 
-      revisar_borrador_anuncios: ({ cliente, borrador } = {}) => conMeta(async (lib) => {
+      revisar_borrador_anuncios: ({ cliente, borrador, probar_en_meta: probar = false } = {}) => conMeta(async (lib) => {
         const c = await resolverCliente(cliente);
         const f = await filaDe(c, borrador);
         const { cuenta } = await lib.clienteYCuenta(acceso, c.id);
@@ -531,8 +535,18 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
         try { token = (await conToken(lib, c)).token; } catch (e) { sinMeta = `Sin preguntarle a Meta: ${lib.mensajeAnuncios(e)}`; }
         const { revisarBorrador } = await import("./revisionPrevia.js");
         const r = await revisarBorrador(env, acceso, { cliente: c, cuenta, borrador: b, token });
+        let prueba = [];
+        if (probar === true) {
+          if (!token) throw new ErrorMCP(sinMeta);
+          const redes = await acceso.leer("cuentas_sociales", { client_id: c.id });
+          const pagina = redes.find((x) => x.red === "facebook" && x.externo_id);
+          if (!pagina) throw new ErrorMCP(`${c.name} no tiene página de Facebook asignada: sin ella no se puede probar.`);
+          const instagram = redes.find((x) => x.red === "instagram" && x.externo_id && !String(x.datos ?? "").includes('"via":"postpeer"'));
+          const { probarEnMeta, pruebaEnTexto } = await import("./conjuntoEnMeta.js");
+          prueba = pruebaEnTexto(await probarEnMeta(env, token, { cuenta, borrador: b, paginaId: pagina.externo_id, instagramId: instagram?.externo_id ?? null }));
+        }
         return [
-          `[borrador ${f.id}] de ${c.name}`, ...resumenDelBorrador(b, cuenta.moneda), `Si se lanza: ${resumenDeLanzar(b, cuenta.moneda).texto}`,
+          `[borrador ${f.id}] de ${c.name}`, ...prueba, ...resumenDelBorrador(b, cuenta.moneda), `Si se lanza: ${resumenDeLanzar(b, cuenta.moneda).texto}`,
           ...(sinMeta ? [sinMeta] : []), ...revisionEnTexto(r),
           r.puedeSubir ? "Se puede crear: enséñale esto a la persona y, con su sí, crear_campana_anuncios (en pausa)." : `Lo rojo no deja crearla. ${COMO_SE_DA_POR_REVISADO}`,
         ].join("\n");

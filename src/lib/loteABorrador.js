@@ -42,7 +42,7 @@ export function piezaDeLote(post) {
  * @param piezas [{ claves: [clave…] (varias = carrusel), nombre, perfil, angulo, textos, titulos, descripciones, boton, enlace }]
  * @returns { borrador, avisos }. Lanza si no hay piezas.
  */
-export function borradorDeLote(piezas, { hoy = "", nombre = "", objetivo = "OUTCOME_ENGAGEMENT", destino = "whatsapp", enlace = "" } = {}) {
+export function borradorDeLote(piezas, { nombre = "", objetivo = "OUTCOME_ENGAGEMENT", destino = "whatsapp", enlace = "" } = {}) {
   const avisos = [];
   const con = (Array.isArray(piezas) ? piezas : []).filter((p) => lista(p?.claves).length);
   if (!con.length) throw new Error("Escoge al menos una pieza con imagen o video.");
@@ -87,7 +87,7 @@ export function borradorDeLote(piezas, { hoy = "", nombre = "", objetivo = "OUTC
   const meta = OBJETIVOS[objetivo] ? objetivo : "OUTCOME_ENGAGEMENT";
   return {
     borrador: normalizarBorrador({
-      ...borradorVacio(hoy), nombre: limpio(nombre).slice(0, 200) || "Lote de anuncios", objetivo: meta,
+      ...borradorVacio(), nombre: limpio(nombre).slice(0, 200) || "Lote de anuncios", objetivo: meta,
       destino: admiteDestino(meta, destino) ? destino : "web", conjuntos, anuncios,
     }),
     avisos,

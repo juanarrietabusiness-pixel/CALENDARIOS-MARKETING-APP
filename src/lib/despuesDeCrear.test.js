@@ -77,8 +77,43 @@ describe("después de crear: qué quedó, qué no y qué falta a mano", () => {
 });
 
 describe("lo que se manda a Meta al crear", () => {
-  it("las ubicaciones: todas menos WhatsApp, y sin ellas en el reintento", () => {
-    expect(segmentacion({ paises: ["PA"] }, { sinWhatsApp: true }).publisher_platforms).toEqual(["facebook", "instagram", "audience_network", "messenger", "threads"]);
+  it("la zona y las fechas: lo pedido, o la diferencia", () => {
+    const b = borrador({ inicio: "", conjuntos: [{ nombre: "A", tipo: "abierto", presupuesto: { tipo: "diario", monto: 10 }, publico: { paises: [], ciudades: [{ key: "7", nombre: "David", pais: "PA", radio: 0 }], edadMin: 18, edadMax: 65 } }] });
+    const ver = (geo, mas = {}, cambios = {}) => {
+      const l = leido(b);
+      Object.assign(l.adsets.data[0], mas);
+      l.adsets.data[0].targeting.geo_locations = geo;
+      return comprobarLoCreado({ borrador: { ...b, ...cambios }, leido: l, hoy: "2026-12-29", ids: { conjuntos: ["s0"] } });
+    };
+    expect(ver({ cities: [{ key: "7" }] }).quedo.join(" ")).toMatch(/La zona es la que pediste\. Empieza cuando lo enciendas, sin fecha de fin/);
+    expect(ver({ cities: [{ key: "7", radius: 17, distance_unit: "kilometer" }] }).noQuedo.join(" ")).toMatch(/David: la pediste sola y quedó con \+17 km/);
+    expect(ver({ countries: ["PA"] }).noQuedo.join(" ")).toMatch(/quedó PA; falta David/);
+    expect(ver(undefined).aMano.join(" ")).toMatch(/No se pudo comprobar la zona/);
+    expect(ver({ cities: [{ key: "7" }] }, { start_time: "2027-01-05T00:00:00-0500" }, { inicio: "2027-01-05" }).quedo.join(" ")).toMatch(/Empieza el 2027-01-05/);
+    expect(ver({ cities: [{ key: "7" }] }, { start_time: "2027-01-06T00:00:00-0500" }, { inicio: "2027-01-05" }).noQuedo.join(" ")).toMatch(/Las fechas/);
+  });
+
+  it("el saludo: el pedido, otro, sin poder leerlo o rechazado", () => {
+    const b = borrador({ objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", saludo: "¡Hola!", mensajeChat: "Quiero el colchón" });
+    const ver = (creado, avisos = {}) => {
+      const l = leido(b);
+      if (creado) l.ads.data[0].creative = { ...l.ads.data[0].creative, id: "k1", object_story_spec: JSON.parse(cuerpoCreativo(creado, { paginaId: "9" }).object_story_spec) };
+      return comprobarLoCreado({ borrador: b, leido: l, avisos, ids: creado ? { creativos: ["k1"] } : {} });
+    };
+    expect(ver(b).quedo.join(" ")).toMatch(/saludo del chat y el mensaje ya escrito son los que pediste/);
+    expect(ver({ ...b, saludo: "Buenas" }).noQuedo.join(" ")).toMatch(/quedó distinto/);
+    expect(ver(null).aMano.join(" ")).toMatch(/No se pudo comprobar el saludo/);
+    expect(ver(null, { saludoSinPoner: true, rechazos: ["No vale (código 100)"] }).noQuedo.join(" ")).toMatch(/no aceptó el saludo.*«No vale \(código 100\)»/s);
+  });
+
+  it("los textos con IA: sólo se dan por apagados si vuelven al leer", () => {
+    const b = borrador();
+    expect(comprobarLoCreado({ borrador: b, leido: leido(b) }).quedo.join(" ")).toMatch(/textos que escribe la IA de Meta quedaron apagados/);
+    expect(comprobarLoCreado({ borrador: b, leido: leido(b), avisos: { textosIASinApagar: true } }).noQuedo.join(" ")).toMatch(/Apágalos a mano/);
+  });
+
+  it("las ubicaciones: feed, historias y reels de Facebook e Instagram, y sin ellas en el reintento", () => {
+    expect(segmentacion({ paises: ["PA"] }, { sinWhatsApp: true }).publisher_platforms).toEqual(["facebook", "instagram"]);
     expect(segmentacion({ paises: ["PA"] }, { sinWhatsApp: true })).toMatchObject({ facebook_positions: expect.arrayContaining(["feed", "story"]), instagram_positions: expect.arrayContaining(["stream", "story"]) });
     expect(segmentacion({ paises: ["PA"] })).not.toHaveProperty("facebook_positions");
     expect(segmentacion({ paises: ["PA"] }).publisher_platforms).toBeUndefined();

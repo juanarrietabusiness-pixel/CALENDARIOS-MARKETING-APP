@@ -153,6 +153,7 @@ export async function agregarAnuncio(env, token, acceso, {
   const creativo = await crearCreativo(env, token, act, (extra) => cuerposDelAnuncio(anuncio, contexto, { ...opciones, ...extra }).creativo, nivel);
   const retoquesSinApagar = nivel.retoques >= 2;
   const textosSinSubir = nivel.textoUnico;
+  const textosIASinApagar = nivel.sinTextosIA && !retoquesSinApagar;
   let nuevo;
   try {
     nuevo = await graph(env, token, `/${act}/ads`, { metodo: "POST", params: cuerpos.anuncio(String(creativo.id)) });
@@ -183,7 +184,7 @@ export async function agregarAnuncio(env, token, acceso, {
     clientId: cliente.id, campanaId: id, accion: "crear", usuario,
     detalle: {
       nombre: cuerpos.nombre, que: "anuncio", conjunto: contexto.conjunto.nombre, conjuntoId: contexto.conjunto.id, campana: contexto.campana.nombre,
-      ...(viejo ? { reemplazaA: viejo.nombre || viejo.id } : {}), ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}),
+      ...(viejo ? { reemplazaA: viejo.nombre || viejo.id } : {}), ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}), ...(nivel.rechazos.length ? { rechazos: nivel.rechazos } : {}),
     },
   });
   if (encendido) await apuntar(acceso, { clientId: cliente.id, campanaId: id, accion: "activar", usuario, detalle: { nombre: cuerpos.nombre, resumen } });
@@ -192,6 +193,6 @@ export async function agregarAnuncio(env, token, acceso, {
   return {
     id, creativoId: String(creativo.id), nombre: cuerpos.nombre, estado: encendido ? "ACTIVE" : "PAUSED", conjuntoId: contexto.conjunto.id,
     reemplazo, ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}),
-    aviso: avisoDeAgregado({ nombre: cuerpos.nombre, contexto, encendido, pidioEncender: Boolean(encender), falloEncender, reemplazo, retoquesSinApagar, textosSinSubir }),
+    aviso: avisoDeAgregado({ nombre: cuerpos.nombre, contexto, encendido, pidioEncender: Boolean(encender), falloEncender, reemplazo, retoquesSinApagar, textosSinSubir, textosIASinApagar, saludoSinPoner: nivel.sinSaludo, rechazos: nivel.rechazos }),
   };
 }

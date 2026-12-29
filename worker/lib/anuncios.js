@@ -36,7 +36,7 @@ import { graph, urlGraph, urlGraphVideo, ErrorMeta, mensajeMeta, descifrarMeta, 
 import {
   permisosAnunciosQueFaltan, CAMPOS_INSIGHTS, modificadorInsights, validarBorrador,
   cuerpoCampana, cuerpoConjunto, cuerpoCreativo, cuerpoAnuncio, normalizarBorrador, presupuestoDelBorrador,
-  MAX_CONJUNTOS, MAX_ANUNCIOS, anunciosDelConjunto, variantesDe, destinoDe, deMenores, aMenores, formatoMoneda, resumenPresupuesto,
+  MAX_CONJUNTOS, MAX_ANUNCIOS, RETOQUE_TEXTOS_IA, conCiudadSola, anunciosDelConjunto, variantesDe, destinoDe, deMenores, aMenores, formatoMoneda, resumenPresupuesto,
 } from "../../src/lib/anuncios.js";
 import { publicoDeMeta } from "../../src/lib/publicosMeta.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
@@ -50,6 +50,7 @@ import { hechosGuardados } from "./revisionPrevia.js";
 import { explicarErrorDeAnuncios, dondeFallo } from "../../src/lib/erroresMeta.js";
 import { comprobarLoCreado, CAMPOS_COMPROBAR } from "../../src/lib/despuesDeCrear.js";
 import { conCampanaExistente, leerConjuntosNuevos } from "./campanaExistente.js";
+import { crearConjunto, nivelConjunto, apuntarRechazo } from "./conjuntoEnMeta.js";
 import { guardarWhatsapp } from "./whatsappAnuncios.js";
 import { campanaDelBorrador, reparteDe } from "../../src/lib/enCampana.js";
 import { revisionPrevia, rojosDeRevision } from "../../src/lib/revisionPrevia.js";
@@ -281,15 +282,35 @@ export async function objetoParaActivar(env, token, cuenta, id, nivel) {
   if (!ID_META.test(String(id ?? "")) || !["conjunto", "anuncio"].includes(nivel)) return null;
   const fields = nivel === "anuncio"
     ? `id,name,account_id,status,adset{${PRESUPUESTO_PADRE}},campaign{${PRESUPUESTO_PADRE}}`
-    : `id,name,account_id,status,daily_budget,lifetime_budget,campaign{${PRESUPUESTO_PADRE}}`;
+    : `id,name,account_id,status,daily_budget,lifetime_budget,campaign{${PRESUPUESTO_PADRE}},ads.limit(50){id,name,status}`;
   const o = await graph(env, token, `/${id}`, { params: { fields } })
     .catch((e) => { if (esCampoQueNoExiste(e)) throw new ErrorAnuncios(`Ese id no es de un ${nivel}: mira en el árbol de campañas qué es.`, 400); return noEsDeAqui(e); });
   if (!o || `act_${o.account_id}` !== cuenta.externo_id) return null;
   return o;
 }
 
+/**
+ * Los anuncios que se encienden JUNTO con su conjunto: los que están en pausa, sólo si NINGUNO está encendido (un conjunto
+ * recién agregado). Si ya hay alguno encendido, los que están en pausa los pausó alguien: no se tocan.
+ */
+export function anunciosPorEncender(o, nivel) {
+  const ads = nivel === "conjunto" && Array.isArray(o?.ads?.data) ? o.ads.data : [];
+  const de = (estado) => ads.filter((a) => String(a?.status ?? "").toUpperCase() === estado);
+  return de("ACTIVE").length ? [] : de("PAUSED").map((a) => ({ id: String(a.id), nombre: String(a.name ?? "") }));
+}
+
+/** Enciende los anuncios y, al final, el conjunto: si uno falla, el conjunto sigue en pausa y no gasta nada. */
+export async function activarConAnuncios(env, token, id, anuncios = []) {
+  for (const a of anuncios) {
+    try { await activarObjeto(env, token, a.id); } catch (e) {
+      throw new ErrorAnuncios(`No se pudo encender el anuncio «${a.nombre || a.id}» (${mensajeAnuncios(e)}). El conjunto sigue en pausa: no gasta.`, 502);
+    }
+  }
+  return activarObjeto(env, token, id);
+}
+
 /** «Vuelve a salir dentro de «Intereses»: 6,67 $ al día» y, si algo de arriba está en pausa, que todavía no gasta. */
-export function resumenDeActivar(o, nivel, moneda) {
+export function resumenDeActivar(o, nivel, moneda, anuncios = []) {
   const dinero = (p) => (p?.daily_budget ? `${formatoMoneda(deMenores(p.daily_budget, moneda), moneda)} al día`
     : p?.lifetime_budget ? `${formatoMoneda(deMenores(p.lifetime_budget, moneda), moneda)} en total` : "");
   const enPausa = (p) => String(p?.status ?? "").toUpperCase() === "PAUSED";
@@ -302,6 +323,7 @@ export function resumenDeActivar(o, nivel, moneda) {
     const quien = o.daily_budget || o.lifetime_budget ? o : o.campaign;
     partes.push(dinero(quien) ? `Gasta ${dinero(quien)}${quien === o.campaign ? ` (el presupuesto de la campaña, repartido entre sus conjuntos)` : ""}` : "Gasta dentro del presupuesto de su campaña");
   }
+  if (anuncios.length) partes.push(`se enciende junto con ${anuncios.length === 1 ? "su anuncio" : `sus ${anuncios.length} anuncios`}: ${anuncios.map((a) => `«${a.nombre || a.id}»`).join(", ")}`);
   if (enPausa(o.campaign)) partes.push("la campaña está en pausa: no gasta hasta encenderla");
   return partes.join("; ");
 }
@@ -500,15 +522,17 @@ export const reintentable = (e) => e instanceof ErrorMeta && !e.transitorio && e
 /**
  * Crea UN creativo bajando escalones si Meta lo rechaza: hay partes del cuerpo que nunca se probaron contra Meta real, y
  * no se deja a la agencia sin anuncio por un extra. `armar(opciones)` devuelve los parámetros. El orden:
+ *   0. Los textos que escribe la IA de Meta: apagados → sin decir nada de ellos.
  *   1. Los retoques de Meta: todo apagado → sólo los de siempre → sin apagar nada.
  *   2. Los textos: varios por anuncio → sólo el primero (y otra vez los retoques apagados).
  *   3. «Cómo llegar» (el local) → «Más información» con el mapa.
- * `nivel` ({ retoques, textoUnico, sinMapa }) se queda como terminó y vale para los anuncios que siguen: así sólo el
+ *   4. El saludo de WhatsApp → sin él.
+ * Cada rechazo se guarda con las palabras de Meta en `nivel.rechazos`. `nivel` se queda como terminó y vale para los anuncios que siguen: así sólo el
  * primero paga los reintentos. Si el error de Meta nombra la parte, se va directo a ella.
  */
 export async function crearCreativo(env, token, act, armar, nivel) {
   for (;;) {
-    const params = armar({ soloBase: nivel.retoques >= 1, conRetoques: nivel.retoques >= 2, textoUnico: nivel.textoUnico, sinMapa: nivel.sinMapa });
+    const params = armar({ soloBase: nivel.retoques >= 1, conRetoques: nivel.retoques >= 2, textoUnico: nivel.textoUnico, sinMapa: nivel.sinMapa, sinTextosIA: nivel.sinTextosIA, sinSaludo: nivel.sinSaludo });
     try {
       return await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params });
     } catch (e) {
@@ -516,16 +540,24 @@ export async function crearCreativo(env, token, act, armar, nivel) {
       const dicho = [e.message, e.detalle, e.titulo].filter(Boolean).join(" ");
       const varios = Boolean(params.asset_feed_spec);
       const conMapa = String(params.object_story_spec).includes("GET_DIRECTIONS");
-      if (varios && /asset_?feed|DEGREES_OF_FREEDOM/i.test(dicho)) nivel.textoUnico = true;
+      const conSaludo = String(params.object_story_spec).includes("page_welcome_message");
+      const conTextosIA = String(params.degrees_of_freedom_spec ?? "").includes(RETOQUE_TEXTOS_IA);
+      const antes = JSON.stringify(nivel);
+      if (conSaludo && /welcome|greeting|autofill|saludo|VISUAL_EDITOR/i.test(dicho)) nivel.sinSaludo = true;
+      else if (conTextosIA && dicho.includes(RETOQUE_TEXTOS_IA)) nivel.sinTextosIA = true;
+      else if (varios && /asset_?feed|DEGREES_OF_FREEDOM/i.test(dicho)) nivel.textoUnico = true;
       else if (conMapa && /GET_DIRECTIONS|fbgeo|call_to_action/i.test(dicho)) nivel.sinMapa = true;
+      else if (conTextosIA) nivel.sinTextosIA = true;
       else if (params.degrees_of_freedom_spec && nivel.retoques < 2) nivel.retoques += 1;
       else if (varios) { nivel.textoUnico = true; nivel.retoques = 0; }
       else if (conMapa) { nivel.sinMapa = true; nivel.retoques = 0; }
-      else throw e;
+      else if (conSaludo) { nivel.sinSaludo = true; nivel.retoques = 0; nivel.sinTextosIA = false; }
+      if (JSON.stringify(nivel) === antes) throw e;
+      apuntarRechazo(nivel, e);
     }
   }
 }
-export const nivelCreativo = () => ({ retoques: 0, textoUnico: false, sinMapa: false });
+export const nivelCreativo = () => ({ retoques: 0, textoUnico: false, sinMapa: false, sinTextosIA: false, sinSaludo: false, rechazos: [] });
 
 /**
  * Crea la campaña → sus conjuntos → un creativo por anuncio → un anuncio por conjunto y creativo, TODO en pausa, y
@@ -585,19 +617,11 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
   try {
     if (!existente) campanaId = String((await graph(env, token, `/${act}/campaigns`, { metodo: "POST", params: cuerpoCampana(borrador) })).id);
     paso = "conjunto";
-    // Las ubicaciones van «todas menos WhatsApp». Nunca se probó contra Meta real: si rechaza el conjunto con esa
-    // parte, se crea con las ubicaciones automáticas y se AVISA para quitar WhatsApp a mano.
-    let conWhatsApp = false;
-    for (const i of conjuntos.keys()) {
+    // La ciudad sola y las ubicaciones sin WhatsApp: si Meta rechaza una, se crea sin ella y se AVISA con lo que dijo.
+    const nivelC = nivelConjunto();
+    for (const [i, x] of conjuntos.entries()) {
       const opciones = { campanaId, moneda: cuenta.moneda, zona: cuenta.zona_horaria, hoy, paginaId: pagina.externo_id, indice: i };
-      let c;
-      try {
-        c = await graph(env, token, `/${act}/adsets`, { metodo: "POST", params: cuerpoConjunto(borrador, { ...opciones, conWhatsApp }) });
-      } catch (e) {
-        if (conWhatsApp || !(e instanceof ErrorMeta) || e.transitorio || e.codigo === 190) throw e;
-        conWhatsApp = true;
-        c = await graph(env, token, `/${act}/adsets`, { metodo: "POST", params: cuerpoConjunto(borrador, { ...opciones, conWhatsApp: true }) });
-      }
+      const c = await crearConjunto(env, token, act, (v) => cuerpoConjunto(borrador, { ...opciones, ...v }), nivelC, { ciudadSola: conCiudadSola(x.publico) });
       idsConjuntos.push(String(c.id));
     }
     paso = "anuncio";
@@ -613,6 +637,12 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
     const retoquesSinApagar = nivel.retoques >= 2;
     const anadidosSinApagar = nivel.retoques === 1 && borrador.retoques !== "meta";
     const textosSinSubir = nivel.textoUnico && anuncios.some((a) => variantesDe(a).varios);
+    const rechazos = [...new Set([...nivelC.rechazos, ...nivel.rechazos])];
+    const avisos = {
+      retoquesSinApagar, anadidosSinApagar, textosSinSubir, conWhatsApp: nivelC.conWhatsApp, conRadio: nivelC.conRadio, sinMapa: nivel.sinMapa,
+      textosIASinApagar: nivel.sinTextosIA && !retoquesSinApagar && borrador.retoques !== "meta", saludoSinPoner: nivel.sinSaludo, rechazos,
+    };
+    const ids = { conjuntos: idsConjuntos, creativos: idsCreativos };
     const idsAnuncios = [];
     const nombreBase = String(borrador.nombre).trim();
     for (const [j, conjuntoId] of idsConjuntos.entries()) {
@@ -633,9 +663,9 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
       const nombre = borrador.enCampana.nombre || nombreBase;
       await apuntar(acceso, {
         clientId: cliente.id, campanaId, accion: "crear", usuario,
-        detalle: { nombre: `${idsConjuntos.length} ${idsConjuntos.length === 1 ? "conjunto" : "conjuntos"} en ${nombre}`, enCampana: true, conjuntos: idsConjuntos.length, anuncios: idsAnuncios.length },
+        detalle: { nombre: `${idsConjuntos.length} ${idsConjuntos.length === 1 ? "conjunto" : "conjuntos"} en ${nombre}`, enCampana: true, conjuntos: idsConjuntos.length, anuncios: idsAnuncios.length, ...(rechazos.length ? { rechazos } : {}) },
       });
-      const comprobacion = comprobarLoCreado({ borrador, leido: await leerConjuntosNuevos(env, token, idsConjuntos), avisos: { retoquesSinApagar, anadidosSinApagar, conWhatsApp, textosSinSubir, sinMapa: nivel.sinMapa } });
+      const comprobacion = comprobarLoCreado({ borrador, leido: await leerConjuntosNuevos(env, token, idsConjuntos), avisos, ids, hoy });
       return { campana_id: campanaId, nombre, estado: "PAUSED", enCampana: true, conjuntos: idsConjuntos, anuncios: idsAnuncios, comprobacion, ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}) };
     }
     const fila = {
@@ -647,7 +677,7 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
         monto: (p.diario ?? 0) + (p.total ?? 0), diario: p.diario, total: p.total, moneda: cuenta.moneda,
       }),
       ids: JSON.stringify({ conjuntos: idsConjuntos, creativos: idsCreativos, anuncios: idsAnuncios }),
-      inicio: borrador.inicio, fin: borrador.fin || null, estado: "PAUSED", borrador: JSON.stringify(borrador),
+      inicio: borrador.inicio || null, fin: borrador.fin || null, estado: "PAUSED", borrador: JSON.stringify(borrador),
       creado_por: usuario.id, creado_nombre: usuario.nombre ?? "", created_at: ahora(), updated_at: ahora(),
     };
     await acceso.insertar("campanas_anuncios", fila);
@@ -657,14 +687,15 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
         nombre: fila.nombre, objetivo: fila.objetivo, destino: borrador.destino, presupuesto: JSON.parse(fila.presupuesto), conjuntos: idsConjuntos.length, anuncios: idsAnuncios.length,
         ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}),
         ...(anadidosSinApagar ? { anadidosSinApagar: true } : {}),
-        ...(conWhatsApp ? { conWhatsApp: true } : {}),
+        ...(nivelC.conWhatsApp ? { conWhatsApp: true } : {}),
+        ...(rechazos.length ? { rechazos } : {}),
         ...(textosSinSubir ? { textosSinSubir: true } : {}),
       },
     });
     // Se vuelve a LEER lo creado (una petición) para decir qué quedó, qué no y qué falta a mano. Si la lectura falla,
     // la campaña ya está creada: no se tumba nada, sólo se dice que no se pudo comprobar.
     const leido = await graph(env, token, `/${campanaId}`, { params: { fields: CAMPOS_COMPROBAR } }).catch(() => null);
-    const comprobacion = comprobarLoCreado({ borrador, leido, avisos: { retoquesSinApagar, anadidosSinApagar, conWhatsApp, textosSinSubir, sinMapa: nivel.sinMapa } });
+    const comprobacion = comprobarLoCreado({ borrador, leido, avisos, ids, hoy });
     return { ...fila, comprobacion, ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}) };
   } catch (e) {
     // En pausa no gasta, pero una campaña a medias en la cuenta del

@@ -388,6 +388,7 @@ src/
     politicasAnuncio.js   Las señales de políticas de Meta en el texto de un anuncio: promesas, categorías especiales y los
                           tipos de negocio con reglas y edad mínima; las causas probables de un rechazo con la frase exacta
                           (puro; lo usan la revisión antes de publicar y los rechazos)
+    saludoAnuncio.js      El saludo de WhatsApp y el mensaje ya escrito de un anuncio (page_welcome_message)
     despuesDeCrear.js     Después de crear una campaña: qué quedó en Meta, qué no y qué falta hacer a mano, comparando el
                           borrador con lo que el servidor volvió a leer (puro; también el Worker)
     planCrecer.js         El PLAN PARA CRECER: los «súbele un 20 %» de la revisión ordenados en cuatro semanas por conjunto
@@ -878,6 +879,7 @@ src/
                           pausa / lanzar, éste con DialogoActivar ANTES de crear nada) (lazy)
     anuncios/PublicosMeta.jsx   «Públicos» en Anuncios → Crear: los de la cuenta con su tamaño, y crear uno (lazy)
     anuncios/EnCampana.jsx      Campaña nueva o conjuntos dentro de una que ya existe
+    anuncios/SaludoWhatsApp.jsx  El saludo del chat y el mensaje ya escrito, de la campaña o de un anuncio
     anuncios/NumeroWhatsApp.jsx  El número de WhatsApp de la campaña: escogerlo o escribirlo
     anuncios/FormularioMeta.jsx  Escoger o crear el formulario de Meta, con el permiso que falte
     anuncios/PuntosDelMapa.jsx  «Gente cerca de un punto»: la dirección de la página o un enlace de Google Maps, y los km
@@ -1111,6 +1113,7 @@ worker/
                           (los textos del plan por el motor, de 8 en 8 con «Quedan N») y ajustar_plan_campanas («¿Qué vas a
                           hacer?», un hueco de anuncio y el reparto a mano, éste con confirmado)
     herramientasPublicos.js  Por MCP: crear_publico, crear_formulario_anuncios (con confirmado) y piezas_a_borrador_anuncios
+    conjuntoEnMeta.js     Crear un conjunto bajando sólo lo que Meta rechaza, y probar un borrador con validate_only
     campanaExistente.js   Leer la campaña a la que se le agregan conjuntos y lo recién creado (la parte pura, src/lib/enCampana.js)
     whatsappAnuncios.js   Los números de WhatsApp de un cliente (el de su página y los que usan sus conjuntos); sólo lee
     publicosAnuncios.js   Públicos, formularios y local de un cliente contra Meta: leer con tamaño (y guardarlo en

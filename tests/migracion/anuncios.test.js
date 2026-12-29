@@ -1075,16 +1075,18 @@ describe("la revisión antes de publicar", () => {
     const res = await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: borrador() } });
     expect(res.status).toBe(201);
     expect(await res.json()).toMatchObject({ id: "900", estado: "PAUSED", retoquesSinApagar: true });
-    // Tres escalones: todo apagado → sólo los retoques de siempre → nada.
+    // Los escalones: todo apagado → sin los textos con IA → sólo los retoques de siempre → nada.
     const creativos = llamadas.filter((l) => l.ruta === "/act_111/adcreatives");
-    expect(creativos).toHaveLength(3);
-    expect(JSON.parse(creativos[1].cuerpo.degrees_of_freedom_spec).creative_features_spec.product_extensions).toBeUndefined();
-    expect(creativos[2].cuerpo.degrees_of_freedom_spec).toBeUndefined();
-    expect(creativos[2].cuerpo.url_tags).toMatch(/^utm_source=meta/);
+    expect(creativos).toHaveLength(4);
+    expect(JSON.parse(creativos[1].cuerpo.degrees_of_freedom_spec).creative_features_spec.text_generation).toBeUndefined();
+    expect(JSON.parse(creativos[2].cuerpo.degrees_of_freedom_spec).creative_features_spec.product_extensions).toBeUndefined();
+    expect(creativos[3].cuerpo.degrees_of_freedom_spec).toBeUndefined();
+    expect(creativos[3].cuerpo.url_tags).toMatch(/^utm_source=meta/);
     // La campaña NO se borró: quedó creada, en pausa.
     expect(llamadas.some((l) => l.metodo === "DELETE")).toBe(false);
     const apunte = JSON.parse(db.sqlite.prepare("select detalle from historial_anuncios where accion = 'crear'").get().detalle);
     expect(apunte.retoquesSinApagar).toBe(true);
+    expect(apunte.rechazos).toEqual(["Invalid parameter (código 100/1815694)"]);
   });
 
   it("si Meta sólo rechaza lo que añade por su cuenta, los retoques de siempre sí quedan apagados", async () => {
@@ -1104,15 +1106,15 @@ describe("la revisión antes de publicar", () => {
     expect(r.retoquesSinApagar).toBeUndefined();
     expect(r.comprobacion.noQuedo.join(" ")).toMatch(/lo que añade por su cuenta/);
     const creativos = llamadas.filter((l) => l.ruta === "/act_111/adcreatives");
-    expect(creativos).toHaveLength(2);
-    expect(JSON.parse(creativos[1].cuerpo.degrees_of_freedom_spec).creative_features_spec.image_touchups).toEqual({ enroll_status: "OPT_OUT" });
+    expect(creativos).toHaveLength(3);
+    expect(JSON.parse(creativos[2].cuerpo.degrees_of_freedom_spec).creative_features_spec.image_touchups).toEqual({ enroll_status: "OPT_OUT" });
   });
 
   it("las ubicaciones van sin WhatsApp", async () => {
     await conCuenta();
     expect((await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: borrador() } })).status).toBe(201);
     const conjunto = llamadas.find((l) => l.ruta === "/act_111/adsets");
-    expect(JSON.parse(conjunto.cuerpo.targeting).publisher_platforms).toEqual(["facebook", "instagram", "audience_network", "messenger", "threads"]);
+    expect(JSON.parse(conjunto.cuerpo.targeting).publisher_platforms).toEqual(["facebook", "instagram"]);
   });
 
   it("si Meta no acepta quitar WhatsApp de las ubicaciones, el conjunto se crea igual y se avisa", async () => {
@@ -1129,12 +1131,55 @@ describe("la revisión antes de publicar", () => {
     const res = await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: { ...borrador(), nombre: "Otra" } } });
     expect(res.status).toBe(201);
     const r = await res.json();
-    expect(r.comprobacion.noQuedo.join(" ")).toMatch(/desmarca WhatsApp/);
+    expect(r.comprobacion.noQuedo.join(" ")).toMatch(/desmarca WhatsApp.*Invalid placement \(código 100\)/s);
     const conjuntos = llamadas.filter((l) => l.ruta === "/act_111/adsets");
     expect(conjuntos).toHaveLength(2);
     expect(JSON.parse(conjuntos[1].cuerpo.targeting)).not.toHaveProperty("facebook_positions");
     expect(JSON.parse(conjuntos[1].cuerpo.targeting).publisher_platforms).toBeUndefined();
     expect(llamadas.some((l) => l.metodo === "DELETE")).toBe(false);
+  });
+
+  const rechazar = (ruta, si, error) => {
+    const original = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (e, i) => {
+      const cuerpo = i?.body ? Object.fromEntries(new URLSearchParams(String(i.body))) : {};
+      if (String(e).includes(ruta) && si(cuerpo)) { llamadas.push({ metodo: "POST", ruta: `/act_111${ruta}`, cuerpo }); return respuesta({ error }, 400); }
+      return original(e, i);
+    }));
+  };
+  const SALUDO = { saludo: "¡Hola! ¿Qué café buscas?", mensajeChat: "Quiero el 2x1" };
+  const deChat = (cambios = {}) => borrador({ objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", whatsapp: "+507 6123-4567", inicio: "", ...SALUDO, ...cambios });
+
+  it("sólo la ciudad: primero sin radio; si Meta lo rechaza, con el mínimo, sin perder lo de WhatsApp, y se dice lo que contestó", async () => {
+    await conCuenta();
+    rechazar("/adsets", (c) => !JSON.parse(c.targeting).geo_locations.cities[0].radius, { message: "Invalid parameter", code: 100, error_subcode: 1815946, error_user_title: "Falta el radio", error_user_msg: "Pon un radio." });
+    const r = await (await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: borrador({ inicio: "", publico: { paises: [], ciudades: [{ key: "2510", nombre: "David", pais: "PA", radio: 0 }], edadMin: 18, edadMax: 65, sexo: "todos" } }) } })).json();
+    expect(r.id).toBe("900");
+    const c = llamadas.filter((l) => l.ruta === "/act_111/adsets").map((l) => l.cuerpo);
+    expect(c.map((x) => JSON.parse(x.targeting).geo_locations.cities)).toEqual([[{ key: "2510" }], [{ key: "2510", radius: 17, distance_unit: "kilometer" }]]);
+    expect(c[1]).not.toHaveProperty("start_time");
+    expect(JSON.parse(c[1].targeting).publisher_platforms).toEqual(["facebook", "instagram"]);
+    expect(r.comprobacion.noQuedo.join(" ")).toMatch(/«Falta el radio: Pon un radio\. \(código 100\/1815946\)»/);
+  });
+
+  it("el saludo de WhatsApp y el mensaje ya escrito van en el creativo", async () => {
+    await conCuenta();
+    expect((await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: deChat() } })).status).toBe(201);
+    const enviado = (l) => JSON.parse(l.cuerpo.object_story_spec).link_data.page_welcome_message;
+    const primero = llamadas.find((l) => l.ruta === "/act_111/adcreatives");
+    expect(JSON.parse(enviado(primero)).text_format.message).toEqual({ autofill_message: { content: SALUDO.mensajeChat }, text: SALUDO.saludo });
+  });
+
+  it("si Meta rechaza el saludo, el anuncio se crea sin él y se dice con sus palabras", async () => {
+    await conCuenta();
+    rechazar("/adcreatives", (c) => c.object_story_spec.includes("page_welcome_message"), { message: "Invalid page_welcome_message", code: 100 });
+    const r = await (await pedir(JEFE, "/clientes/c1/campanas", { method: "POST", body: { borrador: deChat() } })).json();
+    const creativos = llamadas.filter((l) => l.ruta === "/act_111/adcreatives");
+    expect(creativos).toHaveLength(2);
+    expect(creativos[1].cuerpo.object_story_spec).not.toContain("page_welcome_message");
+    // Lo demás no se pierde por el camino: los textos con IA siguen apagados.
+    expect(JSON.parse(creativos[1].cuerpo.degrees_of_freedom_spec).creative_features_spec.text_generation).toEqual({ enroll_status: "OPT_OUT" });
+    expect(r.comprobacion.noQuedo.join(" ")).toMatch(/no aceptó el saludo.*Invalid page_welcome_message/s);
   });
 
   it("al crear contesta qué quedó y qué falta a mano; si Meta dice que no, dice en qué nivel", async () => {
