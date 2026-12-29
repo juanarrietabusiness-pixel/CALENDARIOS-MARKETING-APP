@@ -43,7 +43,7 @@ const CAMPOS_DEL_ANUNCIO = {
   textos: lista({ type: "string" }, `Hasta ${MAX_VARIANTES - 1} textos más, además de texto: Meta combina y muestra el mejor.`),
   titulos: lista({ type: "string" }, "Más títulos, igual."), descripciones: lista({ type: "string" }, "Más descripciones, igual."),
   enlace: texto("Con https://. Sólo si lleva a la web (en local es opcional)."), boton: { type: "string", enum: BOTONES.map((b) => b.id) },
-  publicacion_id: texto("La pieza: una publicación del cliente (su ID)."), clave: texto("O la clave de un archivo suyo (clientes/…, de buscar_para_anuncios o subir_a_galeria)."),
+  publicacion_id: texto("La pieza: una publicación del cliente (su ID)."), clave: texto("O un archivo suyo: su ID de la galería o su clave (clientes/…)."),
   carrusel: { type: "boolean", description: "true: todas las imágenes de esa publicación, como carrusel." },
   tarjetas: lista(tarjetaP, `Un carrusel a mano: de 2 a ${MAX_TARJETAS} tarjetas.`),
 };
@@ -71,12 +71,12 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
   },
   {
     name: "buscar_para_anuncios",
-    description: "Busca en Meta, para un borrador de campaña del cliente, lo que va con su id: ciudades, intereses, publicos (los de su cuenta, con su tamaño), pixeles, formularios (los de Meta de su página) o local (la dirección de la página, para puntos); y piezas, sus imágenes y videos, publicadas o no. Sólo lee.",
+    description: "Busca en Meta, para un borrador de campaña del cliente, lo que va con su id: ciudades, intereses, publicos (los de su cuenta, con su tamaño), pixeles, formularios (los de Meta de su página) o local (la dirección de la página, para puntos); y piezas, sus imágenes y videos, publicadas o no y las sueltas de la galería. Sólo lee.",
     inputSchema: {
       type: "object",
       properties: {
         cliente: clienteP, que: { type: "string", enum: ["ciudades", "intereses", "publicos", "pixeles", "formularios", "local", "piezas"] },
-        texto: texto("Qué buscar (obligatorio en ciudades e intereses)."), pais: texto("Dos letras (PA), para ciudades."),
+        texto: texto("Qué buscar (obligatorio en ciudades e intereses). En piezas: parte del título o su ID."), pais: texto("Dos letras (PA), para ciudades."),
       },
       required: ["cliente", "que"],
     },
@@ -219,8 +219,16 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
     if (!ms.length) throw new ErrorMCP(`La publicación ${id} no tiene una imagen ni un video en la biblioteca de ${c.name}.`);
     return ms;
   };
-  const claveValida = (c, clave) => {
-    const k = claveDelCliente(clave, c.id);
+  /** La clave de un archivo de ESTE cliente; también se acepta su ID de la galería (lo que devuelven subir_a_galeria y ver_estudio). */
+  const claveValida = async (c, clave) => {
+    const dado = String(clave ?? "").trim();
+    let k = claveDelCliente(dado, c.id);
+    if (!k && dado && !dado.includes("/")) {
+      const f = await acceso.leerUno("estudio_archivos", { id: dado, client_id: c.id });
+      if (f?.borrado_at) throw new ErrorMCP(`La pieza ${dado} está en la papelera de la galería de ${c.name}. Recupérala antes (recuperar_de_papelera).`);
+      if (f && !["imagen", "video"].includes(f.tipo)) throw new ErrorMCP(`La pieza ${dado} no es una imagen ni un video: no puede ser un anuncio.`);
+      k = f ? claveDelCliente(f.clave, c.id) : null;
+    }
     if (!k) throw new ErrorMCP(`«${clave}» no es un archivo de ${c.name}. Los suyos: buscar_para_anuncios con que: piezas.`);
     return k;
   };
@@ -236,11 +244,11 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
       if (e.tarjetas.length > MAX_TARJETAS) throw new ErrorMCP(`Un carrusel lleva como mucho ${MAX_TARJETAS} tarjetas.`);
       x.formato = "carrusel"; x.medio = null; x.tarjetas = [];
       for (const t of e.tarjetas) {
-        const clave = t.publicacion_id ? (await mediosDePublicacion(c, t.publicacion_id))[0].clave : claveValida(c, t.clave);
+        const clave = t.publicacion_id ? (await mediosDePublicacion(c, t.publicacion_id))[0].clave : await claveValida(c, t.clave);
         x.tarjetas.push({ medio: await subir(clave), titulo: String(t.titulo ?? ""), descripcion: String(t.descripcion ?? ""), enlace: String(t.enlace ?? "") });
       }
     } else if (e.publicacion_id || e.clave) {
-      const ms = e.publicacion_id ? await mediosDePublicacion(c, e.publicacion_id) : [{ clave: claveValida(c, e.clave), texto: "" }];
+      const ms = e.publicacion_id ? await mediosDePublicacion(c, e.publicacion_id) : [{ clave: await claveValida(c, e.clave), texto: "" }];
       delTexto = ms[0].texto;
       if (e.carrusel === true) {
         const imagenes = ms.filter((m) => m.tipo === "imagen").slice(0, MAX_TARJETAS);
@@ -339,9 +347,17 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
       buscar_para_anuncios: ({ cliente, que, texto: q = "", pais = "" } = {}) => conMeta(async (lib) => {
         const c = await resolverCliente(cliente);
         if (que === "piezas") {
-          const busca = String(q).trim().toLowerCase();
-          const ms = (await lib.mediosDelCliente(acceso, c.id)).filter((m) => !busca || `${m.nombre} ${m.texto}`.toLowerCase().includes(busca)).slice(0, 40);
-          return ms.length ? [`Piezas de ${c.name}:`, ...ms.map((m) => `[${m.clave}] ${m.tipo}${m.postId ? ` · publicación ${m.postId} del ${m.fecha}` : " · galería"}${m.nombre ? ` · «${m.nombre}»` : ""}`)].join("\n") : `${c.name} no tiene piezas${busca ? " con eso" : ""} en su galería ni en sus tres últimos meses.`;
+          const busca = String(q).trim();
+          const todas = await lib.mediosDelCliente(acceso, c.id, { busca });
+          const sueltas = todas.filter((m) => m.origen === "estudio");
+          const enMes = todas.filter((m) => m.origen !== "estudio");
+          // Las dos clases caben siempre: sin repartir, las del mes llenaban la lista y las sueltas no salían nunca.
+          const deSueltas = Math.max(20, 40 - enMes.length);
+          const ms = [...sueltas.slice(0, deSueltas), ...enMes.slice(0, 40 - Math.min(sueltas.length, deSueltas))];
+          if (!ms.length) return `${c.name} no tiene piezas${busca ? " con eso" : ""} en su galería ni en sus publicaciones de los últimos meses.`;
+          const renglon = (m) => `[${m.clave}] ${m.tipo}${m.postId ? ` · publicación ${m.postId} del ${m.fecha}` : " · galería"}${m.archivoId ? ` · ID ${m.archivoId}` : ""}${m.nombre ? ` · «${m.nombre}»` : ""}`;
+          const mas = todas.length > ms.length ? [`Hay más: busca con texto (parte del título, o el ID de la pieza).`] : [];
+          return [`Piezas de ${c.name}:`, ...ms.map(renglon), ...mas].join("\n");
         }
         const { cuenta, token } = await deMeta(lib, cliente);
         if (["publicos", "formularios", "local"].includes(que)) {
@@ -425,7 +441,7 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
         // Las de un lote o de la galería, por su clave. De a pocas: cada subida son varias peticiones y el Worker tiene tope.
         const porClave = e.subir_piezas === true ? piezasPorSubir(b) : [];
         for (const p of porClave.slice(0, MAX_SUBIDAS)) {
-          try { b = conMedioSubido(b, p, await subir(claveValida(c, p.clave))); } catch (x) { sinSubir.push(`  · Anuncio ${p.anuncio + 1}: ${x?.name === "ErrorMeta" || x instanceof lib.ErrorAnuncios ? lib.mensajeAnuncios(x) : x.message}`); }
+          try { b = conMedioSubido(b, p, await subir(await claveValida(c, p.clave))); } catch (x) { sinSubir.push(`  · Anuncio ${p.anuncio + 1}: ${x?.name === "ErrorMeta" || x instanceof lib.ErrorAnuncios ? lib.mensajeAnuncios(x) : x.message}`); }
         }
         const quedanPorSubir = Math.max(0, porClave.length - MAX_SUBIDAS);
         b.revisados = [...new Set([...revisados, ...(Array.isArray(e.dar_por_revisado) ? e.dar_por_revisado.map(String) : [])])].slice(0, 20);

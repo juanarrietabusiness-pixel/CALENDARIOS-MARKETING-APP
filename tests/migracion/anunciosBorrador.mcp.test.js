@@ -237,6 +237,53 @@ describe("del plan a la campaña en pausa, sin la pantalla", () => {
   });
 });
 
+describe("las piezas sueltas de la galería", () => {
+  const ID = "710f59b9-0649-44b0-83bb-a9b6c4f6cdf9";
+  const archivo = (id, cliente, n, extra = {}) => db.sqlite.prepare("insert into estudio_archivos (id, owner_id, client_id, clave, tipo, mime, prompt, borrado_at, created_at) values (?,?,?,?,?,?,?,?,?)")
+    .run(id, JEFE, cliente, `clientes/${cliente}/${n}`, extra.tipo ?? "imagen", "image/png", extra.prompt ?? "", extra.borrado ?? null, extra.creado ?? "2026-11-05T10:00:00Z");
+  beforeEach(() => {
+    // Un mes lleno: más publicaciones con imagen que lo que cabe en la lista (así se escondían las sueltas).
+    db.sqlite.prepare("update calendars set days = ? where id = 'cal1'").run(JSON.stringify([{ date: "2026-11-10", posts: Array.from({ length: 150 }, (_, i) => ({ id: `m${i}`, idea: "Historia", image: `/api/media/clientes/c1/m${i}.png` })) }]));
+    archivo(ID, "c1", "b.png", { prompt: "Anuncio de Pañales · oferta" });
+  });
+  const buscar = async (texto) => (await llamar("buscar_para_anuncios", { cliente: "Óptica", que: "piezas", texto })).texto;
+
+  it("salen aunque el mes esté lleno, y se buscan por título (sin tildes) o por ID", async () => {
+    expect(await buscar()).toMatch(new RegExp(`\\[clientes/c1/b\\.png\\] imagen · galería · ID ${ID}[\\s\\S]*publicación m0[\\s\\S]*Hay más`));
+    for (const q of ["panales", ID, ID.toUpperCase()]) expect((await buscar(q)).split("\n")).toHaveLength(2);
+    expect(await buscar("no existe")).toMatch(/no tiene piezas con eso/);
+  });
+
+  it("una suelta VIEJA, detrás de 600 más nuevas, también se encuentra al buscarla", async () => {
+    archivo("vieja", "c1", "vieja.png", { prompt: "Lentes de sol", creado: "2025-01-01T10:00:00Z" });
+    for (let i = 0; i < 600; i += 1) archivo(`n${i}`, "c1", `n${i}.png`);
+    expect(await buscar("lentes de sol")).toMatch(/ID vieja/);
+  });
+
+  it("el borrador y el lote aceptan el ID; nada se crea en Meta", async () => {
+    const lote = await llamar("piezas_a_borrador_anuncios", { cliente: "Óptica", piezas: [{ clave: ID, nombre: "Oferta" }] });
+    expect(lote.error).toBe(false);
+    expect(borradores()[0].borrador.anuncios[0]).toMatchObject({ piezaClave: "clientes/c1/b.png" });
+    expect(escritas()).toEqual([]);
+    const r = await llamar("editar_borrador_anuncios", { ...BASE, anuncios: [{ n: 1, clave: ID }] });
+    expect(r.error).toBe(false);
+    expect(borradores()[1].borrador.anuncios[0].medio).toMatchObject({ clave: "clientes/c1/b.png" });
+    expect(escritas()).toEqual(["/act_111/adimages"]);
+  });
+
+  it("un ID de otro cliente, de la papelera o de un audio, no", async () => {
+    archivo("ajeno", "c2", "x.png");
+    archivo("tirada", "c1", "t.png", { borrado: "2026-11-05T11:00:00Z" });
+    archivo("cancion", "c1", "s.mp3", { tipo: "audio" });
+    const con = async (clave) => (await llamar("editar_borrador_anuncios", { ...BASE, anuncios: [{ n: 1, clave }] })).texto;
+    expect(await con("ajeno")).toMatch(/no es un archivo de Óptica/);
+    expect(await con("tirada")).toMatch(/papelera/);
+    expect(await con("cancion")).toMatch(/no es una imagen ni un video/);
+    expect(borradores()).toEqual([]);
+    expect(escritas()).toEqual([]);
+  });
+});
+
 describe("agregar o reemplazar un anuncio", () => {
   const ENTRADA = { cliente: "Óptica", conjunto: "801", reemplaza_a: "803", anuncio: { publicacion_id: "p0", texto: "Lentes hoy mismo.", titulo: "Hoy" } };
   it("sin confirmado no sube ni crea; con el sí, el nuevo nace en pausa y el viejo se pausa", async () => {

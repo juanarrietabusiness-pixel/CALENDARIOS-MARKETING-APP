@@ -940,3 +940,6 @@ y la Biblioteca.
   se apaga con `ajustes.porIdea: false`. En el borrador, cada anuncio lleva su `conjuntos` y `anunciosDelConjunto` lo respeta.
 - **`piezaClave` no es `medio`**: la pieza está en R2 y todavía no en Meta. Un borrador así no se puede crear hasta subirla
   («Subir las N piezas», o `subir_piezas` por MCP).
+- **Las piezas del mes y las sueltas de la galería llevan topes SEPARADOS** (`mediosDelCliente`): con un tope común, un mes lleno
+  escondía las sueltas en Anuncios → Crear y en `buscar_para_anuncios`. Y donde el MCP pide la «clave» de una pieza acepta
+  también su ID de la galería (`claveValida`, asíncrona: siempre con `await`).

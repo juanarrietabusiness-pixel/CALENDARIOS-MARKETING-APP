@@ -429,6 +429,16 @@ describe("los medios del anuncio", () => {
     expect(lista[0]).toMatchObject({ texto: "El mejor latte", publicada: false, postId: "p1" });
   });
 
+  it("un mes con más de 120 piezas no deja fuera las sueltas de la galería (Anuncios → Crear)", async () => {
+    db.sqlite.prepare("insert into estudio_archivos (id, owner_id, client_id, clave, tipo, mime) values (?,?,?,?,?,?)")
+      .run("a1", JEFE, "c1", "clientes/c1/estudio/suelta.png", "imagen", "image/png");
+    db.sqlite.prepare("insert into calendars (id, client_id, owner_id, month, year, days) values (?,?,?,?,?,?)")
+      .run("cal1", "c1", JEFE, 9, 2026, JSON.stringify([{ date: "2026-10-03", posts: Array.from({ length: 150 }, (_, i) => ({ id: `p${i}`, image: `/api/media/clientes/c1/posts/${i}.png` })) }]));
+    const lista = await (await pedir(JEFE, "/clientes/c1/medios")).json();
+    expect(lista).toHaveLength(121);
+    expect(lista.at(-1)).toMatchObject({ origen: "estudio", archivoId: "a1", clave: "clientes/c1/estudio/suelta.png" });
+  });
+
   it("una imagen sube a /adimages por partes y devuelve el hash", async () => {
     await conCuenta();
     const res = await pedir(JEFE, "/clientes/c1/medio", { method: "POST", body: { clave: "clientes/c1/estudio/foto.png" } });
