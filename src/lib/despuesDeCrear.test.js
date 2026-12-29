@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { comprobarLoCreado, textoDeLoCreado } from "./despuesDeCrear.js";
-import { PLATAFORMAS_SIN_WHATSAPP, sinRetoquesDeMeta, cuerpoCreativo, cuerpoConjunto, segmentacion } from "./anuncios.js";
+import { PLATAFORMAS_SIN_WHATSAPP, POSICIONES, sinRetoquesDeMeta, cuerpoCreativo, cuerpoConjunto, segmentacion } from "./anuncios.js";
 
 const imagen = { tipo: "imagen", clave: "o/c/a.jpg", hash: "h1" };
 const borrador = (mas = {}) => ({
@@ -10,9 +10,9 @@ const borrador = (mas = {}) => ({
   ...mas,
 });
 const apagado = (a) => ({ degrees_of_freedom_spec: sinRetoquesDeMeta(a) });
-const leido = (b, { plataformas = PLATAFORMAS_SIN_WHATSAPP, etiquetas = "utm_source=meta&utm_campaign=colchones", retoques = true } = {}) => ({
+const leido = (b, { plataformas = PLATAFORMAS_SIN_WHATSAPP, posiciones = POSICIONES, etiquetas = "utm_source=meta&utm_campaign=colchones", retoques = true } = {}) => ({
   status: "PAUSED",
-  adsets: { data: b.conjuntos.map((_, i) => ({ id: `s${i}`, status: "PAUSED", targeting: plataformas ? { publisher_platforms: plataformas } : {} })) },
+  adsets: { data: b.conjuntos.map((_, i) => ({ id: `s${i}`, status: "PAUSED", targeting: plataformas ? { publisher_platforms: plataformas, ...posiciones } : {} })) },
   ads: { data: b.conjuntos.flatMap(() => b.anuncios.map((a, i) => ({ id: `a${i}`, status: "PAUSED", creative: { url_tags: etiquetas, ...(retoques ? apagado(a) : {}) } }))) },
 });
 
@@ -79,7 +79,11 @@ describe("después de crear: qué quedó, qué no y qué falta a mano", () => {
 describe("lo que se manda a Meta al crear", () => {
   it("las ubicaciones: todas menos WhatsApp, y sin ellas en el reintento", () => {
     expect(segmentacion({ paises: ["PA"] }, { sinWhatsApp: true }).publisher_platforms).toEqual(["facebook", "instagram", "audience_network", "messenger", "threads"]);
+    expect(segmentacion({ paises: ["PA"] }, { sinWhatsApp: true })).toMatchObject({ facebook_positions: expect.arrayContaining(["feed", "story"]), instagram_positions: expect.arrayContaining(["stream", "story"]) });
+    expect(segmentacion({ paises: ["PA"] })).not.toHaveProperty("facebook_positions");
     expect(segmentacion({ paises: ["PA"] }).publisher_platforms).toBeUndefined();
+    const sin = comprobarLoCreado({ borrador: borrador(), leido: leido(borrador(), { posiciones: {} }) });
+    expect(sin.noQuedo.join(" ")).toMatch(/feed o las historias/);
     const con = JSON.parse(cuerpoConjunto(borrador(), { campanaId: "1", hoy: "2026-12-28" }).targeting);
     expect(con.publisher_platforms).not.toContain("whatsapp");
     expect(JSON.parse(cuerpoConjunto(borrador(), { campanaId: "1", hoy: "2026-12-28", conWhatsApp: true }).targeting).publisher_platforms).toBeUndefined();

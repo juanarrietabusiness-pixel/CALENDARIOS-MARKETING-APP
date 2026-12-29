@@ -348,7 +348,7 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
   else if (hechos.pagina === false) poner({ id: "pagina", grupo: "cuenta", luz: "rojo", titulo: "El cliente no tiene página de Facebook asignada", texto: "Los anuncios salen a nombre de una página. Asígnala en Ajustes → Integraciones." });
   if (hechos.instagram === true) poner({ id: "instagram", grupo: "cuenta", luz: "verde", titulo: "Sale también con su Instagram", texto: "" });
   else if (hechos.instagram === false) poner({ id: "instagram", grupo: "cuenta", luz: "amarillo", titulo: "Sin Instagram asignado: el anuncio sale sólo a nombre de la página", texto: "En Instagram se vería con el nombre de la página y sin perfil al que entrar. Asígnalo en Ajustes → Integraciones." });
-  poner({ id: "ubicaciones", grupo: "cuenta", luz: "verde", titulo: "Sale en todas las ubicaciones menos WhatsApp", texto: "En los estados y canales de WhatsApp el anuncio se ve pequeño y casi nadie compra desde ahí. Si Meta no acepta quitarla desde aquí, se te avisa al crear para quitarla a mano." });
+  poner({ id: "ubicaciones", grupo: "cuenta", luz: "verde", titulo: "Sale en el feed, las historias y los reels (menos WhatsApp)", texto: "En los estados y canales de WhatsApp el anuncio se ve pequeño y casi nadie compra desde ahí. Si Meta no acepta quitarla desde aquí, se te avisa al crear para quitarla a mano." });
   const retoques = retoquesDe(entrada);
   poner({ id: "retoques", grupo: "cuenta", luz: retoques === "meta" ? "amarillo" : "verde", titulo: `Retoques automáticos de Meta: ${RETOQUES[retoques].nombre.toLowerCase()}`, texto: RETOQUES[retoques].texto });
 

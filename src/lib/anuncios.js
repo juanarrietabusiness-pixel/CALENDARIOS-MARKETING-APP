@@ -645,7 +645,7 @@ export function segmentacion(publico = {}, { especial = false, tipo = "abierto",
     // Desde la v23 hay que decirlo al crear: 0 = el público es EXACTAMENTE
     // el que se escogió; 1 = Advantage+, Meta lo amplía.
     targeting_automation: { advantage_audience: advantage ? 1 : 0 },
-    ...(sinWhatsApp ? { publisher_platforms: [...PLATAFORMAS_SIN_WHATSAPP] } : {}),
+    ...(sinWhatsApp ? { publisher_platforms: [...PLATAFORMAS_SIN_WHATSAPP], ...POSICIONES } : {}),
   };
 }
 
@@ -728,11 +728,19 @@ export function sinRetoquesDeMeta(a, { extras = true } = {}) {
 
 /**
  * Las UBICACIONES del conjunto: todas menos WhatsApp (los estados y canales de WhatsApp: ahí el anuncio se ve pequeño,
- * sin texto, y quien lo toca casi nunca compra). No se manda una lista corta de ubicaciones: se nombran las demás
- * plataformas enteras, así Meta sigue repartiendo entre todas sus posiciones. SIN PROBAR contra Meta real: si rechaza
- * el conjunto con esto, el servidor lo crea sin ello y avisa para quitarla a mano.
+ * sin texto, y quien lo toca casi nunca compra). En Facebook e Instagram las posiciones van ESCRITAS: con sólo la
+ * plataforma, la documentación dice «todas», pero el Ads Manager enseñó apagados el feed y las historias (2026-12-29).
+ * Las demás plataformas van sin posiciones, como ya las aceptó Meta. Fuera quedan las que dependen del objetivo o del
+ * formato (columna derecha, video dentro de otros videos). SIN PROBAR contra Meta real con las posiciones: si rechaza el
+ * conjunto, el servidor lo crea en automático y avisa para quitar WhatsApp a mano.
  */
 export const PLATAFORMAS_SIN_WHATSAPP = Object.freeze(["facebook", "instagram", "audience_network", "messenger", "threads"]);
+export const POSICIONES = Object.freeze({
+  facebook_positions: Object.freeze(["feed", "story", "facebook_reels", "marketplace", "profile_feed", "search"]),
+  instagram_positions: Object.freeze(["stream", "story", "reels", "explore", "explore_home", "profile_feed"]),
+});
+/** ¿El público leído de Meta tiene encendidos el feed y las historias de Facebook y de Instagram? Pura. */
+export const conFeedEHistorias = (t) => ["feed", "story"].every((x) => t?.facebook_positions?.includes?.(x)) && ["stream", "story"].every((x) => t?.instagram_positions?.includes?.(x));
 
 /**
  * Las etiquetas de seguimiento del enlace (`url_tags`): de qué campaña y de qué anuncio vino la visita. Sólo a la web y
