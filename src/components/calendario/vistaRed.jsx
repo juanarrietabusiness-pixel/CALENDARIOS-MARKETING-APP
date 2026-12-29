@@ -105,7 +105,7 @@ function VideoVista({ src, portada, vertical, onForma }) {
       muted
       playsInline
       controls
-      preload={portada ? "none" : "metadata"}
+      preload="metadata"
       data-vertical={vertical || undefined}
       onLoadedMetadata={(e) => {
         const v = e.currentTarget;
@@ -147,8 +147,11 @@ export default function VistaRed({ post, redes, client, encajar = "", reserva = 
   const m = medios[Math.min(i, medios.length - 1)];
   // Qué forma tiene el marco: la de lo que sale en esa red.
   const objetivo = pieza.historia ? "historia" : objetivoDe(post, pieza.red);
-  const vertical = esHistoria || pieza.red === "tiktok" || (pieza.red === "instagram" && destinoInstagram(post) === "reel")
-    || (pieza.red === "youtube" && esShortYouTube(post));
+  // Un reel de Instagram que NO es 9:16 (un post de imagen con música: video 4:5) sale en el feed con SU forma. Dentro de un
+  // marco 9:16 a sangre perdía un 30 % de los lados y parecía mal hecho (Juan, 29-dic). En las demás, entero con bandas.
+  const conSuForma = pieza.red === "instagram" && !esHistoria && m?.tipo === "video" && forma > 0.65;
+  const vertical = !conSuForma && (esHistoria || pieza.red === "tiktok" || (pieza.red === "instagram" && destinoInstagram(post) === "reel")
+    || (pieza.red === "youtube" && esShortYouTube(post)));
   const usuario = (client?.instagram || client?.name || "cuenta").replace(/^@/, "");
   // En YouTube, el título (la primera línea) y debajo la descripción entera.
   const texto = esHistoria && pieza.red !== "youtube" ? "" : pieza.red === "youtube" ? descripcionYouTube(post) : textoPara(post, pieza.red);
