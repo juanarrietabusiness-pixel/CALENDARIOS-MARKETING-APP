@@ -25,6 +25,7 @@
 
 import { graph } from "./meta.js";
 import { whatsappDeLaPagina } from "./whatsappAnuncios.js";
+import { hechoDeCampana } from "./campanaExistente.js";
 import { pixelesConSalud } from "./anuncios.js";
 import { leerMercado } from "./mercado.js";
 import { formulariosDelCliente } from "./publicosAnuncios.js";
@@ -137,12 +138,13 @@ export async function revisarBorrador(env, acceso, { cliente, cuenta, borrador, 
   const enlaces = enlacesDelBorrador(b).slice(0, MAX_ENLACES);
   // En una campaña de VENTAS en la web, además de que el píxel esté vivo, cuántas compras registró (una lectura más).
   const conCompras = conPixel && b.objetivo === "OUTCOME_SALES";
-  const [deCuenta, dePagina, pixeles, compras28, formularios, ...abiertos] = await Promise.all([
+  const [deCuenta, dePagina, pixeles, compras28, formularios, enCampana, ...abiertos] = await Promise.all([
     token && cuenta?.externo_id ? graph(env, token, `/${cuenta.externo_id}`, { params: { fields: "account_status,funding_source" } }).catch(() => null) : nada,
     whatsapp ? whatsappDeLaPagina(env, token, paginaId) : nada,
     token && conPixel ? pixelesConSalud(env, token, cuenta).catch(() => null) : nada,
     token && conCompras ? comprasDelPixel(env, token, conPixel) : nada,
     token && destinoDe(b) === "formulario" ? formulariosDelCliente(env, acceso, { cliente }).catch(() => null) : nada,
+    hechoDeCampana(env, token, cuenta, b),
     ...enlaces.map((e) => probarEnlace(e)),
   ]);
   if (deCuenta) {
@@ -155,6 +157,7 @@ export async function revisarBorrador(env, acceso, { cliente, cuenta, borrador, 
     ? pixeles.map((p) => (String(p.id) === String(conPixel) ? { ...p, compras28 } : p))
     : pixeles;
   hechos.formularios = formularios;
+  hechos.enCampana = enCampana;
   enlaces.forEach((e, i) => { if (abiertos[i]) hechos.enlaces[e] = abiertos[i]; });
   const hoy = fechaEnZona(new Date(), cuenta?.zona_horaria || "America/Panama");
   const revision = revisionPrevia({ borrador, moneda: cuenta?.moneda || "USD", minimoDiario: cuenta?.minimo_diario ?? null, hoy, hechos, ahora: new Date() });

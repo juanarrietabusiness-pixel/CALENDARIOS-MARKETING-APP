@@ -342,7 +342,7 @@ export function borradorVacio(hoy = "") {
     pixelId: "",
     formularioId: "",
     formularioNombre: "",
-    // El número al que escriben (destino WhatsApp). Vacío: el que tenga la página. Meta no deja cambiarlo después.
+    // El número al que escriben (destino WhatsApp). Vacío lo pone Meta, y no siempre el de la página. Meta no deja cambiarlo después.
     whatsapp: "",
     conjuntos: [conjuntoVacio("abierto")],
     anuncios: [anuncioVacio()],
@@ -361,6 +361,8 @@ export function normalizarBorrador(b = {}) {
   return {
     ...b,
     destino: destinoDe(b),
+    // Agregar conjuntos a una campaña que ya existe (src/lib/enCampana.js); null: se crea una nueva.
+    enCampana: b.enCampana?.id ? { id: String(b.enCampana.id), nombre: String(b.enCampana.nombre ?? "") } : null,
     conjuntos: conjuntos.map((c) => ({ ...conjuntoVacio(c?.tipo), ...c, publico: { ...publicoVacio(), ...(c?.publico ?? {}) } })),
     anuncios: anuncios.map((a) => ({
       ...anuncioVacio(), ...a, tarjetas: Array.isArray(a?.tarjetas) ? a.tarjetas : [],
@@ -409,6 +411,7 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
   const whatsapp = destino === "whatsapp";
 
   // 1. Objetivo, nombre, destino y fechas
+  if (b.enCampana && !/^\d{1,30}$/.test(b.enCampana.id)) mal(1, "enCampana", "Escoge otra vez la campaña a la que van los conjuntos.");
   if (!obj) mal(1, "objetivo", "Escoge un objetivo.");
   if (!String(b.nombre ?? "").trim()) mal(1, "nombre", "Ponle un nombre a la campaña.");
   else if (String(b.nombre).length > 200) mal(1, "nombre", "El nombre es demasiado largo (máximo 200 caracteres).");
@@ -643,8 +646,10 @@ export function segmentacion(publico = {}, { especial = false, tipo = "abierto",
 /** El nombre de cada pieza en Meta: con un solo conjunto o anuncio, el de siempre; con varios, el suyo. */
 const nombreDe = (b, que, lista, i) => {
   const base = String(b.nombre).trim();
-  if (lista.length <= 1) return `${base} · ${que}`;
   const propio = String(lista[i]?.nombre ?? "").trim();
+  // Dentro de una campaña que ya existe, el conjunto se llama como él: el nombre de la campaña ya se ve encima.
+  if (b.enCampana?.id && propio) return propio;
+  if (lista.length <= 1) return `${base} · ${que}`;
   return `${base} · ${propio || `${que} ${i + 1}`}`;
 };
 

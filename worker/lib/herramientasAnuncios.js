@@ -28,6 +28,7 @@ import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
   formatoMoneda, estadoAnuncio, rangoInsights, DESTINOS, destinoDe, verWhatsApp, variantesDe, anunciosDelConjunto, validarBorrador, normalizarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO,
 } from "../../src/lib/anuncios.js";
+import { campanaDelBorrador } from "../../src/lib/enCampana.js";
 import { armarArbol } from "../../src/lib/arbolCampanas.js";
 import { textoDeLoCreado } from "../../src/lib/despuesDeCrear.js";
 import { DEFINICIONES_PUBLICOS, crearHerramientasPublicos } from "./herramientasPublicos.js";
@@ -144,7 +145,8 @@ function resumenDelBorrador(b, moneda, { dePagina = "" } = {}) {
   const objetivo = OBJETIVOS[b.objetivo]?.nombre ?? b.objetivo;
   const l = [
     `«${b.nombre || "Sin nombre"}» · ${objetivo}${` · a dónde lleva: ${DESTINOS[destinoDe(b)].nombre}`}${b.formularioNombre ? ` «${b.formularioNombre}»` : b.formularioId ? ` ${b.formularioId}` : ""}`,
-    ...(destinoDe(b) === "whatsapp" ? [`Número de WhatsApp: ${verWhatsApp(b.whatsapp) || `SIN ESCOGER, saldrá con el que tenga la página${dePagina ? ` (${verWhatsApp(dePagina)})` : ""}`}. Después de crearla no se puede cambiar.`] : []),
+    ...(destinoDe(b) === "whatsapp" ? [`Número de WhatsApp: ${verWhatsApp(b.whatsapp) || `SIN ESCOGER, lo pondrá Meta y puede no ser el de la página${dePagina ? ` (${verWhatsApp(dePagina)})` : ""}`}. Después de crearla no se puede cambiar.`] : []),
+    ...(campanaDelBorrador(b) ? [`NO es una campaña nueva: ${b.conjuntos.length === 1 ? "el conjunto va" : "los conjuntos van"} DENTRO de «${b.enCampana.nombre}» [campaña ${b.enCampana.id}], en pausa. Lo que ya corre ahí no se toca.`] : []),
     `Fechas: desde el ${b.inicio || "—"}${b.fin ? ` hasta el ${b.fin}` : ", sin fecha de fin"}`,
     `Conjuntos (${b.conjuntos.length}):`,
   ];
@@ -334,6 +336,7 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       const c = await resolverCliente(cliente);
       const f = await acceso.leerUno("anuncios_borradores", { id: String(borrador), client_id: c.id });
       if (!f) throw new ErrorAnunciosMCP(`El borrador ${borrador} no es de ${c.name}.`);
+      if (lanzar === true && campanaDelBorrador(JSON.parse(f.borrador || "{}"))) throw new ErrorAnunciosMCP("Los conjuntos que se agregan a una campaña que ya existe nacen en pausa. Llama sin lanzar; después se encienden con activar_anuncios (el conjunto y sus anuncios), con el sí de la persona.");
       const { cuenta } = await lib.clienteYCuenta(acceso, c.id);
       const b = await conVideosAlDia(lib, c, normalizarBorrador(JSON.parse(f.borrador || "{}")));
       const hoy = fechaEnZona(new Date(), cuenta.zona_horaria || "America/Panama");
@@ -348,9 +351,11 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       const { revisionPrevia, NOMBRE_LUZ } = await import("../../src/lib/revisionPrevia.js");
       const { hechos, paginaId } = await hechosGuardados(acceso, { cliente: c, cuenta });
       // El número que va a salir se dice ANTES: es lo único que Meta no deja corregir después.
+      const deQuien = campanaDelBorrador(b);
+      const token = confirmado !== true && (deQuien || destinoDe(b) === "whatsapp") ? await lib.conexionMeta(env, acceso).then((x) => lib.exigirPermisos(x)).catch(() => null) : null;
+      if (token && deQuien) hechos.enCampana = await (await import("./campanaExistente.js")).hechoDeCampana(env, token, cuenta, b);
       if (confirmado !== true && destinoDe(b) === "whatsapp") {
         const { whatsappDeLaPagina } = await import("./whatsappAnuncios.js");
-        const token = await lib.conexionMeta(env, acceso).then((x) => lib.exigirPermisos(x)).catch(() => null);
         const w = await whatsappDeLaPagina(env, token, paginaId);
         hechos.whatsapp = w.conectado; hechos.whatsappNumero = w.numero;
       }
@@ -362,7 +367,7 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       if (confirmado !== true) {
         return [
           "NO SE CREÓ NADA.",
-          `Esto se crearía en el Ads Manager de ${c.name} (cuenta «${cuenta.nombre}»):`,
+          `${deQuien ? "Esto se agregaría a una campaña que ya existe" : "Esto se crearía"} en el Ads Manager de ${c.name} (cuenta «${cuenta.nombre}»):`,
           ...resumenDelBorrador(b, cuenta.moneda, { dePagina: hechos.whatsappNumero }),
           lanzar === true ? `Y se ENCENDERÍA: gasta ${gasto}.` : "Se crea EN PAUSA: no gasta hasta encenderla.",
           ...(avisos.length ? ["La revisión antes de publicar avisa de esto (díselo a la persona):", ...avisos] : ["La revisión antes de publicar no ve nada delicado en los textos (el enlace, el píxel y lo escrito dentro de la pieza los mira revisar_borrador_anuncios)."]),
@@ -370,17 +375,20 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
           "Enséñaselo a la persona y, sólo con su sí, vuelve a llamar con lo mismo y confirmado: true.",
         ].join("\n");
       }
-      const token = await lib.exigirPermisos(await lib.conexionMeta(env, acceso));
-      const creada = await lib.crearCampana(env, token, acceso, { cliente: c, cuenta, borrador: b, usuario: quien });
+      const llave = await lib.exigirPermisos(await lib.conexionMeta(env, acceso));
+      const creada = await lib.crearCampana(env, llave, acceso, { cliente: c, cuenta, borrador: b, usuario: quien });
       // Creada: el borrador sobra. Si no se puede borrar, se queda (no se pierde nada).
       await acceso.borrar("anuncios_borradores", { id: f.id, client_id: c.id }).catch(() => {});
       avisar(c);
       const retoques = creada.retoquesSinApagar ? " OJO: Meta no aceptó apagar sus retoques automáticos desde aquí; se apagan en el Ads Manager (en cada anuncio, «Mejoras de Advantage+»)." : "";
       // Qué quedó, qué no y qué falta a mano (se volvió a leer la campaña en Meta): díselo a la persona tal cual.
       const quedo = creada.comprobacion ? `\n${textoDeLoCreado(creada.comprobacion)}` : "";
+      if (creada.enCampana) {
+        return `${creada.conjuntos.length === 1 ? "Agregado 1 conjunto" : `Agregados ${creada.conjuntos.length} conjuntos`} EN PAUSA a la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]: ${creada.conjuntos.map((x) => `[conjunto ${x}]`).join(" ")} con ${creada.anuncios.map((x) => `[anuncio ${x}]`).join(" ")}. No gastan hasta encender cada conjunto Y sus anuncios (activar_anuncios).${creada.comprobacion ? "" : retoques}${quedo}`;
+      }
       if (lanzar !== true) return `Creada EN PAUSA la campaña «${creada.nombre}» de ${c.name} [campaña ${creada.campana_id}]. No gasta hasta encenderla (activar_anuncios).${creada.comprobacion ? "" : retoques}${quedo}`;
       try {
-        const status = await lib.cambiarEstado(env, token, { campanaId: String(creada.campana_id), registro: creada, activar: true });
+        const status = await lib.cambiarEstado(env, llave, { campanaId: String(creada.campana_id), registro: creada, activar: true });
         await acceso.actualizar("campanas_anuncios", { id: creada.id }, {
           estado: status, updated_at: ahora(), activada_por: quien.nombre, activada_at: ahora(),
         });

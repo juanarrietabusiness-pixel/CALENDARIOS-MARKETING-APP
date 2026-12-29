@@ -30,7 +30,7 @@ export default function NumeroWhatsApp({ clientId, valor, onCambiar }) {
         </div>
       )}
       <p id={`${ids}-ayuda`} className="hint">
-        {valor ? "" : `Si lo dejas vacío, Meta pone el que tenga la página${numeros?.pagina ? ` (${verWhatsApp(numeros.pagina)})` : ""}. `}
+        {valor ? "" : "Si lo dejas vacío, lo pone Meta y puede no ser el de la página. "}
         Escógelo bien: después de crear la campaña, Meta no deja cambiarlo.
       </p>
     </div>

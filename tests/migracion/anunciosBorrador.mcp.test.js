@@ -154,6 +154,66 @@ describe("el número de WhatsApp", () => {
   });
 });
 
+describe("agregar conjuntos a una campaña que ya existe", () => {
+  const ANUNCIO = { n: 1, nombre: "Lentes", texto: "Lentes listos hoy. Escríbenos.", titulo: "Lentes", clave: "clientes/c1/a.png" };
+  const PEDIDO = { ...BASE, nombre: undefined, objetivo: undefined, en_campana: "700", whatsapp: "6123-4567", anuncios: [ANUNCIO], subir_piezas: true };
+  beforeEach(() => {
+    objetos[700] = { clase: "campaign", id: "700", name: "Presentación", account_id: "111", status: "ACTIVE", objective: "OUTCOME_ENGAGEMENT", buying_type: "AUCTION", special_ad_categories: [] };
+  });
+  const borrados = () => llamadas.filter((l) => l.metodo === "DELETE").map((l) => l.ruta);
+
+  it("nacen en pausa dentro de ella, y ni la campaña ni lo que corre se tocan", async () => {
+    const r = await llamar("editar_borrador_anuncios", PEDIDO);
+    expect(r.texto).toMatch(/NO es una campaña nueva: el conjunto va DENTRO de «Presentación» \[campaña 700\]/);
+    const id = idDe(r.texto);
+    expect(borradores()[0].borrador).toMatchObject({ objetivo: "OUTCOME_ENGAGEMENT", nombre: "Presentación", enCampana: { id: "700", nombre: "Presentación" } });
+    expect((await llamar("revisar_borrador_anuncios", { cliente: "Óptica", borrador: id })).texto).toMatch(/DENTRO de «Presentación»[^]*Se puede crear/);
+    const sin = await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id });
+    expect(sin.texto).toMatch(/NO SE CREÓ NADA[^]*se agregaría a una campaña que ya existe[^]*\+507 6123-4567/);
+    llamadas = [];
+    const ya = await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true });
+    expect(ya.error).toBe(false);
+    expect(ya.texto).toMatch(/Agregado 1 conjunto EN PAUSA a la campaña «Presentación»[^]*\[conjunto 901\] con \[anuncio 903\]/);
+    expect(escritas().filter((x) => x !== "/act_111/adimages")).toEqual(["/act_111/adsets", "/act_111/adcreatives", "/act_111/ads"]);
+    const conjunto = llamadas.find((l) => l.ruta === "/act_111/adsets").cuerpo;
+    expect(conjunto).toMatchObject({ campaign_id: "700", status: "PAUSED", daily_budget: "800", name: "David" });
+    expect(llamadas.find((l) => l.ruta === "/act_111/ads").cuerpo.status).toBe("PAUSED");
+    expect(objetos[700].status).toBe("ACTIVE");
+    expect(db.sqlite.prepare("select count(*) n from campanas_anuncios").get().n).toBe(0);
+    expect(borradores()).toHaveLength(0);
+  });
+
+  it("si algo falla a medias se borran sólo los conjuntos nuevos, NUNCA la campaña", async () => {
+    const id = idDe((await llamar("editar_borrador_anuncios", PEDIDO)).texto);
+    vi.stubGlobal("fetch", vi.fn((u, i) => (i?.method === "POST" && String(u).includes("/adcreatives") ? Promise.resolve(err("No")) : meta(u, i))));
+    expect((await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true })).error).toBe(true);
+    expect(borrados()).toEqual(["/901"]);
+  });
+
+  it("no se puede lanzar, ni con presupuesto de campaña, ni en una de otra cuenta", async () => {
+    const id = idDe((await llamar("editar_borrador_anuncios", PEDIDO)).texto);
+    expect(await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, lanzar: true, confirmado: true })).toMatchObject({ error: true, texto: expect.stringMatching(/nacen en pausa/) });
+    // La campaña cambió después de armar el borrador: al crear se vuelve a mirar.
+    objetos[700].daily_budget = "2000";
+    llamadas = [];
+    expect(await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id })).toMatchObject({ error: true, texto: expect.stringMatching(/lo reparte ella/) });
+    expect(await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true })).toMatchObject({ error: true, texto: expect.stringMatching(/lo reparte ella/) });
+    expect(await llamar("editar_borrador_anuncios", PEDIDO)).toMatchObject({ error: true, texto: expect.stringMatching(/lo reparte ella/) });
+    objetos[700] = { ...objetos[700], daily_budget: undefined, account_id: "999" };
+    expect(await llamar("editar_borrador_anuncios", PEDIDO)).toMatchObject({ error: true, texto: expect.stringMatching(/no está en la cuenta/) });
+    expect(escritas()).toEqual([]);
+  });
+
+  it("copiar_de: lo de una campaña creada desde el calendario pasa a un borrador para otra", async () => {
+    const id = idDe((await llamar("editar_borrador_anuncios", { ...BASE, anuncios: [ANUNCIO], subir_piezas: true })).texto);
+    await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true });
+    const r = await llamar("editar_borrador_anuncios", { cliente: "Óptica", copiar_de: "900", en_campana: "700", whatsapp: "6123-4567" });
+    expect(r.error).toBe(false);
+    expect(borradores()[0].borrador).toMatchObject({ whatsapp: "+507 6123-4567", enCampana: { id: "700" }, anuncios: [{ texto: "Lentes listos hoy. Escríbenos.", medio: { clave: "clientes/c1/a.png" } }] });
+    expect(await llamar("editar_borrador_anuncios", { cliente: "Dcasa", copiar_de: "900" })).toMatchObject({ error: true });
+  });
+});
+
 describe("lo que fallaba", () => {
   it("pausar un ANUNCIO de la cuenta: no se le pide el presupuesto, que un anuncio no tiene", async () => {
     const r = await llamar("pausar_anuncios", { cliente: "Óptica", id: "803", nivel: "anuncio" }, "editor");

@@ -145,6 +145,15 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
   if (!errores.length) poner({ id: "completo", grupo: "campana", luz: "verde", titulo: "No falta ningún dato", texto: "Objetivo, fechas, presupuesto, públicos y anuncios están completos." });
   errores.forEach((e, i) => poner({ id: `falta:${i}`, grupo: "campana", luz: "rojo", titulo: e.mensaje, texto: "", paso: e.paso, campo: e.campo, ...(e.indice != null && e.paso === 3 ? { anuncio: e.indice } : {}) }));
 
+  // Conjuntos para una campaña que ya existe: lo que ella no admite se dice antes (lo lee el servidor de Meta).
+  if (b.enCampana) {
+    const c = hechos.enCampana;
+    const cual = `«${c?.nombre || b.enCampana.nombre || b.enCampana.id}»`;
+    if (!c) poner({ id: "en-campana", grupo: "campana", luz: "manual", titulo: `Los conjuntos van dentro de ${cual}`, texto: "No se pudo leer esa campaña. Al crear se comprueba que los admita." });
+    else if (c.problemas?.length) c.problemas.forEach((t, i) => poner({ id: `en-campana:${i}`, grupo: "campana", luz: "rojo", paso: 1, titulo: `No se pueden agregar conjuntos a ${cual}`, texto: t }));
+    else poner({ id: "en-campana", grupo: "campana", luz: "verde", titulo: `Los conjuntos van dentro de ${cual}`, texto: `Nacen en pausa${c.encendida ? " aunque la campaña esté encendida" : ""}, y lo que ya corre no se toca.` });
+  }
+
   const todoElTexto = sinTildes([b.nombre, ...b.anuncios.flatMap(textosDe)].join(" \n "));
   const marcadas = new Set(Array.isArray(b.categorias) ? b.categorias : []);
   const sugeridas = SENALES_CATEGORIA.filter((c) => c.re.test(todoElTexto) && !marcadas.has(c.id));
@@ -269,10 +278,10 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
   if (whatsapp) {
     const numero = whatsappDe(b.whatsapp);
     const dePagina = whatsappDe(hechos.whatsappNumero);
-    // El número escogido manda; sin escoger, se dice cuál pondrá Meta: después de crear no se puede cambiar.
+    // El número escogido manda; sin escoger lo pone Meta, y no siempre el de la página: después de crear no se puede cambiar.
     if (numero && dePagina && numero !== dePagina) poner({ id: "whatsapp", grupo: "destino", luz: "amarillo", titulo: `Escribirán al WhatsApp ${verWhatsApp(numero)}, que no es el de la página`, texto: `La página tiene conectado el ${verWhatsApp(dePagina)}. Si el escogido no está vinculado a la página, Meta puede no dejar crear la campaña. Después de crearla no se puede cambiar.` });
     else if (numero && hechos.whatsapp !== false) poner({ id: "whatsapp", grupo: "destino", luz: dePagina ? "verde" : "manual", titulo: `Escribirán al WhatsApp ${verWhatsApp(numero)}`, texto: b.whatsappFijo ? "Es el del conjunto: el anuncio lo hereda." : `${dePagina ? "Es el conectado a la página." : "Mira que sea el correcto y que esté vinculado a la página de Facebook."} Después de crear la campaña no se puede cambiar.` });
-    else if (!b.whatsappFijo && hechos.whatsapp !== false) poner({ id: "whatsapp", grupo: "destino", luz: "amarillo", titulo: "No escogiste el número de WhatsApp", texto: `Meta pondrá el que tenga la página${dePagina ? `: ${verWhatsApp(dePagina)}` : " (no se pudo leer cuál es)"}. Escógelo antes: después de crear la campaña no se puede cambiar.` });
+    else if (!b.whatsappFijo && hechos.whatsapp !== false) poner({ id: "whatsapp", grupo: "destino", luz: "amarillo", titulo: "No escogiste el número de WhatsApp", texto: `Lo pondrá Meta y puede no ser el de la página${dePagina ? ` (${verWhatsApp(dePagina)})` : ""}. Escógelo antes: después de crear la campaña no se puede cambiar.` });
     else if (hechos.whatsapp === true) poner({ id: "whatsapp", grupo: "destino", luz: "verde", titulo: "La página tiene su WhatsApp conectado", texto: "El botón del anuncio abre un chat con ese número." });
     else if (hechos.whatsapp === false) poner({ id: "whatsapp", grupo: "destino", luz: "amarillo", titulo: "Meta no muestra un WhatsApp conectado a la página", texto: "Sin número conectado, el anuncio de mensajes no se puede publicar. Míralo en la página de Facebook → Configuración → WhatsApp." });
     else poner({ id: "whatsapp", grupo: "destino", luz: "manual", titulo: "El WhatsApp conectado a la página", texto: "No se pudo leer desde aquí. Antes de encender, mira en la página de Facebook que el número de WhatsApp sea el correcto." });
