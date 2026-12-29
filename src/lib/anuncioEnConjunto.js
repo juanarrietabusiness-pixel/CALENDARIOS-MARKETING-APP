@@ -143,12 +143,12 @@ export const rojosDelAnuncio = (revision) => (revision?.puntos ?? []).filter((p)
  * @param conRetoques  true: no manda la parte que apaga los retoques automáticos de Meta (el reintento del servidor
  *                     si Meta la rechaza), igual que al crear una campaña.
  */
-export function cuerposDelAnuncio(anuncio, contexto, { paginaId, instagramId = null, miniatura = "", conRetoques = false, soloBase = false, textoUnico = false, reemplazaA = null, hoy = "" } = {}) {
+export function cuerposDelAnuncio(anuncio, contexto, { paginaId, instagramId = null, miniatura = "", conRetoques = false, soloBase = false, textoUnico = false, sinTextosIA = false, sinSaludo = false, reemplazaA = null, hoy = "" } = {}) {
   const nombre = nombreDelAnuncio(anuncio, { reemplazaA, hoy });
   const b = borradorDeUnAnuncio({ ...anuncio, nombre }, contexto, { hoy });
   return {
     nombre,
-    creativo: { ...cuerpoCreativo(b, { paginaId, instagramId, miniatura, indice: 0, conRetoques, soloBase, textoUnico }), name: nombre },
+    creativo: { ...cuerpoCreativo(b, { paginaId, instagramId, miniatura, indice: 0, conRetoques, soloBase, textoUnico, sinTextosIA, sinSaludo }), name: nombre },
     anuncio: (creativoId) => cuerpoAnuncio(b, { conjuntoId: contexto.conjunto.id, creativoId, nombre }),
   };
 }
@@ -179,7 +179,7 @@ export function resumenDeAgregar({ contexto, reemplazaA = null, encender = false
  * Lo que se le dice a la persona cuando ya está hecho, con lo que NO salió como se pidió (el viejo sin pausar, el nuevo
  * sin encender, los retoques de Meta sin apagar). Pura: la arma el servidor y la enseña la pantalla.
  */
-export function avisoDeAgregado({ nombre = "", contexto, encendido = false, pidioEncender = false, falloEncender = "", reemplazo = null, retoquesSinApagar = false, textosSinSubir = false } = {}) {
+export function avisoDeAgregado({ nombre = "", contexto, encendido = false, pidioEncender = false, falloEncender = "", reemplazo = null, retoquesSinApagar = false, textosSinSubir = false, textosIASinApagar = false, saludoSinPoner = false, rechazos = [] } = {}) {
   const donde = contexto?.conjunto?.nombre ? ` en «${contexto.conjunto.nombre}»` : "";
   const partes = [encendido
     ? `«${nombre}» quedó creado y encendido${donde}. Meta lo revisa antes de mostrarlo.`
@@ -192,6 +192,9 @@ export function avisoDeAgregado({ nombre = "", contexto, encendido = false, pidi
   }
   if (retoquesSinApagar) partes.push("Meta no aceptó apagar sus retoques automáticos desde aquí: apágalos en el Ads Manager, en el anuncio («Mejoras de Advantage+»).");
   if (textosSinSubir) partes.push("Meta no aceptó varios textos en el anuncio: quedó con el primero. Añade los demás en el Ads Manager.");
+  if (textosIASinApagar) partes.push("Meta no aceptó apagar los textos que escribe su IA: apágalos en el Ads Manager, en el anuncio («Texto principal»).");
+  if (saludoSinPoner) partes.push("Meta no aceptó el saludo de WhatsApp desde aquí: ponlo en el Ads Manager, en el anuncio («Plantilla de mensaje»).");
+  if (rechazos.length) partes.push(`Meta dijo: ${rechazos.map((r) => `«${r}»`).join(" · ")}.`);
   return partes.join(" ");
 }
 

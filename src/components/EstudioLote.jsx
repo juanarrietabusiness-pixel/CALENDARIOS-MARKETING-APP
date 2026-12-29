@@ -38,7 +38,6 @@ import { avisoDeLoQueFalta } from "../lib/materialTipo";
 import { borradorDeLote, piezaDeLote } from "../lib/loteABorrador";
 import { guardarBorrador as guardarCampana } from "../lib/anunciosApi";
 import { construirRuta, navegar } from "../lib/rutas";
-import { zonaDelEspacio } from "../lib/zona";
 import "./EstudioLote.css";
 
 // ============================================================
@@ -581,7 +580,7 @@ export default function EstudioLote({ client, motores, productosConFotos = [], a
         const p = piezaDeLote(publicacionDePieza({ id: idea.id, idea: { ...idea, pauta: idea.pauta ?? {} }, archivos: lista, formato: fmtDe(idea), producto: productoDe(idea) }));
         return { ...p, angulo: idea.anguloNombre || p.angulo };
       });
-      const { borrador: campana } = borradorDeLote(piezas, { hoy: fechaEnZona(new Date(), zonaDelEspacio()), nombre: `Lote · ${productoDe(paraCampana[0])?.nombre ?? "anuncios"}` });
+      const { borrador: campana } = borradorDeLote(piezas, { nombre: `Lote · ${productoDe(paraCampana[0])?.nombre ?? "anuncios"}` });
       const d = await guardarCampana(clienteId, { borrador: campana, nombre: campana.nombre, origen: "lote" });
       onCerrar();
       navegar(`${construirRuta({ cliente: clienteId, pestana: "anuncios", seccion: "crear" })}?borrador=${encodeURIComponent(d.id)}`);

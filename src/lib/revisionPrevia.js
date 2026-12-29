@@ -25,6 +25,7 @@
 // ============================================================
 
 import { validarBorrador, normalizarBorrador, destinoDe, variantesDe, anunciosDelConjunto, puntoDelLocal, OBJETIVOS, CATEGORIAS_ESPECIALES, etiquetasDelAnuncio, whatsappDe, verWhatsApp, reparteLaCampana, textoReparte } from "./anuncios.js";
+import { saludoDe } from "./saludoAnuncio.js";
 import { fraseQueCaduca, fraseSobreQuienLee, invitaAlDestino, primeraLinea, casiIguales, PRIMERA_LINEA } from "./pauta.js";
 import { ENLACE_CONDICIONES } from "./formulariosMeta.js";
 import { sinTildes, PROMESA, SENALES_CATEGORIA, tiposDeNegocioEn, MIRAR_EN_LA_PIEZA } from "./politicasAnuncio.js";
@@ -287,10 +288,12 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
     else if (hechos.whatsapp === true) poner({ id: "whatsapp", grupo: "destino", luz: "verde", titulo: "La página tiene su WhatsApp conectado", texto: "El botón del anuncio abre un chat con ese número." });
     else if (hechos.whatsapp === false) poner({ id: "whatsapp", grupo: "destino", luz: "amarillo", titulo: "Meta no muestra un WhatsApp conectado a la página", texto: "Sin número conectado, el anuncio de mensajes no se puede publicar. Míralo en la página de Facebook → Configuración → WhatsApp." });
     else poner({ id: "whatsapp", grupo: "destino", luz: "manual", titulo: "El WhatsApp conectado a la página", texto: "No se pudo leer desde aquí. Antes de encender, mira en la página de Facebook que el número de WhatsApp sea el correcto." });
-    poner({
+    const con = b.anuncios.map((a) => saludoDe(b, a)).filter((x) => x.saludo && x.mensaje);
+    if (con.length === b.anuncios.length) poner({ id: "saludo", grupo: "destino", luz: "verde", titulo: "El chat abre con su saludo y su mensaje ya escrito", texto: `Saludo: «${con[0].saludo}» · Ya escrito: «${con[0].mensaje}»${new Set(con.map((x) => `${x.saludo}|${x.mensaje}`)).size > 1 ? " (cambia según el anuncio)" : ""}. Si Meta no lo acepta, se te avisa al crear.` });
+    else poner({
       id: "saludo", grupo: "destino", luz: "manual",
       titulo: "El saludo y el mensaje ya escrito del chat",
-      texto: "Meta pone los suyos y desde aquí no se cambian. Después de crearla, míralos en el Ads Manager (en el anuncio → «Plantilla de mensaje»): que el mensaje ya escrito nombre el producto. Las preguntas frecuentes, sólo en campañas para quien ya conoce la marca.",
+      texto: "Sin escribirlos, Meta pone los suyos. Se escriben en el paso 1 (o en cada anuncio): que el mensaje ya escrito nombre el producto. Las preguntas frecuentes, sólo en campañas para quien ya conoce la marca.",
     });
   } else if (destino === "formulario") {
     if (hechos.formularios === null || hechos.formularios === undefined) poner({ id: "formulario", grupo: "destino", luz: "manual", paso: 1, titulo: `El formulario${b.formularioNombre ? ` «${b.formularioNombre}»` : ""}`, texto: "No se pudo leer desde aquí. Mira en Meta que esté activo y que pregunte lo que necesitas." });
@@ -348,7 +351,7 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
   else if (hechos.pagina === false) poner({ id: "pagina", grupo: "cuenta", luz: "rojo", titulo: "El cliente no tiene página de Facebook asignada", texto: "Los anuncios salen a nombre de una página. Asígnala en Ajustes → Integraciones." });
   if (hechos.instagram === true) poner({ id: "instagram", grupo: "cuenta", luz: "verde", titulo: "Sale también con su Instagram", texto: "" });
   else if (hechos.instagram === false) poner({ id: "instagram", grupo: "cuenta", luz: "amarillo", titulo: "Sin Instagram asignado: el anuncio sale sólo a nombre de la página", texto: "En Instagram se vería con el nombre de la página y sin perfil al que entrar. Asígnalo en Ajustes → Integraciones." });
-  poner({ id: "ubicaciones", grupo: "cuenta", luz: "verde", titulo: "Sale en el feed, las historias y los reels (menos WhatsApp)", texto: "En los estados y canales de WhatsApp el anuncio se ve pequeño y casi nadie compra desde ahí. Si Meta no acepta quitarla desde aquí, se te avisa al crear para quitarla a mano." });
+  poner({ id: "ubicaciones", grupo: "cuenta", luz: "verde", titulo: "Sale en el feed, las historias y los reels de Facebook e Instagram, sin WhatsApp", texto: "En los estados y canales de WhatsApp el anuncio se ve pequeño y casi nadie compra desde ahí. Si Meta no acepta quitarla desde aquí, se te avisa al crear para quitarla a mano." });
   const retoques = retoquesDe(entrada);
   poner({ id: "retoques", grupo: "cuenta", luz: retoques === "meta" ? "amarillo" : "verde", titulo: `Retoques automáticos de Meta: ${RETOQUES[retoques].nombre.toLowerCase()}`, texto: RETOQUES[retoques].texto });
 

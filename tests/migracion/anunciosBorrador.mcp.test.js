@@ -24,15 +24,16 @@ let llamadas;
 let objetos;
 let videoListo;
 let paginas;
+let alValidar;
 
 const respuesta = (datos, estado = 200) => new Response(JSON.stringify(datos), { status: estado, headers: { "content-type": "application/json" } });
 const err = (message, code = 100) => respuesta({ error: { message, code } }, 400);
 const CAMPOS = {
   ad: ["id", "name", "account_id", "status", "effective_status", "adset_id", "adset", "campaign", "creative", "insights"],
-  adset: ["id", "name", "account_id", "status", "effective_status", "daily_budget", "lifetime_budget", "campaign", "destination_type", "promoted_object", "start_time", "end_time"],
+  adset: ["id", "name", "account_id", "status", "effective_status", "daily_budget", "lifetime_budget", "campaign", "destination_type", "promoted_object", "start_time", "end_time", "ads"],
   campaign: null,
 };
-const nombresDeCampos = (f) => f.replace(/\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, "").split(",").filter(Boolean);
+const nombresDeCampos = (f) => f.replace(/\.limit\(\d+\)/g, "").replace(/\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, "").split(",").filter(Boolean);
 
 async function meta(entrada, init = {}) {
   const u = new URL(String(entrada));
@@ -49,6 +50,7 @@ async function meta(entrada, init = {}) {
     if (ruta === "/act_111/advideos") return respuesta({ id: "7001" });
     if (ruta === "/act_111/customaudiences") return respuesta({ id: "950" });
     if (/^\/\d+\/users$/.test(ruta)) return respuesta({ num_received: 1 });
+    if (String(cuerpo.execution_options ?? "").includes("validate_only")) return alValidar(ruta, cuerpo);
     const creado = { "/act_111/campaigns": "900", "/act_111/adsets": "901", "/act_111/adcreatives": "902", "/act_111/ads": "903" }[ruta];
     if (creado) { objetos[creado] = { id: creado, clase: "campaign", ...cuerpo }; return respuesta({ id: creado }); }
     const id = ruta.slice(1);
@@ -97,6 +99,7 @@ beforeEach(async () => {
     803: { clase: "ad", id: "803", name: "Viejo", account_id: "111", adset_id: "801", status: "ACTIVE" },
     853: { clase: "ad", id: "853", name: "Ajeno", account_id: "999", adset_id: "851", status: "ACTIVE" },
   };
+  alValidar = () => respuesta({ success: true });
   paginas = () => ({ data: [] });
   vi.stubGlobal("fetch", vi.fn(meta));
   const s = db.sqlite;
@@ -511,5 +514,52 @@ describe("públicos, formularios y un lote de piezas por MCP", () => {
     const r = await llamar("editar_borrador_anuncios", { ...BASE, objetivo: "OUTCOME_AWARENESS", destino: "local", conjuntos: [{ n: 1, presupuesto: 8, puntos: [{ nombre: "Tienda", mapa: "https://www.google.com/maps/@8.98,-79.52,17z", radio: 3 }] }] });
     expect(r.texto).toMatch(/a 3 km de Tienda/);
     expect(borradores()[0].borrador.conjuntos[0].publico).toMatchObject({ paises: [], puntos: [{ lat: 8.98, lng: -79.52, radio: 3 }] });
+  });
+});
+
+describe("probar en Meta sin crear nada, y encender un conjunto con sus anuncios", () => {
+  const PIEZA = { n: 1, nombre: "Lentes", texto: "Lentes listos hoy. Escríbenos.", titulo: "Lentes", clave: "clientes/c1/a.png" };
+  const deChat = { ...BASE, saludo: "¡Hola! ¿Qué lentes buscas?", mensaje_chat: "Quiero los lentes de hoy", anuncios: [PIEZA], subir_piezas: true };
+
+  it("manda los mismos cuerpos con validate_only y cuenta qué acepta Meta, con sus palabras", async () => {
+    const r = await llamar("editar_borrador_anuncios", { ...deChat, en_campana: "800" });
+    expect(r.texto).toMatch(/Saludo del chat: «¡Hola! ¿Qué lentes buscas\?» · Mensaje ya escrito: «Quiero los lentes de hoy»/);
+    expect(r.texto).toMatch(/David \(sólo la ciudad\)/);
+    llamadas.length = 0;
+    alValidar = (ruta, c) => (c.targeting && !JSON.parse(c.targeting).geo_locations.cities[0].radius ? err("Radius is required") : respuesta({ success: true }));
+    const p = await llamar("revisar_borrador_anuncios", { cliente: "Óptica", borrador: idDe(r.texto), probar_en_meta: true });
+    expect(p.error).toBe(false);
+    expect(p.texto).toMatch(/no se creó, encendió ni gastó nada/);
+    expect(p.texto).toMatch(/el conjunto 1: Meta lo acepta SIN la ciudad sin radio\. Dijo: «Radius is required \(código 100\)»/);
+    expect(p.texto).toMatch(/el anuncio 1: Meta lo acepta entero/);
+    const posts = llamadas.filter((l) => l.metodo !== "GET");
+    expect(posts.map((l) => l.ruta)).toEqual(["/act_111/adsets", "/act_111/adsets", "/act_111/adcreatives"]);
+    expect(posts.every((l) => l.cuerpo.execution_options === '["validate_only"]')).toBe(true);
+  });
+
+  it("si Meta devolviera un id, para y lo dice", async () => {
+    const r = await llamar("editar_borrador_anuncios", { ...deChat, en_campana: "800" });
+    llamadas.length = 0;
+    alValidar = () => respuesta({ id: "999" });
+    const p = await llamar("revisar_borrador_anuncios", { cliente: "Óptica", borrador: idDe(r.texto), probar_en_meta: true });
+    expect(p).toMatchObject({ error: true });
+    expect(p.texto).toMatch(/999: puede haber quedado creado/);
+    expect(escritas()).toHaveLength(1);
+  });
+
+  it("un conjunto con todos sus anuncios en pausa se enciende con ellos, los anuncios primero; si ya hay alguno encendido, sólo el conjunto", async () => {
+    objetos[804] = { clase: "ad", id: "804", name: "Nuevo", account_id: "111", adset_id: "801", status: "PAUSED" };
+    objetos[801].status = "PAUSED";
+    objetos[801].ads = { data: [{ id: "804", name: "Nuevo", status: "PAUSED" }] };
+    const pedido = { cliente: "Óptica", id: "801", nivel: "conjunto" };
+    expect((await llamar("activar_anuncios", pedido)).texto).toMatch(/NO SE ENCENDIÓ NADA[^]*junto con su anuncio: «Nuevo»/);
+    expect(escritas()).toEqual([]);
+    expect((await llamar("activar_anuncios", { ...pedido, confirmado: true })).texto).toMatch(/con su anuncio/);
+    expect(escritas()).toEqual(["/804", "/801"]);
+    llamadas.length = 0;
+    objetos[801].ads.data.push({ id: "803", name: "Viejo", status: "ACTIVE" });
+    expect((await llamar("activar_anuncios", pedido)).texto).not.toMatch(/junto con/);
+    await llamar("activar_anuncios", { ...pedido, confirmado: true });
+    expect(escritas()).toEqual(["/801"]);
   });
 });

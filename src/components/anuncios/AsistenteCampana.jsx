@@ -21,6 +21,8 @@ import { tamanoDicho } from "../../lib/publicosMeta";
 import { CrearPublico } from "./PublicosMeta";
 import EnCampana from "./EnCampana";
 import NumeroWhatsApp from "./NumeroWhatsApp";
+import SaludoWhatsApp from "./SaludoWhatsApp";
+import { saludoDe } from "../../lib/saludoAnuncio";
 import FormularioMeta from "./FormularioMeta";
 import PuntosDelMapa from "./PuntosDelMapa";
 
@@ -110,6 +112,7 @@ function PasoObjetivo({ b, poner, ids, pixelesCuenta, clientId }) {
         </fieldset>
       )}
       {destino === "whatsapp" && <NumeroWhatsApp clientId={clientId} valor={b.whatsapp} onCambiar={(whatsapp) => poner({ whatsapp })} />}
+      {destino === "whatsapp" && <SaludoWhatsApp saludo={b.saludo} mensaje={b.mensajeChat} onCambiar={poner} />}
       {destino === "formulario" && <FormularioMeta clientId={clientId} valor={b.formularioId} onEscoger={(f) => poner({ formularioId: f.id, formularioNombre: f.nombre })} />}
       {conPixel && (
         <div className="field">
@@ -123,8 +126,8 @@ function PasoObjetivo({ b, poner, ids, pixelesCuenta, clientId }) {
       )}
       <div className="anu-fechas">
         <div className="field">
-          <span className="label">Empieza</span>
-          <SelectorFecha value={b.inicio || null} onChange={(f) => poner({ inicio: f || "" })} etiqueta="Fecha de inicio" vacio="Sin fecha" prefijo="" />
+          <span className="label">Empieza <span className="hint">(opcional)</span></span>
+          <SelectorFecha value={b.inicio || null} onChange={(f) => poner({ inicio: f || "" })} etiqueta="Fecha de inicio" vacio="Al encenderla" prefijo="" />
         </div>
         <div className="field">
           <span className="label">Termina <span className="hint">(opcional con presupuesto diario)</span></span>
@@ -413,16 +416,16 @@ function EditorConjunto({ reparte, c, i, especial, cuenta, ids, clientId, ponerC
       <BuscarEnMeta id={`${id}-ciudad`} etiqueta="Ciudades (en vez del país entero)" placeholder="Ej.: David, Chiriquí"
         buscar={(q) => api.buscarCiudades(clientId, q)} yaEsta={(x) => pub.ciudades.some((y) => y.key === x.key)}
         pintar={(x) => `${x.nombre}${x.region ? `, ${x.region}` : ""} · ${nombrePais(x.pais)}`}
-        onElegir={(x) => ponerPub({ ciudades: [...pub.ciudades, { ...x, radio: especial ? RADIO_MIN_ESPECIAL_KM : 10 }] })} />
+        onElegir={(x) => ponerPub({ ciudades: [...pub.ciudades, { ...x, radio: especial ? RADIO_MIN_ESPECIAL_KM : 0 }] })} />
       {pub.ciudades.length > 0 && (
         <ul className="anu-ciudades">
           {pub.ciudades.map((x) => (
             <li key={x.key}>
               <span>{x.nombre} · {nombrePais(x.pais)}</span>
               <label className="sr-only" htmlFor={`${id}-radio-${x.key}`}>Radio alrededor de {x.nombre}</label>
-              <select id={`${id}-radio-${x.key}`} className="input anu-radio" value={x.radio}
+              <select id={`${id}-radio-${x.key}`} className="input anu-radio" value={Number(x.radio) || 0}
                 onChange={(e) => ponerPub({ ciudades: pub.ciudades.map((y) => (y.key === x.key ? { ...y, radio: Number(e.target.value) } : y)) })}>
-                {[0, 10, 17, 25, 40, 80].filter((r) => !especial || r >= RADIO_MIN_ESPECIAL_KM).map((r) => <option key={r} value={r}>{r ? `+${r} km` : "Sólo la ciudad"}</option>)}
+                {[...new Set([0, 17, 25, 40, 80, Number(x.radio) || 0])].sort((p, q) => p - q).filter((r) => !especial || r >= RADIO_MIN_ESPECIAL_KM).map((r) => <option key={r} value={r}>{r ? `+${r} km` : "Sólo la ciudad"}</option>)}
               </select>
               <button type="button" className="btn-icon" aria-label={`Quitar ${x.nombre}`} onClick={() => ponerPub({ ciudades: pub.ciudades.filter((y) => y.key !== x.key) })}>
                 <Icon name="close" size={16} />
@@ -499,7 +502,7 @@ function PasoPublicos({ b, poner, ids, clientId, cuenta }) {
       {(total.diario || total.total) && (
         <p className="hint" role="status">
           En total: {[total.diario && `${formatoMoneda(total.diario, cuenta.moneda)} al día`, total.total && `${formatoMoneda(total.total, cuenta.moneda)} en total`].filter(Boolean).join(" + ")}
-          {b.fin && total.diario ? ` · como mucho ${formatoMoneda(total.diario * diasEntre(b.inicio, b.fin), cuenta.moneda)} hasta el ${b.fin}` : ""}.
+          {b.fin && total.diario ? ` · como mucho ${formatoMoneda(total.diario * diasEntre(b.inicio || fechaEnZona(new Date(), cuenta.zona || zonaDelEspacio()), b.fin), cuenta.moneda)} hasta el ${b.fin}` : ""}.
         </p>
       )}
     </>
@@ -592,9 +595,10 @@ function PasoRevisar({ b, cuenta, poner, revision, revisando, falloRevision, onI
     ["Campaña", b.enCampana?.id ? `Dentro de «${b.enCampana.nombre}», que ya existe` : b.nombre],
     ["Objetivo", `${obj?.nombre}${destinoDe(b) !== "web" ? ` · ${DESTINOS[destinoDe(b)].nombre}${destinoDe(b) === "formulario" && b.formularioNombre ? ` «${b.formularioNombre}»` : ""}` : ""}`],
     ...(destinoDe(b) === "whatsapp" ? [["WhatsApp", verWhatsApp(b.whatsapp) || "Falta escogerlo"]] : []),
+    ...(destinoDe(b) === "whatsapp" && saludoDe(b, b.anuncios[0]).saludo ? [["Saludo del chat", `«${saludoDe(b, b.anuncios[0]).saludo}» · ya escrito: «${saludoDe(b, b.anuncios[0]).mensaje}»`]] : []),
     ["Categoría especial", b.categorias.length ? CATEGORIAS_ESPECIALES.filter((c) => b.categorias.includes(c.id)).map((c) => c.nombre).join(", ") : "Ninguna"],
     ["Presupuesto", reparte ? `Sin presupuesto propio: comparten el de la campaña (${textoReparte(reparte, cuenta.moneda)}), que no cambia` : [total.diario && `${formatoMoneda(total.diario, cuenta.moneda)} al día`, total.total && `${formatoMoneda(total.total, cuenta.moneda)} en total`].filter(Boolean).join(" + ")],
-    ["Fechas", `${b.inicio}${b.fin ? ` → ${b.fin}` : " · sin fecha de fin"}`],
+    ["Fechas", `${b.inicio || "Al encenderla"}${b.fin ? ` → ${b.fin}` : " · sin fecha de fin"}`],
     ["En Meta", `${b.conjuntos.length} ${b.conjuntos.length === 1 ? "conjunto" : "conjuntos"}${deConjunto.length > 1 ? ` con ${deConjunto.join(" + ")}` : ""} = ${enMeta} ${enMeta === 1 ? "anuncio" : "anuncios"}`],
   ];
   return (
@@ -679,7 +683,7 @@ export default function AsistenteCampana({
 }) {
   const ids = useId();
   const hoy = useMemo(() => fechaEnZona(new Date(), cuenta.zona || zonaDelEspacio()), [cuenta.zona]);
-  const [b, setB] = useState(() => normalizarBorrador(inicial ? { ...borradorVacio(hoy), ...inicial, inicio: inicial.inicio && inicial.inicio >= hoy ? inicial.inicio : hoy } : borradorVacio(hoy)));
+  const [b, setB] = useState(() => normalizarBorrador(inicial ? { ...borradorVacio(), ...inicial, inicio: inicial.inicio && inicial.inicio >= hoy ? inicial.inicio : "" } : borradorVacio()));
   const [paso, setPaso] = useState(1);
   const [activo, setActivo] = useState(0);
   const [intentado, setIntentado] = useState(false);
@@ -806,7 +810,7 @@ export default function AsistenteCampana({
         onGuardado?.({ modo, borrador: r, cerrar: false });
       } else {
         const r = await crearEnMeta();
-        onGuardado?.({ modo, campana: r, cerrar: true, aviso: r.enCampana ? `Los conjuntos nuevos están en «${r.nombre}», en pausa. No gastan hasta encender cada conjunto y sus anuncios.${avisoRetoques(r)}` : `«${r.nombre}» está en Meta, en pausa. No gasta hasta activarla.${avisoRetoques(r)}` });
+        onGuardado?.({ modo, campana: r, cerrar: true, aviso: r.enCampana ? `Los conjuntos nuevos están en «${r.nombre}», en pausa. No gastan hasta que los enciendas: el interruptor de cada conjunto enciende también sus anuncios.${avisoRetoques(r)}` : `«${r.nombre}» está en Meta, en pausa. No gasta hasta activarla.${avisoRetoques(r)}` });
       }
     } catch (e) { setFallo(e.message); }
     setCreando(false);

@@ -91,7 +91,7 @@ export const DEFINICIONES_PUBLICOS = Object.freeze([
 ]);
 
 /** `ctx`: lo de herramientasAnuncios.js más `guardarNuevo`, `mediosDePublicacion` y `claveValida` (herramientasBorradorAnuncios.js). */
-export function crearHerramientasPublicos({ env, acceso, resolverCliente, conMeta, deMeta, avisar, quien, ErrorMCP, resumenDelBorrador, ayudas, hoyDe, cuentaDe }) {
+export function crearHerramientasPublicos({ env, acceso, resolverCliente, conMeta, deMeta, avisar, quien, ErrorMCP, resumenDelBorrador, ayudas, cuentaDe }) {
   /** El 409 con lo que se va a hacer, dicho a Claude; cualquier otro error sigue su camino. */
   const conPregunta = async (que, f) => {
     try { return await f(); } catch (e) {
@@ -145,7 +145,7 @@ export function crearHerramientasPublicos({ env, acceso, resolverCliente, conMet
         const claves = ms ? ms.map((m) => m.clave) : await Promise.all((Array.isArray(p.claves) && p.claves.length ? p.claves : [p.clave]).map((k) => ayudas.claveValida(c, k)));
         listas.push({ ...p, claves, textos: p.textos?.length ? p.textos : ms?.[0]?.texto ? [ms[0].texto] : [] });
       }
-      const { borrador: sinNumero, avisos } = borradorDeLote(listas, { hoy: hoyDe(cuenta), nombre, ...(objetivo ? { objetivo } : {}), ...(destino ? { destino } : {}), enlace });
+      const { borrador: sinNumero, avisos } = borradorDeLote(listas, { nombre, ...(objetivo ? { objetivo } : {}), ...(destino ? { destino } : {}), enlace });
       const b = await ayudas.conNumero(c, sinNumero, await ayudas.numeroDicho(whatsapp));
       if (piezas.length > listas.length) avisos.unshift(`Quedaron fuera ${piezas.length - listas.length} piezas: una campaña lleva ${MAX_ANUNCIOS}.`);
       const f = await ayudas.guardarNuevo(lib, c, b, "lote");

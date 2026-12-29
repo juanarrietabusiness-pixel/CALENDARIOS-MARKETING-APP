@@ -4,8 +4,6 @@ import * as api from "../../lib/anunciosApi";
 import { MAX_ANUNCIOS } from "../../lib/anuncios";
 import { borradorDeLote } from "../../lib/loteABorrador";
 import { deLaFuente } from "../../hooks/useMediosDelAnuncio";
-import { fechaEnZona } from "../../lib/agenda";
-import { zonaDelEspacio } from "../../lib/zona";
 import "./PublicosMeta.css";
 
 // Anuncios → Crear → «Con varias piezas»: se marcan piezas de la galería o del calendario y salen como borrador de
@@ -30,7 +28,7 @@ export default function LoteACampana({ clientId, onListo, onCancelar }) {
     setGuardando(true);
     setFallo("");
     try {
-      const { borrador, avisos } = borradorDeLote(elegidas.map((m) => ({ claves: [m.clave], nombre: m.nombre, textos: m.texto ? [m.texto] : [] })), { hoy: fechaEnZona(new Date(), zonaDelEspacio()), nombre });
+      const { borrador, avisos } = borradorDeLote(elegidas.map((m) => ({ claves: [m.clave], nombre: m.nombre, textos: m.texto ? [m.texto] : [] })), { nombre });
       onListo(await api.guardarBorrador(clientId, { borrador, nombre: borrador.nombre, origen: "lote" }), avisos);
     } catch (e) { setFallo(e.message); setGuardando(false); }
   };

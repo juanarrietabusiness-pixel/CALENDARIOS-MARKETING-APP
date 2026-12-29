@@ -58,7 +58,7 @@ describe("la revisión antes de publicar con los puntos nuevos", () => {
     const r = revisionPrevia({ borrador: b, hoy: "2026-12-28" });
     expect(punto(r, "misma-pieza:0").titulo).toMatch(/usan la misma imagen/);
     expect(punto(r, "vertical").luz).toBe("manual");
-    expect(punto(r, "ubicaciones").titulo).toMatch(/menos WhatsApp/);
+    expect(punto(r, "ubicaciones").titulo).toMatch(/sin WhatsApp/);
     expect(punto(r, "piezas").texto).toMatch(/partes del cuerpo en primer plano/);
   });
 

@@ -238,8 +238,9 @@ describe("agregar un anuncio a un conjunto que ya corre", () => {
     const r = await res.json();
     expect(r.retoquesSinApagar).toBe(true);
     expect(r.aviso).toMatch(/retoques automáticos/);
-    // Tres escalones, como al crear una campaña: todo apagado → sólo los retoques de siempre → sin apagar nada.
-    expect(escritas().map((l) => l.ruta)).toEqual(["/act_111/adcreatives", "/act_111/adcreatives", "/act_111/adcreatives", "/act_111/ads"]);
+    // Los escalones de crear una campaña: todo apagado → sin los textos con IA → sólo los retoques de siempre → sin apagar nada.
+    expect(escritas().map((l) => l.ruta)).toEqual([...Array(4).fill("/act_111/adcreatives"), "/act_111/ads"]);
+    expect(r.aviso).toMatch(/Meta dijo: «/);
   });
 });
 

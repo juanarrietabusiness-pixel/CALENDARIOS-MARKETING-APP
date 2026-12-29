@@ -29,7 +29,7 @@ describe("del plan de campañas al borrador de Anuncios → Crear", () => {
       anuncios: [{ n: 1, pieza: { calendarId: "cal", postId: "p9" }, textos: { textos: ["¿Ya tienes la cuna?"], titulos: ["Combo cuna"], descripcion: "Entrega gratis", boton: "WHATSAPP_MESSAGE" } }],
     };
     const { borrador: b, avisos } = borradorDelPlan(c, { hoy: "2026-12-08", publicos });
-    expect(b).toMatchObject({ nombre: "CH · Evaluación · Dic", objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", inicio: "2026-12-08", fin: "" });
+    expect(b).toMatchObject({ nombre: "CH · Evaluación · Dic", objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", inicio: "", fin: "" });
     expect(avisos.join(" ")).toMatch(/repartido/);
     expect(b.conjuntos[0]).toMatchObject({ tipo: "personalizados", presupuesto: { tipo: "diario", monto: "5" } });
     expect(b.conjuntos[0].publico.personalizados).toEqual([{ id: "111", nombre: "Interacción IG + FB 30 días" }]);

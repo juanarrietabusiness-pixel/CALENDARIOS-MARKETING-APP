@@ -257,10 +257,15 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
   };
   const encenderConfirmado = async () => {
     const { fila } = confirmar;
+    let juntos = 0;
     if (fila.nivel === "campana") await api.activarCampana(clientId, fila.id, true);
-    else await api.activarObjeto(clientId, fila.id, fila.nivel, true);
+    else {
+      const r = await api.activarObjeto(clientId, fila.id, fila.nivel, true, confirmar.anuncios ?? []);
+      (r?.anuncios ?? []).forEach((id) => ponerEstado(id, "ACTIVE"));
+      juntos = r?.anuncios?.length ?? 0;
+    }
     ponerEstado(fila.id, "ACTIVE");
-    setAviso(`«${fila.nombre}» está encendido. Meta lo revisa antes de mostrarlo si es nuevo.`);
+    setAviso(`«${fila.nombre}» está encendido${juntos ? ` con ${juntos === 1 ? "su anuncio" : `sus ${juntos} anuncios`}` : ""}. Meta lo revisa antes de mostrarlo si es nuevo.`);
     setConfirmar(null);
   };
 

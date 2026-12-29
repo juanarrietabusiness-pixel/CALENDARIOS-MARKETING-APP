@@ -23,6 +23,7 @@
 import { localActual } from "./local.js";
 import { sumarDias } from "./agenda.js";
 import { desfaseZona } from "./zona.js";
+import { paraMeta, faltaDelSaludo } from "./saludoAnuncio.js";
 
 /** Los permisos de anuncios. Tienen App Review: se piden aparte, nunca en PERMISOS_META. */
 export const PERMISOS_ANUNCIOS = Object.freeze(["ads_read", "ads_management"]);
@@ -223,6 +224,8 @@ export const MAX_DESCRIPCION = 255;
 export const MAX_PUNTOS = 10;
 export const RADIO_MIN_KM = 1;
 export const RADIO_MAX_KM = 80;
+/** El radio mínimo que admite Meta alrededor de una CIUDAD. */
+export const RADIO_CIUDAD_MIN_KM = 17;
 export const MIN_TARJETAS = 2;
 export const MAX_TARJETAS = 10;
 export const MAX_INTERESES = 25;
@@ -330,20 +333,24 @@ export const enlaceDelMapa = (p) => `https://www.google.com/maps/search/?api=1&q
 /** El punto al que lleva «Cómo llegar»: el primero de los conjuntos. Pura. */
 export const puntoDelLocal = (b) => (b?.conjuntos ?? []).flatMap((c) => c?.publico?.puntos ?? [])[0] ?? null;
 
-export function borradorVacio(hoy = "") {
+/** `inicio` vacío: empieza cuando se enciende. */
+export function borradorVacio(inicio = "") {
   return {
     nombre: "",
     objetivo: "OUTCOME_TRAFFIC",
     destino: "web",
     categorias: [],
     paisCategoria: localActual()?.id ?? "PA",
-    inicio: hoy,
+    inicio,
     fin: "",
     pixelId: "",
     formularioId: "",
     formularioNombre: "",
     // El número al que escriben (destino WhatsApp). Obligatorio con ese destino: Meta no deja cambiarlo después.
     whatsapp: "",
+    // El saludo del chat y el mensaje ya escrito del cliente (src/lib/saludoAnuncio.js); cada anuncio puede llevar los suyos.
+    saludo: "",
+    mensajeChat: "",
     conjuntos: [conjuntoVacio("abierto")],
     anuncios: [anuncioVacio()],
   };
@@ -427,8 +434,10 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
   if (categorias.some((c) => !validas.has(c))) mal(1, "categorias", "Hay una categoría especial que no existe.");
   if (categorias.length && !/^[A-Z]{2}$/.test(String(b.paisCategoria ?? ""))) mal(1, "paisCategoria", "Di en qué país aplica la categoría especial.");
   if (opt?.pixel && !String(b.pixelId ?? "").trim()) mal(1, "pixelId", `Para «${obj.nombre}» en la web hace falta el píxel de Meta de la web del cliente (o ${b.objetivo === "OUTCOME_LEADS" ? "usa el formulario de Meta, que no necesita web" : "lleva la campaña a WhatsApp"}).`);
-  if (!FECHA.test(b.inicio ?? "")) mal(1, "inicio", "Escoge la fecha de inicio.");
-  else if (hoy && b.inicio < hoy) mal(1, "inicio", "La fecha de inicio ya pasó.");
+  // Sin fecha de inicio, empieza cuando se enciende.
+  if (b.inicio && !FECHA.test(b.inicio)) mal(1, "inicio", "La fecha de inicio no es válida.");
+  else if (b.inicio && hoy && b.inicio < hoy) mal(1, "inicio", "La fecha de inicio ya pasó: escoge otra o quítala para que empiece al encenderla.");
+  else if (!b.inicio && hoy && FECHA.test(b.fin ?? "") && b.fin < hoy) mal(1, "fin", "La fecha de fin ya pasó.");
   if (b.fin && !FECHA.test(b.fin)) mal(1, "fin", "La fecha de fin no es válida.");
   if (FECHA.test(b.inicio ?? "") && FECHA.test(b.fin ?? "") && b.fin < b.inicio) mal(1, "fin", "La fecha de fin es anterior a la de inicio.");
 
@@ -452,7 +461,7 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
     if (!reparte && !(monto > 0)) m2("monto", "Escribe cuánto quieres gastar.");
     if (!reparte && p.tipo === "total" && !b.fin) m2("fin", "Con presupuesto total hace falta una fecha de fin (en el primer paso).");
     if (!reparte && monto > 0) {
-      const dias = p.tipo === "total" ? Math.max(1, diasEntre(b.inicio, b.fin)) : 1;
+      const dias = p.tipo === "total" ? Math.max(1, diasEntre(b.inicio || hoy, b.fin)) : 1;
       if (menores / dias < minimo) {
         m2("monto", p.tipo === "total"
           ? `Con ${dias} días, el total no llega al mínimo diario de la cuenta (${formatoMoneda(deMenores(minimo, moneda), moneda)} al día).`
@@ -536,6 +545,8 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
     if (a.textos.some((t) => String(t ?? "").length > MAX_TEXTO)) m3("textos", `Uno de los otros textos pasa de ${MAX_TEXTO} caracteres.`);
     if (a.titulos.some((t) => String(t ?? "").length > MAX_TITULO)) m3("titulos", `Uno de los otros títulos pasa de ${MAX_TITULO} caracteres.`);
     if ([a.descripcion, ...a.descripciones].some((t) => String(t ?? "").length > MAX_DESCRIPCION)) m3("descripciones", `Una descripción pasa de ${MAX_DESCRIPCION} caracteres.`);
+    const saludo = whatsapp ? faltaDelSaludo(b, a) : "";
+    if (saludo) m3("saludo", saludo);
     if (a.idea && !ideas.has(a.idea)) m3("idea", "Es de una idea que no tiene conjunto: ponla en un conjunto o quítale la idea.");
     if (destino === "local") {
       if (a.enlace && !esEnlace(a.enlace)) m3("enlace", "El enlace no es una dirección web (déjalo vacío para que el botón diga cómo llegar).");
@@ -603,17 +614,20 @@ export function cuerpoCampana(b) {
  *   · personalizados → `custom_audiences` con los públicos de la cuenta escogidos.
  *   · con cualquiera, `excluidos` → `excluded_custom_audiences` (que no lo vean).
  *   · abierto   → lugar, edad y sexo.
+ * Una ciudad sin radio va SOLA (sin alrededores). La documentación siempre la enseña con radio: si Meta la rechaza, el
+ * servidor repite con `conRadio`, que le pone el mínimo de Meta.
  */
-export function segmentacion(publico = {}, { especial = false, tipo = "abierto", sinWhatsApp = false } = {}) {
+export function segmentacion(publico = {}, { especial = false, tipo = "abierto", sinWhatsApp = false, conRadio = false } = {}) {
   const paises = Array.isArray(publico.paises) ? publico.paises : [];
   const ciudades = Array.isArray(publico.ciudades) ? publico.ciudades : [];
   const puntos = Array.isArray(publico.puntos) ? publico.puntos : [];
   const geo = {
     ...(paises.length ? { countries: paises } : {}),
     ...(ciudades.length ? {
-      cities: ciudades.map((c) => ({
-        key: String(c.key), radius: Math.max(especial ? RADIO_MIN_ESPECIAL_KM : 0, Number(c.radio ?? 10)) || 10, distance_unit: "kilometer",
-      })),
+      cities: ciudades.map((c) => {
+        const km = Math.max(especial ? RADIO_MIN_ESPECIAL_KM : conRadio ? RADIO_CIUDAD_MIN_KM : 0, Number(c.radio) || 0);
+        return { key: String(c.key), ...(km ? { radius: km, distance_unit: "kilometer" } : {}) };
+      }),
     } : {}),
     // «Gente cerca de»: un punto del mapa y su radio en kilómetros.
     ...(puntos.length ? {
@@ -659,11 +673,14 @@ const nombreDe = (b, que, lista, i) => {
   return `${base} · ${propio || `${que} ${i + 1}`}`;
 };
 
+/** ¿Hay una ciudad que se pidió sola, sin alrededores? Pura. */
+export const conCiudadSola = (publico) => (publico?.ciudades ?? []).some((c) => !(Number(c?.radio) > 0));
+
 /**
  * Un conjunto de anuncios (`indice`, el primero si no se dice): presupuesto, fechas, público, optimización. Con
  * WhatsApp y conversaciones, `promoted_object` es la página y, si se escogió, el número de WhatsApp.
  */
-export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC", hoy = "", paginaId = null, indice = 0, conWhatsApp = false }) {
+export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC", hoy = "", paginaId = null, indice = 0, conWhatsApp = false, conRadio = false }) {
   const b = normalizarBorrador(entrada);
   const c = b.conjuntos[indice];
   const opt = optimizacionDe(b);
@@ -685,7 +702,7 @@ export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC
     optimization_goal: opt.optimizacion,
     ...(opt.destino ? { destination_type: opt.destino } : {}),
     ...(promovido ? { promoted_object: json(promovido) } : {}),
-    targeting: json(segmentacion(c.publico, { especial, tipo: c.tipo, sinWhatsApp: !conWhatsApp })),
+    targeting: json(segmentacion(c.publico, { especial, tipo: c.tipo, sinWhatsApp: !conWhatsApp, conRadio })),
     ...(empiezaHoy ? {} : { start_time: momentoEnZona(b.inicio, zona) }),
     ...(b.fin ? { end_time: momentoEnZona(b.fin, zona, true) } : {}),
   };
@@ -704,6 +721,9 @@ export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC
 // si Meta rechaza el creativo con esto, el servidor lo crea sin ello y lo avisa (worker/lib/anuncios.js).
 // «Mostrar los comentarios más relevantes» (`inline_comment`) NO se apaga: no cambia la pieza y da confianza.
 const RETOQUES_TEXTO = ["text_optimizations", "enhance_cta", "description_automation", "text_translation"];
+// Los textos que ESCRIBE la IA de Meta. La documentación dice cómo encenderlos, no cómo apagarlos: se intenta igual que
+// los demás y, si lo rechaza, el servidor reintenta sin éste y avisa para apagarlos a mano.
+export const RETOQUE_TEXTOS_IA = "text_generation";
 const RETOQUES_IMAGEN = ["image_touchups", "image_brightness_and_contrast", "image_templates", "image_uncrop", "image_animation", "image_background_gen", "add_text_overlay"];
 const RETOQUES_VIDEO = ["video_auto_crop", "video_uncrop", "video_filtering"];
 // Lo que Meta AÑADE por su cuenta al anuncio: artículos del catálogo, otra clase de medio en lugar del que se subió y,
@@ -716,28 +736,27 @@ const RETOQUES_ANADIDOS_CARRUSEL = ["carousel_to_video", "multi_photo_to_video"]
  * Los retoques que se apagan en un anuncio según su formato → el `degrees_of_freedom_spec` del creativo. Con `extras`
  * (lo normal) apaga también lo que Meta añade solo (imágenes y videos que no se subieron). Pura.
  */
-export function sinRetoquesDeMeta(a, { extras = true } = {}) {
+export function sinRetoquesDeMeta(a, { extras = true, textosIA = true } = {}) {
   const carrusel = a?.formato === "carrusel";
   const video = !carrusel && a?.medio?.tipo === "video";
   const claves = [
-    ...RETOQUES_TEXTO, ...(video ? RETOQUES_VIDEO : RETOQUES_IMAGEN),
+    ...(textosIA ? [RETOQUE_TEXTOS_IA] : []), ...RETOQUES_TEXTO, ...(video ? RETOQUES_VIDEO : RETOQUES_IMAGEN),
     ...(extras ? [...RETOQUES_ANADIDOS, ...(carrusel ? RETOQUES_ANADIDOS_CARRUSEL : [])] : []),
   ];
   return { creative_features_spec: Object.fromEntries(claves.map((k) => [k, { enroll_status: "OPT_OUT" }])) };
 }
 
 /**
- * Las UBICACIONES del conjunto: todas menos WhatsApp (los estados y canales de WhatsApp: ahí el anuncio se ve pequeño,
- * sin texto, y quien lo toca casi nunca compra). En Facebook e Instagram las posiciones van ESCRITAS: con sólo la
- * plataforma, la documentación dice «todas», pero el Ads Manager enseñó apagados el feed y las historias (2026-12-29).
- * Las demás plataformas van sin posiciones, como ya las aceptó Meta. Fuera quedan las que dependen del objetivo o del
- * formato (columna derecha, video dentro de otros videos). SIN PROBAR contra Meta real con las posiciones: si rechaza el
- * conjunto, el servidor lo crea en automático y avisa para quitar WhatsApp a mano.
+ * Las UBICACIONES del conjunto: feed, historias y reels de Facebook e Instagram, y nada de WhatsApp (en sus estados y
+ * canales el anuncio se ve pequeño y casi nadie compra desde ahí). Las posiciones van ESCRITAS: con sólo la plataforma,
+ * el Ads Manager enseñó apagados el feed y las historias (2026-12-29). La lista es CORTA a propósito: la larga (con
+ * Explorar, Marketplace, búsqueda y otras plataformas) acabó en automático en una campaña real, y Meta retiró una
+ * ubicación de Explorar. Si rechaza también ésta, el servidor crea el conjunto en automático y enseña lo que dijo Meta.
  */
-export const PLATAFORMAS_SIN_WHATSAPP = Object.freeze(["facebook", "instagram", "audience_network", "messenger", "threads"]);
+export const PLATAFORMAS_SIN_WHATSAPP = Object.freeze(["facebook", "instagram"]);
 export const POSICIONES = Object.freeze({
-  facebook_positions: Object.freeze(["feed", "story", "facebook_reels", "marketplace", "profile_feed", "search"]),
-  instagram_positions: Object.freeze(["stream", "story", "reels", "explore", "explore_home", "profile_feed"]),
+  facebook_positions: Object.freeze(["feed", "story", "facebook_reels"]),
+  instagram_positions: Object.freeze(["stream", "story", "reels"]),
 });
 /** ¿El público leído de Meta tiene encendidos el feed y las historias de Facebook y de Instagram? Pura. */
 export const conFeedEHistorias = (t) => ["feed", "story"].every((x) => t?.facebook_positions?.includes?.(x)) && ["stream", "story"].every((x) => t?.instagram_positions?.includes?.(x));
@@ -762,10 +781,12 @@ export function etiquetasDelAnuncio(b, a, indice = 0) {
  *                     "meta"`. true: no manda nada de eso (el reintento del servidor si Meta lo rechaza).
  * @param soloBase     true: apaga sólo los retoques de siempre, sin «lo que Meta añade» (el primer reintento).
  * @param textoUnico   true: manda sólo el primer texto, título y descripción (el reintento si Meta rechaza varios).
+ * @param sinTextosIA  true: no intenta apagar los textos que escribe la IA de Meta (el reintento si lo rechaza).
+ * @param sinSaludo    true: sin el saludo de WhatsApp ni el mensaje ya escrito (el reintento si los rechaza).
  * @param sinMapa      true: en «Tu local», el botón es «Más información» con el enlace de Google Maps (el reintento si
  *                     Meta rechaza «Cómo llegar»).
  */
-export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatura = "", indice = 0, conRetoques = false, soloBase = false, textoUnico = false, sinMapa = false }) {
+export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatura = "", indice = 0, conRetoques = false, soloBase = false, textoUnico = false, sinMapa = false, sinTextosIA = false, sinSaludo = false }) {
   const b = normalizarBorrador(entrada);
   const a = b.anuncios[indice];
   const destino = destinoDe(b);
@@ -786,6 +807,8 @@ export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatur
   };
   const boton = botonCon(enlace);
   const v = variantesDe(a);
+  const bienvenida = whatsapp && !sinSaludo ? paraMeta(b, a) : "";
+  const chat = bienvenida ? { page_welcome_message: bienvenida } : {};
   const base = { page_id: String(paginaId), ...(instagramId ? { instagram_user_id: String(instagramId) } : {}) };
   let historia;
   if (a.formato === "carrusel") {
@@ -803,7 +826,7 @@ export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatur
         }),
         // El orden de las tarjetas es el que se escribió (un carrusel cuenta algo: gancho, desarrollo y cierre); sólo
         // con «los retoques que Meta decida» las ordena Meta por rendimiento. Sin la tarjeta final con la foto de perfil.
-        multi_share_optimized: b.retoques === "meta", multi_share_end_card: false,
+        multi_share_optimized: b.retoques === "meta", multi_share_end_card: false, ...chat,
       },
     };
   } else if (a.medio.tipo === "video") {
@@ -811,7 +834,7 @@ export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatur
       ...base,
       video_data: {
         video_id: String(a.medio.videoId), image_url: miniatura || a.medio.miniatura || "",
-        message: a.texto, ...(v.titulos[0] ? { title: v.titulos[0] } : {}), ...(v.descripciones[0] ? { link_description: v.descripciones[0] } : {}), call_to_action: boton,
+        message: a.texto, ...(v.titulos[0] ? { title: v.titulos[0] } : {}), ...(v.descripciones[0] ? { link_description: v.descripciones[0] } : {}), call_to_action: boton, ...chat,
       },
     };
   } else {
@@ -819,7 +842,7 @@ export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatur
       ...base,
       link_data: {
         image_hash: String(a.medio.hash), link: enlace, message: a.texto,
-        ...(v.titulos[0] ? { name: v.titulos[0] } : {}), ...(v.descripciones[0] ? { description: v.descripciones[0] } : {}), call_to_action: boton,
+        ...(v.titulos[0] ? { name: v.titulos[0] } : {}), ...(v.descripciones[0] ? { description: v.descripciones[0] } : {}), call_to_action: boton, ...chat,
       },
     };
   }
@@ -837,7 +860,7 @@ export function cuerpoCreativo(entrada, { paginaId, instagramId = null, miniatur
     name: nombreDe(b, b.anuncios.length > 1 ? "Anuncio" : "Creativo", b.anuncios, indice), object_story_spec: json(historia),
     ...(opciones ? { asset_feed_spec: json(opciones) } : {}),
     ...(etiquetas ? { url_tags: etiquetas } : {}),
-    ...(!conRetoques && b.retoques !== "meta" ? { degrees_of_freedom_spec: json(sinRetoquesDeMeta(a, { extras: !soloBase })) } : {}),
+    ...(!conRetoques && b.retoques !== "meta" ? { degrees_of_freedom_spec: json(sinRetoquesDeMeta(a, { extras: !soloBase, textosIA: !sinTextosIA })) } : {}),
   };
 }
 
@@ -892,7 +915,7 @@ export const MODOS_GUARDAR = Object.freeze({
 export function resumenDeLanzar(entrada, moneda = "USD") {
   const b = normalizarBorrador(entrada);
   const { diario, total } = presupuestoDelBorrador(b);
-  const dias = b.fin ? Math.max(1, diasEntre(b.inicio, b.fin)) : null;
+  const dias = b.fin && b.inicio ? Math.max(1, diasEntre(b.inicio, b.fin)) : null;
   const enMes = diario ? diario * Math.min(30, dias ?? 30) : 0;
   const partes = [];
   const reparte = reparteLaCampana(b);
@@ -900,7 +923,8 @@ export function resumenDeLanzar(entrada, moneda = "USD") {
   if (diario) partes.push(`${formatoMoneda(diario, moneda)} al día`);
   if (diario) partes.push(`hasta ${formatoMoneda(enMes, moneda)} ${dias != null && dias < 30 ? `en sus ${dias} ${dias === 1 ? "día" : "días"}` : "en 30 días"}`);
   if (total) partes.push(`${formatoMoneda(total, moneda)} en total de los conjuntos con presupuesto total`);
-  const cuando = b.fin ? `del ${b.inicio} al ${b.fin}` : `desde el ${b.inicio}, sin fecha de fin`;
+  const cuando = !b.inicio ? `desde que se encienda${b.fin ? ` hasta el ${b.fin}` : ", sin fecha de fin"}`
+    : b.fin ? `del ${b.inicio} al ${b.fin}` : `desde el ${b.inicio}, sin fecha de fin`;
   return {
     diario, total, enMes: enMes || null,
     texto: `${partes.join(" · ") || "Sin presupuesto"} · ${cuando}`,
