@@ -59,7 +59,7 @@ export function comprobarLoCreado({ borrador: entrada = {}, leido = null, avisos
   if (avisos.conWhatsApp || (hay && conjuntos.length > 0 && !sinWhatsApp)) {
     noQuedo.push("Las ubicaciones quedaron en automático, con WhatsApp incluido. Quítalo a mano: en cada conjunto → Ubicaciones → Manual → desmarca WhatsApp y deja las demás.");
   } else if (sinWhatsApp && conjuntos.every((c) => conFeedEHistorias(objeto(c?.targeting)))) {
-    quedo.push("Los anuncios salen en el feed, las historias y los reels de Facebook e Instagram, y no en WhatsApp.");
+    quedo.push("Los anuncios salen en el feed, las historias y los reels de Facebook e Instagram (menos WhatsApp).");
   } else if (sinWhatsApp) {
     noQuedo.push("No se ve encendido el feed o las historias. Míralo a mano: en cada conjunto → Ubicaciones → marca feeds e historias.");
   }
