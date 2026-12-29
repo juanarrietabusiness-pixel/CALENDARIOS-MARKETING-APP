@@ -41,6 +41,7 @@ import { olvidarIndice } from "../lib/cerebro/cerebro.js";
 import { olvidarClave } from "../lib/estudio/galeria.js";
 import { limpiarDias } from "../../src/lib/semanaTareas.js";
 import { TOPE_MAXIMO_SIN_PREGUNTAR } from "../../src/lib/sinPreguntar.js";
+import { motorValido } from "../../src/lib/motorDeVideo.js";
 import { motivoParaNoContar, huellaPieza } from "../../src/lib/aprobacion.js";
 import { zonaValida, ZONA_POR_DEFECTO } from "../../src/lib/zona.js";
 
@@ -226,7 +227,7 @@ export async function rutasDatos(req, env, ctx) {
         const z = "zona_horaria" in cambios ? cambios.zona_horaria ?? ZONA_POR_DEFECTO : await zonaDe(acceso);
         if (!deEse.includes(z)) cambios.zona_horaria = deEse[0] === ZONA_POR_DEFECTO ? null : deEse[0];
       }
-      const CAMPOS_ADMIN = ["ia_modelo", "ia_razonamiento", "ia_razonamiento_chat", "ia_modelos", "presupuesto_usd", "al_limite", "sin_preguntar_usd"];
+      const CAMPOS_ADMIN = ["ia_modelo", "ia_razonamiento", "ia_razonamiento_chat", "ia_modelos", "presupuesto_usd", "al_limite", "sin_preguntar_usd", "motor_video"];
       if (CAMPOS_ADMIN.some((c) => c in datos)) {
         if (ctx.usuario?.rol !== "admin") return error("Sólo el administrador cambia la configuración de la IA", 403);
         if ("ia_razonamiento_chat" in datos) {
@@ -266,6 +267,12 @@ export async function rutasDatos(req, env, ctx) {
           const n = v === null || v === false ? 0 : Number(v);
           if (!Number.isFinite(n) || n < 0 || n > TOPE_MAXIMO_SIN_PREGUNTAR) return error("Tope para crear sin preguntar inválido");
           cambios.sin_preguntar_usd = n > 0 ? Math.round(n * 100) / 100 : null;
+        }
+        // El motor de los videos: null = el recomendado; un id del catálogo = uno para todo (src/lib/motorDeVideo.js).
+        if ("motor_video" in datos) {
+          const v = datos.motor_video || null;
+          if (v !== null && !motorValido(v)) return error("Ese motor de video no se puede usar para todo");
+          cambios.motor_video = v;
         }
         // El modelo general: uno de Anthropic va a su columna; uno de Meta, a `ia_modelos.general` (la columna tiene un
         // CHECK que sólo admite Anthropic). Escoger uno quita el otro, así no quedan dos «generales».

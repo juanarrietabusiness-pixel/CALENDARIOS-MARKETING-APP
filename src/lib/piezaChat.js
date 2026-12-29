@@ -61,7 +61,7 @@ export async function crearPiezaParaElChat({ cliente, idea, tipo = "imagen", for
   const [g, m] = await Promise.all([api.leerEstudio(clienteId), api.leerMotores()]);
   const activos = Object.fromEntries(Object.entries(m?.motores ?? {}).map(([k, v]) => [k, v.activo]));
   const kit = g?.kit ?? {};
-  const fijo = api.modeloPreferido(activos, video ? "video" : "imagen", kit.modelos?.[video ? "video" : "imagen"]);
+  const fijo = api.modeloPreferido(activos, video ? "video" : "imagen", video ? g?.motorVideo : kit.modelos?.imagen);
   // El que sugiere el asistente, si existe, es de este tipo y tiene llave; si no, el del cliente.
   const pedido0 = sugeridoId ? modeloPorId(String(sugeridoId)) : null;
   const sugerido = pedido0 && pedido0.tipo === (video ? "video" : "imagen") && (pedido0.motor === "prueba" || activos[pedido0.motor]) ? pedido0 : null;

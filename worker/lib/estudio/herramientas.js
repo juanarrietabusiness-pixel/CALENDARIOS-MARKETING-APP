@@ -55,6 +55,8 @@ import { buscar as buscarCerebro } from "../cerebro/cerebro.js";
 import { pack } from "../cerebro/memoria.js";
 import { NO_NULO } from "../acceso.js";
 import { kitDe } from "./kit.js";
+import { motorVideoDe } from "./motorVideo.js";
+import { motorPara } from "../../../src/lib/motorDeVideo.js";
 // La papelera y las carpetas: las MISMAS funciones que las rutas (galeria.js no importa esto: no hay ciclo).
 import { variasAPapelera, recuperar, borrarCarpeta, vaciarPapelera, MAX_LOTE } from "./galeria.js";
 import { pedidoConMarca, ponerLogo, kitVacio, clavesDeLaMarca, IDS_PRESET, TIPOS_PRESET } from "../../../src/lib/kitMarca.js";
@@ -314,14 +316,14 @@ export const DEFINICIONES_ESTUDIO = Object.freeze([
       "«ganchos» (de 1 a 3 versiones del ANUNCIO que abren con el MOMENTO FUERTE del mismo video —momento {desde, hasta}, ≤ 4 s: el resultado, el " +
       "antes y después— con un texto de gancho encima, uno por versión en «textos» (3 a 8 palabras, los escribes TÚ con las formas de gancho del " +
       "método), y siguen con el video desde «saltar» s; para probarlas en el mismo conjunto de Meta). CON IA (cuestan): «gancho-ia» (de 1 a 3 " +
-      "ENTRADAS nuevas de 5 s con MiniMax H3 que terminan en el cuadro del segundo «saltar», donde sigue el video; en «textos», qué se VE en cada " +
+      "ENTRADAS nuevas de 5 s que terminan en el cuadro del segundo «saltar», donde sigue el video; en «textos», qué se VE en cada " +
       "una; si el video empieza con alguien hablando a cámara, mejor «ganchos»), «cierre-ia» (cierres nuevos de 5 s que salen del cuadro a «saltar» " +
       "s del final), «alargar» (5, 6, 8 o 10 s más, «hacia» final o inicio, con «idea» opcional), " +
       "«look» (cambia sólo la luz y el color " +
       "con uno de los looks de la agencia: " + LOOKS.map((l) => `${l.id} = ${l.nombre}`).join(", ") + "), «cambiar» (una instrucción libre y, " +
       "si hace falta, hasta 3 fotos de referencia de la galería: el producto exacto) o «angulos» (de 3 a 5 cámaras nuevas de la MISMA toma, " +
       "montadas solas saltando de cámara con el audio original; ids: " + ANGULOS.map((a) => `${a.id} = ${a.nombre}`).join(", ") + "; si alguien " +
-      "habla a cámara, la boca no coincidirá en los ángulos nuevos: avísalo). Look, cambiar y ángulos: hasta 30 s (MiniMax H3 hasta 15 s; de ahí a 30, Muse Video 2)." +
+      "habla a cámara, la boca no coincidirá en los ángulos nuevos: avísalo). Look, cambiar y ángulos: hasta 30 s. El MOTOR es el que tenga puesto el cliente o la agencia, o el recomendado; la respuesta dice cuál va, los demás que pueden y lo que cuesta cada uno: si la persona prefiere otro, «modelo»." +
       " SIEMPRE cuesta y SIEMPRE se confirma: la primera llamada NO crea nada y devuelve el costo y lo que se hará; " +
       "díselo a la persona y sólo con su «sí» repite la MISMA llamada con confirmado=true. Se hace en el servidor (unos minutos): mira cómo va " +
       "con estado_encargo; el resultado queda en la galería como versión del video original.",
@@ -330,6 +332,7 @@ export const DEFINICIONES_ESTUDIO = Object.freeze([
       properties: {
         ...clienteParam,
         archivo_id: { type: "string", description: "ID del VIDEO en la galería (de ver_estudio o estado_encargo)." },
+        modelo: { type: "string", description: "Otro motor SÓLO para este video (un id de los que dio la primera llamada)." },
         modo: { type: "string", enum: ["color", "ganchos", "look", "cambiar", "angulos", "alargar", "gancho-ia", "cierre-ia"] },
         color: { type: "string", enum: COLORES.map((c) => c.id), description: "Sólo con modo=color." },
         textos: { type: "array", items: { type: "string" }, description: "Con ganchos: el texto de cada versión. Con gancho-ia y cierre-ia: qué se ve en cada una. De 1 a 3." },
@@ -646,7 +649,8 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
       const usables = hay.length ? hay : MODELOS.filter((m) => m.motor === "prueba");
       // Los que están en pausa (no contestan) no salen: «los que aparecen son los únicos que funcionan».
       const porTipo = (tipo) => usables.filter((m) => m.tipo === tipo && !m.enPausa);
-      const porDefecto = { imagen: modeloPorDefecto(motores, "imagen"), video: modeloPorDefecto(motores, "video") };
+      const motorVideo = await motorVideoDe(acceso, c);
+      const porDefecto = { imagen: modeloPorDefecto(motores, "imagen"), video: modeloPorId(motorVideo) ?? modeloPorDefecto(motores, "video") };
       const linea = (m) => {
         const valores = Object.entries(m.ajustes ?? {}).map(([k, d]) => `${k}: ${d.valores.join("/")}`).join("; ");
         const apoyo = [m.inicial ? "imagen inicial" : "", m.final ? "imagen final" : "", m.referencias ? `hasta ${m.referencias} referencias` : ""].filter(Boolean).join(", ");
@@ -682,6 +686,9 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
         `Estudio de ${c.name}.`,
         hay.length ? "" : "AVISO: este servidor sólo tiene el motor de prueba (tarjetas, no imágenes reales): falta la llave de un proveedor.",
         `IMÁGENES:\n${porTipo("imagen").map(linea).join("\n") || "(ninguno)"}`,
+        motorVideo
+          ? `MOTOR DE VIDEO: uno para todo, ${nombreDelModelo(motorVideo)} (${motorVideo}). Úsalo salvo que la persona pida otro; si no puede con un video, dilo y di con cuál va.`
+          : "MOTOR DE VIDEO: el recomendado según el video (minimax-h3-kie para producto y clips, muse-video-2-kie para quien habla y lo largo). Es una sugerencia: di cuál va y su costo, y si la persona prefiere otro, usa ése.",
         // Los motores de prioridad de la agencia (src/lib/motoresVideo.js), primero y con lo que hace bien cada uno.
         `LOS MOTORES DE VIDEO DE PRIORIDAD (la agencia hace los videos de sus clientes con estos, no con el más barato; tras deconstruir_video, usa el que sugiere para el video y cada toma, y un solo motor por video):\n${textoDePrioridad(motores)}`,
         `VIDEO:\n${conPrioridadPrimero(porTipo("video")).map(linea).join("\n") || "(ninguno)"}`,
@@ -720,7 +727,16 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
       // pedido con sus referencias, con el que lo releva (como la pantalla y el lote). Un video, como siempre.
       // El del cliente: con él (y su relevo de proporción) vale «crear sin preguntar»; otro pedido por el asistente, se pregunta.
       const fijo = tipo === "imagen" ? modeloFijado(motores, kitDe(c)) : null;
-      let modelo = entrada.modelo ? modeloPorId(entrada.modelo) : tipo === "imagen" ? fijo : modeloPorDefecto(motores, tipo);
+      let modelo = entrada.modelo ? modeloPorId(entrada.modelo) : tipo === "imagen" ? fijo : null;
+      // Un VIDEO, con el motor para todo del cliente o de la agencia si puede con ESTE pedido; si no, el recomendado que pueda.
+      let avisoMotor = "";
+      if (!entrada.modelo && tipo === "video") {
+        const r = motorPara(motores, await motorVideoDe(acceso, c), {
+          inicial: Boolean(entrada.imagen_inicial), final: Boolean(entrada.imagen_final), referencias: entrada.referencias?.length ?? 0, segundos: Number(entrada.duracion) || 0,
+        });
+        modelo = r.modelo ?? modeloPorDefecto(motores, tipo);
+        avisoMotor = r.aviso;
+      }
       if (!entrada.modelo && modelo && tipo === "imagen" && entrada.formato) {
         modelo = modeloQueRespeta(modelo, motores, String(entrada.formato), (entrada.referencias?.length ?? 0) + (kitDe(c).logo ? 1 : 0));
       }
@@ -799,7 +815,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
         if (!(e instanceof ErrorEstudio)) throw e;
         // La confirmación no es un error: es la respuesta correcta a un pedido caro.
         if (e.codigo === "confirmar") {
-          return `NO SE CREÓ NADA. Este pedido cuesta ${textoCosto(e.costo)} (${modelo.nombre}, ${n} ${tipo === "video" ? `video${n > 1 ? "s" : ""} de ${segundos} s` : `imagen${n > 1 ? "es" : ""}`}). ` +
+          return `${avisoMotor ? `${avisoMotor} ` : ""}NO SE CREÓ NADA. Este pedido cuesta ${textoCosto(e.costo)} (${modelo.nombre}, ${n} ${tipo === "video" ? `video${n > 1 ? "s" : ""} de ${segundos} s` : `imagen${n > 1 ? "es" : ""}`}). ` +
             "Díselo al usuario con esa cifra y pregúntale si lo hago. Sólo si responde que sí, vuelve a llamar con los MISMOS datos y confirmado=true.";
         }
         throw new ErrorHerramientaEstudio(e.message);
@@ -1056,7 +1072,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
         throw e;
       }
     },
-    async mejorar_video({ cliente, archivo_id: archivoId, modo, look, instruccion, referencias, angulos, factor, confirmado, color, textos, momento, saltar, segundos, hacia, idea }) {
+    async mejorar_video({ cliente, archivo_id: archivoId, modo, look, instruccion, referencias, angulos, factor, confirmado, color, textos, momento, saltar, segundos, hacia, idea, modelo }) {
       const c = await resolverCliente(cliente);
       // En el momento: mejoraVideo.js y encargos.js, estáticos, cerrarían el ciclo con herramientas.js.
       const { crearMejora } = await import("./mejoraVideo.js");
@@ -1064,7 +1080,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
       try {
         const fila = await crearMejora(env, acceso, c, {
           archivoId, modo, look, instruccion, referencias: listaDeArgumento(referencias), angulos: listaDeArgumento(angulos), factor, confirmado: confirmado === true,
-          color, textos: listaDeArgumento(textos), momento: objetoDeArgumento(momento), saltar, segundos, hacia, idea,
+          color, textos: listaDeArgumento(textos), momento: objetoDeArgumento(momento), saltar, segundos, hacia, idea, modelo,
           origen: origen === "asistente" ? "asistente" : "claude",
         }, { usuario, crearEncargo });
         return [
@@ -1075,6 +1091,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
         if (e instanceof ErrorEstudio && e.codigo === "confirmar") {
           return [
             `NO SE CREÓ NADA. ${e.resumen ?? e.message}`, e.aviso ?? "",
+            e.motores?.length > 1 ? `Motores que pueden con esto (para otro, modelo=<id>): ${e.motores.map((m) => `${m.nombre} (${m.id}) ${textoCosto(m.costo)}${m.recomendado ? ", el recomendado" : ""}${m.id === e.motor ? ", el que va" : ""}`).join(" · ")}.` : "",
             "Díselo al usuario con esa cifra y pregúntale si lo hago. Sólo si responde que sí, vuelve a llamar con los MISMOS datos y confirmado=true.",
           ].filter(Boolean).join("\n");
         }

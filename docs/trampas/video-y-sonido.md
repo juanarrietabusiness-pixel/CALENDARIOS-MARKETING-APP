@@ -1386,3 +1386,15 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   3.0, MiniMax H3 con inicio y final y Muse desde texto. El título «LOS MOTORES DE VIDEO» de `ver_estudio` lo quita
   `mcpNegocio.js` para las empresas: se cambian los dos. `ver_estudio` ya no enseña los modelos en pausa. La tabla de precios
   entera es pública: `POST https://api.kie.ai/client/v1/model-pricing/page` con `{pageNum, pageSize}`.
+- **El motor de los videos se SUGIERE, no se impone (0106, 29-12-2026).** Decisión de la agencia: ningún estilo amarrado a un
+  motor. Dos maneras, en Ajustes → IA: «Recomendado» (de partida: MiniMax H3 para producto y clips, Muse Video 2 para quien
+  habla y lo largo; Kling, sólo a mano) o «Un solo motor para todo» (`ajustes_espacio.motor_video`). Un cliente puede tener lo
+  suyo en `kit.modelos.video`: un id, o «recomendado» para salirse del de la agencia. La regla, en `src/lib/motorDeVideo.js`; el
+  efectivo lo dice el servidor (`motorVideoDe`, y `motorVideo` en la galería): NO se mezcla en el kit, porque la pantalla guarda
+  el kit entero y el motor de la agencia quedaría grabado en el cliente. Todo elector recibe `motor` (reel, clips, duraciones,
+  producto, recrear, mejorar, seguir un video, `crear_en_estudio`): si no puede con ESE video va el recomendado y se dice por qué
+  (`avisoDeMotor`); nunca se cambia callado, y uno pedido a mano que no puede se rechaza. Mejorar devuelve en el 409 `motores`
+  (los que pueden, con su costo): escoger ahí vale sólo para ese video. Un motor nuevo entra solo si está en el catálogo; si es
+  recomendable, va en `RECOMENDADOS_VIDEO` y delante en `PREFERIDOS_*` y `PREFERENCIA`. Sustituye a lo dicho arriba de «clips con
+  Kling 3.0» y de Muse «nunca un video entero». Sin pedido real todavía: alargar o editar con un motor distinto de los de antes,
+  MiniMax con sólo cuadro final y MiniMax o Muse siguiendo un video.

@@ -281,12 +281,12 @@ export async function crearImagenDelPost({ client, post, indicacion = "", opcion
 // «Recrear con mi marca» una referencia puesta en la publicación
 // ------------------------------------------------------------
 
-/** Para seguir un video: el fijado del cliente si admite uno; si no, Kling Omni («sigue un video») o el más barato. */
+/** Para seguir un video: el motor escogido (del cliente o de la agencia) si admite uno; si no, MiniMax H3 o el más barato. */
 function modeloQueSigueVideo(activos, fijado) {
   const usable = (m) => m && m.tipo === "video" && (m.video ?? 0) >= 1 && activos[m.motor];
   const f = fijado ? modeloPorId(fijado) : null;
   if (usable(f)) return f;
-  return [modeloPorId("kling-3-omni-kie"), ...porPrecio(MODELOS.filter(usable), activos)].find(usable) ?? null;
+  return [modeloPorId("minimax-h3-kie"), ...porPrecio(MODELOS.filter((m) => usable(m) && !m.necesitaVideo), activos)].find((m) => usable(m) && !m.enPausa) ?? null;
 }
 
 /**
@@ -360,8 +360,8 @@ export async function recrearConLaMarca({ client, post, medio, indicacion = "", 
     `Recrea la idea de la pieza de referencia para ${client.name}: toma su idea y su tipo de composición, su ritmo y sus planos, pero en una versión propia, ligeramente distinta (otro encuadre, otra distribución, otro escenario), con el producto, la marca y el mensaje de ${client.name}; nada del producto, el texto ni el logo de la referencia.`,
     contexto ? `De qué va: ${contexto}` : "",
   ].filter(Boolean).join(" ");
-  const modelo = modeloQueSigueVideo(activos, kit.modelos?.video);
-  if (!modelo) throw new Error("Ningún modelo con llave sigue un video de referencia (Kling Omni, MiniMax H3 o Gemini Omni por Kie).");
+  const modelo = modeloQueSigueVideo(activos, g?.motorVideo ?? kit.modelos?.video);
+  if (!modelo) throw new Error("Ningún modelo con llave sigue un video de referencia (MiniMax H3, Muse Video 2 o Gemini Omni por Kie).");
   const base = pedidoDePieza({ kit, idea, apoyos: fotos, modelo, marca: client.name, rubro: client.industry ?? "", video: true, aspectRatio: "9:16" });
   const medios = { ...base.medios, video: [ref.clave] };
   const pedido = { ...base, medios, ajustes: ajustesDe(modelo, base.ajustes, medios) };

@@ -11,6 +11,10 @@
 // llave o que no hace la duración. Las fortalezas salen de las comparativas públicas de noviembre de 2026 (Artificial
 // Analysis, LMArena, Curious Refuge) y de lo que cada modelo admite en el catálogo: no son pruebas de la agencia.
 //
+// Lo recomendado (29-12-2026): MiniMax H3 para el producto y los clips, Muse Video 2 para quien habla y lo largo. Kling
+// queda para escogerlo a mano: sale entre los mejores de una toma, pero no como principal. Con un motor para todo
+// (lib/motorDeVideo.js), manda ése.
+//
 // UN video, UN motor principal: dos motores en el mismo video se notan (lo dijo la agencia con el reel de Baby Caleb).
 // Otro motor sólo se sugiere donde el principal flojea de verdad (≤ 1 punto en algo que la toma necesita y otro tiene
 // 3) o no llega (una toma más larga de lo que hace), y se avisa de que se va a notar.
@@ -34,8 +38,8 @@ export const USOS_VIDEO = Object.freeze({
 
 /**
  * Qué hace bien cada uno. `base`: lo bien que sale una toma cualquiera (0 a 3); `usos`: los puntos de más
- * en lo que la toma necesita (0 a 3; sin entrada, 0). `principal: false`: nunca lleva un video entero (el borrador y
- * el que sólo copia un movimiento). Wan va sin voz en español (`sinVozPropia`): diálogo 0.
+ * en lo que la toma necesita (0 a 3; sin entrada, 0). `principal: false`: no se recomienda para el video entero (Kling, que se
+ * escoge a mano, y el que sólo copia un movimiento). Wan va sin voz en español (`sinVozPropia`): diálogo 0.
  */
 export const FORTALEZAS = Object.freeze({
   "gemini-omni-video-kie": {
@@ -44,10 +48,10 @@ export const FORTALEZAS = Object.freeze({
   },
   "kling-3-omni-kie": {
     fuerte: "voz y labios en español nativos, personajes y producto con referencias; sigue un video",
-    base: 3, usos: { dialogo: 3, persona: 3, referencias: 2, producto: 2, camara: 2, efectos: 1 },
+    base: 3, usos: { dialogo: 3, persona: 3, referencias: 2, producto: 2, camara: 2, efectos: 1 }, principal: false,
   },
   "minimax-h3-kie": {
-    fuerte: "2K con sonido estéreo; fue el n.º 1 en animar una imagen (LMArena, septiembre) y es el de «Video del producto»; admite inicio y final",
+    fuerte: "2K con sonido estéreo; cuida el producto y cuesta poco; es el de «Video del producto» y los clips; admite inicio y final",
     base: 3, usos: { producto: 3, protagonista: 2, persona: 2, efectos: 2, camara: 2, dialogo: 1 },
   },
   "wan-3-kie": {
@@ -56,15 +60,15 @@ export const FORTALEZAS = Object.freeze({
   },
   "kling-3-kie": {
     fuerte: "cámara de cine y movimiento natural al animar una foto (8,1/10 en Curious Refuge)",
-    base: 2, usos: { camara: 3, persona: 2, producto: 2, efectos: 1, dialogo: 1 },
+    base: 2, usos: { camara: 3, persona: 2, producto: 2, efectos: 1, dialogo: 1 }, principal: false,
   },
   "kling-2-6-movimiento-kie": {
     fuerte: "pone a la persona de TU foto a hacer el movimiento, los gestos y los labios de un video de referencia",
     base: 0, usos: { movimiento: 3 }, principal: false,
   },
   "muse-video-2-kie": {
-    fuerte: "hasta 30 s en una toma y 19 referencias por 0,03 $ el segundo, con voz en español (comprobado en una prueba de 8 s); sólo 720p y el primer cuadro es aproximado",
-    base: 1, usos: { larga: 3, borrador: 3, dialogo: 2, referencias: 2, persona: 1 }, principal: false,
+    fuerte: "el n.º 1 en animar una imagen (LMArena, diciembre); hasta 30 s en una toma y 19 referencias por 0,03 $ el segundo, con voz en español (comprobado en una prueba de 8 s); sólo 720p y el primer cuadro es aproximado",
+    base: 2, usos: { larga: 3, borrador: 3, dialogo: 3, referencias: 2, persona: 2 },
   },
 });
 
@@ -145,9 +149,9 @@ const copia = (m) => Number(Boolean(FORTALEZAS[m.id]?.usos.movimiento)); // el q
  * más barato (sale igual por menos) y luego su orden. `usos`: claves de USOS_VIDEO; `segundos`: lo que dura la toma;
  * `conFotogramas`: se anima una imagen inicial. Pura.
  */
-export function sugerirMotores(activos = null, { usos = [], segundos = 0, conFotogramas = false, cuantos = 3 } = {}) {
+export function sugerirMotores(activos = null, { usos = [], segundos = 0, conFotogramas = false, cuantos = 3, recomendables = false } = {}) {
   return MOTORES_PRIORIDAD
-    .filter((m) => sirve(m, activos, { segundos, conFotogramas, usos }))
+    .filter((m) => sirve(m, activos, { segundos, conFotogramas, usos }) && !(recomendables && FORTALEZAS[m.id].principal === false))
     .map((m) => ({ modelo: m, puntos: puntosPara(m.id, usos), porque: porque(m, usos) }))
     .sort((a, b) => b.puntos - a.puntos || copia(b.modelo) - copia(a.modelo) || a.modelo.costo - b.modelo.costo || a.modelo.prioridad - b.modelo.prioridad)
     .slice(0, Math.max(1, cuantos));
@@ -167,7 +171,7 @@ export function sugerenciaDeDesglose(d, activos = null, { conFotogramas = true }
   const tomas = lista.map((t) => {
     const usos = usosDeToma(t);
     const dura = Math.max(0, Number(t.hasta) - Number(t.desde));
-    return { n: t.n, desde: t.desde, hasta: t.hasta, dura, usos, mejores: sugerirMotores(activos, { usos, segundos: dura, conFotogramas, cuantos: 2 }) };
+    return { n: t.n, desde: t.desde, hasta: t.hasta, dura, usos, mejores: sugerirMotores(activos, { usos, segundos: dura, conFotogramas, cuantos: 2, recomendables: true }) };
   });
   const candidatos = MOTORES_PRIORIDAD.filter((m) => FORTALEZAS[m.id]?.principal !== false && sirve(m, activos, { conFotogramas }));
   const total = (m) => tomas.reduce((s, t) => s + (maxDuracion(m) >= t.dura ? puntosPara(m.id, t.usos) : 0), 0);
@@ -186,7 +190,7 @@ export function sugerenciaDeDesglose(d, activos = null, { conFotogramas = true }
   if (ganador) {
     for (const t of tomas) {
       if (maxDuracion(ganador) < t.dura) {
-        const otro = sugerirMotores(activos, { usos: t.usos, segundos: t.dura, conFotogramas, cuantos: 1 })[0]?.modelo;
+        const otro = sugerirMotores(activos, { usos: t.usos, segundos: t.dura, conFotogramas, cuantos: 1, recomendables: true })[0]?.modelo;
         if (otro && otro.id !== ganador.id) anotar(t.n, otro, `dura más de lo que hace ${ganador.nombre} (${maxDuracion(ganador)} s)`);
         continue;
       }

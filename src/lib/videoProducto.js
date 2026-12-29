@@ -32,7 +32,7 @@ export const PALABRAS_POR_SEGUNDO_PRODUCTO = 2.5;
  * Por qué modelo se empieza: MiniMax H3 es el de la prueba que funcionó; luego los que hacen inicio y final, los de los
  * motores de prioridad antes que PixVerse (que no es de ellos).
  */
-export const PREFERIDOS_PRODUCTO = Object.freeze(["minimax-h3-kie", "kling-3-kie", "wan-3-kie", "pixverse-6-kie"]);
+export const PREFERIDOS_PRODUCTO = Object.freeze(["minimax-h3-kie", "wan-3-kie", "pixverse-6-kie", "kling-3-kie"]);
 /** Seedance y Wan se inventan la voz (mal, en español): van con música, sin locución (como en el Reel IA). */
 export const sinVozEnProducto = (modelo) => /^(seedance|wan)/.test(String(modelo?.id ?? modelo ?? ""));
 /** Lo más largo que puede ser el prompt del video: corto a propósito (el tope de todo pedido de video de un plano). */

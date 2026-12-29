@@ -480,7 +480,7 @@ describe("tareas terminadas, responsables y ajustes", () => {
     // Y la IA en sus valores por defecto: Sonnet 5 con razonamiento alto, y las imágenes preguntando (sin_preguntar 0).
     expect(await res.json()).toEqual({
       purga_tareas: "nunca", ia_modelo: "sonnet", ia_razonamiento: "alto",
-      ia_razonamiento_chat: null, ia_modelos: {}, presupuesto_usd: 30, al_limite: "avisar", sin_preguntar_usd: 0, meta: false,
+      ia_razonamiento_chat: null, ia_modelos: {}, presupuesto_usd: 30, al_limite: "avisar", sin_preguntar_usd: 0, motor_video: null, meta: false,
     });
   });
 

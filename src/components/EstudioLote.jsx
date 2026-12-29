@@ -88,7 +88,7 @@ const PLANOS_APROX = 5;
  *                 niveles, con lo que se pide ya escrito; con `pauta`, cada pieza llega al calendario marcada «Va a
  *                 pauta» con esa etapa del ciclo y sus textos de anuncio.
  */
-export default function EstudioLote({ client, motores, productosConFotos = [], archivos = [], papelera = [], kit, inicial = null, onCerrar, onHecho, onLlevar = null }) {
+export default function EstudioLote({ client, motores, productosConFotos = [], archivos = [], papelera = [], kit, motorVideo = "", inicial = null, onCerrar, onHecho, onLlevar = null }) {
   const ids = useId();
   const clienteId = client.dbId || client.id;
   const activos = useMemo(() => Object.fromEntries(Object.entries(motores ?? {}).map(([k, v]) => [k, Boolean(v.activo)])), [motores]);
@@ -305,7 +305,7 @@ export default function EstudioLote({ client, motores, productosConFotos = [], a
   const modelosVideo = useMemo(() => modelosParaReel(activos), [activos]);
   // En el plan, las láminas de los carruseles con el modelo escogido si admite referencias (la anterior y la portada).
   const modeloCarrusel = esPlan && !(modelo?.referencias > 0) ? modeloParaCarrusel(activos) : modelo;
-  const modeloVideo = modelosVideo.find((m) => m.id === modeloVideoId) ?? modeloRecomendadoParaReel(activos) ?? modeloPorId("prueba-video");
+  const modeloVideo = modelosVideo.find((m) => m.id === modeloVideoId) ?? modeloRecomendadoParaReel(activos, motorVideo) ?? modeloPorId("prueba-video");
   const producto = catalogo?.find((p) => p.id === productoId) ?? null;
   const fotos = api.fotosDelProducto(productosConFotos, productoId);
   // Lo que se aprendió de este cliente: qué composiciones le gustan (y cuáles manda a la papelera).

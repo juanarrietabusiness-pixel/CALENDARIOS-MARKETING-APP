@@ -698,7 +698,7 @@ const DE_GOOGLE = new Set(["veo-3.1", "veo-3.1-fast", "veo-3.1-lite"]);
 export const retirado = (id) => (DE_GOOGLE.has(id)
   ? `Google retiró ${MODELOS_RETIRADOS[id] ?? id} de su API el 22 de octubre de 2026. Pídelo con Gemini Omni Flash o con Veo 3 Fast (fal).`
   : DE_KIE.test(id)
-    ? `Kie.ai ya no ofrece ${MODELOS_RETIRADOS[id] ?? id}. Pídelo con MiniMax H3, Kling 3.0 o Muse Video 2.`
+    ? `Kie.ai ya no ofrece ${MODELOS_RETIRADOS[id] ?? id}. Pídelo con MiniMax H3, Muse Video 2 o Kling 3.0.`
     : `«${MODELOS_RETIRADOS[id] ?? id}» ya no se ofrece en el Estudio.`);
 
 /**
@@ -714,11 +714,12 @@ export const nombreDelModelo = (id) => modeloPorId(id)?.nombre
 /**
  * El modelo con que arranca el compositor: el marcado `predeterminado` de ese tipo si su motor tiene llave, luego
  * cualquier otro real, y si no hay ninguno, la prueba. El predeterminado es el más barato que ya se sabe que
- * funciona: para imagen, el que la aplicación ya usaba; para video, Gemini Omni Flash (la misma llave de Google).
+ * funciona: para imagen, el que la aplicación ya usaba; para video, MiniMax H3 (el recomendado para clips) si hay llave
+ * de Kie y, sin ella, Gemini Omni Flash (la misma llave de Google).
  */
 export function modeloPorDefecto(motoresActivos = {}, tipo = "imagen") {
   const deEsteTipo = MODELOS.filter((m) => m.tipo === tipo && m.motor !== "prueba" && motoresActivos[m.motor] && !m.enPausa);
-  return deEsteTipo.find((m) => m.predeterminado) ?? deEsteTipo[0]
+  return (tipo === "video" ? deEsteTipo.find((m) => m.id === "minimax-h3-kie") : null) ?? deEsteTipo.find((m) => m.predeterminado) ?? deEsteTipo[0]
     ?? MODELOS.find((m) => m.tipo === tipo && m.motor === "prueba");
 }
 

@@ -6,6 +6,7 @@ import * as api from "../lib/estudio";
 import { limpiarKit } from "../lib/kitMarca";
 import { modelosParaCarrusel, modeloParaCarrusel } from "../lib/carruselEstudio";
 import { editarImagen, crearVideo } from "../lib/reelEstudio";
+import { avisoDeMotor } from "../lib/motorDeVideo";
 import { ajusteDeDuracion } from "../lib/videoCorto";
 import { duracionesDe, palabrasQueCaben, sinVozEnProducto } from "../lib/videoProducto";
 import { modelosParaProducto, modeloParaProducto, crearFotogramaDeProducto, costoDeFotogramas, pedidoDeVideoProducto } from "../lib/videoProductoEstudio";
@@ -54,7 +55,9 @@ export default function FlujoVideoProducto({ client, estudio, inicial = {}, onPo
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
 
   const modelosVideo = useMemo(() => modelosParaProducto(activos), [activos]);
-  const modeloVideo = modelosVideo.find((m) => m.id === modeloVideoId) ?? modeloParaProducto(activos) ?? MODELOS.find((m) => m.id === "prueba-video");
+  const modeloVideo = modelosVideo.find((m) => m.id === modeloVideoId) ?? modeloParaProducto(activos, estudio?.motorVideo ?? "") ?? MODELOS.find((m) => m.id === "prueba-video");
+  const sugerido = modeloParaProducto(activos)?.id;
+  const avisoMotor = modeloVideoId ? "" : avisoDeMotor(estudio?.motorVideo ?? "", modeloVideo, { inicial: true, final: true }, activos);
   const duraciones = duracionesDe(modeloVideo);
   const modelosImagen = useMemo(() => modelosParaCarrusel(activos), [activos]);
   const fijado = modelosImagen.find((m) => m.id === kit.modelos?.imagen);
@@ -217,8 +220,9 @@ export default function FlujoVideoProducto({ client, estudio, inicial = {}, onPo
             <div className="field">
               <label className="label" htmlFor={`${ids}-mv`}>Modelo del video</label>
               <select id={`${ids}-mv`} className="input" value={modeloVideo?.id ?? ""} onChange={(e) => setModeloVideoId(e.target.value)}>
-                {modelosVideo.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.motor === "prueba" ? "" : ` · ${etiquetaDeCosto(m)}`}</option>)}
+                {modelosVideo.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.motor === "prueba" ? "" : ` · ${etiquetaDeCosto(m)}`}{m.id === sugerido ? " · recomendado" : ""}</option>)}
               </select>
+              {avisoMotor && <p className="hint" role="note">{avisoMotor}</p>}
               {sinVozEnProducto(modeloVideo) && <p className="hint">{modeloVideo?.nombre} va sin voz (la inventa mal en español): sólo música.</p>}
             </div>
             {duraciones.length > 0 && (

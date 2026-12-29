@@ -223,7 +223,7 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
   // El formulario de partida, una vez que se sabe qué motores tienen llave.
   useEffect(() => {
     // En la pestaña arranca en «Post» (4:5): el formato fija la proporción. Desde una publicación, la de su formato.
-    if (motores && datos && !form) setForm(formularioInicial(motores, inicial ?? (dialogo ? null : { proporcion: PROPORCION_FORMATO.post }), datos.productos ?? [], datos.kit?.modelos ?? {}));
+    if (motores && datos && !form) setForm(formularioInicial(motores, inicial ?? (dialogo ? null : { proporcion: PROPORCION_FORMATO.post }), datos.productos ?? [], { ...datos.kit?.modelos, video: datos.motorVideo }));
   }, [motores, datos, form, inicial, dialogo]);
 
   const modelo = form ? modeloPorId(form.modelo) : null;
@@ -233,7 +233,8 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
   const ajustes = form && modelo ? ajustesDe(modelo, form.ajustes, clavesDe(form.medios)) : {};
   const costo = form && modelo ? estimar(modelo, form.n, ajustes) : 0;
   const kit = datos?.kit ?? null;
-  const fijados = kit?.modelos ?? {};
+  // El de video sale del servidor: el del cliente o, si no tiene, el motor para todo de la agencia.
+  const fijados = { ...kit?.modelos, video: datos?.motorVideo };
   const kitListo = !kitVacio(kit);
   // Un preset guardado de antes (producto, corporativo…) se traduce al de ahora.
   const presetVigente = presetActual(preset, kit);
@@ -880,6 +881,7 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
   const fijar = async (tipo, id) => {
     try {
       await guardarKitDeMarca({ ...(kit ?? {}), modelos: { ...(kit?.modelos ?? {}), [tipo]: id || undefined } });
+      if (tipo === "video") cargar(); // el motor de video efectivo lo dice el servidor
       avisar(true, id ? `Fijado para ${client.name}: se usa en todo lo que se crea.` : `Ya no hay modelo fijado para ${esteCliente()}.`);
     } catch (e) {
       avisar(false, e.message);
@@ -983,7 +985,7 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
               return (
                 <Flujo
                   key={`${guiado}-${guiado === "reel" ? tipoVideo : ""}-${vueltaGuiado}`} client={client}
-                  estudio={{ kit, productos: datos?.productos ?? [], archivos: datos?.archivos ?? [], activos }}
+                  estudio={{ kit, productos: datos?.productos ?? [], archivos: datos?.archivos ?? [], activos, motorVideo: datos?.motorVideo ?? "" }}
                   inicial={{ preset: presetVigente, ...(guiado === "reel" ? { forma: tipoVideo } : {}) }}
                   sinFormas
                   cabecera={queCrear}
@@ -1021,7 +1023,7 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
                     ? { lista: limpiarKit(kit).plantillas, escogida: plantillaSel, onCambiar: setPlantillaSel }
                     : null,
                 }}
-                fijado={fijados[form.tipo] ?? ""} onFijar={(id) => fijar(form.tipo, id)}
+                fijado={modeloPorId(kit?.modelos?.[form.tipo]) ? kit.modelos[form.tipo] : ""} onFijar={(id) => fijar(form.tipo, id)}
                 ideas={{
                   generando: ideasGen.generando, lista: ideasGen.lista, conTema: Boolean(form.prompt.trim()),
                   deTipo: presetVigente && !presetVigente.startsWith("propio-") ? presetVigente.split("-")[0] : "",
@@ -1048,7 +1050,7 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
         <Suspense fallback={null}>
           <EstudioRecrear
             client={client} archivos={datos?.archivos ?? []} productosConFotos={datos?.productos ?? []} inicial={recrear.archivo}
-            activos={activos}
+            activos={activos} motorVideo={datos?.motorVideo ?? ""}
             onCerrar={() => { setRecrear(null); cargar(); }} onCrear={desdeRecrear}
           />
         </Suspense>
@@ -1056,7 +1058,7 @@ export default function Estudio({ client, pulso = 0, modo = "pestana", inicial =
       {loteAbierto && motores && datos && (
         <Suspense fallback={null}>
           <EstudioLote
-            client={client} motores={motores} productosConFotos={datos?.productos ?? []} archivos={datos?.archivos ?? []} papelera={datos?.papelera ?? []} kit={kit}
+            client={client} motores={motores} productosConFotos={datos?.productos ?? []} archivos={datos?.archivos ?? []} papelera={datos?.papelera ?? []} kit={kit} motorVideo={datos?.motorVideo ?? ""}
             inicial={loteAbierto?.alcance ? loteAbierto : null}
             onCerrar={() => setLoteAbierto(false)} onHecho={cargar} onLlevar={onLlevarAlCalendario}
           />

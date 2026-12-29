@@ -1,6 +1,7 @@
 import "./MejorarVideo.css";
 import { Suspense, lazy, useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
+import SelectorMotorVideo from "./SelectorMotorVideo";
 import { useDialogA11y } from "../hooks/useDialogA11y";
 import { mejorarVideo, seguirEncargo, textosDeGancho } from "../lib/encargosApi";
 import { textoDePaso } from "../lib/encargos";
@@ -14,7 +15,7 @@ const PonerEnPublicacion = lazy(() => import("./PonerEnPublicacion"));
 //
 //   · Con el momento fuerte (gratis): cada versión abre con el mejor momento del mismo video y un texto de gancho
 //     encima, y sigue con el video. Lo hace el Container, sin IA.
-//   · Entrada nueva con IA: MiniMax H3 hace 5 s nuevos que terminan en el cuadro donde sigue el video.
+//   · Entrada nueva con IA: un motor hace 5 s nuevos que terminan en el cuadro donde sigue el video.
 //   · Cierre nuevo con IA: 5 s nuevos que salen del cuadro donde se corta.
 // Los textos los puede escribir la IA con las formas de gancho del método («Escribirlos con IA»): no crea nada.
 // Lo con IA pregunta el costo antes, siempre. El servidor lo hace aunque se cierre esto.
@@ -51,8 +52,10 @@ export default function NuevosGanchos({ clienteId, archivo, cliente = null, onCe
   const t = TIPOS.find((x) => x.id === tipo);
   const base = archivo?.id ? { archivoId: archivo.id } : { clave: archivo?.clave ?? archivo?.src ?? "" };
   const lista = textos.map((x) => x.trim()).filter(Boolean);
-  const cuerpo = () => ({ ...base, modo: tipo, textos: lista, momento, saltar, seguido: true });
-  const cambiar = (fn) => (...a) => { setCosto(null); setError(""); fn(...a); };
+  // El motor escogido para ESTE video, en la caja del costo.
+  const [motor, setMotor] = useState("");
+  const cuerpo = (con) => ({ ...(con ? { modelo: con } : {}), ...base, modo: tipo, textos: lista, momento, saltar, seguido: true });
+  const cambiar = (fn) => (...a) => { setCosto(null); setMotor(""); setError(""); fn(...a); };
   const ahora = () => redondo(video.current?.currentTime ?? 0);
 
   // Al conocer lo que dura, el momento por defecto: los últimos segundos (casi siempre el resultado).
@@ -91,15 +94,15 @@ export default function NuevosGanchos({ clienteId, archivo, cliente = null, onCe
     return fin;
   }
 
-  const hacer = async (confirmado = false) => {
+  const hacer = async (confirmado = false, con = motor) => {
     if (ocupado) return;
     setOcupado("hacer");
     setError("");
     try {
-      const r = await mejorarVideo(clienteId, { ...cuerpo(), ...(confirmado ? { confirmado: true } : {}) });
+      const r = await mejorarVideo(clienteId, { ...cuerpo(con), ...(confirmado ? { confirmado: true } : {}) });
       if (r?.encargo) await seguir(r.encargo);
     } catch (e) {
-      if (e?.estado === 409 && e.datos?.codigo === "confirmar") setCosto({ resumen: e.datos.resumen ?? e.message, aviso: e.datos.aviso ?? null });
+      if (e?.estado === 409 && e.datos?.codigo === "confirmar") setCosto({ resumen: e.datos.resumen ?? e.message, aviso: e.datos.aviso ?? null, motores: e.datos.motores ?? [], motor: e.datos.motor ?? "" });
       else if (vivo.current) setError(e.message);
     }
     if (vivo.current) setOcupado("");
@@ -175,6 +178,7 @@ export default function NuevosGanchos({ clienteId, archivo, cliente = null, onCe
               <div className="mejorar-video-costo" role="alertdialog" aria-labelledby={`${id}-c`}>
                 <p id={`${id}-c`} style={{ margin: 0 }}><strong>{costo.resumen}</strong></p>
                 {costo.aviso && <p className="hint" style={{ margin: 0 }}>{costo.aviso}</p>}
+                <SelectorMotorVideo motores={costo.motores} valor={costo.motor} disabled={Boolean(ocupado)} onCambiar={(m) => { setMotor(m); void hacer(false, m); }} />
                 <div className="mejorar-video-botones">
                   <button type="button" className="btn btn-primary" onClick={() => hacer(true)} disabled={Boolean(ocupado)}><Icon name="check" size={16} /> Sí, hacerlo</button>
                   <button type="button" className="btn btn-ghost" onClick={() => setCosto(null)} disabled={Boolean(ocupado)}>Cambiar algo</button>

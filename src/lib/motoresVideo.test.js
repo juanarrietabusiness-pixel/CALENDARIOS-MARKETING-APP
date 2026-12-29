@@ -89,24 +89,24 @@ describe("qué motor sugiere", () => {
 describe("la sugerencia tras un desglose", () => {
   it("un motor principal para todo el video y otro sólo donde el principal flojea", () => {
     const s = sugerenciaDeDesglose(DESGLOSE, { kie: true });
-    expect(s.principal.modelo.id).toBe("kling-3-omni-kie");
-    expect(s.principal.costo).toBeCloseTo(modeloPorId("kling-3-omni-kie").costo * 14);
-    // Sin Veo Quality, ninguno que anime un fotograma tiene 3 en efectos: el principal hace todas.
-    expect(s.excepciones).toEqual([]);
+    // Recomendado: MiniMax H3; donde alguien habla, Muse Video 2. Kling no se recomienda: se escoge a mano.
+    expect(s.principal.modelo.id).toBe("minimax-h3-kie");
+    expect(s.principal.costo).toBeCloseTo(modeloPorId("minimax-h3-kie").costo * 14);
+    expect(s.excepciones.map((e) => e.modelo.id)).toEqual(["muse-video-2-kie"]);
+    expect(s.tomas.flatMap((t) => t.mejores.map((x) => x.modelo.id)).some((id) => id.startsWith("kling"))).toBe(false);
     expect(s.movimiento).toMatchObject({ modelo: { id: "kling-2-6-movimiento-kie" }, tomas: [1, 3, 4, 6] });
     expect(s.borrador.id).toBe("muse-video-2-kie");
     expect(s.tomas).toHaveLength(7);
-    expect(s.tomas[2].mejores[0].modelo.id).toBe("kling-3-omni-kie");
   });
 
   it("una toma más larga de lo que hace el principal va con uno que llega", () => {
     const largo = { tomas: [...TOMAS.slice(0, 3), { n: 4, desde: 5.5, hasta: 26, plano: "plano entero", movimiento: "fijo", contenido: "La madre corre por la playa", dice: "" }] };
     const s = sugerenciaDeDesglose(largo, { kie: true });
     const e = s.excepciones.find((x) => x.tomas.includes(4));
-    // Muse llega a 30 s, pero no lleva el video entero hasta que la agencia lo apruebe.
-    expect(s.principal.modelo.id).not.toBe("muse-video-2-kie");
-    expect(e.modelo.id).toBe("muse-video-2-kie");
-    expect(textoDeSugerencia(s)).toContain("Se va a notar el cambio de motor");
+    // Muse llega a 30 s y ya puede llevar el video entero: hace todas las tomas sin cambiar de motor.
+    expect(s.principal.modelo.id).toBe("muse-video-2-kie");
+    expect(e).toBeUndefined();
+    expect(textoDeSugerencia(sugerenciaDeDesglose(DESGLOSE, { kie: true }))).toContain("Se va a notar el cambio de motor");
   });
 
   it("sin llaves no sugiere nada; sin tomas, null", () => {
@@ -121,8 +121,8 @@ describe("la sugerencia tras un desglose", () => {
     const t = textoDeSugerencia(sugerenciaDeDesglose(DESGLOSE, { kie: true }));
     expect(t).toMatch(/^MOTORES SUGERIDOS/);
     expect(t).toContain("Principal, para TODO el video");
-    expect(t).toContain("kling-3-omni-kie");
-    expect(t).toContain("unos 1,41 $ los 14 s");
+    expect(t).toContain("minimax-h3-kie");
+    expect(t).toContain("unos 0,56 $ los 14 s");
     expect(t).toContain("nada de la otra marca sale en el tuyo");
     expect(t).toMatch(/^ {2}5 · agua, fuego, humo y física, el producto fiel → /m);
     expect(t).not.toContain("≈ ≈");

@@ -24,6 +24,7 @@ import { crearEncargo } from "./encargos.js";
 import { crearCarpeta } from "./galeria.js";
 import { guionDeReel } from "./reel.js";
 import { kitDe } from "./kit.js";
+import { motorVideoDe } from "./motorVideo.js";
 import { estadoMotores } from "./motores.js";
 import { ErrorEstudio } from "./trabajos.js";
 import { leerMercado } from "../mercado.js";
@@ -76,6 +77,7 @@ export async function reelsDelMes(env, acceso, cliente, cuerpo = {}, { usuario =
   const activos = activosDe(env);
   if (!duracionesDeReel(activos).length) throw new ErrorEstudio("No hay ningún modelo de video con llave (Ajustes → IA).", 409);
   const kit = kitDe(cliente);
+  const motor = await motorVideoDe(acceso, cliente);
   const segundos = DURACION_REEL_POR_DEFECTO;
   const { planDeReel } = await import("./herramientasReel.js");
   const valido = (e) => (!e ? "Esa publicación ya no está en el mes."
@@ -89,7 +91,7 @@ export async function reelsDelMes(env, acceso, cliente, cuerpo = {}, { usuario =
     const reels = ids.map((postId) => {
       const error = valido(buscar(days, postId));
       if (error) return { postId, error };
-      const plan = planDeReel({ guion: guionDeMuestra(segundos), activos, kit });
+      const plan = planDeReel({ guion: guionDeMuestra(segundos), activos, kit, motor });
       if (!plan.imagen || !plan.video) return { postId, error: "No hay modelos con llave para los fotogramas o el video (Ajustes → IA)." };
       return { postId, costo: plan.total, costoTexto: textoCosto(plan.total), segundos: plan.segundos, planos: plan.planos, salida: plan.salida, modelo: nombreDelModelo(plan.video.id) };
     });
@@ -107,7 +109,7 @@ export async function reelsDelMes(env, acceso, cliente, cuerpo = {}, { usuario =
   const guion = cuerpo.guion && typeof cuerpo.guion === "object" && Array.isArray(cuerpo.guion.planos) ? cuerpo.guion : await guionDeReel(env, acceso, cliente, {
     idea: String(post.idea || post.title || "").slice(0, 1500), segundos, productoId: post.productoId || "", postId, montaje: montar,
   });
-  const plan = planDeReel({ guion, activos, kit });
+  const plan = planDeReel({ guion, activos, kit, motor });
   if (!plan.imagen || !plan.video) throw new ErrorEstudio("No hay modelos con llave para los fotogramas o el video (Ajustes → IA).", 409);
   const mercado = post.productoId ? await leerMercado(acceso, cliente.id).catch(() => null) : null;
   const fotos = (mercado ? fotosDelCatalogo(mercado.catalogo).find((p) => p.id === post.productoId)?.fotos ?? [] : []).slice(0, 2);

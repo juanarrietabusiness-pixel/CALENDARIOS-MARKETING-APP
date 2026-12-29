@@ -45,8 +45,8 @@ describe("el reel con IA: el guion por planos", () => {
     expect(promptDeTramo({ desde: 3, hasta: 5, cambio: "que la mamá sonría." })).toMatch(/SOLO del segundo 3 al 5: que la mamá sonría\. Conserva todo lo demás/);
   });
 
-  it("el video: los motores de prioridad primero (Kling 3.0 Omni); con referencias va el storyboard, si no, el primer fotograma de inicio", () => {
-    expect(modeloRecomendadoParaReel({ kie: true, gemini: true }).id).toBe("kling-3-omni-kie");
+  it("el video: los motores de prioridad primero (MiniMax H3); con referencias va el storyboard, si no, el primer fotograma de inicio", () => {
+    expect(modeloRecomendadoParaReel({ kie: true, gemini: true }).id).toBe("minimax-h3-kie");
     // Sin Kie, el Flash de Google, como antes.
     expect(modeloRecomendadoParaReel({ gemini: true }).id).toBe("gemini-omni-flash");
     // La lista va del más barato al más caro (por pieza), la prueba al final.
@@ -165,8 +165,8 @@ describe("un clip limpio por fotograma (para CapCut)", () => {
     expect(c.prompt).toContain(SIN_TEXTO_VIDEO);
     expect(c.ajustes).toMatchObject({ duration: "5", sonido: "no", aspectRatio: "9:16" });
     // B7, desde el 19-11-2026: el de por defecto es el primero de los motores de prioridad que anima una imagen
-    // (Kling 3.0 desde que Kie retiró Seedance), ya no el más barato. Veo 3.1 Lite sigue en la lista, detrás de ellos.
-    expect(modeloParaClips({ kie: true }).id).toBe("kling-3-kie");
+    // (MiniMax H3 desde el 29-12-2026), ya no el más barato. Veo 3.1 Lite sigue en la lista, detrás de ellos.
+    expect(modeloParaClips({ kie: true }).id).toBe("minimax-h3-kie");
     // Lo que está en pausa (no contesta) no se ofrece.
     expect(modelosParaClips({ kie: true }).some((m) => m.enPausa)).toBe(false);
     const lite = PREFERIDOS_CLIPS.indexOf("veo-3-1-lite-kie");

@@ -214,6 +214,7 @@ src/
                           y el encargo del servidor igual (puro; lib/reelEstudio.js los re-exporta)
     duracionesVideo.js    Las duraciones del reel POR RUTA con las llaves que hay: «uno» (un video que hace esa duración) o «clips»
                           (un clip por plano y el montaje); ya no hay «sólo Flow» (puro; también el Worker)
+    motorDeVideo.js       EL MOTOR DE LOS VIDEOS: recomendado o uno para todo (agencia o cliente), quién puede con qué y el aviso
     motoresVideo.js       Los MOTORES DE VIDEO de prioridad (el orden, `prioridad` en el catálogo): qué hace bien cada uno y
                           la regla que, tras un desglose, sugiere el principal del video y el de cada toma (puro; Worker y MCP)
     montajeReel.js        «Montarlo aquí»: de los clips (o el video) de un reel al guion de un video animado (el clip a sangre, lo
@@ -642,6 +643,7 @@ src/
     SelectorFecha.jsx     Calendario del mes para escoger una fecha (portal)
     SeccionIA.jsx         Ajustes → IA: modelo, nivel al escribir, nivel del asistente
     SinPreguntarAjuste.jsx  Ajustes → IA → «Crear imágenes sin preguntar»: la casilla y el tope por pedido (sólo el administrador)
+    MotorVideoAjuste.jsx  «El motor de los videos» en Ajustes → IA y en la Marca de un cliente (recomendado o uno para todo)
     SeccionPresupuesto.jsx  Ajustes → presupuesto, qué pasa al llegar, consumo por día/cliente
     SeccionDrive.jsx      Ajustes → Integraciones: conectar Google Drive
     SeccionMeta.jsx       Ajustes → Integraciones: conectar Meta y asignar cuentas
@@ -858,6 +860,7 @@ src/
     calendario/ConMusica.jsx  «Publicar con música» en la pestaña Pieza: la foto → un reel con música (pista con «Escuchar», duración,
                           movimiento) y «Volver a la foto»; el carrusel → a mano con la música de Instagram y su canción (lazy)
     VideoListo.jsx        «¿Está listo este video?»: en la pestaña Subir y en el visor del Estudio (lazy)
+    SelectorMotorVideo.jsx  «Con qué motor» en la caja del costo (Mejorar mi video, Nuevos ganchos): los que pueden, con su precio
     MejorarVideo.jsx      «Mejorar mi video» (color con muestras, escalar, look, cambiar algo, varios ángulos, alargar): el costo
                           antes, el sí, cómo va y «Poner en la publicación»; en la pestaña Pieza y en el visor (lazy, con su CSS)
     NuevosGanchos.jsx     «Nuevos ganchos»: versiones de la entrada (con el momento fuerte, gratis) o entrada y cierre nuevos con
@@ -1186,6 +1189,7 @@ worker/
                           la voz aislada, Gemini o estimado; siempre con su confirmación), la sincronía en R2 (`canciones/…`),
                           crear el borrador con la canción de locución, el ajuste fino y volver a sincronizar
     estudio/ponerPiezas.js  «Poner en una publicación…» del Estudio (POST /api/estudio/<c>/poner): lo de la galería a un post
+    estudio/motorVideo.js   El motor de video de un cliente leído de lo guardado (su kit, el de la agencia, lo apagado)
     estudio/mejoraVideo.js  «Mejorar mi video» en el servidor (POST /api/estudio/<c>/mejorar-video y `mejorar_video` del MCP): el
                           video de ESE cliente medido, el 409 con el costo, el encargo «mejora» y la UNIÓN con el audio original
                           (`pasoUnion` la encarga al Durable Object del render; `ejecutarUnion` es su alarma: clips, /unir por
@@ -1765,6 +1769,7 @@ tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la fo
                           cuentas publicitarias) igual antes y después de que una empresa abra su cuenta y reciba sus redes por
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
 migraciones/d1/0105_publicos.sql  anuncios_clientes.publicos: el último tamaño leído de los públicos, para decidir el plan
+migraciones/d1/0106_motor_video.sql  ajustes_espacio.motor_video: un motor de video para todo (nulo = el recomendado)
 migraciones/d1/0104_cuadro_personas.sql  anuncios_clientes.cuadro: a qué persona y con qué mensaje habla cada anuncio, dicho a mano
 tests/migracion/cuadroPersonas.test.js  El cuadro persona × mensaje contra D1: el GET sin Internet y sólo del estudio aprobado, el
                           PUT que escribe sólo su columna y avisa, la IA de mentira que propone sin guardar, y quién lo ve

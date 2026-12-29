@@ -22,7 +22,7 @@ export const DURACION_REEL_POR_DEFECTO = 10;
 
 /** El orden en que se prefiere cada modelo para UN video: el mismo que el reel (los de prioridad primero, reelPedidos.js). */
 const PREFERIDOS_UNO = PREFERIDOS_REEL;
-/** Y para los clips (animar UNA imagen bien): los de prioridad que animan una imagen, Kling 3.0 primero (reelPedidos.js). */
+/** Y para los clips (animar UNA imagen bien): MiniMax H3 primero (reelPedidos.js). */
 const PREFERIDOS_CLIPS = PREFERIDOS_CLIPS_REEL;
 /**
  * El primer modelo de clips (método de agencia: un clip por plano desde su fotograma, el producto fiel): con su llave,
@@ -55,16 +55,20 @@ const ordenar = (lista, preferidos) => {
 };
 
 /**
+ * `motor`: el motor para todo del cliente o de la agencia (lib/motorDeVideo.js): va delante de los preferidos. Si anima una
+ * imagen, el reel sigue yendo por clips (el método); si no, en UN video en las duraciones que haga.
+ *
  * Cada duración con su ruta y sus modelos (los que tienen llave; la prueba sólo si no hay ninguno de verdad).
  * → [{ segundos, ruta: "uno" | "clips", modelos: [ids], nombre, ayuda }]. Una duración sin forma de hacerse no sale. Pura.
  */
-export function duracionesDeReel(activos = {}) {
+export function duracionesDeReel(activos = {}, motor = "") {
   const uno = modelosParaReel(activos);
-  const clips = ordenar(modelosParaClips(activos), PREFERIDOS_CLIPS);
+  const clips = ordenar(modelosParaClips(activos), [motor, ...PREFERIDOS_CLIPS]);
   const salida = [];
-  const porClips = clips[0]?.id === CLIPS_POR_DEFECTO;
+  const deUno = Boolean(motor) && clips[0]?.id !== motor && uno.some((m) => m.id === motor);
   for (const s of DURACIONES_OBJETIVO) {
-    const hacen = ordenar(uno.filter((m) => haceDuracion(m, s)), PREFERIDOS_UNO);
+    const hacen = ordenar(uno.filter((m) => haceDuracion(m, s)), [motor, ...PREFERIDOS_UNO]);
+    const porClips = deUno ? hacen[0]?.id !== motor : [CLIPS_POR_DEFECTO, motor].includes(clips[0]?.id);
     if (hacen.length && !porClips) {
       salida.push({ segundos: s, ruta: "uno", modelos: hacen.map((m) => m.id), nombre: `${s} s · un video`, ayuda: `Un solo video con ${hacen[0].nombre}, con los fotogramas de storyboard.` });
     } else if (clips.length) {
@@ -75,8 +79,8 @@ export function duracionesDeReel(activos = {}) {
 }
 
 /** La entrada de esa duración (o la más cercana que exista). Pura. */
-export function rutaDeDuracion(activos = {}, segundos = DURACION_REEL_POR_DEFECTO) {
-  const lista = duracionesDeReel(activos);
+export function rutaDeDuracion(activos = {}, segundos = DURACION_REEL_POR_DEFECTO, motor = "") {
+  const lista = duracionesDeReel(activos, motor);
   if (!lista.length) return null;
   return lista.find((d) => d.segundos === Number(segundos)) ?? [...lista].sort((a, b) => Math.abs(a.segundos - segundos) - Math.abs(b.segundos - segundos))[0];
 }
