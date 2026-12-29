@@ -213,7 +213,36 @@ describe("agregar conjuntos a una campaña que ya existe", () => {
     expect(borrados()).toEqual(["/901"]);
   });
 
-  it("no se puede lanzar, ni con presupuesto de campaña, ni en una de otra cuenta", async () => {
+  it("si la campaña reparte su presupuesto, van sin uno propio, el de ella no cambia y se dice antes", async () => {
+    objetos[700].daily_budget = "800";
+    const sinPropio = { ...PEDIDO, conjuntos: [{ ...BASE.conjuntos[0], presupuesto: undefined }] };
+    const r = await llamar("editar_borrador_anuncios", sinPropio);
+    expect(r.texto).toMatch(/SIN presupuesto propio\. La campaña reparte 8,00\sUS\$ al día[^]*Está completo/);
+    const id = idDe(r.texto);
+    expect(borradores()[0].borrador.enCampana).toEqual({ id: "700", nombre: "Presentación", reparte: { diario: 8, total: 0 } });
+    // Cambió el monto en el Ads Manager: se enseña el de ahora.
+    objetos[700].daily_budget = "1000";
+    llamadas = [];
+    const sin = await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id });
+    expect(sin.texto).toMatch(/NO SE CREÓ NADA[^]*reparte 10,00\sUS\$ al día[^]*comparten el de la campaña, 10,00\sUS\$ al día/);
+    expect(escritas()).toEqual([]);
+    const ya = await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true });
+    expect(ya.error, ya.texto).toBe(false);
+    expect(escritas()).toEqual(["/act_111/adsets", "/act_111/adcreatives", "/act_111/ads"]);
+    const { cuerpo } = llamadas.find((l) => l.ruta === "/act_111/adsets");
+    expect(cuerpo).toMatchObject({ campaign_id: "700", status: "PAUSED" });
+    for (const k of ["daily_budget", "lifetime_budget", "bid_strategy"]) expect(cuerpo).not.toHaveProperty(k);
+    expect(objetos[700].daily_budget).toBe("1000");
+  });
+
+  it("con presupuesto total pide fecha de fin; con tope de puja no se agrega", async () => {
+    objetos[700].lifetime_budget = "20000";
+    expect((await llamar("editar_borrador_anuncios", PEDIDO)).texto).toMatch(/hace falta una fecha de fin/);
+    objetos[700].bid_strategy = "COST_CAP";
+    expect(await llamar("editar_borrador_anuncios", PEDIDO)).toMatchObject({ error: true, texto: expect.stringMatching(/tope de puja/) });
+  });
+
+  it("no se puede lanzar, ni si la campaña cambió de tipo de presupuesto, ni en una de otra cuenta", async () => {
     const id = idDe((await llamar("editar_borrador_anuncios", PEDIDO)).texto);
     expect(await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, lanzar: true, confirmado: true })).toMatchObject({ error: true, texto: expect.stringMatching(/nacen en pausa/) });
     // La campaña cambió después de armar el borrador: al crear se vuelve a mirar.
@@ -221,7 +250,12 @@ describe("agregar conjuntos a una campaña que ya existe", () => {
     llamadas = [];
     expect(await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id })).toMatchObject({ error: true, texto: expect.stringMatching(/lo reparte ella/) });
     expect(await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true })).toMatchObject({ error: true, texto: expect.stringMatching(/lo reparte ella/) });
-    expect(await llamar("editar_borrador_anuncios", PEDIDO)).toMatchObject({ error: true, texto: expect.stringMatching(/lo reparte ella/) });
+    expect((await llamar("editar_borrador_anuncios", { cliente: "Óptica", borrador: id, en_campana: "700" })).texto).toMatch(/SIN presupuesto propio/);
+    expect(escritas()).toEqual([]);
+    llamadas = [];
+    // Y al revés: pasó a presupuesto por conjunto.
+    delete objetos[700].daily_budget;
+    expect(await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true })).toMatchObject({ error: true, texto: expect.stringMatching(/cada conjunto lleva su presupuesto/) });
     objetos[700] = { ...objetos[700], daily_budget: undefined, account_id: "999" };
     expect(await llamar("editar_borrador_anuncios", PEDIDO)).toMatchObject({ error: true, texto: expect.stringMatching(/no está en la cuenta/) });
     expect(escritas()).toEqual([]);

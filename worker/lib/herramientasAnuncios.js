@@ -26,7 +26,7 @@ import { difundir } from "./vivo.js";
 import { ahora } from "./ids.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
-  formatoMoneda, estadoAnuncio, rangoInsights, DESTINOS, destinoDe, verWhatsApp, variantesDe, anunciosDelConjunto, validarBorrador, normalizarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO,
+  formatoMoneda, estadoAnuncio, rangoInsights, DESTINOS, destinoDe, verWhatsApp, variantesDe, anunciosDelConjunto, validarBorrador, normalizarBorrador, resumenDeLanzar, reparteLaCampana, textoReparte, OBJETIVOS, TIPOS_CONJUNTO,
 } from "../../src/lib/anuncios.js";
 import { campanaDelBorrador } from "../../src/lib/enCampana.js";
 import { armarArbol } from "../../src/lib/arbolCampanas.js";
@@ -143,10 +143,12 @@ const fila = (n, moneda, que) => {
 /** El borrador en texto: lo que se crea y lo que gasta. `dePagina`: el WhatsApp de la página, si se leyó. */
 function resumenDelBorrador(b, moneda, { dePagina = "" } = {}) {
   const objetivo = OBJETIVOS[b.objetivo]?.nombre ?? b.objetivo;
+  const reparte = reparteLaCampana(b);
   const l = [
     `«${b.nombre || "Sin nombre"}» · ${objetivo}${` · a dónde lleva: ${DESTINOS[destinoDe(b)].nombre}`}${b.formularioNombre ? ` «${b.formularioNombre}»` : b.formularioId ? ` ${b.formularioId}` : ""}`,
     ...(destinoDe(b) === "whatsapp" ? [`Número de WhatsApp: ${verWhatsApp(b.whatsapp) || `FALTA escogerlo (whatsapp en editar_borrador_anuncios)${dePagina ? `; el de la página es ${verWhatsApp(dePagina)}` : ""}`}. Después de crearla no se puede cambiar.`] : []),
     ...(campanaDelBorrador(b) ? [`NO es una campaña nueva: ${b.conjuntos.length === 1 ? "el conjunto va" : "los conjuntos van"} DENTRO de «${b.enCampana.nombre}» [campaña ${b.enCampana.id}], en pausa. Lo que ya corre ahí no se toca.`] : []),
+    ...(reparte ? [`Presupuesto: SIN presupuesto propio. La campaña reparte ${textoReparte(reparte, moneda)} entre todos sus conjuntos y eso no cambia; al encender los nuevos, los que ya corren pueden recibir menos.`] : []),
     `Fechas: desde el ${b.inicio || "—"}${b.fin ? ` hasta el ${b.fin}` : ", sin fecha de fin"}`,
     `Conjuntos (${b.conjuntos.length}):`,
   ];
@@ -157,7 +159,7 @@ function resumenDelBorrador(b, moneda, { dePagina = "" } = {}) {
         : c.tipo === "intereses" ? (pub.intereses ?? []).map((x) => x.nombre).join(", ") : "";
     const monto = Number(c.presupuesto?.monto) || 0;
     l.push(`  ${i + 1}. ${c.nombre ? `${c.nombre} · ` : ""}${TIPOS_CONJUNTO[c.tipo]?.nombre ?? c.tipo}${quien ? ` (${quien})` : ""}`
-      + ` · ${monto ? `${formatoMoneda(monto, moneda)} ${c.presupuesto?.tipo === "total" ? "en total" : "al día"}` : "sin presupuesto"}`
+      + ` · ${reparte ? "sin presupuesto propio" : monto ? `${formatoMoneda(monto, moneda)} ${c.presupuesto?.tipo === "total" ? "en total" : "al día"}` : "sin presupuesto"}`
       + ` · ${pub.edadMin ?? "?"}–${pub.edadMax ?? "?"} años${(pub.excluidos ?? []).length ? ` · sin ${(pub.excluidos ?? []).map((x) => x.nombre).join(", ")}` : ""}`
       + ((pub.puntos ?? []).length ? ` · ${pub.puntos.map((p) => `a ${p.radio} km de ${p.nombre || `${p.lat}, ${p.lng}`}`).join(", ")}` : "")
       + (c.idea ? ` · idea «${c.idea}»: anuncios ${anunciosDelConjunto(b, i).map((k) => k + 1).join(", ") || "ninguno"}` : ""));
@@ -353,7 +355,11 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       // El número que va a salir se dice ANTES: es lo único que Meta no deja corregir después.
       const deQuien = campanaDelBorrador(b);
       const token = confirmado !== true && (deQuien || destinoDe(b) === "whatsapp") ? await lib.conexionMeta(env, acceso).then((x) => lib.exigirPermisos(x)).catch(() => null) : null;
-      if (token && deQuien) hechos.enCampana = await (await import("./campanaExistente.js")).hechoDeCampana(env, token, cuenta, b);
+      if (token && deQuien) {
+        hechos.enCampana = await (await import("./campanaExistente.js")).hechoDeCampana(env, token, cuenta, b);
+        // El presupuesto de la campaña, el de ahora: pudo cambiar desde que se armó el borrador.
+        if (hechos.enCampana?.reparte && b.enCampana.reparte) b.enCampana = { ...b.enCampana, reparte: hechos.enCampana.reparte };
+      }
       if (confirmado !== true && destinoDe(b) === "whatsapp") {
         const { whatsappDeLaPagina } = await import("./whatsappAnuncios.js");
         const w = await whatsappDeLaPagina(env, token, paginaId);

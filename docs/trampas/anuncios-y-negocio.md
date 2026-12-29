@@ -949,7 +949,8 @@ y la Biblioteca.
   (se mandan sólo dígitos con código de país) ni qué contesta si el número no está vinculado: SIN PROBAR contra Meta real.
 - **Agregar conjuntos a una campaña que ya existe es el mismo borrador con `enCampana`** (src/lib/enCampana.js). `crearCampana` borra lo
   que dejó a medias si algo falla: ahí borra SÓLO los conjuntos nuevos, nunca la campaña, que ya corre. No se guarda en
-  `campanas_anuncios` (es única por campaña y «Activar» encendería lo de otro). Con presupuesto de campaña, Meta no deja
-  presupuesto por conjunto: se dice y no se crea. «Lanzar» no va ahí: encendería la campaña entera. SIN PROBAR contra Meta real.
+  `campanas_anuncios` (es única por campaña y «Activar» encendería lo de otro). Con presupuesto de campaña
+  (`enCampana.reparte`), los conjuntos van SIN presupuesto ni puja propios y el de la campaña no se toca: comparten ése. Se compara
+  con Meta al crear: si la campaña cambió de tipo desde que se armó el borrador, no se crea. «Lanzar» no va ahí: encendería la campaña entera. SIN PROBAR contra Meta real.
 - **El número de WhatsApp de cada cliente se guarda** (`anuncios_clientes.whatsapp_anuncios`, 0107): la primera vez se escoge, después sale
   puesto (pantalla y Claude) y al crear queda el último que se usó. Un borrador de antes, sin número, no se crea hasta escogerlo.

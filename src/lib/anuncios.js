@@ -362,7 +362,7 @@ export function normalizarBorrador(b = {}) {
     ...b,
     destino: destinoDe(b),
     // Agregar conjuntos a una campaña que ya existe (src/lib/enCampana.js); null: se crea una nueva.
-    enCampana: b.enCampana?.id ? { id: String(b.enCampana.id), nombre: String(b.enCampana.nombre ?? "") } : null,
+    enCampana: b.enCampana?.id ? { id: String(b.enCampana.id), nombre: String(b.enCampana.nombre ?? ""), ...(reparteLaCampana(b) ? { reparte: reparteLaCampana(b) } : {}) } : null,
     conjuntos: conjuntos.map((c) => ({ ...conjuntoVacio(c?.tipo), ...c, publico: { ...publicoVacio(), ...(c?.publico ?? {}) } })),
     anuncios: anuncios.map((a) => ({
       ...anuncioVacio(), ...a, tarjetas: Array.isArray(a?.tarjetas) ? a.tarjetas : [],
@@ -432,6 +432,9 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
   if (b.fin && !FECHA.test(b.fin)) mal(1, "fin", "La fecha de fin no es válida.");
   if (FECHA.test(b.inicio ?? "") && FECHA.test(b.fin ?? "") && b.fin < b.inicio) mal(1, "fin", "La fecha de fin es anterior a la de inicio.");
 
+  const reparte = reparteLaCampana(b);
+  if (reparte?.total && !b.fin) mal(1, "fin", "Esa campaña tiene un presupuesto total: hace falta una fecha de fin.");
+
   // 2. Los conjuntos
   if (b.conjuntos.length > MAX_CONJUNTOS) mal(2, "conjuntos", `Como mucho ${MAX_CONJUNTOS} conjuntos por campaña.`);
   const varios = b.conjuntos.length > 1;
@@ -444,10 +447,11 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
     const monto = Number(p.monto);
     const menores = aMenores(monto, moneda);
     const minimo = Number(minimoDiario) > 0 ? Number(minimoDiario) : factorMoneda(moneda);
-    if (!["diario", "total"].includes(p.tipo)) m2("presupuesto", "Escoge presupuesto diario o total.");
-    if (!(monto > 0)) m2("monto", "Escribe cuánto quieres gastar.");
-    if (p.tipo === "total" && !b.fin) m2("fin", "Con presupuesto total hace falta una fecha de fin (en el primer paso).");
-    if (monto > 0) {
+    // Si lo reparte la campaña, el conjunto no lleva el suyo: lo que diga el borrador no cuenta.
+    if (!reparte && !["diario", "total"].includes(p.tipo)) m2("presupuesto", "Escoge presupuesto diario o total.");
+    if (!reparte && !(monto > 0)) m2("monto", "Escribe cuánto quieres gastar.");
+    if (!reparte && p.tipo === "total" && !b.fin) m2("fin", "Con presupuesto total hace falta una fecha de fin (en el primer paso).");
+    if (!reparte && monto > 0) {
       const dias = p.tipo === "total" ? Math.max(1, diasEntre(b.inicio, b.fin)) : 1;
       if (menores / dias < minimo) {
         m2("monto", p.tipo === "total"
@@ -675,10 +679,10 @@ export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC
     name: nombreDe(b, "Conjunto", b.conjuntos, indice),
     campaign_id: campanaId,
     status: ESTADO_AL_CREAR,
-    ...(c.presupuesto?.tipo === "total" ? { lifetime_budget: String(monto) } : { daily_budget: String(monto) }),
+    // Con presupuesto de campaña, Meta no admite ni presupuesto ni puja en el conjunto: los pone ella.
+    ...(reparteLaCampana(b) ? {} : { ...(c.presupuesto?.tipo === "total" ? { lifetime_budget: String(monto) } : { daily_budget: String(monto) }), bid_strategy: "LOWEST_COST_WITHOUT_CAP" }),
     billing_event: "IMPRESSIONS",
     optimization_goal: opt.optimizacion,
-    bid_strategy: "LOWEST_COST_WITHOUT_CAP",
     ...(opt.destino ? { destination_type: opt.destino } : {}),
     ...(promovido ? { promoted_object: json(promovido) } : {}),
     targeting: json(segmentacion(c.publico, { especial, tipo: c.tipo, sinWhatsApp: !conWhatsApp })),
@@ -839,9 +843,24 @@ export function cuerpoAnuncio(b, { conjuntoId, creativoId, nombre = "" }) {
   };
 }
 
-/** Cuánto suma el presupuesto de los conjuntos: { diario, total } (null si no hay de ese tipo). Pura. */
+/**
+ * Si los conjuntos van a una campaña que ya existe y que reparte ELLA su presupuesto: { diario, total } en la moneda de
+ * la cuenta (0 si no es de ese tipo); null si cada conjunto lleva el suyo. Pura.
+ */
+export function reparteLaCampana(b) {
+  const r = b?.enCampana?.id ? b.enCampana.reparte : null;
+  const diario = Number(r?.diario) || 0;
+  const total = Number(r?.total) || 0;
+  return diario > 0 || total > 0 ? { diario, total } : null;
+}
+
+/** «8,00 US$ al día», lo que reparte la campaña. Pura. */
+export const textoReparte = (r, moneda = "USD") => (r.diario ? `${formatoMoneda(r.diario, moneda)} al día` : `${formatoMoneda(r.total, moneda)} en total`);
+
+/** Cuánto suma el presupuesto de los conjuntos: { diario, total } (null si no hay de ese tipo, o si lo reparte la campaña). Pura. */
 export function presupuestoDelBorrador(entrada) {
   const b = normalizarBorrador(entrada);
+  if (reparteLaCampana(b)) return { diario: null, total: null };
   const suma = (tipo) => b.conjuntos.filter((c) => c.presupuesto?.tipo === tipo).reduce((n, c) => n + (Number(c.presupuesto?.monto) || 0), 0);
   const diario = suma("diario");
   const total = suma("total");
@@ -868,6 +887,8 @@ export function resumenDeLanzar(entrada, moneda = "USD") {
   const dias = b.fin ? Math.max(1, diasEntre(b.inicio, b.fin)) : null;
   const enMes = diario ? diario * Math.min(30, dias ?? 30) : 0;
   const partes = [];
+  const reparte = reparteLaCampana(b);
+  if (reparte) partes.push(`No suma presupuesto: comparte el de la campaña (${textoReparte(reparte, moneda)})`);
   if (diario) partes.push(`${formatoMoneda(diario, moneda)} al día`);
   if (diario) partes.push(`hasta ${formatoMoneda(enMes, moneda)} ${dias != null && dias < 30 ? `en sus ${dias} ${dias === 1 ? "día" : "días"}` : "en 30 días"}`);
   if (total) partes.push(`${formatoMoneda(total, moneda)} en total de los conjuntos con presupuesto total`);

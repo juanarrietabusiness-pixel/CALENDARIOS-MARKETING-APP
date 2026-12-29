@@ -24,7 +24,7 @@
 // pago se leen como dice su documentación. Por eso lo que viene de esas lecturas nunca bloquea solo: va en amarillo.
 // ============================================================
 
-import { validarBorrador, normalizarBorrador, destinoDe, variantesDe, anunciosDelConjunto, puntoDelLocal, OBJETIVOS, CATEGORIAS_ESPECIALES, etiquetasDelAnuncio, whatsappDe, verWhatsApp } from "./anuncios.js";
+import { validarBorrador, normalizarBorrador, destinoDe, variantesDe, anunciosDelConjunto, puntoDelLocal, OBJETIVOS, CATEGORIAS_ESPECIALES, etiquetasDelAnuncio, whatsappDe, verWhatsApp, reparteLaCampana, textoReparte } from "./anuncios.js";
 import { fraseQueCaduca, fraseSobreQuienLee, invitaAlDestino, primeraLinea, casiIguales, PRIMERA_LINEA } from "./pauta.js";
 import { ENLACE_CONDICIONES } from "./formulariosMeta.js";
 import { sinTildes, PROMESA, SENALES_CATEGORIA, tiposDeNegocioEn, MIRAR_EN_LA_PIEZA } from "./politicasAnuncio.js";
@@ -152,6 +152,8 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
     if (!c) poner({ id: "en-campana", grupo: "campana", luz: "manual", titulo: `Los conjuntos van dentro de ${cual}`, texto: "No se pudo leer esa campaña. Al crear se comprueba que los admita." });
     else if (c.problemas?.length) c.problemas.forEach((t, i) => poner({ id: `en-campana:${i}`, grupo: "campana", luz: "rojo", paso: 1, titulo: `No se pueden agregar conjuntos a ${cual}`, texto: t }));
     else poner({ id: "en-campana", grupo: "campana", luz: "verde", titulo: `Los conjuntos van dentro de ${cual}`, texto: `Nacen en pausa${c.encendida ? " aunque la campaña esté encendida" : ""}, y lo que ya corre no se toca.` });
+    const reparte = c?.reparte ?? reparteLaCampana(b);
+    if (reparte && !c?.problemas?.length) poner({ id: "en-campana-reparte", grupo: "campana", luz: "amarillo", titulo: `Sin presupuesto propio: comparten el de la campaña, ${textoReparte(reparte, moneda)}`, texto: "Ese presupuesto no cambia. Al encender los conjuntos nuevos, Meta lo reparte entre todos y los que ya corren pueden recibir menos." });
   }
 
   const todoElTexto = sinTildes([b.nombre, ...b.anuncios.flatMap(textosDe)].join(" \n "));
