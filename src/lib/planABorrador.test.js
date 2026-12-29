@@ -100,15 +100,14 @@ describe("del plan de campañas al borrador de Anuncios → Crear", () => {
     expect(c2.delPlan.lugar).toBe("");
     expect(c2.delPlan.texto).toMatch(/Falta el lugar/);
     expect(c2.publico.sexo).toBe("todos");
-    // El primer texto y el primer título, donde siempre; del 2 al 5, aparte (el sexto no cabe en Meta).
-    expect(b.anuncios[0]).toMatchObject({ texto: "Uno", titulo: "T1", delPlan: { textos: ["Dos", "Tres", "Cuatro", "Cinco"], titulos: ["T2"], reserva: false } });
+    // El primer texto y el primer título, donde siempre; del 2 al 5, en sus listas: van todos a Meta (el sexto no cabe en Meta).
+    expect(b.anuncios[0]).toMatchObject({ texto: "Uno", titulo: "T1", textos: ["Dos", "Tres", "Cuatro", "Cinco"], titulos: ["T2"] });
     expect(b.anuncios[1].delPlan).toBeUndefined();
     // Los dos últimos son de reserva: lo dice su nombre (todo se crea en pausa; no nacen «apagados»).
     expect(b.anuncios[2].nombre).toMatch(/ · reserva$/);
-    expect(b.anuncios[2].delPlan).toMatchObject({ reserva: true, textos: [] });
+    expect(b.anuncios[2].delPlan).toMatchObject({ reserva: true });
     expect(b.anuncios[3].nombre).toMatch(/ · reserva$/);
     expect(b.anuncios[0].nombre).not.toMatch(/reserva/);
-    expect(avisos.join(" ")).toMatch(/del 2 al 5/);
     expect(avisos.join(" ")).toMatch(/2 anuncios van de reserva/);
     expect(avisos.join(" ")).toMatch(/dónde se muestran/);
     expect(avisos.join(" ")).toMatch(/palabras para buscar/);

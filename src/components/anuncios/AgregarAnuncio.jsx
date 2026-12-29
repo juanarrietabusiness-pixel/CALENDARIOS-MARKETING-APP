@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "../Icon";
+import FormularioMeta from "./FormularioMeta";
 import { EditorAnuncio, ListaDeRevision, VistaPrevia } from "./EditorAnuncio";
 import { useDialogA11y } from "../../hooks/useDialogA11y";
 import { useMediosDelAnuncio } from "../../hooks/useMediosDelAnuncio";
@@ -113,7 +114,7 @@ export default function AgregarAnuncio({ clientId = "", cuenta = "", conjunto, r
   }, [videoPendiente, cliente]);
 
   const contexto = datos?.contexto ?? null;
-  const whatsapp = contexto?.destino === "whatsapp";
+  const destino = contexto?.destino ?? "web";
   const revision = useMemo(
     () => (contexto ? revisionDelAnuncio({ anuncio: a, contexto, revisados, moneda: contexto.moneda, hoy: datos.hoy, hechos: datos.hechos ?? {} }) : null),
     [a, contexto, revisados, datos],
@@ -166,7 +167,7 @@ export default function AgregarAnuncio({ clientId = "", cuenta = "", conjunto, r
             <h2 id={`${ids}-t`} className="agr-titulo">{titulo}</h2>
             <p className="hint agr-sub">
               Conjunto «{contexto?.conjunto.nombre ?? conjunto.nombre}»{(contexto?.campana.nombre ?? conjunto.campana) ? ` de la campaña «${contexto?.campana.nombre ?? conjunto.campana}»` : ""}
-              {contexto ? ` · lleva a ${whatsapp ? "WhatsApp" : "un enlace"}` : ""}
+              {contexto ? ` · lleva a ${{ whatsapp: "WhatsApp", formulario: "un formulario de Meta", local: "tu local" }[destino] ?? "un enlace"}` : ""}
             </p>
           </div>
           <button type="button" className="btn-icon" onClick={onCerrar} disabled={trabajando} aria-label="Cerrar"><Icon name="close" /></button>
@@ -225,11 +226,12 @@ export default function AgregarAnuncio({ clientId = "", cuenta = "", conjunto, r
               </p>
               <div className="agr-dos">
                 <div className="agr-editor">
-                  <EditorAnuncio a={a} i={0} ids={ids} whatsapp={whatsapp} lista={medios.lista} subir={medios.subir} subiendo={medios.subiendo}
+                  {destino === "formulario" && <FormularioMeta clientId={cliente} valor={a.formularioId} onEscoger={(f) => ponerA({ formularioId: f.id })} />}
+                  <EditorAnuncio a={a} i={0} ids={ids} destino={destino} lista={medios.lista} subir={medios.subir} subiendo={medios.subiendo}
                     ponerA={ponerA} fuente={medios.fuente} onFuente={medios.setFuente} plegado nombrePorDefecto={nombrePorDefecto} />
                   {medios.fallo && <p className="hint" role="alert">{medios.fallo}</p>}
                 </div>
-                <VistaPrevia a={a} cliente={nombreCliente || "Tu página"} whatsapp={whatsapp} />
+                <VistaPrevia a={a} cliente={nombreCliente || "Tu página"} destino={destino} />
               </div>
               <ListaDeRevision revision={revision} revisando={revisando} fallo={falloRevision} onAceptar={aceptar} onRevisar={revisar} />
               {fallo && <p role="alert" className="notice notice-error">{fallo}</p>}

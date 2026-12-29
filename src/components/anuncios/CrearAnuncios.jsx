@@ -24,6 +24,8 @@ import { zonaDelEspacio } from "../../lib/zona";
 // ============================================================
 
 const AsistenteCampana = lazy(() => import("./AsistenteCampana"));
+const LoteACampana = lazy(() => import("./LoteACampana"));
+const PublicosMeta = lazy(() => import("./PublicosMeta"));
 const CuadroPersonas = lazy(() => import("./CuadroPersonas"));
 
 const cuando = (iso) => {
@@ -45,6 +47,7 @@ export default function CrearAnuncios({ client, slug = "", yo = {}, pulso = 0, o
   // Tras crear una campaña: qué quedó en Meta, qué no y qué falta a mano (lo que volvió a leer el servidor).
   const [quedo, setQuedo] = useState(null);
   const [fallo, setFallo] = useState("");
+  const [conLote, setConLote] = useState(false);
 
   const leerBorradores = useCallback(async () => {
     try {
@@ -161,11 +164,22 @@ export default function CrearAnuncios({ client, slug = "", yo = {}, pulso = 0, o
         <div className="crear-anuncios-cabeza">
           <h2 id="crear-borradores" className="crear-anuncios-titulo">Borradores</h2>
           {!soloLectura && (
+            <button type="button" className="btn btn-secondary btn-sm" aria-expanded={conLote} onClick={() => setConLote((x) => !x)}>
+              <Icon name="image" size={14} /> Con varias piezas
+            </button>
+          )}
+          {!soloLectura && (
             <button type="button" className="btn btn-primary btn-sm" disabled={!cuenta} onClick={() => { setAviso(""); setQuedo(null); setEditando({ inicial: null, borradorId: null }); }}>
               <Icon name="plus" size={14} /> Nueva campaña
             </button>
           )}
         </div>
+        {conLote && (
+          <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
+            <LoteACampana clientId={clientId} onCancelar={() => setConLote(false)}
+              onListo={(d, avisos) => { setConLote(false); setAviso(["Borrador armado.", ...avisos].join(" ")); void leerBorradores(); if (cuenta) setEditando({ inicial: d.borrador, borradorId: d.id, origen: d.origen }); }} />
+          </Suspense>
+        )}
         {borradores === null ? <p className="hint" role="status">Cargando…</p> : !borradores.length ? (
           <p className="hint">No hay borradores. Lo que armes y guardes como «Borrador en el calendario» queda aquí, para seguirlo aquí o desde Claude.</p>
         ) : (
@@ -208,6 +222,15 @@ export default function CrearAnuncios({ client, slug = "", yo = {}, pulso = 0, o
           <CuadroPersonas key={clientId} clientId={clientId} slug={slug} soloLectura={soloLectura} pulso={pulso} />
         </Suspense>
       </section>
+
+      {cuenta && (
+        <section className="card crear-anuncios-bloque" aria-labelledby="crear-publicos">
+          <h2 id="crear-publicos" className="crear-anuncios-titulo">Públicos</h2>
+          <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
+            <PublicosMeta key={clientId} clientId={clientId} soloLectura={soloLectura} />
+          </Suspense>
+        </section>
+      )}
 
       {cuenta && (
         <section className="card crear-anuncios-bloque" aria-labelledby="crear-mejores">

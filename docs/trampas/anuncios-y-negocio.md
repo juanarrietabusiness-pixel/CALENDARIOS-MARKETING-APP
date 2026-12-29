@@ -923,3 +923,20 @@ y la Biblioteca.
   cambia con `campana`.
 - **Los textos de error no hablan de la pantalla en que se escribieron** («Escógela arriba»): el mismo error lo lee Claude. Se
   dice dónde se arregla (Anuncios → Cuentas y campañas), y `mcpEmpresa.js` traduce esa frase ENTERA: si cambia una, cambia la otra.
+- **Varios textos por anuncio** van en `asset_feed_spec` (hasta 5 textos, 5 títulos y 5 descripciones; un carrusel, uno). Si
+  Meta no lo admite, `crearCreativo` lo repite con el primero y avisa: el anuncio no se pierde. SIN PROBAR contra Meta real.
+- **Formularios de Meta**: crearlos y leerlos pide `pages_manage_ads` (más `ads_management`, `pages_show_list` y
+  `pages_read_engagement`), y ese permiso tiene que estar en la configuración de inicio de sesión de la app de Meta; leer los datos
+  que dejan, `leads_retrieval`. La página acepta una vez las condiciones de clientes potenciales. Un formulario no se edita ni
+  se borra: por eso pregunta antes de crearse.
+- **Local**: Meta va por DISTANCIA (`custom_locations`, 1 a 80 km; 25 con categoría especial) y no admite a la vez el país. No se
+  cuentan visitas: se optimiza el alcance. Un enlace corto de Google Maps no trae coordenadas.
+- **Públicos**: «escribieron» por la API es Messenger e Instagram; quien escribió por WHATSAPP no se puede sacar de ahí: va como
+  lista de clientes. Una lista exige haber aceptado sus condiciones en el Ads Manager, y sale del navegador ya cifrada. Advantage+
+  y el original (manual) no se crean: se escogen en el conjunto. «Vieron un video» se arma en el Ads Manager.
+- **El tamaño de un público decide el plan sólo cuando Meta lo dice**: `chico` es «existe y Meta no llega a unas 1.000». Uno que no
+  existe o que se está llenando NO es pequeño, y la presentación no se quita nunca.
+- **Un conjunto por idea** sólo con historial, 1.000 $ al mes, dos ideas o más del estudio aprobado y presupuesto para cada una;
+  se apaga con `ajustes.porIdea: false`. En el borrador, cada anuncio lleva su `conjuntos` y `anunciosDelConjunto` lo respeta.
+- **`piezaClave` no es `medio`**: la pieza está en R2 y todavía no en Meta. Un borrador así no se puede crear hasta subirla
+  («Subir las N piezas», o `subir_piezas` por MCP).

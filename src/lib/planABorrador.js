@@ -12,9 +12,9 @@
 //   · El presupuesto va SIEMPRE por conjunto en el borrador: si el plan lo pone en la campaña, se reparte.
 //   · La pieza de un hueco es una publicación del calendario: va como `piezaPostId` y el editor la ofrece para subirla
 //     a Meta (no se sube sola al convertir).
-//   · Los textos: el primer texto principal, el primer título, la descripción y el botón (si el editor lo tiene). El
-//     editor crea cada anuncio con UN texto y UN título: los demás del plan (del 2 al 5) viajan en `anuncio.delPlan`
-//     ({ textos, titulos }) para no perderse y se avisa: se añaden en el Ads Manager.
+//   · Los textos: todos (hasta cinco textos y cinco títulos), la descripción y el botón (si el editor lo tiene).
+//   · El TIPO DE CLIENTE al que le habla cada anuncio, en `anuncio.perfil` (lo enseña el editor y lo lee quien escribe).
+//   · Con UN CONJUNTO POR IDEA, cada conjunto y sus anuncios llevan la misma `idea`: así cada uno va sólo en el suyo.
 //   · El LUGAR y los INTERESES: el país va a `publico.paises` si el plan lo reconoce; el lugar escrito y las palabras
 //     para buscar los intereses van en `conjunto.delPlan` (`lugar`, `intereses`) y dentro de su `texto`, que es lo que
 //     el editor enseña. Los intereses del plan son PALABRAS del estudio, no intereses de Meta: se buscan en el editor.
@@ -23,7 +23,7 @@
 // ============================================================
 
 import { borradorVacio, conjuntoVacio, anuncioVacio, normalizarBorrador, BOTONES, PAISES, MAX_CONJUNTOS, MAX_ANUNCIOS, EDAD_MIN, EDAD_MAX } from "./anuncios.js";
-import { publicoDe, textoIntereses, FALTA_LUGAR } from "./planCiclo.js";
+import { publicoDe, textoIntereses, huecosDeCampana, ideaDelHueco, FALTA_LUGAR } from "./planCiclo.js";
 import { idDeHueco } from "./anunciosPlan.js";
 import { nombreDeNivel } from "./consciencia.js";
 
@@ -74,8 +74,21 @@ export function publicoDeLaCuenta(idPlan, publicos = []) {
   return lista.find(vale) ?? null;
 }
 
+/**
+ * TODOS los públicos de la cuenta que cubren uno del plan. Cuando se crean desde aquí puede haber uno por red
+ * («Interactuaron · 30 días · Instagram»): van los que se llamen igual o empiecen así; si no hay, el de
+ * `publicoDeLaCuenta`. Pura.
+ */
+export function publicosDeLaCuentaPorId(idPlan, publicos = []) {
+  const nombre = sinTildes(publicoDe(idPlan)?.nombre ?? "");
+  const suyos = nombre ? (Array.isArray(publicos) ? publicos : []).filter((p) => p?.id && (sinTildes(p.nombre) === nombre || sinTildes(p.nombre).startsWith(`${nombre} ·`))) : [];
+  const uno = suyos.length ? null : publicoDeLaCuenta(idPlan, publicos);
+  return suyos.length ? suyos : uno ? [uno] : [];
+}
+
 /** Qué tipo de conjunto del editor es uno del plan. */
 const tipoDelEditor = (x) => (x.tipo === "intereses" || x.tipo === "advantage" ? x.tipo
+  : x.tipo === "idea" ? "advantage"
   : x.tipo === "similares" ? "similares"
     : (x.publico?.publicos ?? []).length ? "personalizados" : "abierto");
 
@@ -101,8 +114,9 @@ export function borradorDelPlan(c, { hoy = "", anuncios = {}, publicos = [] } = 
       const hallados = [];
       const sinCuenta = [];
       for (const id of ids ?? []) {
-        const p = publicoDeLaCuenta(id, publicos);
-        if (p) { if (!hallados.some((h) => h.id === p.id)) hallados.push({ id: String(p.id), nombre: p.nombre }); } else sinCuenta.push(publicoDe(id)?.nombre ?? id);
+        const suyos = publicosDeLaCuentaPorId(id, publicos);
+        for (const p of suyos) if (!hallados.some((h) => h.id === String(p.id))) hallados.push({ id: String(p.id), nombre: p.nombre });
+        if (!suyos.length) sinCuenta.push(publicoDe(id)?.nombre ?? id);
       }
       return { hallados, sinCuenta };
     };
@@ -119,6 +133,7 @@ export function borradorDelPlan(c, { hoy = "", anuncios = {}, publicos = [] } = 
     return {
       ...vacio,
       nombre: String(x.nombre ?? "").slice(0, 80),
+      ...(x.idea ? { idea: x.idea } : {}),
       presupuesto: { tipo: "diario", monto: monto ? String(monto) : "" },
       publico: {
         ...vacio.publico,
@@ -142,21 +157,21 @@ export function borradorDelPlan(c, { hoy = "", anuncios = {}, publicos = [] } = 
   });
 
   // Los anuncios: uno por hueco, con su pieza y sus textos.
-  let conMas = 0;
   let deReserva = 0;
-  const n = Math.max(1, Math.min(MAX_ANUNCIOS, Number(c?.anunciosPorConjunto) || 1));
+  const n = Math.max(1, Math.min(MAX_ANUNCIOS, huecosDeCampana(c) || 1));
   const lista = Array.from({ length: n }, (_, k) => {
     // El plan armado trae sus huecos en `c.anuncios` ({ n, pieza, textos, angulo }); si no, lo guardado por hueco.
     const h = (Array.isArray(c?.anuncios) ? c.anuncios.find((x) => x?.n === k + 1) : null) ?? anuncios?.[idDeHueco(c?.id, k + 1)] ?? {};
     const t = h.textos ?? {};
     const nivel = c?.nivelesAnuncios?.[k];
+    const idea = ideaDelHueco(c, k, h.angulo || c?.angulosHuecos?.[k]);
+    const perfil = h.persona?.nombre || c?.personasHuecos?.[k]?.nombre || "";
     const angulo = h.angulo?.nombre || c?.angulosHuecos?.[k]?.nombre || "";
     const boton = BOTONES.some((b) => b.id === t.boton) ? t.boton : "LEARN_MORE";
-    // Los textos 2 al 5 y los demás títulos: el editor crea el anuncio con uno, así que viajan aparte.
+    // Los textos 2 al 5 y los demás títulos: se suben todos (Meta enseña a cada quien la combinación que mejor funciona).
     const masTextos = (Array.isArray(t.textos) ? t.textos : []).slice(1, 5).map((x) => String(x ?? "")).filter(Boolean);
     const masTitulos = (Array.isArray(t.titulos) ? t.titulos : []).slice(1, 5).map((x) => String(x ?? "")).filter(Boolean);
     const reserva = Boolean(c?.reservas?.[k]);
-    if (masTextos.length || masTitulos.length) conMas += 1;
     if (reserva) deReserva += 1;
     return {
       ...anuncioVacio(),
@@ -164,12 +179,15 @@ export function borradorDelPlan(c, { hoy = "", anuncios = {}, publicos = [] } = 
       texto: String(t.textos?.[0] ?? ""),
       titulo: String(t.titulos?.[0] ?? ""),
       descripcion: String(t.descripcion ?? ""),
+      ...(masTextos.length ? { textos: masTextos } : {}),
+      ...(masTitulos.length ? { titulos: masTitulos } : {}),
+      ...(perfil ? { perfil } : {}),
+      ...(idea ? { idea } : {}),
       boton,
       ...(h.pieza?.postId ? { piezaPostId: h.pieza.postId } : {}),
-      ...(masTextos.length || masTitulos.length || reserva ? { delPlan: { textos: masTextos, titulos: masTitulos, reserva } } : {}),
+      ...(reserva ? { delPlan: { reserva } } : {}),
     };
   });
-  if (conMas) avisos.push(`El editor crea cada anuncio con un texto y un título: los demás del plan (del 2 al 5) quedan guardados con el borrador pero no se suben; añádelos en el Ads Manager (están en el plan, en «Textos de los anuncios»).`);
   if (deReserva) avisos.push(`${deReserva === 1 ? "Un anuncio va" : `${deReserva} anuncios van`} de reserva (su nombre lo dice): todo se crea en pausa; al encender la campaña, deja ésos apagados.`);
   if (conjuntos.some((x) => x.delPlan.lugar === "")) avisos.push("El plan no sabe dónde se muestran los anuncios: revisa el país o la ciudad de cada conjunto.");
   if (conjuntos.some((x) => x.delPlan.intereses?.length)) avisos.push("Los intereses del plan son palabras para buscar: en el conjunto de intereses, búscalas y escoge los que Meta ofrezca.");

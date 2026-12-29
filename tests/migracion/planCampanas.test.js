@@ -281,7 +281,7 @@ describe("la estrategia entera: qué vas a hacer, el reparto a mano y los anunci
     expect(prompt).toMatch(/CÓMO SE LE HABLA A CADA NIVEL/);
     expect(prompt).toMatch(/1\. Campaña de presentación[^\n]*nivel Inconsciente/);
     expect(prompt).toMatch(/Se monta con la PUBLICACIÓN YA SUBIDA[\s\S]*Escribe SÓLO "titulos" y "descripcion"/);
-    expect(prompt).toMatch(/2\. Campaña de evaluación[^\n]*\n {3}Se monta SUBIENDO LA PIEZA/);
+    expect(prompt).toMatch(/2\. Campaña de evaluación[^\n]*\n(?: {3}Le habla a este tipo de cliente[^\n]*\n)? {3}Se monta SUBIENDO LA PIEZA/);
     expect(prompt).toMatch(/Sofá cama[^\n]*precio: \$450/);
     const [pre, eva] = out.plan.campanas;
     expect(pre.anuncios[0]).toMatchObject({ como: "publicacion", ia: true, textos: { textos: [], titulos: ["El sofá que se abre en 10 s"], descripcion: "Envío gratis" } });

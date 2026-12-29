@@ -26,6 +26,7 @@
 import { graph } from "./meta.js";
 import { pixelesConSalud } from "./anuncios.js";
 import { leerMercado } from "./mercado.js";
+import { formulariosDelCliente } from "./publicosAnuncios.js";
 import { revisionPrevia, enlacesDelBorrador } from "../../src/lib/revisionPrevia.js";
 import { normalizarBorrador, destinoDe, OBJETIVOS } from "../../src/lib/anuncios.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
@@ -49,7 +50,7 @@ export async function hechosGuardados(acceso, { cliente, cuenta }) {
   return {
     paginaId: pagina?.externo_id ?? null,
     hechos: {
-      estadoCuenta: cuenta?.estado ?? null, pago: null, whatsapp: null, pixeles: null, enlaces: {},
+      estadoCuenta: cuenta?.estado ?? null, pago: null, whatsapp: null, pixeles: null, formularios: null, enlaces: {},
       pagina: Boolean(pagina), instagram: Boolean(instagram), catalogo: mercado.catalogo ?? [],
     },
   };
@@ -130,16 +131,17 @@ export async function revisarBorrador(env, acceso, { cliente, cuenta, borrador, 
   const b = normalizarBorrador(borrador ?? {});
   const { hechos, paginaId } = await hechosGuardados(acceso, { cliente, cuenta });
   const whatsapp = destinoDe(b) === "whatsapp";
-  const conPixel = !whatsapp && Boolean(OBJETIVOS[b.objetivo]?.pixel) && String(b.pixelId ?? "").trim();
+  const conPixel = destinoDe(b) === "web" && Boolean(OBJETIVOS[b.objetivo]?.pixel) && String(b.pixelId ?? "").trim();
   const nada = Promise.resolve(null);
   const enlaces = enlacesDelBorrador(b).slice(0, MAX_ENLACES);
   // En una campaña de VENTAS en la web, además de que el píxel esté vivo, cuántas compras registró (una lectura más).
   const conCompras = conPixel && b.objetivo === "OUTCOME_SALES";
-  const [deCuenta, dePagina, pixeles, compras28, ...abiertos] = await Promise.all([
+  const [deCuenta, dePagina, pixeles, compras28, formularios, ...abiertos] = await Promise.all([
     token && cuenta?.externo_id ? graph(env, token, `/${cuenta.externo_id}`, { params: { fields: "account_status,funding_source" } }).catch(() => null) : nada,
     token && whatsapp && paginaId ? graph(env, token, `/${paginaId}`, { params: { fields: "has_whatsapp_number,whatsapp_number" } }).catch(() => null) : nada,
     token && conPixel ? pixelesConSalud(env, token, cuenta).catch(() => null) : nada,
     token && conCompras ? comprasDelPixel(env, token, conPixel) : nada,
+    token && destinoDe(b) === "formulario" ? formulariosDelCliente(env, acceso, { cliente }).catch(() => null) : nada,
     ...enlaces.map((e) => probarEnlace(e)),
   ]);
   if (deCuenta) {
@@ -153,6 +155,7 @@ export async function revisarBorrador(env, acceso, { cliente, cuenta, borrador, 
   hechos.pixeles = Array.isArray(pixeles) && compras28 !== null
     ? pixeles.map((p) => (String(p.id) === String(conPixel) ? { ...p, compras28 } : p))
     : pixeles;
+  hechos.formularios = formularios;
   enlaces.forEach((e, i) => { if (abiertos[i]) hechos.enlaces[e] = abiertos[i]; });
   const hoy = fechaEnZona(new Date(), cuenta?.zona_horaria || "America/Panama");
   const revision = revisionPrevia({ borrador, moneda: cuenta?.moneda || "USD", minimoDiario: cuenta?.minimo_diario ?? null, hoy, hechos, ahora: new Date() });

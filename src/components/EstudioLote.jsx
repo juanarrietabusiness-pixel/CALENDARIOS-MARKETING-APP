@@ -35,6 +35,10 @@ import { fechaEnZona } from "../lib/agenda";
 import { MONTHS } from "../constants";
 import { uid } from "../utils";
 import { avisoDeLoQueFalta } from "../lib/materialTipo";
+import { borradorDeLote, piezaDeLote } from "../lib/loteABorrador";
+import { guardarBorrador as guardarCampana } from "../lib/anunciosApi";
+import { construirRuta, navegar } from "../lib/rutas";
+import { zonaDelEspacio } from "../lib/zona";
 import "./EstudioLote.css";
 
 // ============================================================
@@ -566,6 +570,23 @@ export default function EstudioLote({ client, motores, productosConFotos = [], a
     for (const i of elegidas) if (elegida(i.id) && !llevadas[i.id] && (i.fecha || fechas[i.id])) await llevar(i);
     setLlevandoTodas(false);
   };
+  /** Las listas, como borrador de campaña: un anuncio por pieza, sin publicarlas ni ponerlas en el calendario. */
+  const paraCampana = elegidas.filter((i) => elegida(i.id));
+  const [llevandoCampana, setLlevandoCampana] = useState(false);
+  const aCampana = async () => {
+    setLlevandoCampana(true);
+    try {
+      const piezas = paraCampana.map((idea) => {
+        const lista = guiadoDe(idea) ? (resultados[idea.id]?.opciones?.[0]?.archivos ?? [elegida(idea.id)]) : [elegida(idea.id)];
+        const p = piezaDeLote(publicacionDePieza({ id: idea.id, idea: { ...idea, pauta: idea.pauta ?? {} }, archivos: lista, formato: fmtDe(idea), producto: productoDe(idea) }));
+        return { ...p, angulo: idea.anguloNombre || p.angulo };
+      });
+      const { borrador: campana } = borradorDeLote(piezas, { hoy: fechaEnZona(new Date(), zonaDelEspacio()), nombre: `Lote · ${productoDe(paraCampana[0])?.nombre ?? "anuncios"}` });
+      const d = await guardarCampana(clienteId, { borrador: campana, nombre: campana.nombre, origen: "lote" });
+      onCerrar();
+      navegar(`${construirRuta({ cliente: clienteId, pestana: "anuncios", seccion: "crear" })}?borrador=${encodeURIComponent(d.id)}`);
+    } catch (e) { setAviso({ ok: false, texto: e.message }); setLlevandoCampana(false); }
+  };
   const porLlevar = elegidas.filter((i) => elegida(i.id) && !llevadas[i.id] && (i.fecha || fechas[i.id])).length;
 
   // Los grupos del paso 2: por nivel, por deseo y perfil, por tipo o el mes.
@@ -1020,6 +1041,11 @@ export default function EstudioLote({ client, motores, productosConFotos = [], a
               {!creando && onLlevar && porLlevar > 0 && (
                 <button type="button" className="btn btn-secondary" disabled={llevandoTodas} onClick={llevarTodas}>
                   <Icon name="calendar" size={18} /> {llevandoTodas ? "Llevando…" : porLlevar === 1 ? "Llevar al calendario" : `Llevar las ${porLlevar} al calendario`}
+                </button>
+              )}
+              {!creando && alcance === "anuncios" && paraCampana.length > 0 && (
+                <button type="button" className="btn btn-secondary" disabled={llevandoCampana} onClick={aCampana} title="Un anuncio por pieza, sin publicarlas en las redes">
+                  <Icon name="megaphone" size={18} /> {llevandoCampana ? "Armando…" : "Armar una campaña con ellas"}
                 </button>
               )}
               {enServidor && !creando && (

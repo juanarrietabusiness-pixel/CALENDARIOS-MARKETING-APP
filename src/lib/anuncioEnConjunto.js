@@ -32,7 +32,7 @@ const enPausa = (x) => String(x?.status ?? "").toUpperCase() === "PAUSED";
 /** A dónde puede llevar un conjunto para que el calendario sepa armarle un anuncio (lo mismo que arma al crear campañas). */
 const DESTINOS_WEB = new Set(["", "UNDEFINED", "WEBSITE", "ON_POST"]);
 const NOMBRE_DESTINO = Object.freeze({
-  MESSENGER: "Messenger", INSTAGRAM_DIRECT: "los mensajes de Instagram", ON_AD: "un formulario dentro de Meta", APP: "una aplicación",
+  MESSENGER: "Messenger", INSTAGRAM_DIRECT: "los mensajes de Instagram", APP: "una aplicación",
   PHONE_CALL: "una llamada", ON_VIDEO: "un video", ON_PAGE: "la página de Facebook", ON_EVENT: "un evento", SHOP_AUTOMATIC: "la tienda de Meta",
 });
 
@@ -45,13 +45,14 @@ export function contextoDelConjunto(conjunto = {}) {
   const campana = conjunto.campaign ?? {};
   const tipo = String(conjunto.destination_type ?? "").toUpperCase();
   const objetivo = objetivoODAX(campana.objective) ?? "";
-  const destino = tipo === "WHATSAPP" ? "whatsapp" : "web";
+  const destino = tipo === "WHATSAPP" ? "whatsapp" : tipo === "ON_AD" ? "formulario" : "web";
   const promovido = conjunto.promoted_object ?? {};
   const quien = conjunto.daily_budget || conjunto.lifetime_budget ? conjunto : campana;
   let motivoNo = "";
   if (!objetivo) motivoNo = `La campaña es de «${nombreObjetivo(campana.objective)}», un objetivo que el calendario no sabe armar: agrega el anuncio en el Administrador de anuncios.`;
   else if (tipo === "WHATSAPP" && !DESTINOS.whatsapp.objetivos.includes(objetivo)) motivoNo = `Este conjunto lleva a WhatsApp con el objetivo «${nombreObjetivo(objetivo)}», una combinación que el calendario no sabe armar: agrega el anuncio en el Administrador de anuncios.`;
-  else if (tipo !== "WHATSAPP" && !DESTINOS_WEB.has(tipo)) motivoNo = `Este conjunto lleva a ${NOMBRE_DESTINO[tipo] ?? "un destino"} que el calendario no sabe armar (sólo la web y WhatsApp): agrega el anuncio en el Administrador de anuncios.`;
+  else if (destino === "formulario" && !DESTINOS.formulario.objetivos.includes(objetivo)) motivoNo = `Este conjunto usa un formulario de Meta con el objetivo «${nombreObjetivo(objetivo)}», una combinación que el calendario no sabe armar: agrega el anuncio en el Administrador de anuncios.`;
+  else if (destino === "web" && !DESTINOS_WEB.has(tipo)) motivoNo = `Este conjunto lleva a ${NOMBRE_DESTINO[tipo] ?? "un destino"} que el calendario no sabe armar (sólo la web, WhatsApp y el formulario de Meta): agrega el anuncio en el Administrador de anuncios.`;
   return {
     conjunto: { id: String(conjunto.id ?? ""), nombre: String(conjunto.name ?? ""), enPausa: enPausa(conjunto) },
     campana: { id: String(campana.id ?? ""), nombre: String(campana.name ?? ""), enPausa: enPausa(campana) },
@@ -92,6 +93,8 @@ export function borradorDeUnAnuncio(anuncio, contexto, { hoy = "", revisados = [
     nombre: contexto?.campana?.nombre || "Campaña", objetivo: contexto?.objetivo ?? "", destino: contexto?.destino ?? "web",
     // Sin píxel: el del conjunto ya está puesto en Meta y aquí no se escoge (la revisión no lo juzga).
     categorias: [], inicio: hoy, fin: "", pixelId: "",
+    // En un conjunto de formulario, el anuncio dice qué formulario abre.
+    formularioId: String(a.formularioId ?? ""),
     revisados: Array.isArray(revisados) ? revisados.map(String).slice(0, 20) : [],
     conjuntos: [{ ...conjuntoVacio("abierto"), nombre: contexto?.conjunto?.nombre ?? "", presupuesto: { tipo: "diario", monto: 1 } }],
     anuncios: [{ ...anuncioVacio(), ...a, tarjetas: Array.isArray(a.tarjetas) ? a.tarjetas : [] }],
@@ -101,7 +104,7 @@ export function borradorDeUnAnuncio(anuncio, contexto, { hoy = "", revisados = [
 /** Lo que le falta al anuncio: [{ campo, mensaje }]. Son las reglas del paso «Anuncios» de `validarBorrador`. Pura. */
 export function validarAnuncioSuelto(anuncio, contexto) {
   return validarBorrador(borradorDeUnAnuncio(anuncio, contexto))
-    .filter((e) => e.paso === 3)
+    .filter((e) => e.paso === 3 || e.campo === "formularioId")
     .map(({ campo, mensaje }) => ({ campo, mensaje }));
 }
 
@@ -114,7 +117,7 @@ export function validarAnuncioSuelto(anuncio, contexto) {
 export function revisionDelAnuncio({ anuncio, contexto, revisados = [], moneda = "USD", hoy = "", hechos = {}, ahora = null } = {}) {
   const r = revisionPrevia({ borrador: borradorDeUnAnuncio(anuncio, contexto, { hoy, revisados }), moneda, hoy, hechos, ahora });
   const puntos = r.puntos
-    .filter((p) => ["anuncio", "destino", "cuenta"].includes(p.grupo) || (p.id.startsWith("falta:") && p.paso === 3))
+    .filter((p) => ["anuncio", "destino", "cuenta"].includes(p.grupo) || (p.id.startsWith("falta:") && (p.paso === 3 || p.campo === "formularioId")))
     .map((p) => (p.grupo === "campana" ? { ...p, grupo: "anuncio" } : p));
   const cuenta = { rojo: 0, amarillo: 0, manual: 0, verde: 0 };
   for (const p of puntos) cuenta[p.luz]++;
@@ -137,12 +140,12 @@ export const rojosDelAnuncio = (revision) => (revision?.puntos ?? []).filter((p)
  * @param conRetoques  true: no manda la parte que apaga los retoques automáticos de Meta (el reintento del servidor
  *                     si Meta la rechaza), igual que al crear una campaña.
  */
-export function cuerposDelAnuncio(anuncio, contexto, { paginaId, instagramId = null, miniatura = "", conRetoques = false, soloBase = false, reemplazaA = null, hoy = "" } = {}) {
+export function cuerposDelAnuncio(anuncio, contexto, { paginaId, instagramId = null, miniatura = "", conRetoques = false, soloBase = false, textoUnico = false, reemplazaA = null, hoy = "" } = {}) {
   const nombre = nombreDelAnuncio(anuncio, { reemplazaA, hoy });
   const b = borradorDeUnAnuncio({ ...anuncio, nombre }, contexto, { hoy });
   return {
     nombre,
-    creativo: { ...cuerpoCreativo(b, { paginaId, instagramId, miniatura, indice: 0, conRetoques, soloBase }), name: nombre },
+    creativo: { ...cuerpoCreativo(b, { paginaId, instagramId, miniatura, indice: 0, conRetoques, soloBase, textoUnico }), name: nombre },
     anuncio: (creativoId) => cuerpoAnuncio(b, { conjuntoId: contexto.conjunto.id, creativoId, nombre }),
   };
 }
@@ -173,7 +176,7 @@ export function resumenDeAgregar({ contexto, reemplazaA = null, encender = false
  * Lo que se le dice a la persona cuando ya está hecho, con lo que NO salió como se pidió (el viejo sin pausar, el nuevo
  * sin encender, los retoques de Meta sin apagar). Pura: la arma el servidor y la enseña la pantalla.
  */
-export function avisoDeAgregado({ nombre = "", contexto, encendido = false, pidioEncender = false, falloEncender = "", reemplazo = null, retoquesSinApagar = false } = {}) {
+export function avisoDeAgregado({ nombre = "", contexto, encendido = false, pidioEncender = false, falloEncender = "", reemplazo = null, retoquesSinApagar = false, textosSinSubir = false } = {}) {
   const donde = contexto?.conjunto?.nombre ? ` en «${contexto.conjunto.nombre}»` : "";
   const partes = [encendido
     ? `«${nombre}» quedó creado y encendido${donde}. Meta lo revisa antes de mostrarlo.`
@@ -185,6 +188,7 @@ export function avisoDeAgregado({ nombre = "", contexto, encendido = false, pidi
     else partes.push(`El nuevo quedó creado, pero «${reemplazo.nombre}» no se pudo pausar${reemplazo.fallo ? ` (${reemplazo.fallo})` : ""}: páusalo tú desde su fila.`);
   }
   if (retoquesSinApagar) partes.push("Meta no aceptó apagar sus retoques automáticos desde aquí: apágalos en el Ads Manager, en el anuncio («Mejoras de Advantage+»).");
+  if (textosSinSubir) partes.push("Meta no aceptó varios textos en el anuncio: quedó con el primero. Añade los demás en el Ads Manager.");
   return partes.join(" ");
 }
 

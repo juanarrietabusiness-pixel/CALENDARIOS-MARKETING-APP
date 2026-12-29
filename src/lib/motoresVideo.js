@@ -67,7 +67,7 @@ export const FORTALEZAS = Object.freeze({
     base: 2, usos: { referencias: 2, persona: 2, producto: 1, camara: 1, efectos: 1 },
   },
   "kling-3-kie": {
-    fuerte: "cámara de cine y movimiento natural al animar una foto (8,1/10 en Curious Refuge), barato",
+    fuerte: "cámara de cine y movimiento natural al animar una foto (8,1/10 en Curious Refuge)",
     base: 2, usos: { camara: 3, persona: 2, producto: 2, efectos: 1, dialogo: 1 },
   },
   "veo-3-1-fast-kie": {
@@ -150,6 +150,8 @@ const porque = (m, usos) => {
   return `${fuertes.length ? `fuerte en ${fuertes.join(", ")}: ` : ""}${FORTALEZAS[m.id]?.fuerte ?? m.nota ?? ""}`;
 };
 
+const copia = (m) => Number(Boolean(FORTALEZAS[m.id]?.usos.movimiento)); // el que copia un movimiento sólo entra si se pide
+
 /**
  * Los mejores de los diez para lo que se pide, del mejor al peor: `[{ modelo, puntos, porque }]`. A igual puntaje, el
  * más barato (sale igual por menos) y luego su orden. `usos`: claves de USOS_VIDEO; `segundos`: lo que dura la toma;
@@ -159,7 +161,7 @@ export function sugerirMotores(activos = null, { usos = [], segundos = 0, conFot
   return MOTORES_PRIORIDAD
     .filter((m) => sirve(m, activos, { segundos, conFotogramas, usos }))
     .map((m) => ({ modelo: m, puntos: puntosPara(m.id, usos), porque: porque(m, usos) }))
-    .sort((a, b) => b.puntos - a.puntos || a.modelo.costo - b.modelo.costo || a.modelo.prioridad - b.modelo.prioridad)
+    .sort((a, b) => b.puntos - a.puntos || copia(b.modelo) - copia(a.modelo) || a.modelo.costo - b.modelo.costo || a.modelo.prioridad - b.modelo.prioridad)
     .slice(0, Math.max(1, cuantos));
 }
 

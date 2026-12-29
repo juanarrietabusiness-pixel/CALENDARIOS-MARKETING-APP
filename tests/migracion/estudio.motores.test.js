@@ -582,13 +582,13 @@ describe("Kie.ai: el recorrido de un pedido", () => {
     expect(v("gemini-omni-kie", { video: ["v"], reference: ["1", "2", "3", "4", "5", "6"] })).toMatch(/hasta 5 imágenes/);
     expect(v("gemini-omni-kie", { reference: ["a"] })).toBeNull();
     expect(v("veo-3-1-fast-kie", { start: ["a"], reference: ["b"] })).toMatch(/no mezcla/);
-    expect(estimar("kling-3-kie", 1, { duration: "10" })).toBe(1.135);
+    expect(estimar("kling-3-kie", 1, { duration: "10" })).toBe(1.14);
     expect(estimar("kling-3-kie", 1, { duration: "10", modo: "pro" })).toBe(1.51);
     expect(estimar("gemini-omni-kie", 1, { duration: "10", resolution: "1080p" })).toBe(0.5);
-    expect(estimar("nano-banana-2-1-kie", 1, { imageSize: "4K" })).toBe(0.045);
     // Veo 3.1 Lite se cobra POR VIDEO (0,15 $), dure 4 u 8 s.
     expect(estimar("veo-3-1-lite-kie", 1, { duration: "4" })).toBe(0.15);
     expect(estimar("veo-3-1-lite-kie", 1, { duration: "8" })).toBe(0.15);
+    expect(estimar("nano-banana-2-1-kie", 1, { imageSize: "4K" })).toBe(0.045);
   });
 
   it("un video con imagen inicial y video de referencia: los sube cada uno a su sitio, crea la tarea y baja el MP4", async () => {

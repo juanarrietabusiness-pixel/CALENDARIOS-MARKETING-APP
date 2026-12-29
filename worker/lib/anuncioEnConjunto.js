@@ -28,8 +28,8 @@
 // `promoted_object`) y el orden de las llamadas siguen la documentación; los tests usan un `fetch` de mentira.
 // ============================================================
 
-import { graph, ErrorMeta } from "./meta.js";
-import { ErrorAnuncios, estadoVideo, pausarObjeto, activarObjeto, apuntar, mensajeAnuncios, noEsDeAqui } from "./anuncios.js";
+import { graph } from "./meta.js";
+import { ErrorAnuncios, crearCreativo, nivelCreativo, estadoVideo, pausarObjeto, activarObjeto, apuntar, mensajeAnuncios, noEsDeAqui } from "./anuncios.js";
 import { hechosGuardados, revisarBorrador } from "./revisionPrevia.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
@@ -147,22 +147,12 @@ export async function agregarAnuncio(env, token, acceso, {
 
   const act = cuenta.externo_id;
   const opciones = { paginaId, instagramId: instagram?.externo_id ?? null, miniatura, reemplazaA: viejo, hoy };
-  let cuerpos = cuerposDelAnuncio(anuncio, contexto, opciones);
-  // Los retoques automáticos de Meta van apagados. Si Meta rechaza el creativo con esa parte, se baja un escalón (los
-  // mismos tres que al crear una campaña: todo apagado → sólo los retoques de siempre → sin apagar nada) y se AVISA:
-  // no se deja a la agencia sin anuncio por un extra.
-  let retoquesSinApagar = false;
-  let creativo;
-  for (let escalon = 0; ; escalon += 1) {
-    try {
-      creativo = await graph(env, token, `/${act}/adcreatives`, { metodo: "POST", params: cuerpos.creativo });
-      break;
-    } catch (e) {
-      if (escalon >= 2 || !cuerpos.creativo.degrees_of_freedom_spec || !(e instanceof ErrorMeta) || e.transitorio || e.codigo === 190) throw e;
-      retoquesSinApagar = escalon >= 1;
-      cuerpos = cuerposDelAnuncio(anuncio, contexto, { ...opciones, ...(escalon === 0 ? { soloBase: true } : { conRetoques: true }) });
-    }
-  }
+  const cuerpos = cuerposDelAnuncio(anuncio, contexto, opciones);
+  // Si Meta rechaza una parte (los retoques apagados, varios textos), se baja un escalón y se AVISA (`crearCreativo`).
+  const nivel = nivelCreativo();
+  const creativo = await crearCreativo(env, token, act, (extra) => cuerposDelAnuncio(anuncio, contexto, { ...opciones, ...extra }).creativo, nivel);
+  const retoquesSinApagar = nivel.retoques >= 2;
+  const textosSinSubir = nivel.textoUnico;
   let nuevo;
   try {
     nuevo = await graph(env, token, `/${act}/ads`, { metodo: "POST", params: cuerpos.anuncio(String(creativo.id)) });
@@ -202,6 +192,6 @@ export async function agregarAnuncio(env, token, acceso, {
   return {
     id, creativoId: String(creativo.id), nombre: cuerpos.nombre, estado: encendido ? "ACTIVE" : "PAUSED", conjuntoId: contexto.conjunto.id,
     reemplazo, ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}),
-    aviso: avisoDeAgregado({ nombre: cuerpos.nombre, contexto, encendido, pidioEncender: Boolean(encender), falloEncender, reemplazo, retoquesSinApagar }),
+    aviso: avisoDeAgregado({ nombre: cuerpos.nombre, contexto, encendido, pidioEncender: Boolean(encender), falloEncender, reemplazo, retoquesSinApagar, textosSinSubir }),
   };
 }

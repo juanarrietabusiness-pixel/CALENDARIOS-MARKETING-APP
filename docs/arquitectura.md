@@ -397,6 +397,11 @@ src/
     anunciosPlan.js       Los ANUNCIOS del plan de campañas: «¿Qué vas a hacer?» (campañas, productos, lo que se quiere lograr), lo
                           decidido de cada hueco de anuncio (publicación escogida o «anuncio nuevo», cómo se monta, sus textos), el
                           pedido de sus textos a la IA y su lectura, «Cambiar» (cualquier publicación del cliente) (puro)
+    publicosMeta.js       Los públicos que se crean por la API: qué son, su regla para Meta, su nombre (el del plan), el tamaño que
+                          dice Meta, los contactos de una lista y su cifrado SHA-256 (puro; también el Worker)
+    formulariosMeta.js    El formulario instantáneo de Meta: campos, validación, sus parámetros y los permisos que faltan (puro)
+    loteABorrador.js      Un lote de piezas (galería o Estudio) → borrador de campaña, sin publicarlas: un anuncio por pieza, un
+                          conjunto por idea si hay bastantes, y qué falta subir (`piezaClave`) (puro; también el Worker)
     planABorrador.js      Una campaña del plan de campañas → borrador de Anuncios → Crear: los públicos del plan buscados entre
                           los de la cuenta por su nombre, el presupuesto por conjunto, los anuncios de cada hueco con su pieza
                           (`piezaPostId`) y sus textos; lo que no está en la cuenta, dicho en `delPlan` (puro)
@@ -868,6 +873,10 @@ src/
     anuncios/AsistenteCampana.jsx  El editor de Anuncios → Crear, en tres columnas: los pasos, el paso (objetivo, públicos, anuncios
                           con la pieza de cinco sitios, revisar) y la vista previa con «¿Cómo lo guardo?» (borrador / en
                           pausa / lanzar, éste con DialogoActivar ANTES de crear nada) (lazy)
+    anuncios/PublicosMeta.jsx   «Públicos» en Anuncios → Crear: los de la cuenta con su tamaño, y crear uno (lazy)
+    anuncios/FormularioMeta.jsx  Escoger o crear el formulario de Meta, con el permiso que falte
+    anuncios/PuntosDelMapa.jsx  «Gente cerca de un punto»: la dirección de la página o un enlace de Google Maps, y los km
+    anuncios/LoteACampana.jsx   «Con varias piezas»: escoger hasta 12 y armar el borrador
     anuncios/CrearAnuncios.jsx  Anuncios → Crear del cliente: los borradores (0086), «Nueva campaña» y los mejores anuncios con
                           «Recrear» (al lote de anuncios del Estudio) (lazy)
     anuncios/CuadroPersonas.jsx  «¿A quién no le estás hablando?» en Anuncios → Crear: el cuadro persona × mensaje (tabla; en
@@ -1096,6 +1105,9 @@ worker/
                           guardar), guardar_numeros_negocio (de → a y el número mágico; con confirmado), escribir_textos_anuncios
                           (los textos del plan por el motor, de 8 en 8 con «Quedan N») y ajustar_plan_campanas («¿Qué vas a
                           hacer?», un hueco de anuncio y el reparto a mano, éste con confirmado)
+    herramientasPublicos.js  Por MCP: crear_publico, crear_formulario_anuncios (con confirmado) y piezas_a_borrador_anuncios
+    publicosAnuncios.js   Públicos, formularios y local de un cliente contra Meta: leer con tamaño (y guardarlo en
+                          `anuncios_clientes.publicos`, 0105, para el plan), crear uno por fuente, la lista por tandas
     herramientasAnuncios.js  El Ads Manager por MCP: ver_anuncios (el árbol con los ids y las cifras de 30 días), pausar_anuncios,
                           activar_anuncios y cambiar_presupuesto_anuncios (con confirmado y quien puede lanzar), borradores_de_anuncios
                           y crear_campana_anuncios (desde un borrador de Anuncios → Crear: en pausa o lanzándola, con confirmado)
@@ -1752,6 +1764,7 @@ tests/migracion/plataforma.firma.test.js  La firma de cada empresa (su nombre y 
 tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la foto de Ana (yo, espacio, clientes, IA, redes y
                           cuentas publicitarias) igual antes y después de que una empresa abra su cuenta y reciba sus redes por
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
+migraciones/d1/0105_publicos.sql  anuncios_clientes.publicos: el último tamaño leído de los públicos, para decidir el plan
 migraciones/d1/0104_cuadro_personas.sql  anuncios_clientes.cuadro: a qué persona y con qué mensaje habla cada anuncio, dicho a mano
 tests/migracion/cuadroPersonas.test.js  El cuadro persona × mensaje contra D1: el GET sin Internet y sólo del estudio aprobado, el
                           PUT que escribe sólo su columna y avisa, la IA de mentira que propone sin guardar, y quién lo ve

@@ -24,7 +24,7 @@ import { localActual } from "./local.js";
 import { limpiarDisenoTipos } from "./director.js";
 import { ELEMENTOS_MERCADO, elementosConAlias } from "./estudioMercado.js";
 import { ETAPAS_CICLO, idEtapaCiclo } from "./cicloVentas.js";
-import { OBJETIVOS, DESTINOS, TIPOS_CONJUNTO, MAX_CONJUNTOS, MAX_ANUNCIOS, MAX_TARJETAS, EDAD_MIN, EDAD_MAX, MAX_TEXTO, MAX_TITULO } from "./anuncios.js";
+import { OBJETIVOS, DESTINOS, TIPOS_CONJUNTO, MAX_CONJUNTOS, MAX_ANUNCIOS_CONJUNTO, MAX_TARJETAS, EDAD_MIN, EDAD_MAX, MAX_TEXTO, MAX_TITULO } from "./anuncios.js";
 import { TASA_CIERRE_DEFECTO } from "./numerosNegocio.js";
 import { limpiarUmbrales3q } from "./umbrales3q.js";
 import { limpiarManualCiclo } from "./manualCiclo.js";
@@ -231,7 +231,7 @@ export function pedidoEstratega({
     "Reglas:",
     `- Embudo: de 1 a 4 etapas del ciclo de ventas (${ETAPAS_CICLO.map((e) => `${e.id}: ${QUIEN_EN_ETAPA[e.id]}`).join("; ")}); sólo las que el presupuesto aguante (con poco o con una cuenta nueva, sólo presentación con objetivo de ventas o conversaciones).`,
     `- Conjuntos: de 1 a ${MAX_CONJUNTOS}. Para ventas, lo habitual es uno por intereses (de 3 a 8 intereses concretos que existan en Meta, en español), uno Advantage+ y uno de similares si la cuenta tiene clientes o conversaciones. Edad entre ${EDAD_MIN} y ${EDAD_MAX}.`,
-    `- Anuncios: de 4 a ${MAX_ANUNCIOS} con ángulos DISTINTOS (dolor, deseo, objeción, prueba, oferta, comparación). Texto principal que enganche en la primera línea (hasta ${MAX_TEXTO} caracteres, mejor 3 a 6 líneas), título hasta 40 caracteres, descripción corta. Un carrusel lleva de 2 a ${MAX_TARJETAS} tarjetas con título cada una. Cada precio, EXACTO del catálogo; nunca nombres a la competencia.`,
+    `- Anuncios: de 4 a ${MAX_ANUNCIOS_CONJUNTO} con ángulos DISTINTOS (dolor, deseo, objeción, prueba, oferta, comparación). Texto principal que enganche en la primera línea (hasta ${MAX_TEXTO} caracteres, mejor 3 a 6 líneas), título hasta 40 caracteres, descripción corta. Un carrusel lleva de 2 a ${MAX_TARJETAS} tarjetas con título cada una. Cada precio, EXACTO del catálogo; nunca nombres a la competencia.`,
     "- «pieza»: qué imagen o video usar (foto del producto, reel de testimonio, antes y después…), para que la agencia la busque o la produzca.",
     "- «costos»: lo que suele costar UN resultado (conversación o cliente potencial) en ese rubro y país, en la moneda del precio: conservador (caro), esperado, optimista. Números, sin símbolo.",
     "- «ofertas»: de 1 a 3 mejoras de la oferta (gratis, garantía, pago fácil, urgencia, bono) como SUGERENCIA para hablar con el cliente: realistas para el negocio.",
@@ -277,7 +277,7 @@ export function leerPlan(texto) {
     lugar: corto(x?.lugar, 120),
     porque: corto(x?.porque, 300),
   }));
-  const anuncios = (Array.isArray(c.anuncios) ? c.anuncios : []).slice(0, MAX_ANUNCIOS).map((x) => {
+  const anuncios = (Array.isArray(c.anuncios) ? c.anuncios : []).slice(0, MAX_ANUNCIOS_CONJUNTO).map((x) => {
     const carrusel = x?.formato === "carrusel";
     return {
       formato: carrusel ? "carrusel" : "unico",

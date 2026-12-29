@@ -15,7 +15,7 @@
 // SIN PROBAR contra Meta real: la forma de lo leído es la de su documentación. Lo que no venga, no se afirma.
 // ============================================================
 
-import { normalizarBorrador, destinoDe, etiquetasDelAnuncio, MAX_CONJUNTOS, MAX_ANUNCIOS } from "./anuncios.js";
+import { normalizarBorrador, destinoDe, etiquetasDelAnuncio, MAX_CONJUNTOS, anunciosDelConjunto, variantesDe } from "./anuncios.js";
 
 const lista = (x) => (Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : []);
 const objeto = (x) => {
@@ -34,7 +34,7 @@ export function comprobarLoCreado({ borrador: entrada = {}, leido = null, avisos
   const b = normalizarBorrador(entrada);
   const whatsapp = destinoDe(b) === "whatsapp";
   const nConjuntos = Math.min(b.conjuntos.length, MAX_CONJUNTOS);
-  const nAnuncios = nConjuntos * Math.min(b.anuncios.length, MAX_ANUNCIOS);
+  const nAnuncios = Array.from({ length: nConjuntos }, (_, i) => anunciosDelConjunto(b, i).length).reduce((x, y) => x + y, 0);
   const quedo = [];
   const noQuedo = [];
   const aMano = [];
@@ -78,6 +78,19 @@ export function comprobarLoCreado({ borrador: entrada = {}, leido = null, avisos
     }
   }
 
+  // Los textos de cada anuncio (los que Meta combina) y el botón del local.
+  const conVarios = b.anuncios.filter((a) => variantesDe(a).varios);
+  if (avisos.textosSinSubir) {
+    noQuedo.push("Meta no aceptó varios textos por anuncio: cada uno quedó con el primero. Los demás están en el borrador; añádelos a mano en el Ads Manager, en cada anuncio → «Añadir opción de texto».");
+  } else if (conVarios.length && hay && anuncios.length) {
+    const n = anuncios.filter((a) => lista(objeto(objeto(a?.creative).asset_feed_spec).bodies).length > 0).length;
+    if (n) quedo.push(`${plural(n, "anuncio lleva", "anuncios llevan")} varios textos o títulos: Meta enseña a cada persona la combinación que mejor funciona.`);
+    else aMano.push("No se pudo comprobar que subieran todos los textos: míralo en un anuncio → «Texto principal».");
+  }
+  if (b.anuncios.some((a) => a.formato === "carrusel" && (variantesDe(a).textos.length > 1))) aMano.push("Los carruseles suben con un solo texto: si quieres más, añádelos en el Ads Manager.");
+  if (avisos.sinMapa) noQuedo.push("Meta no aceptó el botón «Cómo llegar»: quedó «Más información», que abre Google Maps.");
+  if (destinoDe(b) === "formulario") aMano.push("Haz una prueba del formulario antes de encender (en el Administrador de anuncios, «Vista previa») y decide quién contesta los contactos y en cuánto tiempo.");
+
   // Las etiquetas de seguimiento de los enlaces (sólo a la web).
   const pedidas = b.anuncios.some((a, i) => etiquetasDelAnuncio(b, a, i));
   if (pedidas && hay && anuncios.length) {
@@ -96,7 +109,7 @@ export function comprobarLoCreado({ borrador: entrada = {}, leido = null, avisos
 }
 
 /** Los campos que se piden a Meta para comprobar la campaña recién creada (una sola petición). */
-export const CAMPOS_COMPROBAR = "status,adsets.limit(20){status,daily_budget,lifetime_budget,targeting},ads.limit(60){status,creative{url_tags,degrees_of_freedom_spec}}";
+export const CAMPOS_COMPROBAR = "status,adsets.limit(20){status,daily_budget,lifetime_budget,targeting},ads.limit(60){status,creative{url_tags,degrees_of_freedom_spec,asset_feed_spec}}";
 
 /** La comprobación, en texto seguido (para Claude y para el historial). Pura. */
 export function textoDeLoCreado(c) {

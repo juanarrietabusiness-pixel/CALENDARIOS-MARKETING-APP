@@ -16,6 +16,8 @@ export const asignarCuenta = (cuentaId, clientId) =>
 
 /** «Conceder permisos de anuncios»: el mismo OAuth de Meta, con los permisos extra. */
 export const urlConcederPermisos = () => "/api/redes/meta/conectar?para=anuncios";
+/** Los de formularios (clientes potenciales): los de anuncios y los de la página. */
+export const urlPermisosFormularios = () => "/api/redes/meta/conectar?para=formularios";
 
 export const campanas = (clientId, rango, { desde = "", hasta = "" } = {}) =>
   pedir(deCliente(clientId, `/campanas${conRango(rango)}${desde && hasta ? `&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}` : ""}`));
@@ -38,6 +40,13 @@ export const prepararMedio = (clientId, clave) => pedir(deCliente(clientId, "/me
 export const estadoVideo = (clientId, videoId) => pedir(deCliente(clientId, `/video/${encodeURIComponent(videoId)}`));
 export const buscarIntereses = (clientId, q) => pedir(deCliente(clientId, `/intereses?q=${encodeURIComponent(q)}`));
 export const publicos = (clientId) => pedir(deCliente(clientId, "/publicos"));
+/** Crear un público en la cuenta (no gasta) → { creados, yaEstaban, aviso, texto }. La lista de clientes, con `filas` YA cifradas y `confirmado`. */
+export const crearPublico = (clientId, datos) => pedir(deCliente(clientId, "/publicos"), post(datos));
+/** Los formularios de Meta de la página del cliente → [{ id, nombre }], y crear uno (sin `confirmado`, 409 con el resumen). */
+export const formularios = (clientId) => pedir(deCliente(clientId, "/formularios"));
+export const crearFormulario = (clientId, formulario, confirmado = false) => pedir(deCliente(clientId, "/formularios"), post({ formulario, ...(confirmado ? { confirmado: true } : {}) }));
+/** La dirección del local que tiene la página → { local: { nombre, direccion, lat, lng } | null }. */
+export const localDeLaPagina = (clientId) => pedir(deCliente(clientId, "/local"));
 export const crearSimilar = (clientId, { origenId, pais = "PA", porcentaje = 1 }) => pedir(deCliente(clientId, "/similares"), post({ origenId, pais, porcentaje }));
 
 // El estratega de campañas (no toca Meta: no hace falta cuenta publicitaria).

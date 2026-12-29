@@ -47,6 +47,8 @@ async function meta(entrada, init = {}) {
   if (metodo === "POST") {
     if (ruta === "/act_111/adimages") return respuesta({ images: { f: { hash: `HASH${llamadas.length}` } } });
     if (ruta === "/act_111/advideos") return respuesta({ id: "7001" });
+    if (ruta === "/act_111/customaudiences") return respuesta({ id: "950" });
+    if (/^\/\d+\/users$/.test(ruta)) return respuesta({ num_received: 1 });
     const creado = { "/act_111/campaigns": "900", "/act_111/adsets": "901", "/act_111/adcreatives": "902", "/act_111/ads": "903" }[ruta];
     if (creado) { objetos[creado] = { id: creado, clase: "campaign", ...cuerpo }; return respuesta({ id: creado }); }
     const id = ruta.slice(1);
@@ -55,6 +57,7 @@ async function meta(entrada, init = {}) {
   if (ruta === "/act_111/campaigns") return respuesta(paginas(u.searchParams.get("after")));
   if (/^\/\d+\/(adsets|ads|insights)$/.test(ruta)) return respuesta({ data: [] });
   if (ruta === "/act_111/customaudiences") return respuesta({ data: [{ id: "6100", name: "Lista de clientes", subtype: "CUSTOM" }, { id: "6200", name: "Similar 1 %", subtype: "LOOKALIKE" }] });
+  if (ruta === "/PAGINA1/leadgen_forms") return err("(#200) Requires pages_manage_ads permission", 200);
   if (ruta === "/act_111/adspixels") return respuesta({ data: [{ id: "555", name: "Píxel web" }] });
   if (ruta === "/act_111") return respuesta({ account_status: 1, funding_source: "1" });
   if (ruta === "/PAGINA1") return respuesta({ has_whatsapp_number: true });
@@ -255,5 +258,62 @@ describe("agregar o reemplazar un anuncio", () => {
     videoListo = true;
     expect((await llamar("agregar_anuncio", { ...video, anuncio: { ...video.anuncio, video_id: "7001" } })).error).toBe(false);
     expect(escritas()).toEqual(["/act_111/advideos", "/act_111/adcreatives", "/act_111/ads"]);
+  });
+});
+
+describe("públicos, formularios y un lote de piezas por MCP", () => {
+  it("un lote de la galería pasa a borrador sin tocar Meta; se completa, se sube y se crea en pausa con todos sus textos", async () => {
+    const r = await llamar("piezas_a_borrador_anuncios", {
+      cliente: "Óptica", nombre: "Lote", destino: "whatsapp",
+      piezas: [{ clave: "clientes/c1/a.png", textos: ["Lentes listos hoy. Escríbenos.", "Sin filas. Escríbenos."], titulos: ["En 40 minutos", "Hoy mismo"] }, { clave: "clientes/c1/b.png", textos: ["Tu receta, hoy. Escríbenos."], titulos: ["Hoy"] }],
+    }, "editor");
+    expect(r.texto).toMatch(/2 anuncios\. No se creó nada[\s\S]*presupuesto va vacío/);
+    expect(llamadas).toEqual([]);
+    const id = idDe(r.texto);
+    const e = await llamar("editar_borrador_anuncios", { cliente: "Óptica", borrador: id, subir_piezas: true, conjuntos: [{ n: 1, presupuesto: 8 }] });
+    expect(e.texto).toMatch(/Está completo/);
+    expect(escritas()).toEqual(["/act_111/adimages", "/act_111/adimages"]);
+    const hecho = await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true });
+    expect(hecho.texto).toMatch(/EN PAUSA/);
+    const creativos = llamadas.filter((l) => l.ruta === "/act_111/adcreatives" && l.metodo === "POST");
+    expect(JSON.parse(creativos[0].cuerpo.asset_feed_spec).bodies).toHaveLength(2);
+    expect(creativos[1].cuerpo.asset_feed_spec).toBeUndefined();
+    expect(llamadas.filter((l) => l.ruta === "/act_111/ads" && l.metodo === "POST").every((l) => l.cuerpo.status === "PAUSED")).toBe(true);
+  });
+
+  it("no acepta piezas de otro cliente", async () => {
+    expect(await llamar("piezas_a_borrador_anuncios", { cliente: "Óptica", piezas: [{ clave: "clientes/c2/x.png" }] })).toMatchObject({ error: true });
+    expect(borradores()).toEqual([]);
+  });
+
+  it("crear_publico: uno por fuente; la lista pregunta antes y sale cifrada; lo que no se crea, se dice", async () => {
+    const r = await llamar("crear_publico", { cliente: "Óptica", tipo: "interactuaron", dias: 90 });
+    expect(r.texto).toMatch(/Interactuaron · 90 días[\s\S]*id: "950"/);
+    const antes = escritas().length;
+    const lista = { cliente: "Óptica", tipo: "lista", contactos: ["6123-4567, ana@correo.com"] };
+    expect((await llamar("crear_publico", lista)).texto).toMatch(/NO SE SUBIÓ NADA[\s\S]*1 contactos/);
+    expect(escritas()).toHaveLength(antes);
+    await llamar("crear_publico", { ...lista, confirmado: true });
+    const subida = llamadas.find((l) => /\/users$/.test(l.ruta));
+    expect(subida.cuerpo.payload).toMatch(/[0-9a-f]{64}/);
+    expect(subida.cuerpo.payload).not.toMatch(/ana@|6123/);
+    expect((await llamar("crear_publico", { cliente: "Óptica", tipo: "advantage" })).error).toBe(true);
+  });
+
+  it("buscar públicos dice su tamaño, y de los formularios, el permiso exacto que falta", async () => {
+    expect((await llamar("buscar_para_anuncios", { cliente: "Óptica", que: "publicos" })).texto).toMatch(/Lista de clientes.*personas|Meta no dice su tamaño/);
+    db.sqlite.prepare("update cuentas_sociales set token_cifrado = ? where id = 'fb1'").run(await cifrarMeta(env, "tk-pagina"));
+    const f = await llamar("buscar_para_anuncios", { cliente: "Óptica", que: "formularios" });
+    expect(f).toMatchObject({ error: true });
+    expect(f.texto).toMatch(/pages_manage_ads/);
+  });
+
+  it("un formulario pregunta antes de crearse; y un borrador de local va por distancia, sin el país", async () => {
+    const f = await llamar("crear_formulario_anuncios", { cliente: "Óptica", nombre: "Cotizar", privacidad: "https://optica.pa/privacidad" });
+    expect(f.texto).toMatch(/NO SE CREÓ NADA/);
+    expect(escritas()).toEqual([]);
+    const r = await llamar("editar_borrador_anuncios", { ...BASE, objetivo: "OUTCOME_AWARENESS", destino: "local", conjuntos: [{ n: 1, presupuesto: 8, puntos: [{ nombre: "Tienda", mapa: "https://www.google.com/maps/@8.98,-79.52,17z", radio: 3 }] }] });
+    expect(r.texto).toMatch(/a 3 km de Tienda/);
+    expect(borradores()[0].borrador.conjuntos[0].publico).toMatchObject({ paises: [], puntos: [{ lat: 8.98, lng: -79.52, radio: 3 }] });
   });
 });

@@ -30,7 +30,7 @@ import {
 } from "../../src/lib/numerosNegocio.js";
 import { TIPOS_NEGOCIO, DESTINOS_NEGOCIO, CUENTA_NEGOCIO, ETAPAS_CICLO } from "../../src/lib/cicloVentas.js";
 import { CAMPANAS_DEL_PLAN, MODOS_PRODUCTOS, MAX_TEXTOS_POR_LLAMADA, huecoDeId, idDeHueco, limpiarQue, faltanTextos, textosATexto } from "../../src/lib/anunciosPlan.js";
-import { mesDelPlan, anuncioEn, claveAngulo, nombreDeEtapaDelPlan, textoDeLaPieza, canalSegundo } from "../../src/lib/planCiclo.js";
+import { huecosDeCampana, mesDelPlan, anuncioEn, claveAngulo, nombreDeEtapaDelPlan, textoDeLaPieza, canalSegundo } from "../../src/lib/planCiclo.js";
 import { REPARTO_POR_DEFECTO } from "../../src/lib/manualCiclo.js";
 import { nombreDeNivel } from "../../src/lib/consciencia.js";
 
@@ -196,6 +196,7 @@ export const DEFINICIONES_CAMPANAS = Object.freeze([
             { type: "null" },
           ],
         },
+        por_idea: { type: "boolean", description: "Con historial y buen presupuesto, presentación lleva un conjunto por idea; false: vuelve a un conjunto por público." },
         confirmado: { type: "boolean", description: "Sólo con el sí de la persona al reparto, tras enseñárselo." },
       },
       required: ["cliente"],
@@ -571,14 +572,14 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
       const enPlan = (id) => plan.campanas.find((x) => x.id === id);
       if (campana && !enPlan(campana)) throw new ErrorCampanas(`La campaña de ${nombreDeEtapaDelPlan(campana).toLowerCase()} no está en el plan de ${m}. Están: ${plan.campanas.map((x) => x.id).join(", ")}.`);
       const campanas = campana ? [enPlan(campana)] : plan.campanas;
-      const porProducir = campanas.flatMap((x) => Array.from({ length: x.anunciosPorConjunto }, (_, i) => (anuncioEn(x, i + 1) ? null : idDeHueco(x.id, i + 1))).filter(Boolean));
+      const porProducir = campanas.flatMap((x) => Array.from({ length: huecosDeCampana(x) }, (_, i) => (anuncioEn(x, i + 1) ? null : idDeHueco(x.id, i + 1))).filter(Boolean));
 
       let slots;
       if (hueco) {
         const h = huecoDeId(hueco);
         const k = h && enPlan(h.campana);
         if (!h) throw new ErrorCampanas(`«${hueco}» no es un hueco: van como presentacion:a2 (los da plan_de_campanas).`);
-        if (!k || h.n > k.anunciosPorConjunto) throw new ErrorCampanas(`El hueco ${hueco} no está en el plan de ${m}. Usa plan_de_campanas para ver los huecos.`);
+        if (!k || h.n > huecosDeCampana(k)) throw new ErrorCampanas(`El hueco ${hueco} no está en el plan de ${m}. Usa plan_de_campanas para ver los huecos.`);
         const a = anuncioEn(k, h.n);
         if (!a) throw new ErrorCampanas(`El hueco ${hueco} está por producir: escoge antes qué va (una publicación o «anuncio nuevo») con ajustar_plan_campanas.`);
         if (a.editado && reescribir !== true) throw new ErrorCampanas(`Los textos de ${hueco} los escribió una persona: sólo se reescriben con reescribir: true, si la persona lo pidió.`);
@@ -622,13 +623,13 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
       ].filter((x, i, t) => x !== "" || t[i - 1] !== "").join("\n").trim();
     },
 
-    async ajustar_plan_campanas({ cliente, mes, que, anuncio, anuncios, reparto, confirmado = false, canal: canalPedido = "" } = {}) {
+    async ajustar_plan_campanas({ cliente, mes, que, anuncio, anuncios, reparto, por_idea: porIdea, confirmado = false, canal: canalPedido = "" } = {}) {
       const c = await resolverCliente(cliente);
       const m = await mesDe(acceso, mes);
       const conReparto = reparto !== undefined;
       const huecos = [...(anuncio ? [anuncio] : []), ...(Array.isArray(anuncios) ? anuncios : [])];
       if (huecos.length > 10) throw new ErrorCampanas("Como mucho 10 huecos por llamada.");
-      if (!que && !huecos.length && !conReparto) throw new ErrorCampanas("Di qué cambiar: que, anuncio (o anuncios) o reparto.");
+      if (!que && !huecos.length && !conReparto && typeof porIdea !== "boolean") throw new ErrorCampanas("Di qué cambiar: que, anuncio (o anuncios), reparto o por_idea.");
       const cuenta = await cuentaDe(c);
       const moneda = cuenta?.moneda || "USD";
       const { cicloDelCliente, leerGuardado, guardarCiclo, guardarReparto, errorDeReparto, textoDelPlan } = await import("./planCampanas.js");
@@ -670,13 +671,21 @@ export function crearHerramientasCampanas({ env, acceso, resolverCliente, usuari
         }
       }
 
+      if (typeof porIdea === "boolean") {
+        const deAntes = ajustes ?? (await leerGuardado(acceso, c.id, m, canal)).ajustes;
+        if ((deAntes.porIdea !== false) !== porIdea) {
+          ajustes = { ...deAntes, porIdea: porIdea ? undefined : false };
+          lineas.push(porIdea ? "· Presentación: un conjunto por idea, cuando haya historial y presupuesto para cada uno." : "· Presentación: un conjunto por público.");
+        }
+      }
+
       // Los huecos de anuncio: lo mismo que «Cambiar», «Anuncio nuevo», «Cómo se monta» y el ángulo de la pantalla.
       const cambiosAnuncios = {};
       for (const e of huecos) {
         const h = huecoDeId(e?.hueco);
         if (!h) throw new ErrorCampanas(`«${e?.hueco ?? ""}» no es un hueco: van como presentacion:a2 (los da plan_de_campanas).`);
         const k = plan.campanas.find((x) => x.id === h.campana);
-        if (!k || h.n > k.anunciosPorConjunto) throw new ErrorCampanas(`El hueco ${e.hueco} no está en el plan de ${m}${k ? ` (la campaña tiene ${k.anunciosPorConjunto} anuncios)` : `: las campañas son ${plan.campanas.map((x) => x.id).join(", ")}`}.`);
+        if (!k || h.n > huecosDeCampana(k)) throw new ErrorCampanas(`El hueco ${e.hueco} no está en el plan de ${m}${k ? ` (la campaña tiene ${huecosDeCampana(k)} anuncios)` : `: las campañas son ${plan.campanas.map((x) => x.id).join(", ")}`}.`);
         const slot = idDeHueco(h.campana, h.n);
         if (e.sugerido === true) { cambiosAnuncios[slot] = null; lineas.push(`· ${slot}: vuelve a lo que sugiere el plan.`); continue; }
         const entrada = {};
