@@ -6,7 +6,7 @@
 // conectado a la página (`whatsapp_number`) y los que ya usan los conjuntos de la cuenta. Son sugerencias: también se
 // puede escribir otro. SIN PROBAR CONTRA META REAL.
 //
-// El número de cada cliente se GUARDA (`anuncios_clientes.whatsapp_anuncios`, 0106): la primera vez se escoge, después
+// El número de cada cliente se GUARDA (`anuncios_clientes.whatsapp_anuncios`, 0107): la primera vez se escoge, después
 // sale puesto. Lo cambia el que se usó al crear la última campaña.
 // ============================================================
 

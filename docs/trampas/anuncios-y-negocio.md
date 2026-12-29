@@ -951,5 +951,5 @@ y la Biblioteca.
   que dejó a medias si algo falla: ahí borra SÓLO los conjuntos nuevos, nunca la campaña, que ya corre. No se guarda en
   `campanas_anuncios` (es única por campaña y «Activar» encendería lo de otro). Con presupuesto de campaña, Meta no deja
   presupuesto por conjunto: se dice y no se crea. «Lanzar» no va ahí: encendería la campaña entera. SIN PROBAR contra Meta real.
-- **El número de WhatsApp de cada cliente se guarda** (`anuncios_clientes.whatsapp_anuncios`, 0106): la primera vez se escoge, después sale
+- **El número de WhatsApp de cada cliente se guarda** (`anuncios_clientes.whatsapp_anuncios`, 0107): la primera vez se escoge, después sale
   puesto (pantalla y Claude) y al crear queda el último que se usó. Un borrador de antes, sin número, no se crea hasta escogerlo.
