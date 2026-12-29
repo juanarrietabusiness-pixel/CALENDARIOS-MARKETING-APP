@@ -51,7 +51,7 @@ import { explicarErrorDeAnuncios, dondeFallo } from "../../src/lib/erroresMeta.j
 import { comprobarLoCreado, CAMPOS_COMPROBAR } from "../../src/lib/despuesDeCrear.js";
 import { conCampanaExistente, leerConjuntosNuevos } from "./campanaExistente.js";
 import { guardarWhatsapp } from "./whatsappAnuncios.js";
-import { campanaDelBorrador } from "../../src/lib/enCampana.js";
+import { campanaDelBorrador, reparteDe } from "../../src/lib/enCampana.js";
 import { revisionPrevia, rojosDeRevision } from "../../src/lib/revisionPrevia.js";
 
 export class ErrorAnuncios extends Error {
@@ -708,6 +708,8 @@ export function campanaPublica(c, moneda, registro = null) {
     id: String(c.id), nombre: c.name ?? "", status: c.status ?? "", estado: c.effective_status ?? c.status ?? "",
     objetivo: c.objective ?? "", creada: c.created_time ?? null,
     presupuesto: { diario: deMenores(p.diario, moneda), total: deMenores(p.total, moneda) },
+    // Sólo si el presupuesto es de la CAMPAÑA (el de arriba también suma el de los conjuntos).
+    reparte: reparteDe(c, moneda),
     inicio: f.inicio, fin: f.fin, insights: c.insights ?? null,
     desdeApp: registro ? {
       creadoPor: registro.creado_nombre, creadoAt: registro.created_at, activadaAt: registro.activada_at, activadaPor: registro.activada_por,

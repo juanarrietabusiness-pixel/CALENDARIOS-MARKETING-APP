@@ -8,7 +8,7 @@ import {
   OBJETIVOS, CATEGORIAS_ESPECIALES, PAISES, EDAD_MIN, EDAD_MAX, RADIO_MIN_ESPECIAL_KM,
   DESTINOS, verWhatsApp, admiteDestino, optimizacionDe, anunciosDelConjunto, variantesDe, TIPOS_CONJUNTO, MAX_CONJUNTOS, MAX_ANUNCIOS, MAX_ANUNCIOS_CONJUNTO, PASOS_CAMPANA,
   borradorVacio, normalizarBorrador, conjuntoVacio, anuncioVacio, validarBorrador, erroresDelPaso,
-  formatoMoneda, nombrePais, diasEntre, deMenores, destinoDe, presupuestoDelBorrador, MODOS_GUARDAR, resumenDeLanzar,
+  formatoMoneda, nombrePais, diasEntre, deMenores, destinoDe, presupuestoDelBorrador, reparteLaCampana, textoReparte, MODOS_GUARDAR, resumenDeLanzar,
 } from "../../lib/anuncios";
 import { fechaEnZona } from "../../lib/agenda";
 import { revisionPrevia, RETOQUES, retoquesDe } from "../../lib/revisionPrevia";
@@ -228,7 +228,7 @@ function ChipsPublicos({ etiqueta, publicos, elegidos, onCambiar, deshabilitados
   );
 }
 
-function EditorConjunto({ c, i, especial, cuenta, ids, clientId, ponerC, publicos, onPublicos }) {
+function EditorConjunto({ reparte, c, i, especial, cuenta, ids, clientId, ponerC, publicos, onPublicos }) {
   const pub = c.publico;
   const ponerPub = (cambios) => ponerC({ publico: { ...pub, ...cambios } });
   const edades = Array.from({ length: EDAD_MAX - EDAD_MIN + 1 }, (_, k) => EDAD_MIN + k);
@@ -276,21 +276,25 @@ function EditorConjunto({ c, i, especial, cuenta, ids, clientId, ponerC, publico
           <label className="label" htmlFor={`${id}-nombre`}>Nombre del conjunto</label>
           <input id={`${id}-nombre`} className="input" value={c.nombre} maxLength={80} onChange={(e) => ponerC({ nombre: e.target.value })} placeholder={TIPOS_CONJUNTO[c.tipo]?.nombre ?? ""} />
         </div>
-        <div className="field">
-          <label className="label" htmlFor={`${id}-monto`}>Presupuesto {c.presupuesto.tipo === "total" ? "total" : "al día"} ({cuenta.moneda})</label>
-          <div className="anu-monto">
-            <input id={`${id}-monto`} className="input" type="number" inputMode="decimal" min="0" step="0.01" value={c.presupuesto.monto}
-              onChange={(e) => ponerC({ presupuesto: { ...c.presupuesto, monto: e.target.value } })} placeholder="Ej.: 5" />
-            <div className="segmented" role="group" aria-label="Tipo de presupuesto">
-              {[["diario", "Diario"], ["total", "Total"]].map(([t, nombre]) => (
-                <button key={t} type="button" className={`segmented-btn ${c.presupuesto.tipo === t ? "active" : ""}`} aria-pressed={c.presupuesto.tipo === t}
-                  onClick={() => ponerC({ presupuesto: { ...c.presupuesto, tipo: t } })}>{nombre}</button>
-              ))}
+        {reparte ? (
+          <p className="hint">Sin presupuesto propio: la campaña reparte {textoReparte(reparte, cuenta.moneda)} entre todos sus conjuntos. Ese presupuesto no cambia; al encender éste, los que ya corren pueden recibir menos.</p>
+        ) : (
+          <div className="field">
+            <label className="label" htmlFor={`${id}-monto`}>Presupuesto {c.presupuesto.tipo === "total" ? "total" : "al día"} ({cuenta.moneda})</label>
+            <div className="anu-monto">
+              <input id={`${id}-monto`} className="input" type="number" inputMode="decimal" min="0" step="0.01" value={c.presupuesto.monto}
+                onChange={(e) => ponerC({ presupuesto: { ...c.presupuesto, monto: e.target.value } })} placeholder="Ej.: 5" />
+              <div className="segmented" role="group" aria-label="Tipo de presupuesto">
+                {[["diario", "Diario"], ["total", "Total"]].map(([t, nombre]) => (
+                  <button key={t} type="button" className={`segmented-btn ${c.presupuesto.tipo === t ? "active" : ""}`} aria-pressed={c.presupuesto.tipo === t}
+                    onClick={() => ponerC({ presupuesto: { ...c.presupuesto, tipo: t } })}>{nombre}</button>
+                ))}
+              </div>
             </div>
+            {cuenta.minimoDiario ? <p className="hint">Mínimo de la cuenta: {formatoMoneda(deMenores(cuenta.minimoDiario, cuenta.moneda), cuenta.moneda)} al día.</p> : null}
+            {monto > 0 && <p className="hint">{formatoMoneda(monto, cuenta.moneda)} {c.presupuesto.tipo === "total" ? "en total" : "al día"}.</p>}
           </div>
-          {cuenta.minimoDiario ? <p className="hint">Mínimo de la cuenta: {formatoMoneda(deMenores(cuenta.minimoDiario, cuenta.moneda), cuenta.moneda)} al día.</p> : null}
-          {monto > 0 && <p className="hint">{formatoMoneda(monto, cuenta.moneda)} {c.presupuesto.tipo === "total" ? "en total" : "al día"}.</p>}
-        </div>
+        )}
       </div>
 
       <fieldset className="anu-fieldset">
@@ -486,7 +490,7 @@ function PasoPublicos({ b, poner, ids, clientId, cuenta }) {
       </p>
       <Selector etiqueta="Conjuntos" lista={b.conjuntos} activo={i} onActivo={setActivo} max={MAX_CONJUNTOS} onAnadir={anadir} textoAnadir="Añadir público"
         nombreDe={(x, k) => x.nombre || `${k + 1}. ${TIPOS_CONJUNTO[x.tipo]?.nombre ?? "Conjunto"}`} />
-      <EditorConjunto key={i} c={c} i={i} especial={especial} cuenta={cuenta} ids={ids} clientId={clientId} ponerC={ponerC} publicos={publicos} onPublicos={setPublicos} />
+      <EditorConjunto key={i} reparte={reparteLaCampana(b)} c={c} i={i} especial={especial} cuenta={cuenta} ids={ids} clientId={clientId} ponerC={ponerC} publicos={publicos} onPublicos={setPublicos} />
       {b.conjuntos.length > 1 && (
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => { poner((p) => ({ conjuntos: p.conjuntos.filter((_, j) => j !== i) })); setActivo(0); }}>
           <Icon name="trash" size={14} /> Quitar este conjunto
@@ -580,6 +584,7 @@ function PasoAnuncios({ b, poner, ids, clientId, activo, setActivo, onSalir }) {
 function PasoRevisar({ b, cuenta, poner, revision, revisando, falloRevision, onIr, onAceptar, onRevisar }) {
   const obj = OBJETIVOS[b.objetivo];
   const total = presupuestoDelBorrador(b);
+  const reparte = reparteLaCampana(b);
   const deConjunto = b.conjuntos.map((_, i) => anunciosDelConjunto(b, i).length);
   const enMeta = deConjunto.reduce((s, n) => s + n, 0);
   const lugares = (pub) => [...(pub.puntos ?? []).map((p) => `a ${p.radio} km de ${p.nombre || `${p.lat}, ${p.lng}`}`), ...pub.paises.map(nombrePais), ...pub.ciudades.map((c) => `${c.nombre}${c.radio ? ` (+${c.radio} km)` : ""}`)].join(", ");
@@ -588,7 +593,7 @@ function PasoRevisar({ b, cuenta, poner, revision, revisando, falloRevision, onI
     ["Objetivo", `${obj?.nombre}${destinoDe(b) !== "web" ? ` · ${DESTINOS[destinoDe(b)].nombre}${destinoDe(b) === "formulario" && b.formularioNombre ? ` «${b.formularioNombre}»` : ""}` : ""}`],
     ...(destinoDe(b) === "whatsapp" ? [["WhatsApp", verWhatsApp(b.whatsapp) || "Falta escogerlo"]] : []),
     ["Categoría especial", b.categorias.length ? CATEGORIAS_ESPECIALES.filter((c) => b.categorias.includes(c.id)).map((c) => c.nombre).join(", ") : "Ninguna"],
-    ["Presupuesto", [total.diario && `${formatoMoneda(total.diario, cuenta.moneda)} al día`, total.total && `${formatoMoneda(total.total, cuenta.moneda)} en total`].filter(Boolean).join(" + ")],
+    ["Presupuesto", reparte ? `Sin presupuesto propio: comparten el de la campaña (${textoReparte(reparte, cuenta.moneda)}), que no cambia` : [total.diario && `${formatoMoneda(total.diario, cuenta.moneda)} al día`, total.total && `${formatoMoneda(total.total, cuenta.moneda)} en total`].filter(Boolean).join(" + ")],
     ["Fechas", `${b.inicio}${b.fin ? ` → ${b.fin}` : " · sin fecha de fin"}`],
     ["En Meta", `${b.conjuntos.length} ${b.conjuntos.length === 1 ? "conjunto" : "conjuntos"}${deConjunto.length > 1 ? ` con ${deConjunto.join(" + ")}` : ""} = ${enMeta} ${enMeta === 1 ? "anuncio" : "anuncios"}`],
   ];
@@ -610,7 +615,7 @@ function PasoRevisar({ b, cuenta, poner, revision, revisando, falloRevision, onI
       <ul className="anu-revision-lista">
         {b.conjuntos.map((c, i) => (
           <li key={i}>
-            <strong>{c.nombre || TIPOS_CONJUNTO[c.tipo]?.nombre}</strong> · {formatoMoneda(Number(c.presupuesto.monto), cuenta.moneda)} {c.presupuesto.tipo === "total" ? "en total" : "al día"}
+            <strong>{c.nombre || TIPOS_CONJUNTO[c.tipo]?.nombre}</strong> · {reparte ? "sin presupuesto propio" : `${formatoMoneda(Number(c.presupuesto.monto), cuenta.moneda)} ${c.presupuesto.tipo === "total" ? "en total" : "al día"}`}
             <span className="hint"> · {lugares(c.publico)} · {c.publico.edadMin}–{c.publico.edadMax === EDAD_MAX ? `${EDAD_MAX}+` : c.publico.edadMax} años
               {c.publico.intereses.length ? ` · ${c.publico.intereses.map((x) => x.nombre).join(", ")}` : ""}
               {c.tipo === "similares" && c.publico.similares[0] ? ` · ${c.publico.similares[0].nombre}` : ""}

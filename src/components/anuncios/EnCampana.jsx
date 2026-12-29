@@ -3,9 +3,11 @@ import * as api from "../../lib/anunciosApi";
 import { OBJETIVOS } from "../../lib/anuncios";
 
 // ============================================================
-// ¿Campaña nueva, o conjuntos dentro de una que ya existe? Al escoger una, el objetivo es el suyo. Si ella no admite
-// conjuntos con presupuesto propio, lo dice la revisión (el servidor la lee de Meta).
+// ¿Campaña nueva, o conjuntos dentro de una que ya existe? Al escoger una, el objetivo es el suyo. Si ella reparte
+// su presupuesto, los conjuntos nuevos van sin uno propio. Lo que no admita lo dice la revisión (el servidor la lee de Meta).
 // ============================================================
+
+const deLista = (c) => ({ id: c.id, nombre: c.nombre, ...(c.reparte ? { reparte: c.reparte } : {}) });
 
 export default function EnCampana({ clientId, valor, poner }) {
   const ids = useId();
@@ -20,9 +22,14 @@ export default function EnCampana({ clientId, valor, poner }) {
       .catch((e) => { if (vivo) { setLista([]); setFallo(e.message); } });
     return () => { vivo = false; };
   }, [abierto, lista, clientId]);
+  // Un borrador guardado puede traer el presupuesto que la campaña tenía entonces: se pone el de ahora.
+  const actual = (lista ?? []).find((c) => c.id === valor?.id);
+  useEffect(() => {
+    if (actual && JSON.stringify(actual.reparte ?? null) !== JSON.stringify(valor?.reparte ?? null)) poner({ enCampana: deLista(actual) });
+  }, [actual, valor, poner]);
   const escoger = (id) => {
     const c = (lista ?? []).find((x) => x.id === id);
-    poner((p) => (c ? { enCampana: { id: c.id, nombre: c.nombre }, objetivo: c.objetivo, nombre: p.nombre || c.nombre.slice(0, 200) } : { enCampana: null }));
+    poner((p) => (c ? { enCampana: deLista(c), objetivo: c.objetivo, nombre: p.nombre || c.nombre.slice(0, 200) } : { enCampana: null }));
   };
   const opciones = valor?.id && !(lista ?? []).some((c) => c.id === valor.id) ? [{ id: valor.id, nombre: valor.nombre || valor.id }, ...(lista ?? [])] : lista ?? [];
   return (

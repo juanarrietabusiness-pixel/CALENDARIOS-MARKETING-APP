@@ -97,7 +97,7 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
       type: "object",
       properties: {
         cliente: clienteP, borrador: borradorP, nombre: texto(), objetivo: { type: "string", enum: Object.keys(OBJETIVOS) },
-        en_campana: texto("Para AGREGAR conjuntos a una campaña que ya existe: su id (ver_anuncios). No crea otra: nacen en pausa dentro de ésa, con su objetivo. \"\" vuelve a campaña nueva."),
+        en_campana: texto("Para AGREGAR conjuntos a una campaña que ya existe: su id (ver_anuncios). No crea otra: nacen en pausa dentro de ésa, con su objetivo (y sin presupuesto propio si lo reparte ella). \"\" vuelve a campaña nueva."),
         copiar_de: texto("Sin borrador: empieza con una copia de una campaña creada desde el calendario (su id): conjuntos, piezas y textos."),
         destino: { type: "string", enum: Object.keys(DESTINOS), description: "formulario: el de Meta (objetivo OUTCOME_LEADS). local: gente cerca de un punto (OUTCOME_AWARENESS)." },
         formulario_id: texto("Con destino formulario (buscar_para_anuncios, formularios)."), inicio: texto("AAAA-MM-DD"), fin: texto("AAAA-MM-DD; \"\" la quita."), pixel_id: texto(),
@@ -440,10 +440,10 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
         else if (e.en_campana !== undefined) {
           if (!/^\d{1,30}$/.test(String(e.en_campana))) throw new ErrorMCP("en_campana es el id de la campaña, como lo da ver_anuncios.");
           const { token, cuenta: suya } = await conToken(lib, c);
-          const { leerCampanaExistente } = await import("./campanaExistente.js");
+          const { leerCampanaExistente, enCampanaDe } = await import("./campanaExistente.js");
           const campana = await leerCampanaExistente(env, token, suya, String(e.en_campana));
           // El objetivo es el de la campaña: un conjunto no puede tener otro.
-          const b2 = { ...b, objetivo: campana.objective, ...categoriasDeCampana(campana), enCampana: { id: String(campana.id), nombre: String(campana.name ?? "") }, nombre: b.nombre || String(campana.name ?? "").slice(0, 200) };
+          const b2 = { ...b, objetivo: campana.objective, ...categoriasDeCampana(campana), enCampana: enCampanaDe(campana, suya), nombre: b.nombre || String(campana.name ?? "").slice(0, 200) };
           const problemas = problemasDeCampana(campana, b2);
           if (problemas.length) throw new ErrorMCP(`A «${campana.name}» no se le pueden agregar conjuntos desde aquí: ${problemas.join(" ")}`);
           b = b2;
