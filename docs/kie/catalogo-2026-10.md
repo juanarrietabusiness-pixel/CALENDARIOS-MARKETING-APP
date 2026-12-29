@@ -377,3 +377,11 @@ Source: https://docs.kie.ai (llms.txt index). Base URL: https://api.kie.ai . Aut
 - `vidu-q4/reference-to-video`
   inputs: TOP.callBackUrl:string;prompt*:string(maxLen 20000);duration:integer=5(3..16);resolution:string[540p|720p|1080p|2k|4k]="720p";audio:boolean=true;reference_image_urls*:array<string,max 15>;reference_audio_urls:array<string,max 3>;aspect_ratio:string[16:9|9:16|1:1|4:3|3:4]="16:9"
 
+## Añadido el 29-12-2026: Muse Video 2.0 (leído de docs.kie.ai/market/muse/video-2-0.md y kie.ai/muse-video-2)
+
+- `muse/video-2-0`
+  inputs: prompt*:string; reference_images:array; reference_videos:array; reference_audios:array; previous_video:string; ratio:string[16:9|9:16|1:1|4:3|3:4|21:9|auto]; resolution:string[720p]; duration:integer; nsfw_checker:boolean
+
+6 créditos (0,03 $) por segundo generado, con sonido; hasta 20 imágenes, 5 videos (30 s en total) y 5 audios; de 4 a 30 s.
+Un campo que no conoce (`images`, `aspect_ratio`, `watermark`) es un 422. No hay `first_frame` ni imagen final: la inicial
+va en `reference_images` y se dice en el pedido con «@Image1».

@@ -77,7 +77,7 @@ describe("qué motor sugiere", () => {
     expect(efectos.map((x) => x.modelo.id)).not.toContain("gemini-omni-video-kie");
     expect(efectos.map((x) => x.modelo.id)).not.toContain("kling-2-6-movimiento-kie");
     expect(sugerirMotores({ kie: true }, { usos: ["efectos"] })[0].modelo.id).toBe("gemini-omni-video-kie");
-    expect(sugerirMotores({ kie: true }, { usos: ["movimiento"] })[0].modelo.id).toBe("kling-2-6-movimiento-kie");
+    expect(sugerirMotores({ kie: true }, { usos: ["movimiento"] }).map((x) => x.modelo.id)).toEqual(["kling-2-6-movimiento-kie"]);
   });
 
   it("a igual puntaje, el más barato: sale igual por menos", () => {

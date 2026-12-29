@@ -1370,3 +1370,11 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   Suno que falla con la llave de ElevenLabs puesta lo dice: «Pídela con proveedor «elevenlabs»» (`conSugerencia`).
   · **Nada de ElevenLabs Music se ha probado contra su API real desde los tests** (tests/migracion/musica.elevenlabs.test.js
   usa un `fetch` de mentira con la forma de su documentación).
+- **Muse Video 2 (`muse-video-2-kie`, 29-12-2026) no tiene campo de primer cuadro**: la imagen inicial va la PRIMERA de
+  `reference_images` y el pedido dice «Use @Image1 as the first frame»; la proporción es `ratio` (con `aspect_ratio`, 422) y sólo
+  hay 720p. No está entre los diez de prioridad ni se escoge solo en los reels: se elige a mano hasta que la agencia lo apruebe.
+  Ni Kie ni Meta dicen en qué idiomas habla.
+- **Kie retira modelos sin que nada falle aquí** (visto el 29-12-2026): Veo 3.1 Fast y Quality no existen desde el 9-12-2026 (lo
+  dice su documentación de `veo3-api`) y Seedance (todas) ya no sale en su documentación, su tabla de precios ni su mapa del
+  sitio. Siguen en el catálogo y en las listas de preferidos hasta que la agencia decida con qué se cambian. La tabla de precios
+  entera es pública: `POST https://api.kie.ai/client/v1/model-pricing/page` con `{pageNum, pageSize}`.
