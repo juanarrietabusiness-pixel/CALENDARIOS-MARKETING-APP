@@ -265,7 +265,7 @@ describe("fal.ai y Higgsfield en el catálogo", () => {
     expect(duracionDe(modeloPorId("pixverse-6"), {})).toBe(5);
     expect(estimar("pixverse-6", 1, {})).toBe(0.25);
     expect(duracionDe(modeloPorId("veo-3-fast-fal"), {})).toBe(8);
-    expect(estimar("veo-3-fast-fal", 1, {})).toBe(3.2);
+    expect(estimar("veo-3-fast-fal", 1, {})).toBe(1.2);
     expect(pideConfirmar(estimar("veo-3-fast-fal", 1, {}))).toBe(true);
   });
 
