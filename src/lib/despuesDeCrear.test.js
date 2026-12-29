@@ -56,6 +56,18 @@ describe("después de crear: qué quedó, qué no y qué falta a mano", () => {
     expect(textoDeLoCreado(c)).toMatch(/^Quedó:\n· /);
   });
 
+  it("el número de WhatsApp con el que quedó: el pedido, otro, o sin poder leerlo", () => {
+    const b = borrador({ objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", whatsapp: "+507 6123-4567" });
+    const con = (numero) => {
+      const l = leido(b);
+      if (numero) l.adsets.data[0].promoted_object = { page_id: "1", whatsapp_phone_number: numero };
+      return comprobarLoCreado({ borrador: b, leido: l });
+    };
+    expect(con("50761234567").quedo.join(" ")).toMatch(/WhatsApp con el \+507 6123-4567/);
+    expect(con("50769999999").noQuedo.join(" ")).toMatch(/pediste \+507 6123-4567 y quedó \+507 6999-9999.*créala otra vez/);
+    expect(con("").aMano.join(" ")).toMatch(/tiene que ser \+507 6123-4567/);
+  });
+
   it("los conjuntos que faltan se dicen", () => {
     const b = borrador();
     const l = leido(b);

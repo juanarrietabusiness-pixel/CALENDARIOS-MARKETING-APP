@@ -71,7 +71,7 @@ export const DEFINICIONES_PUBLICOS = Object.freeze([
       type: "object",
       properties: {
         cliente: clienteP, nombre: texto(), objetivo: { type: "string", enum: Object.keys(OBJETIVOS) }, destino: { type: "string", enum: Object.keys(DESTINOS) },
-        enlace: texto("El de todos, si llevan a la web."),
+        enlace: texto("El de todos, si llevan a la web."), whatsapp: texto("El número al que escriben (+507 6123-4567)."),
         piezas: {
           type: "array",
           items: {
@@ -135,7 +135,7 @@ export function crearHerramientasPublicos({ env, acceso, resolverCliente, conMet
       });
     }),
 
-    piezas_a_borrador_anuncios: ({ cliente, nombre = "", objetivo, destino, enlace = "", piezas = [] } = {}) => conMeta(async (lib) => {
+    piezas_a_borrador_anuncios: ({ cliente, nombre = "", objetivo, destino, enlace = "", whatsapp = "", piezas = [] } = {}) => conMeta(async (lib) => {
       const c = await resolverCliente(cliente);
       const cuenta = await cuentaDe(c);
       if (!Array.isArray(piezas) || !piezas.length) throw new ErrorMCP("Di qué piezas: sus claves (buscar_para_anuncios con que: piezas) o sus publicaciones.");
@@ -145,7 +145,7 @@ export function crearHerramientasPublicos({ env, acceso, resolverCliente, conMet
         const claves = ms ? ms.map((m) => m.clave) : await Promise.all((Array.isArray(p.claves) && p.claves.length ? p.claves : [p.clave]).map((k) => ayudas.claveValida(c, k)));
         listas.push({ ...p, claves, textos: p.textos?.length ? p.textos : ms?.[0]?.texto ? [ms[0].texto] : [] });
       }
-      const { borrador: b, avisos } = borradorDeLote(listas, { hoy: hoyDe(cuenta), nombre, ...(objetivo ? { objetivo } : {}), ...(destino ? { destino } : {}), enlace });
+      const { borrador: b, avisos } = borradorDeLote(listas, { hoy: hoyDe(cuenta), nombre, ...(objetivo ? { objetivo } : {}), ...(destino ? { destino } : {}), enlace, whatsapp: await ayudas.numeroDicho(whatsapp) });
       if (piezas.length > listas.length) avisos.unshift(`Quedaron fuera ${piezas.length - listas.length} piezas: una campaña lleva ${MAX_ANUNCIOS}.`);
       const f = await ayudas.guardarNuevo(lib, c, b, "lote");
       avisar(c);

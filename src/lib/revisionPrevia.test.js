@@ -8,11 +8,11 @@ const anuncio = (extra = {}) => ({
   medio: { clave: "c/1.jpg", tipo: "imagen", hash: "abc" }, enlace: "", boton: "", tarjetas: [], ...extra,
 });
 const borrador = (extra = {}) => ({
-  nombre: "Dcasa · Presentación", objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", categorias: [], inicio: HOY, fin: "",
+  nombre: "Dcasa · Presentación", objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", whatsapp: "50761234567", categorias: [], inicio: HOY, fin: "",
   conjuntos: [{ nombre: "Abierto", tipo: "abierto", presupuesto: { tipo: "diario", monto: 5 }, publico: { paises: ["PA"], ciudades: [], edadMin: 18, edadMax: 65, sexo: "todos", intereses: [], similares: [] } }],
   anuncios: [anuncio()], ...extra,
 });
-const HECHOS = { estadoCuenta: 1, pago: true, pagina: true, instagram: true, whatsapp: true, catalogo: [] };
+const HECHOS = { estadoCuenta: 1, pago: true, pagina: true, instagram: true, whatsapp: true, whatsappNumero: "50761234567", catalogo: [] };
 const revisar = (b, hechos = HECHOS) => revisionPrevia({ borrador: b, moneda: "USD", minimoDiario: 100, hoy: HOY, hechos, ahora: new Date("2026-12-28T15:00:00Z") });
 const punto = (r, id) => r.puntos.find((p) => p.id === id);
 
@@ -27,6 +27,15 @@ describe("la revisión antes de publicar", () => {
     expect(punto(r, "completo").luz).toBe("verde");
     expect(punto(r, "retoques")).toMatchObject({ luz: "verde" });
     expect(r.resumen).toMatch(/en verde/);
+  });
+
+  it("el número de WhatsApp: el escogido, el que no es de la página y el que falta por escoger", () => {
+    const con = (whatsapp, hechos = {}) => punto(revisar(borrador({ whatsapp }), { ...HECHOS, ...hechos }), "whatsapp");
+    expect(con("50761234567", { whatsappNumero: "50761234567" })).toMatchObject({ luz: "verde", titulo: "Escribirán al WhatsApp +507 6123-4567" });
+    expect(con("50761234567", { whatsappNumero: "50769999999" })).toMatchObject({ luz: "amarillo", titulo: expect.stringMatching(/6123-4567, que no es el de la página/) });
+    expect(con("50761234567", { whatsappNumero: "" }).luz).toBe("manual");
+    expect(con("", { whatsappNumero: "50769999999" }).texto).toMatch(/\+507 6999-9999.*no se puede cambiar/);
+    expect(con("", { whatsappNumero: "" })).toMatchObject({ luz: "amarillo", titulo: "No escogiste el número de WhatsApp" });
   });
 
   it("lo que falta sale en rojo con su paso, y no deja subir", () => {

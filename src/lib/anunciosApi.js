@@ -47,6 +47,8 @@ export const formularios = (clientId) => pedir(deCliente(clientId, "/formularios
 export const crearFormulario = (clientId, formulario, confirmado = false) => pedir(deCliente(clientId, "/formularios"), post({ formulario, ...(confirmado ? { confirmado: true } : {}) }));
 /** La dirección del local que tiene la página → { local: { nombre, direccion, lat, lng } | null }. */
 export const localDeLaPagina = (clientId) => pedir(deCliente(clientId, "/local"));
+/** Los números de WhatsApp para escoger → { pagina, usados }. */
+export const whatsapps = (clientId) => pedir(deCliente(clientId, "/whatsapps"));
 export const crearSimilar = (clientId, { origenId, pais = "PA", porcentaje = 1 }) => pedir(deCliente(clientId, "/similares"), post({ origenId, pais, porcentaje }));
 
 // El estratega de campañas (no toca Meta: no hace falta cuenta publicitaria).

@@ -59,6 +59,8 @@ export function contextoDelConjunto(conjunto = {}) {
     objetivo, destino,
     // La página que anuncia el conjunto (los de conversaciones la llevan): tiene que ser la del cliente.
     paginaId: promovido.page_id ? String(promovido.page_id) : "",
+    // El número al que escriben: es del conjunto y no se escoge aquí.
+    whatsapp: promovido.whatsapp_phone_number ? String(promovido.whatsapp_phone_number) : "",
     // De quién sale el dinero: del conjunto, o de la campaña si reparte ella. En unidades MENORES, como lo da Meta.
     presupuesto: { diario: quien.daily_budget ?? null, total: quien.lifetime_budget ?? null, de: quien === conjunto ? "conjunto" : "campana" },
     motivoNo,
@@ -95,6 +97,7 @@ export function borradorDeUnAnuncio(anuncio, contexto, { hoy = "", revisados = [
     categorias: [], inicio: hoy, fin: "", pixelId: "",
     // En un conjunto de formulario, el anuncio dice qué formulario abre.
     formularioId: String(a.formularioId ?? ""),
+    whatsapp: contexto?.whatsapp ?? "", whatsappFijo: true,
     revisados: Array.isArray(revisados) ? revisados.map(String).slice(0, 20) : [],
     conjuntos: [{ ...conjuntoVacio("abierto"), nombre: contexto?.conjunto?.nombre ?? "", presupuesto: { tipo: "diario", monto: 1 } }],
     anuncios: [{ ...anuncioVacio(), ...a, tarjetas: Array.isArray(a.tarjetas) ? a.tarjetas : [] }],

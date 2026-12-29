@@ -19,10 +19,12 @@
 
 import { ahora, uuid } from "./ids.js";
 import { claveDelCliente } from "./estudio/archivos.js";
+import { localDe } from "./configIA.js";
+import { numeroWhatsApp } from "../../src/lib/enviarCliente.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { mediosDe } from "../../src/lib/publicacion.js";
 import {
-  borradorVacio, conjuntoVacio, anuncioVacio, normalizarBorrador, validarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO, BOTONES,
+  verWhatsApp, borradorVacio, conjuntoVacio, anuncioVacio, normalizarBorrador, validarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO, BOTONES,
   CATEGORIAS_ESPECIALES, DESTINOS, MAX_CONJUNTOS, MAX_ANUNCIOS, MAX_TEXTO, MAX_TARJETAS, MAX_VARIANTES, RADIO_MIN_KM, RADIO_MAX_KM, coordenadasDe,
 } from "../../src/lib/anuncios.js";
 import { piezasPorSubir, conMedioSubido } from "../../src/lib/loteABorrador.js";
@@ -63,6 +65,7 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
       properties: {
         cliente: clienteP, mes: texto("AAAA-MM. Sin él, este mes."), canal: { type: "string", enum: ["whatsapp", "web"], description: "Sólo si vende por los dos." },
         campana: texto("Cuál del plan: presentacion, evaluacion, conversion, ascension o temporada."),
+        whatsapp: texto("El número al que escriben, el mismo en todas."),
         otro: { type: "boolean", description: "true: hacer otro aunque ya haya un borrador de esa campaña." },
       },
       required: ["cliente"],
@@ -71,11 +74,11 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
   },
   {
     name: "buscar_para_anuncios",
-    description: "Busca en Meta, para un borrador de campaña del cliente, lo que va con su id: ciudades, intereses, publicos (los de su cuenta, con su tamaño), pixeles, formularios (los de Meta de su página) o local (la dirección de la página, para puntos); y piezas, sus imágenes y videos, publicadas o no y las sueltas de la galería. Sólo lee.",
+    description: "Busca en Meta, para un borrador de campaña del cliente, lo que va con su id: ciudades, intereses, publicos (los de su cuenta, con su tamaño), pixeles, formularios (los de Meta de su página), whatsapp (los números que ya usa) o local (la dirección de la página, para puntos); y piezas, sus imágenes y videos, publicadas o no y las sueltas de la galería. Sólo lee.",
     inputSchema: {
       type: "object",
       properties: {
-        cliente: clienteP, que: { type: "string", enum: ["ciudades", "intereses", "publicos", "pixeles", "formularios", "local", "piezas"] },
+        cliente: clienteP, que: { type: "string", enum: ["ciudades", "intereses", "publicos", "pixeles", "formularios", "local", "whatsapp", "piezas"] },
         texto: texto("Qué buscar (obligatorio en ciudades e intereses). En piezas: parte del título o su ID."), pais: texto("Dos letras (PA), para ciudades."),
       },
       required: ["cliente", "que"],
@@ -94,6 +97,7 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
         cliente: clienteP, borrador: borradorP, nombre: texto(), objetivo: { type: "string", enum: Object.keys(OBJETIVOS) },
         destino: { type: "string", enum: Object.keys(DESTINOS), description: "formulario: el de Meta (objetivo OUTCOME_LEADS). local: gente cerca de un punto (OUTCOME_AWARENESS)." },
         formulario_id: texto("Con destino formulario (buscar_para_anuncios, formularios)."), inicio: texto("AAAA-MM-DD"), fin: texto("AAAA-MM-DD; \"\" la quita."), pixel_id: texto(),
+        whatsapp: texto("El número al que escriben (+507 6123-4567), con destino whatsapp. Meta no deja cambiarlo después: que lo diga la persona. \"\" pone el de la página."),
         categorias: lista({ type: "string", enum: CATEGORIAS_ESPECIALES.map((c) => c.id) }, "Sólo si es vivienda, empleo, finanzas o política."),
         conjuntos: lista({
           type: "object",
@@ -233,6 +237,15 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
     return k;
   };
 
+  /** El WhatsApp que dijo la persona, con su código de país (el del espacio si no lo trae). "" lo quita; mal escrito, se dice. */
+  const numeroDicho = async (valor) => {
+    const dado = String(valor ?? "").trim();
+    if (!dado) return "";
+    const n = numeroWhatsApp(dado, (await localDe(acceso)) ?? undefined);
+    if (!n) throw new ErrorMCP(`«${dado}» no es un número de WhatsApp completo: va con su código de país (+507 6123-4567).`);
+    return verWhatsApp(n);
+  };
+
   /** Lo que se pasa de un anuncio, sobre el que había. `subir(clave)` → el medio (de verdad o de mentira). */
   const anuncioCambiado = async (c, a, e, subir) => {
     const x = { ...a };
@@ -304,11 +317,12 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
 
   return {
     conVideosAlDia,
-    ayudas: { guardarNuevo, mediosDePublicacion, claveValida, faltasEnTexto },
+    ayudas: { guardarNuevo, mediosDePublicacion, claveValida, faltasEnTexto, numeroDicho },
     hoyDe, cuentaDe,
     herramientas: {
-      plan_a_borrador_anuncios: ({ cliente, mes, canal = "", campana, otro = false } = {}) => conMeta(async (lib) => {
+      plan_a_borrador_anuncios: ({ cliente, mes, canal = "", campana, whatsapp = "", otro = false } = {}) => conMeta(async (lib) => {
         const c = await resolverCliente(cliente);
+        const numero = await numeroDicho(whatsapp);
         const cuenta = await cuentaDe(c);
         const hoy = hoyDe(cuenta);
         const m = mes ? String(mes) : hoy.slice(0, 7);
@@ -331,6 +345,7 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
         let hechos = 0;
         for (const x of elegidas) {
           const { borrador: b, avisos } = borradorDelPlan(x, { hoy, publicos });
+          if (numero) b.whatsapp = numero;
           const ya = previos.find((f) => f.origen === "plan" && f.nombre === String(b.nombre).trim());
           if (ya && otro !== true) { l.push("", `«${b.nombre}» ya tiene un borrador del plan: [borrador ${ya.id}]. Sigue con ése (o otro: true para hacer uno nuevo).`); continue; }
           const f = await guardarNuevo(lib, c, b, "plan");
@@ -373,11 +388,18 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
           const ps = await p.leerPublicos(env, token, acceso, { cliente: c, cuenta });
           return ps.length ? ps.map((x) => `{ id: "${x.id}", nombre: "${x.nombre}" } · ${x.similar ? "similar (va en similares)" : "va en personalizados o excluidos"} · ${tamanoDicho(x)}`).join("\n") : `La cuenta de ${c.name} no tiene públicos. Se crean con crear_publico.`;
         }
+        if (que === "whatsapp") {
+          const { whatsappsDelCliente } = await import("./whatsappAnuncios.js");
+          const pagina = await acceso.leerUno("cuentas_sociales", { client_id: c.id, red: "facebook" });
+          const w = await whatsappsDelCliente(env, token, { cuenta, paginaId: pagina?.externo_id ?? null });
+          const l = [...(w.pagina ? [`${verWhatsApp(w.pagina)} · el conectado a la página`] : []), ...w.usados.map((n) => `${verWhatsApp(n)} · usado en sus anuncios`)];
+          return l.length ? `${l.join("\n")}\nQue la persona diga cuál: después de crear la campaña no se puede cambiar.` : `Meta no dice ningún número de WhatsApp de ${c.name}: pídeselo a la persona.`;
+        }
         if (["ciudades", "intereses"].includes(que) && String(q).trim().length < 2) throw new ErrorMCP("Di qué buscar en «texto» (dos letras o más).");
         const hallado = que === "ciudades" ? (await lib.buscarCiudades(env, token, q, String(pais).toUpperCase())).map((x) => `{ key: "${x.key}", nombre: "${x.nombre}", pais: "${x.pais}" }${x.region ? ` · ${x.region}` : ""}`)
           : que === "intereses" ? (await lib.buscarIntereses(env, token, q)).map((x) => `{ id: "${x.id}", nombre: "${x.nombre}" }${x.ruta ? ` · ${x.ruta}` : ""}${x.tamano ? ` · hasta ${x.tamano} personas en el mundo` : ""}`)
               : que === "pixeles" ? (await lib.pixelesDeLaCuenta(env, token, cuenta)).map((x) => `pixel_id: "${x.id}" · «${x.nombre}»`) : null;
-        if (!hallado) throw new ErrorMCP("«que» es ciudades, intereses, publicos, pixeles, formularios, local o piezas.");
+        if (!hallado) throw new ErrorMCP("«que» es ciudades, intereses, publicos, pixeles, formularios, local, whatsapp o piezas.");
         return hallado.length ? hallado.join("\n") : `Meta no devolvió ${que}${q ? ` para «${q}»` : ""}.`;
       }),
 
@@ -396,6 +418,7 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
           if (e[de] !== undefined) b[k] = String(e[de] ?? "");
         }
         if (e.formulario_id !== undefined && String(e.formulario_id) !== String(b.formularioId ?? "")) { b.formularioId = String(e.formulario_id ?? ""); b.formularioNombre = ""; }
+        if (e.whatsapp !== undefined) b.whatsapp = await numeroDicho(e.whatsapp);
         if (Array.isArray(e.categorias)) b.categorias = e.categorias;
 
         // Una subida por archivo y llamada; Meta se toca sólo si hay algo que subir.

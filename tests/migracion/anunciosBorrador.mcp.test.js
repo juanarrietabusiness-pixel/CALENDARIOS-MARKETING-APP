@@ -122,6 +122,38 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 const BASE = { cliente: "Óptica", nombre: "Lentes hoy", objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", conjuntos: [{ n: 1, nombre: "David", presupuesto: 8, ciudades: [{ key: "2510", nombre: "David", pais: "PA" }] }] };
 const idDe = (texto) => /\[borrador ([^\]]+)\]/.exec(texto)[1];
 
+describe("el número de WhatsApp", () => {
+  const PIEZA = { n: 1, nombre: "Lentes", texto: "Lentes listos hoy. Escríbenos.", titulo: "Lentes", clave: "clientes/c1/a.png" };
+  it("se escoge por el conector, se ve antes de crear y va en el conjunto", async () => {
+    const r = await llamar("editar_borrador_anuncios", { ...BASE, whatsapp: "6123-4567", anuncios: [PIEZA], subir_piezas: true });
+    expect(r.texto).toMatch(/Número de WhatsApp: \+507 6123-4567\. Después de crearla no se puede cambiar/);
+    const id = idDe(r.texto);
+    expect((await llamar("revisar_borrador_anuncios", { cliente: "Óptica", borrador: id })).texto).toMatch(/Escribirán al WhatsApp \+507 6123-4567/);
+    expect((await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id })).texto).toMatch(/NO SE CREÓ NADA[^]*Número de WhatsApp: \+507 6123-4567/);
+    expect(escritas().some((x) => x.endsWith("/campaigns"))).toBe(false);
+    expect((await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true })).error).toBe(false);
+    const conjunto = llamadas.find((l) => l.metodo === "POST" && l.ruta === "/act_111/adsets");
+    expect(JSON.parse(conjunto.cuerpo.promoted_object)).toEqual({ page_id: "PAGINA1", whatsapp_phone_number: "50761234567" });
+  });
+  it("si Meta rechaza el número, no se crea con otro: el error sale", async () => {
+    const id = idDe((await llamar("editar_borrador_anuncios", { ...BASE, whatsapp: "6123-4567", anuncios: [PIEZA], subir_piezas: true })).texto);
+    vi.stubGlobal("fetch", vi.fn((u, i) => (i?.method === "POST" && String(u).includes("/adsets") ? (meta(u, i), Promise.resolve(err("Invalid WhatsApp number"))) : meta(u, i))));
+    expect((await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true })).error).toBe(true);
+    for (const l of llamadas.filter((x) => x.metodo === "POST" && x.ruta === "/act_111/adsets")) expect(JSON.parse(l.cuerpo.promoted_object).whatsapp_phone_number).toBe("50761234567");
+  });
+  it("sin escoger se avisa, y uno incompleto se rechaza", async () => {
+    expect((await llamar("editar_borrador_anuncios", BASE)).texto).toMatch(/Número de WhatsApp: SIN ESCOGER/);
+    const mal = await llamar("editar_borrador_anuncios", { ...BASE, whatsapp: "6123" });
+    expect(mal).toMatchObject({ error: true, texto: expect.stringMatching(/no es un número de WhatsApp completo/) });
+  });
+  it("buscar_para_anuncios dice los que ya usa el cliente", async () => {
+    vi.stubGlobal("fetch", vi.fn((u, i) => (String(u).includes("/act_111/adsets") ? Promise.resolve(respuesta({ data: [{ promoted_object: { page_id: "PAGINA1", whatsapp_phone_number: "+507 6123-4567" } }, { promoted_object: { page_id: "OTRA", whatsapp_phone_number: "50760000000" } }] })) : meta(u, i))));
+    const r = await llamar("buscar_para_anuncios", { cliente: "Óptica", que: "whatsapp" });
+    expect(r.texto).toMatch(/\+507 6123-4567 · usado/);
+    expect(r.texto).not.toMatch(/6000-0000/);
+  });
+});
+
 describe("lo que fallaba", () => {
   it("pausar un ANUNCIO de la cuenta: no se le pide el presupuesto, que un anuncio no tiene", async () => {
     const r = await llamar("pausar_anuncios", { cliente: "Óptica", id: "803", nivel: "anuncio" }, "editor");

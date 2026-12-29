@@ -235,7 +235,7 @@ export const ENLACE_FORMULARIO = "http://fb.me/";
 /** A dónde lleva el anuncio, y con qué objetivos lo deja Meta (sin `objetivos`, con todos). */
 export const DESTINOS = Object.freeze({
   web: { nombre: "Web o tienda", descripcion: "El botón abre un enlace." },
-  whatsapp: { nombre: "WhatsApp", descripcion: "El botón abre una conversación con el número de la página.", objetivos: ["OUTCOME_ENGAGEMENT", "OUTCOME_SALES", "OUTCOME_TRAFFIC"] },
+  whatsapp: { nombre: "WhatsApp", descripcion: "El botón abre una conversación de WhatsApp.", objetivos: ["OUTCOME_ENGAGEMENT", "OUTCOME_SALES", "OUTCOME_TRAFFIC"] },
   formulario: { nombre: "Formulario de Meta", descripcion: "El botón abre un formulario dentro de Facebook o Instagram, con los datos de la persona ya puestos. No hace falta web.", objetivos: ["OUTCOME_LEADS"] },
   local: { nombre: "Tu local", descripcion: "Lo ve la gente que está cerca y el botón le dice cómo llegar.", objetivos: ["OUTCOME_AWARENESS"] },
 });
@@ -302,6 +302,17 @@ export function anunciosDelConjunto(b, indice) {
   return (b?.anuncios ?? []).map((a, i) => (!a?.idea || a.idea === idea ? i : -1)).filter((i) => i >= 0);
 }
 
+/** Un número de WhatsApp con su código de país, sólo dígitos (como lo pide Meta), o "" si no está completo. Pura. */
+export function whatsappDe(valor) {
+  const d = String(valor ?? "").replace(/\D/g, "");
+  return d.length >= 10 && d.length <= 15 ? d : "";
+}
+/** El mismo número para leerlo: «+507 6123-4567» (otro país, «+» y sus dígitos). Pura. */
+export function verWhatsApp(valor) {
+  const d = whatsappDe(valor);
+  return /^507\d{8}$/.test(d) ? `+507 ${d.slice(3, 7)}-${d.slice(7)}` : d ? `+${d}` : "";
+}
+
 /** Las coordenadas que trae un texto: «8.98, -79.52» o el enlace largo de Google Maps. → { lat, lng } o null. Pura. */
 export function coordenadasDe(texto) {
   const t = decodeURIComponent(String(texto ?? "").replace(/%(?![0-9a-f]{2})/gi, "%25"));
@@ -331,6 +342,8 @@ export function borradorVacio(hoy = "") {
     pixelId: "",
     formularioId: "",
     formularioNombre: "",
+    // El número al que escriben (destino WhatsApp). Vacío: el que tenga la página. Meta no deja cambiarlo después.
+    whatsapp: "",
     conjuntos: [conjuntoVacio("abierto")],
     anuncios: [anuncioVacio()],
   };
@@ -403,6 +416,7 @@ export function validarBorrador(entrada = {}, { moneda = "USD", minimoDiario = n
   if (entrada.destino === "formulario" && destino !== "formulario") mal(1, "destino", "El formulario de Meta sólo va con Clientes potenciales.");
   if (entrada.destino === "local" && destino !== "local") mal(1, "destino", "«Tu local» sólo va con Reconocimiento (que lo vea la gente de cerca).");
   if (destino === "formulario" && !/^\d{1,30}$/.test(String(b.formularioId ?? ""))) mal(1, "formularioId", "Escoge el formulario de Meta (o crea uno).");
+  if (whatsapp && String(b.whatsapp ?? "").trim() && !whatsappDe(b.whatsapp)) mal(1, "whatsapp", "El número de WhatsApp no está completo: escríbelo con su código de país (+507 6123-4567).");
   const categorias = Array.isArray(b.categorias) ? b.categorias : [];
   const validas = new Set(CATEGORIAS_ESPECIALES.map((c) => c.id));
   if (categorias.some((c) => !validas.has(c))) mal(1, "categorias", "Hay una categoría especial que no existe.");
@@ -636,7 +650,7 @@ const nombreDe = (b, que, lista, i) => {
 
 /**
  * Un conjunto de anuncios (`indice`, el primero si no se dice): presupuesto, fechas, público, optimización. Con
- * WhatsApp y conversaciones, `promoted_object` es la página (su número de WhatsApp).
+ * WhatsApp y conversaciones, `promoted_object` es la página y, si se escogió, el número de WhatsApp.
  */
 export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC", hoy = "", paginaId = null, indice = 0, conWhatsApp = false }) {
   const b = normalizarBorrador(entrada);
@@ -647,8 +661,9 @@ export function cuerpoConjunto(entrada, { campanaId, moneda = "USD", zona = "UTC
   // Si empieza hoy no se manda la hora: empieza cuando se ACTIVE. Una
   // hora de inicio que ya pasó la rechaza Meta en algunos casos.
   const empiezaHoy = !b.inicio || (hoy && b.inicio <= hoy);
+  const numero = destinoDe(b) === "whatsapp" ? whatsappDe(b.whatsapp) : "";
   const promovido = opt.pixel ? { pixel_id: String(b.pixelId), custom_event_type: opt.pixel }
-    : opt.pagina && paginaId ? { page_id: String(paginaId) } : null;
+    : (opt.pagina || numero) && paginaId ? { page_id: String(paginaId), ...(numero ? { whatsapp_phone_number: numero } : {}) } : null;
   return {
     name: nombreDe(b, "Conjunto", b.conjuntos, indice),
     campaign_id: campanaId,
