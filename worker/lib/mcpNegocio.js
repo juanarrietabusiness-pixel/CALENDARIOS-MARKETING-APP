@@ -473,7 +473,7 @@ const enCortoResultado = (r) => (Array.isArray(r?.content)
 
 /** La galería sin la lista de motores (veinte líneas de modelos y precios que a un negocio no le dicen nada). Pura. */
 export function sinMotores(t) {
-  return String(t ?? "").split("\n\n").filter((b) => !/^(IMÁGENES:\n|LOS 10 MOTORES|VIDEO:\n|CARPETAS)/.test(b)).join("\n\n");
+  return String(t ?? "").split("\n\n").filter((b) => !/^(IMÁGENES:\n|LOS MOTORES DE VIDEO|VIDEO:\n|CARPETAS)/.test(b)).join("\n\n");
 }
 
 /** Dónde sube la persona el archivo con sus manos: la publicación abierta, o el compositor. */

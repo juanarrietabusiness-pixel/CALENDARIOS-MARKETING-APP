@@ -18,7 +18,7 @@
 // el costo real de una imagen; lo que se apunta en el contador es esto.
 // `PRECIOS_AL` dice de cuándo son: un test avisa cuando pasan de 90 días.
 //
-// `prioridad` (1 a 10, sólo video): los DIEZ MOTORES DE PRIORIDAD de la agencia (decisión del 19-11-2026: los videos
+// `prioridad` (de 1 en adelante, sólo video): los MOTORES DE PRIORIDAD de la agencia (decisión del 19-11-2026: los videos
 // de los clientes, con los de alta gama). Van primero en las listas («Recomendado») y en las preferencias del reel, de
 // los clips y de recrear; qué hace bien cada uno y cuál conviene para cada toma, en src/lib/motoresVideo.js.
 // ============================================================
@@ -468,7 +468,7 @@ export const MODELOS = Object.freeze([
     ajustes: { factor: enumerado(["2", "4", "1"], "2") },
   },
   {
-    id: "kling-3-kie", motor: "kie", tipo: "video", prioridad: 8, nombre: "Kling 3.0 (Kie)", cola: true,
+    id: "kling-3-kie", motor: "kie", tipo: "video", prioridad: 5, nombre: "Kling 3.0 (Kie)", cola: true,
     creador: "Kling (Kuaishou)", calidad: 4, velocidad: "normal", costo: 0.114, por: "s", referencias: 0, inicial: 1, final: 1, estimado: true,
     costoSegun: { ajuste: "modo", valores: { std: 0.114, pro: 0.151, "4K": 0.378 } },
     nota: "Kling 3.0 por Kie.ai: de 3 a 15 s, con sonido, desde texto o desde una imagen inicial (y final). Precio aproximado.",
@@ -479,7 +479,7 @@ export const MODELOS = Object.freeze([
     },
   },
   {
-    id: "kling-3-omni-kie", motor: "kie", tipo: "video", prioridad: 4, nombre: "Kling 3.0 Omni (Kie)", cola: true,
+    id: "kling-3-omni-kie", motor: "kie", tipo: "video", prioridad: 2, nombre: "Kling 3.0 Omni (Kie)", cola: true,
     creador: "Kling (Kuaishou)", calidad: 4, velocidad: "lento", costo: 0.101, por: "s", referencias: 7, inicial: 1, final: 1, video: 1, estimado: true,
     costoSegun: { ajuste: "resolution", valores: { "720p": 0.101, "1080p": 0.126, "4k": 0.378 } },
     nota: "Kling 3.0 Omni por Kie.ai: hasta 7 imágenes de referencia (personajes, producto, escena) o un video que seguir; de 3 a 15 s con sonido. Precio aproximado.",
@@ -488,45 +488,6 @@ export const MODELOS = Object.freeze([
       aspectRatio: enumerado(["9:16", "16:9", "1:1"], "9:16"), duration: enumerado(["5", "6", "7", "8", "9", "10", "12", "15"], "10"),
       resolution: enumerado(["720p", "1080p", "4k"], "720p"), sonido: enumerado(["si", "no"], "si"),
     },
-  },
-  {
-    id: "seedance-2-kie", motor: "kie", tipo: "video", prioridad: 6, nombre: "Seedance 2.0 (Kie)", cola: true,
-    creador: "ByteDance", calidad: 4, velocidad: "normal", costo: 0.08, por: "s", referencias: 9, inicial: 1, final: 1, video: 1, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "480p": 0.05, "720p": 0.08, "1080p": 0.14, "4k": 0.3 } },
-    nota: "Seedance 2.0 por Kie.ai: varios planos con sonido, hasta 9 referencias y un video de referencia; de 4 a 15 s. Precio aproximado.",
-    para: ["reels", "referencias", "con sonido"],
-    ajustes: {
-      aspectRatio: enumerado(["9:16", "16:9", "1:1", "3:4", "4:3"], "9:16"), duration: enumerado(["5", "6", "8", "10", "12", "15"], "10"),
-      resolution: enumerado(["720p", "1080p", "480p", "4k"], "720p"), sonido: enumerado(["si", "no"], "si"),
-    },
-  },
-  {
-    // `soloFinal`: admite la imagen FINAL sin la inicial (el gancho nuevo que termina en el cuadro donde sigue el video).
-    id: "seedance-2-5-kie", motor: "kie", tipo: "video", prioridad: 3, nombre: "Seedance 2.5 (Kie)", cola: true, soloFinal: true,
-    creador: "ByteDance", calidad: 4, velocidad: "normal", costo: 0.1, por: "s", referencias: 14, inicial: 1, final: 1, video: 1, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "480p": 0.06, "720p": 0.1, "1080p": 0.16 } },
-    nota: "Seedance 2.5 por Kie.ai: hasta 14 referencias y videos de referencia, de 4 a 30 s, con sonido. Precio aproximado.",
-    para: ["muchas referencias", "videos largos"],
-    ajustes: {
-      // Kie admite cualquier entero de 4 a 30: más valores para no pagar 30 s por un video de 21 («Mejorar mi video»).
-      aspectRatio: enumerado(["9:16", "16:9", "1:1", "3:4", "4:3"], "9:16"),
-      duration: enumerado(["5", "6", "8", "10", "12", "15", "18", "20", "22", "25", "28", "30", "4"], "10"),
-      resolution: enumerado(["720p", "1080p", "480p"], "720p"), sonido: enumerado(["si", "no"], "si"),
-    },
-  },
-  {
-    id: "veo-3-1-fast-kie", motor: "kie", tipo: "video", prioridad: 9, nombre: "Veo 3.1 Fast (Kie)", cola: true,
-    creador: "Google", calidad: 4, velocidad: "normal", costo: 0.05, por: "s", referencias: 3, inicial: 1, final: 1, estimado: true,
-    nota: "Veo 3.1 de Google por Kie.ai, con voz y sonido: 4, 6 u 8 s; imagen inicial y final, o hasta 3 referencias (entonces siempre 8 s). Precio aproximado.",
-    para: ["con voz", "anuncios", "8 s"],
-    ajustes: { aspectRatio: enumerado(["9:16", "16:9"], "9:16"), duration: enumerado(["8", "6", "4"], "8"), resolution: enumerado(["720p", "1080p", "4k"], "720p") },
-  },
-  {
-    id: "veo-3-1-kie", motor: "kie", tipo: "video", prioridad: 1, nombre: "Veo 3.1 Quality (Kie)", cola: true,
-    creador: "Google", calidad: 4, velocidad: "lento", costo: 0.25, por: "s", referencias: 0, inicial: 1, final: 1, estimado: true,
-    nota: "Veo 3.1 en su mejor calidad, con voz y sonido: 4, 6 u 8 s, con imagen inicial y final. Caro. Precio aproximado.",
-    para: ["la mejor calidad", "con voz"],
-    ajustes: { aspectRatio: enumerado(["9:16", "16:9"], "9:16"), duration: enumerado(["8", "6", "4"], "8"), resolution: enumerado(["720p", "1080p", "4k"], "720p") },
   },
   {
     id: "hailuo-2-3-kie", motor: "kie", tipo: "video", nombre: "Hailuo 2.3 Pro (Kie)", cola: true, necesitaImagen: true,
@@ -546,7 +507,7 @@ export const MODELOS = Object.freeze([
   },
   // Los de la documentación de Kie de octubre de 2026 (docs/kie/).
   {
-    id: "gemini-omni-video-kie", motor: "kie", tipo: "video", prioridad: 2, nombre: "Gemini Omni (Kie) · calidad alta", cola: true,
+    id: "gemini-omni-video-kie", motor: "kie", tipo: "video", prioridad: 1, nombre: "Gemini Omni (Kie) · calidad alta", cola: true,
     creador: "Google", calidad: 4, velocidad: "lento", costo: 0.045, por: "s", referencias: 7, video: 1, estimado: true,
     costoSegun: { ajuste: "resolution", valores: { "720p": 0.045, "1080p": 0.05, "4k": 0.11 } },
     nota: "El Omni completo (no el Flash): más calidad y hasta 4K; hasta 7 referencias o un video para corregirlo, con voz escogida. Sin imagen inicial (para eso, el Flash). Precio aproximado.",
@@ -554,28 +515,6 @@ export const MODELOS = Object.freeze([
     ajustes: {
       aspectRatio: enumerado(["9:16", "16:9"], "9:16"), duration: enumerado(["4", "6", "8", "10"], "10"),
       resolution: enumerado(["720p", "1080p", "4k"], "720p"), voz: enumerado(["", ...Object.keys(VOCES_OMNI)], ""),
-    },
-  },
-  {
-    id: "seedance-2-fast-kie", motor: "kie", tipo: "video", nombre: "Seedance 2.0 Fast (Kie)", cola: true,
-    creador: "ByteDance", calidad: 3, velocidad: "rápido", costo: 0.05, por: "s", referencias: 9, inicial: 1, final: 1, video: 1, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "480p": 0.03, "720p": 0.05 } },
-    nota: "Seedance 2.0 más rápido y barato (hasta 720p): las mismas referencias, video y sonido. Para probar antes de pedir el bueno. Precio aproximado.",
-    para: ["barato", "rápido", "referencias"],
-    ajustes: {
-      aspectRatio: enumerado(["9:16", "16:9", "1:1", "3:4", "4:3", "21:9"], "9:16"), duration: enumerado(["5", "6", "8", "10", "12", "15"], "10"),
-      resolution: enumerado(["720p", "480p"], "720p"), sonido: enumerado(["si", "no"], "si"),
-    },
-  },
-  {
-    id: "seedance-2-mini-kie", motor: "kie", tipo: "video", nombre: "Seedance 2.0 Mini (Kie)", cola: true,
-    creador: "ByteDance", calidad: 2, velocidad: "rápido", costo: 0.03, por: "s", referencias: 9, inicial: 1, final: 1, video: 1, estimado: true,
-    costoSegun: { ajuste: "resolution", valores: { "480p": 0.02, "720p": 0.03 } },
-    nota: "El Seedance más barato: para bocetos y pruebas de movimiento, con referencias y sonido. Precio aproximado.",
-    para: ["el más barato", "bocetos"],
-    ajustes: {
-      aspectRatio: enumerado(["9:16", "16:9", "1:1", "3:4", "4:3", "21:9"], "9:16"), duration: enumerado(["5", "6", "8", "10", "12", "15"], "10"),
-      resolution: enumerado(["720p", "480p"], "720p"), sonido: enumerado(["si", "no"], "si"),
     },
   },
   {
@@ -595,7 +534,7 @@ export const MODELOS = Object.freeze([
     ajustes: { aspectRatio: enumerado(["9:16", "16:9", "1:1"], "9:16"), duration: enumerado(["5", "10"], "10"), sonido: enumerado(["si", "no"], "si") },
   },
   {
-    id: "kling-2-6-movimiento-kie", motor: "kie", tipo: "video", prioridad: 10, nombre: "Kling 2.6 · copia el movimiento (Kie)", cola: true, necesitaVideo: true, necesitaImagen: true,
+    id: "kling-2-6-movimiento-kie", motor: "kie", tipo: "video", prioridad: 6, nombre: "Kling 2.6 · copia el movimiento (Kie)", cola: true, necesitaVideo: true, necesitaImagen: true,
     creador: "Kling (Kuaishou)", calidad: 3, velocidad: "normal", costo: 0.063, por: "s", segundos: 10, referencias: 1, inicial: 1, final: 0, video: 1, estimado: true,
     costoSegun: { ajuste: "resolution", valores: { "720p": 0.063, "1080p": 0.101 } },
     nota: "Pone a la persona de TU foto a hacer los movimientos del video de referencia (un baile, un gesto, un recorrido). Necesita la foto (referencia o imagen inicial) y el video. Se cobra por lo que dura el video: el precio supone 10 s. Precio aproximado.",
@@ -611,7 +550,7 @@ export const MODELOS = Object.freeze([
     ajustes: { aspectRatio: enumerado(["9:16", "16:9"], "9:16"), duration: enumerado(["8", "6", "4"], "8"), resolution: enumerado(["720p", "1080p"], "720p") },
   },
   {
-    id: "wan-3-kie", motor: "kie", tipo: "video", prioridad: 7, nombre: "Wan 3.0 (Kie)", cola: true,
+    id: "wan-3-kie", motor: "kie", tipo: "video", prioridad: 4, nombre: "Wan 3.0 (Kie)", cola: true,
     creador: "Alibaba", calidad: 4, velocidad: "normal", costo: 0.16, por: "s", referencias: 10, inicial: 1, final: 1, video: 1, estimado: true,
     costoSegun: { ajuste: "resolution", valores: { "480P": 0.04, "720P": 0.08, "1080P": 0.16 } },
     nota: "Wan 3.0: hasta 10 imágenes de referencia, un video que seguir o imagen inicial y final, con sonido. Precio aproximado.",
@@ -641,26 +580,28 @@ export const MODELOS = Object.freeze([
     ajustes: { duration: enumerado(["6", "10"], "10"), resolution: enumerado(["768P", "1080P"], "768P") },
   },
   {
-    id: "minimax-h3-kie", motor: "kie", tipo: "video", prioridad: 5, nombre: "MiniMax H3 (Kie)", cola: true,
+    // `soloFinal`: admite la imagen FINAL sin la inicial (el gancho nuevo que termina en el cuadro donde sigue el video).
+    id: "minimax-h3-kie", motor: "kie", tipo: "video", prioridad: 3, nombre: "MiniMax H3 (Kie)", cola: true, soloFinal: true,
     creador: "MiniMax", calidad: 4, velocidad: "normal", costo: 0.04, por: "s", referencias: 9, inicial: 1, final: 1, video: 1, estimado: true,
     costoSegun: { ajuste: "resolution", valores: { "768P": 0.04, "2K": 0.065 } },
     nota: "MiniMax H3: hasta 2K, de 4 a 15 s; desde texto, con imagen inicial y final, o con hasta 9 referencias y un video. Precio aproximado.",
     para: ["referencias", "2K", "videos largos"],
     ajustes: {
-      aspectRatio: enumerado(["9:16", "16:9", "1:1", "3:4", "4:3", "21:9"], "9:16"), duration: enumerado(["6", "8", "10", "12", "15"], "10"),
+      aspectRatio: enumerado(["9:16", "16:9", "1:1", "3:4", "4:3", "21:9"], "9:16"), duration: enumerado(["4", "5", "6", "8", "10", "12", "15"], "10"),
       resolution: enumerado(["2K", "768P"], "768P"),
     },
   },
   {
     // Muse Video 2.0 de Meta (29-12-2026, docs/kie/catalogo-2026-10.md). Sólo 720p; la imagen inicial va como PRIMERA referencia
-    // («@Image1 as the first frame»); no tiene imagen final. Fuera de los diez de prioridad hasta que la agencia lo apruebe.
-    id: "muse-video-2-kie", motor: "kie", tipo: "video", nombre: "Muse Video 2 (Kie)", cola: true,
+    // («@Image1 as the first frame»); no tiene imagen final. De prioridad sólo para las
+    // tomas largas y los borradores: no lleva un video entero hasta que la agencia lo apruebe (motoresVideo.js).
+    id: "muse-video-2-kie", motor: "kie", tipo: "video", prioridad: 7, nombre: "Muse Video 2 (Kie)", cola: true,
     creador: "Meta", calidad: 4, velocidad: "normal", costo: 0.03, por: "s", referencias: 19, inicial: 1, final: 0, video: 1, estimado: true,
     nota: "Muse Video 2 de Meta: de 4 a 30 s en un solo clip, con sonido, imagen inicial, hasta 19 referencias y un video de referencia (hasta 30 s). Sólo sale en 720p. Precio aproximado: 0,03 $ el segundo (Kie no aclara si cobra también los segundos del video de referencia).",
     para: ["barato", "videos largos", "referencias", "con sonido"],
     ajustes: {
       aspectRatio: enumerado(["9:16", "16:9", "1:1", "3:4", "4:3", "21:9"], "9:16"),
-      duration: enumerado(["4", "5", "6", "8", "10", "12", "15", "20", "25", "30"], "8"),
+      duration: enumerado(["4", "5", "6", "8", "10", "12", "15", "18", "20", "22", "25", "28", "30"], "8"),
       resolution: enumerado(["720p"], "720p"), sonido: enumerado(["si", "no"], "si"),
     },
   },
@@ -741,13 +682,24 @@ export const MODELOS_RETIRADOS = Object.freeze({
   "topaz-ampliar-kie": "Ampliar y limpiar (Topaz)",
   "recraft-nitidez-kie": "Nitidez (Recraft)",
   "recraft-sin-fondo-kie": "Quitar el fondo (Recraft)",
+  // Kie dejó de ofrecerlos (visto el 29-12-2026): los Veo por su aviso del 9-12-2026; los Seedance, porque ya no salen en su
+  // documentación, su tabla de precios ni su mapa del sitio.
+  "veo-3-1-kie": "Veo 3.1 Quality (Kie)",
+  "veo-3-1-fast-kie": "Veo 3.1 Fast (Kie)",
+  "seedance-2-5-kie": "Seedance 2.5 (Kie)",
+  "seedance-2-kie": "Seedance 2.0 (Kie)",
+  "seedance-2-fast-kie": "Seedance 2.0 Fast (Kie)",
+  "seedance-2-mini-kie": "Seedance 2.0 Mini (Kie)",
 });
+const DE_KIE = /^(veo-3-1|seedance-2).*-kie$/;
 const DE_GOOGLE = new Set(["veo-3.1", "veo-3.1-fast", "veo-3.1-lite"]);
 
 /** Por qué ya no se puede pedir un modelo retirado, y qué usar. */
 export const retirado = (id) => (DE_GOOGLE.has(id)
   ? `Google retiró ${MODELOS_RETIRADOS[id] ?? id} de su API el 22 de octubre de 2026. Pídelo con Gemini Omni Flash o con Veo 3 Fast (fal).`
-  : `«${MODELOS_RETIRADOS[id] ?? id}» ya no se ofrece en el Estudio.`);
+  : DE_KIE.test(id)
+    ? `Kie.ai ya no ofrece ${MODELOS_RETIRADOS[id] ?? id}. Pídelo con MiniMax H3, Kling 3.0 o Muse Video 2.`
+    : `«${MODELOS_RETIRADOS[id] ?? id}» ya no se ofrece en el Estudio.`);
 
 /**
  * El nombre de un modelo para la pantalla, también de uno retirado; si no se conoce, el id tal cual. Lo que hacen
@@ -869,7 +821,7 @@ export function modelosParaLista(tipo, { orden = "recomendado", creador = "", ac
   // Lo que cuesta UNA pieza (un video, con su duración por defecto): por segundo y por imagen no se comparan.
   const costoPorUnidad = ({ m }) => costoDePieza(m);
   const clave = {
-    // Los diez de prioridad de video primero, en su orden (`prioridad`); luego, como siempre.
+    // Los de prioridad de video primero, en su orden (`prioridad`); luego, como siempre.
     recomendado: (x) => [activo(x), x.m.prioridad ?? 99, x.m.predeterminado ? 0 : 1, -(x.m.calidad ?? 2), costoPorUnidad(x)],
     calidad: (x) => [activo(x), -(x.m.calidad ?? 2), costoPorUnidad(x)],
     barato: (x) => [activo(x), x.m.motor === "prueba" ? 1 : 0, costoPorUnidad(x), -(x.m.calidad ?? 2)],

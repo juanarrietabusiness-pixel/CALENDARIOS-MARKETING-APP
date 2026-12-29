@@ -1372,9 +1372,17 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   usa un `fetch` de mentira con la forma de su documentación).
 - **Muse Video 2 (`muse-video-2-kie`, 29-12-2026) no tiene campo de primer cuadro**: la imagen inicial va la PRIMERA de
   `reference_images` y el pedido dice «Use @Image1 as the first frame»; la proporción es `ratio` (con `aspect_ratio`, 422) y sólo
-  hay 720p. No está entre los diez de prioridad ni se escoge solo en los reels: se elige a mano hasta que la agencia lo apruebe.
-  Ni Kie ni Meta dicen en qué idiomas habla.
+  hay 720p. No se escoge solo para un reel entero: se elige a mano hasta que la agencia lo apruebe.
+  Ni Kie ni Meta dicen en qué idiomas habla, pero **el español funciona**: en la primera prueba real (29-12-2026, 8 s, 9:16,
+  0,24 $, desde texto y con la frase entre comillas en un pedido en inglés) dijo la frase exacta (comprobado con un
+  transcriptor), con la misma cara todo el clip, en menos de 4 minutos. Sin probar: imagen inicial, referencias, video y más de 8 s.
 - **Kie retira modelos sin que nada falle aquí** (visto el 29-12-2026): Veo 3.1 Fast y Quality no existen desde el 9-12-2026 (lo
   dice su documentación de `veo3-api`) y Seedance (todas) ya no sale en su documentación, su tabla de precios ni su mapa del
-  sitio. Siguen en el catálogo y en las listas de preferidos hasta que la agencia decida con qué se cambian. La tabla de precios
+  sitio. La agencia pidió quitarlos ese mismo día: están en `MODELOS_RETIRADOS` (se nombran en la galería, no se
+  piden) y los de prioridad son siete, no diez. Lo que hacían pasó a otros: los clips del reel, Kling 3.0; un video con todo,
+  Kling 3.0 Omni; look, cambiar y ángulos, MiniMax H3 hasta 15 s y Muse Video 2 hasta 30; alargar, entradas y cierres nuevos,
+  MiniMax H3 (`soloFinal`: su documentación dice que basta el cuadro final). Muse lleva las tomas de más de 15 s y los borradores,
+  nunca un video entero (`principal: false`) hasta que la agencia lo apruebe. Nada de esto se ha pedido todavía a Kie salvo Kling
+  3.0, MiniMax H3 con inicio y final y Muse desde texto. El título «LOS MOTORES DE VIDEO» de `ver_estudio` lo quita
+  `mcpNegocio.js` para las empresas: se cambian los dos. `ver_estudio` ya no enseña los modelos en pausa. La tabla de precios
   entera es pública: `POST https://api.kie.ai/client/v1/model-pricing/page` con `{pageNum, pageSize}`.

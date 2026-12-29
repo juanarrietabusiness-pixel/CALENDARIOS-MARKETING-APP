@@ -14,7 +14,7 @@ const PonerEnPublicacion = lazy(() => import("./PonerEnPublicacion"));
 //
 //   · Con el momento fuerte (gratis): cada versión abre con el mejor momento del mismo video y un texto de gancho
 //     encima, y sigue con el video. Lo hace el Container, sin IA.
-//   · Entrada nueva con IA: Seedance 2.5 hace 5 s nuevos que terminan en el cuadro donde sigue el video.
+//   · Entrada nueva con IA: MiniMax H3 hace 5 s nuevos que terminan en el cuadro donde sigue el video.
 //   · Cierre nuevo con IA: 5 s nuevos que salen del cuadro donde se corta.
 // Los textos los puede escribir la IA con las formas de gancho del método («Escribirlos con IA»): no crea nada.
 // Lo con IA pregunta el costo antes, siempre. El servidor lo hace aunque se cierre esto.

@@ -19,18 +19,18 @@ describe("«Mejorar mi video»: el plan", () => {
     expect(planDeMejora({ modo: "escalar", factor: "4", video: video({ duracion: 42 }), activos: kie })).toMatchObject({ ok: false, error: expect.stringMatching(/en pausa/) });
   });
 
-  it("look: Seedance 2.5 hasta 30 s (Omni 1.2, en pausa), y más largo no", () => {
+  it("look: MiniMax H3 hasta 15 s (Omni 1.2, en pausa), Muse Video 2 hasta 30, y más largo no", () => {
     const corto = planDeMejora({ modo: "look", look: "estudio", video: video({ duracion: 8 }), activos: kie });
-    expect(corto.modelo.id).toBe("seedance-2-5-kie");
-    expect(corto.pasos[0].pedido.ajustes).toMatchObject({ aspectRatio: "9:16", duration: "8", resolution: "720p", sonido: "no" });
+    expect(corto.modelo.id).toBe("minimax-h3-kie");
+    expect(corto.pasos[0].pedido.ajustes).toMatchObject({ aspectRatio: "9:16", duration: "8", resolution: "768P" });
     expect(corto.pasos[0].pedido.prompt).toMatch(/SOLO la luz y el color/);
     expect(corto.pasos[0].pedido.prompt).toContain(LOOKS.find((l) => l.id === "estudio").texto);
-    expect(corto.costo).toBe(estimar(modeloPorId("seedance-2-5-kie"), 1, corto.pasos[0].pedido.ajustes));
+    expect(corto.costo).toBe(estimar(modeloPorId("minimax-h3-kie"), 1, corto.pasos[0].pedido.ajustes));
     expect(validarPedido(corto.pasos[0].pedido).ok).toBe(true);
 
     const medio = planDeMejora({ modo: "look", look: "noche", video: video({ duracion: 22, ancho: 1920, alto: 1080 }), activos: kie });
-    expect(medio.modelo.id).toBe("seedance-2-5-kie");
-    // Seedance 2.5 admite 22 s exactos: no se pagan 30.
+    expect(medio.modelo.id).toBe("muse-video-2-kie");
+    // Muse admite 22 s exactos: no se pagan 30.
     expect(medio.pasos[0].pedido.ajustes).toMatchObject({ aspectRatio: "16:9", duration: "22", resolution: "720p", sonido: "no" });
     expect(validarPedido(medio.pasos[0].pedido).ok).toBe(true);
 
@@ -51,7 +51,7 @@ describe("«Mejorar mi video»: el plan", () => {
     expect(planDeMejora({ modo: "angulos", angulos: ["cerca", "lateral"], video: video(), activos: kie }).ok).toBe(false);
     const p = planDeMejora({ modo: "angulos", angulos: ["cerca", "lateral", "picado"], video: video({ duracion: 10 }), activos: kie });
     expect(p.pasos.map((x) => x.id)).toEqual(["angulo-cerca", "angulo-lateral", "angulo-picado"]);
-    expect(p.costo).toBeCloseTo(3 * estimar(modeloPorId("seedance-2-5-kie"), 1, p.pasos[0].pedido.ajustes), 3);
+    expect(p.costo).toBeCloseTo(3 * estimar(modeloPorId("minimax-h3-kie"), 1, p.pasos[0].pedido.ajustes), 3);
     expect(p.aviso).toMatch(/boca no coincidirá/);
     expect(p.union.versiones[0].copiar).toBe(false);
     expect(p.pasos[1].pedido.prompt).toContain(ANGULOS.find((a) => a.id === "lateral").texto);
@@ -79,12 +79,12 @@ describe("lo nuevo: color, ganchos, entrada y cierre con IA, alargar", () => {
     expect(planDeMejora({ modo: "ganchos", textos: [], video: video(), activos: {} }).ok).toBe(false);
   });
 
-  it("entrada nueva con IA: Seedance 2.5 termina en el cuadro donde sigue el video; su audio, luego el original", () => {
+  it("entrada nueva con IA: MiniMax H3 termina en el cuadro donde sigue el video; su audio, luego el original", () => {
     const p = planDeMejora({ modo: "gancho-ia", textos: ["Alguien cae de espaldas sobre la cama y rebota", "Primer plano de una mano que se hunde"], saltar: 2, video: video({ duracion: 20 }), activos: kie });
     expect(p.pasos).toHaveLength(2);
-    expect(p.pasos[0].pedido).toMatchObject({ modelo: "seedance-2-5-kie", medios: { end: ["fotograma:2"] }, ajustes: { duration: "5", sonido: "si" } });
+    expect(p.pasos[0].pedido).toMatchObject({ modelo: "minimax-h3-kie", medios: { end: ["fotograma:2"] }, ajustes: { duration: "5", resolution: "768P" } });
     expect(validarPedido({ ...p.pasos[0].pedido, medios: { end: ["clientes/c1/x.jpg"] } }).ok).toBe(true);
-    expect(p.costo).toBeCloseTo(2 * estimar(modeloPorId("seedance-2-5-kie"), 1, p.pasos[0].pedido.ajustes), 3);
+    expect(p.costo).toBeCloseTo(2 * estimar(modeloPorId("minimax-h3-kie"), 1, p.pasos[0].pedido.ajustes), 3);
     expect(p.union.versiones[1]).toMatchObject({ requiere: [1], tramos: [{ fuente: 1, desde: 0, hasta: 5, audio: { fuente: 1, desde: 0 } }, { fuente: "original", desde: 2, hasta: 20 }] });
     expect(p.aviso).toMatch(/hablando a cámara/);
   });
@@ -119,12 +119,12 @@ describe("las piezas del plan", () => {
   });
 
   it("modelo, duración y proporción", () => {
-    expect(modeloQueEdita(15).id).toBe("seedance-2-5-kie");
-    expect(modeloQueEdita(15.5).id).toBe("seedance-2-5-kie");
+    expect(modeloQueEdita(15).id).toBe("minimax-h3-kie");
+    expect(modeloQueEdita(15.5).id).toBe("muse-video-2-kie");
     expect(modeloQueEdita(31)).toBeNull();
     expect(duracionPara(modeloPorId("gemini-omni-1-2-kie"), 7.2)).toBe(8);
     expect(duracionPara(modeloPorId("gemini-omni-1-2-kie"), 40)).toBe(15);
-    expect(proporcionPara(modeloPorId("seedance-2-5-kie"), 1080, 1080)).toBe("1:1");
+    expect(proporcionPara(modeloPorId("minimax-h3-kie"), 1080, 1080)).toBe("1:1");
     expect(proporcionPara(modeloPorId("gemini-omni-1-2-kie"), 1080, 1350)).toBe("9:16");
   });
 

@@ -130,7 +130,7 @@ describe("los dos fotogramas y el video", () => {
   });
 
   it("Seedance y Wan se inventan la voz: van sin locución", () => {
-    expect(sinVozEnProducto(modeloPorId("seedance-2-5-kie"))).toBe(true);
+    expect(sinVozEnProducto(modeloPorId("seedance-1-fal"))).toBe(true);
     expect(promptDeVideoProducto(guion, { conVoz: false })).toMatch(/Sin voz ni diálogo/);
     expect(promptDeVideoProducto(guion, { conVoz: false })).not.toContain("«");
   });
@@ -153,7 +153,7 @@ describe("qué modelo de video", () => {
   });
 
   it("todo modelo del catálogo que sirve tiene al menos una duración de la receta, o no sale", () => {
-    for (const m of MODELOS.filter(sirveParaProducto)) {
+    for (const m of MODELOS.filter((x) => !x.enPausa && sirveParaProducto(x))) {
       const enLista = modelosParaProducto({ [m.motor]: true }).some((x) => x.id === m.id);
       expect(enLista, m.id).toBe(duracionesDe(m).length > 0);
     }

@@ -188,7 +188,7 @@ export const DEFINICIONES_REEL_MCP = Object.freeze([
       type: "object",
       properties: {
         encargo_id: { type: "string" }, salida: { type: "string", enum: ["uno", "clips"] },
-        modelo: { type: "string", description: "Opcional: el id de un modelo de video. Por defecto, el motor principal que sugirió el desglose si el reel sigue un video desglosado; si no, el primero de los diez motores de prioridad que anima una imagen (Seedance 2.5)." },
+        modelo: { type: "string", description: "Opcional: el id de un modelo de video. Por defecto, el motor principal que sugirió el desglose si el reel sigue un video desglosado; si no, el primero de los motores de prioridad que anima una imagen (Kling 3.0)." },
         montar: { type: "boolean" }, confirmado: { type: "boolean" }, confirmado_voz: { type: "boolean" },
         voz: { type: "string", description: "Otra voz para el montaje de ESTE reel (un id de listar_voces)." },
       },
@@ -238,7 +238,7 @@ export const DEFINICIONES_REEL_MCP = Object.freeze([
   },
   {
     name: "deconstruir_video",
-    description: "DESGLOSA un video de la galería toma por toma, sin opinar: la ficha técnica (duración, proporción, cómo se grabó), lo que se repite (personas, lugares, color, luz, audio), el MAPA DE SECUENCIA (cada toma con sus segundos, tamaño de plano, ángulo, movimiento de cámara, lo que pasa, lo que se dice y la transición) y el montaje. Sirve para copiar la FORMA de un video que funciona: después crear_reel con video_referencia la sigue. La IA lo VE (Gemini; si el motor del espacio es Meta, hay que hacerlo desde la aplicación). Cuesta céntimos de video; queda guardado en su ficha y la segunda vez sale gratis, salvo otra_vez. Al final SUGIERE los motores (de los diez de prioridad de la agencia, por una regla, no por la IA): el principal para todo el video, las tomas donde convendría otro y los dos mejores de cada toma; úsalos al crear.",
+    description: "DESGLOSA un video de la galería toma por toma, sin opinar: la ficha técnica (duración, proporción, cómo se grabó), lo que se repite (personas, lugares, color, luz, audio), el MAPA DE SECUENCIA (cada toma con sus segundos, tamaño de plano, ángulo, movimiento de cámara, lo que pasa, lo que se dice y la transición) y el montaje. Sirve para copiar la FORMA de un video que funciona: después crear_reel con video_referencia la sigue. La IA lo VE (Gemini; si el motor del espacio es Meta, hay que hacerlo desde la aplicación). Cuesta céntimos de video; queda guardado en su ficha y la segunda vez sale gratis, salvo otra_vez. Al final SUGIERE los motores (de los de prioridad de la agencia, por una regla, no por la IA): el principal para todo el video, las tomas donde convendría otro y los dos mejores de cada toma; úsalos al crear.",
     inputSchema: {
       type: "object",
       properties: {
@@ -269,7 +269,7 @@ export function crearHerramientasReel({ env, acceso, resolverCliente, usuario, b
 
   /**
    * El motor PRINCIPAL que sugiere el desglose del video que sigue el guion (`guion.sigueVideo`), con fotogramas (cada
-   * plano anima el suyo). Sin video seguido, sin desglose o sin ninguno de los diez con llave, null: va el de siempre.
+   * plano anima el suyo). Sin video seguido, sin desglose o sin ninguno de los de prioridad con llave, null: va el de siempre.
    */
   async function motorDelDesglose(guion, clienteId, activos) {
     const archivoId = guion?.sigueVideo?.archivoId;
@@ -279,7 +279,7 @@ export function crearHerramientasReel({ env, acceso, resolverCliente, usuario, b
   }
   /** La línea del plan que dice que el video va con el motor del desglose (vacía si no fue así). */
   const lineaDelSugerido = (sugerido, plan) => (sugerido && plan.video?.id === sugerido.id
-    ? `El video va con ${sugerido.nombre}: el motor principal que sugiere el desglose del video de referencia (de los diez de prioridad). Para otro, continuar_reel con modelo=<id>.`
+    ? `El video va con ${sugerido.nombre}: el motor principal que sugiere el desglose del video de referencia (de los de prioridad). Para otro, continuar_reel con modelo=<id>.`
     : "");
 
   /**

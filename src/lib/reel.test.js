@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { SIN_TEXTO_VIDEO } from "./videoLimpio.js";
 import { pedidoDeReel, leerReel, repartirTiempos, pedidoDeFotograma, fotogramasParaVideo, promptDeReel, promptDeTramo, tramo, ajustarDuracion, locucionQueCabe, DURACIONES_REEL, planosPorDefecto, planosPedidos, esTomaFija } from "./reel";
-import { PREFERIDOS_CLIPS } from "./reelPedidos";
+import { PREFERIDOS_CLIPS, modelosParaClips } from "./reelPedidos";
 import { modelosParaReel, modeloRecomendadoParaReel, pedidoDeVideo, modeloParaTramo } from "./reelEstudio";
 import { modeloPorId, costoDePieza } from "./estudioCatalogo";
 
@@ -45,8 +45,8 @@ describe("el reel con IA: el guion por planos", () => {
     expect(promptDeTramo({ desde: 3, hasta: 5, cambio: "que la mamá sonría." })).toMatch(/SOLO del segundo 3 al 5: que la mamá sonría\. Conserva todo lo demás/);
   });
 
-  it("el video: los motores de prioridad primero (Seedance 2.5); con referencias va el storyboard, si no, el primer fotograma de inicio", () => {
-    expect(modeloRecomendadoParaReel({ kie: true, gemini: true }).id).toBe("seedance-2-5-kie");
+  it("el video: los motores de prioridad primero (Kling 3.0 Omni); con referencias va el storyboard, si no, el primer fotograma de inicio", () => {
+    expect(modeloRecomendadoParaReel({ kie: true, gemini: true }).id).toBe("kling-3-omni-kie");
     // Sin Kie, el Flash de Google, como antes.
     expect(modeloRecomendadoParaReel({ gemini: true }).id).toBe("gemini-omni-flash");
     // La lista va del más barato al más caro (por pieza), la prueba al final.
@@ -94,14 +94,14 @@ describe("el reel: música, locución, 8 s con Veo y la voz de Omni", () => {
     const planos = [{ desde: 0, hasta: 10, escena: "a" }];
     const fotogramas = [{ clave: "clientes/c1/f1.png" }, { clave: "clientes/c1/f2.png" }];
     expect(pedidoDeVideo({ modelo: modeloPorId("gemini-omni-kie"), planos, fotogramas, voz: "kore" }).ajustes.voz).toBe("kore");
-    expect(pedidoDeVideo({ modelo: modeloPorId("veo-3-1-fast-kie"), planos, fotogramas, voz: "kore", segundos: 8 }).ajustes.voz).toBeUndefined();
-    expect(pedidoDeVideo({ modelo: modeloPorId("veo-3-1-fast-kie"), planos, fotogramas, segundos: 8 }).ajustes.duration).toBe("8");
+    expect(pedidoDeVideo({ modelo: modeloPorId("veo-3-1-lite-kie"), planos, fotogramas, voz: "kore", segundos: 8 }).ajustes.voz).toBeUndefined();
+    expect(pedidoDeVideo({ modelo: modeloPorId("veo-3-1-lite-kie"), planos, fotogramas, segundos: 8 }).ajustes.duration).toBe("8");
   });
 });
 
 describe("el video para Flow: largo, en clips, y el prompt de una sola instrucción", async () => {
   const m = await import("./reel.js");
-  it("15, 20 y 30 s salen en UN video por API (Seedance 2.5); 40 s, sólo en Flow", () => {
+  it("15, 20 y 30 s salen en UN video por API (20 y 30, Muse Video 2); 40 s, sólo en Flow", () => {
     expect(m.soloFlow(10)).toBe(false);
     expect(m.soloFlow(30)).toBe(false);
     expect(m.soloFlow(40)).toBe(true);
@@ -109,11 +109,11 @@ describe("el video para Flow: largo, en clips, y el prompt de una sola instrucci
     expect(m.maxPlanos(30)).toBe(12);
     expect(m.maxPlanos(40)).toBe(20);
     expect(m.DURACIONES_REEL.filter((d) => d.soloFlow).map((d) => d.segundos)).toEqual([40]);
-    expect(m.DURACIONES_REEL.find((d) => d.segundos === 30).modelos).toEqual(["seedance-2-5-kie"]);
+    expect(m.DURACIONES_REEL.find((d) => d.segundos === 30).modelos).toEqual(["muse-video-2-kie"]);
   });
 
   it("Seedance y Wan van sin voz: la locución no se les pide", () => {
-    expect(m.sinVozPropia({ id: "seedance-2-5-kie" })).toBe(true);
+    expect(m.sinVozPropia({ id: "seedance-1-fal" })).toBe(true);
     expect(m.sinVozPropia({ id: "wan-3-kie" })).toBe(true);
     expect(m.sinVozPropia({ id: "gemini-omni-kie" })).toBe(false);
     const p = m.promptDeReel({ planos: [{ desde: 0, hasta: 15, escena: "a" }], locucion: "Hola", sinVoz: true, segundos: 15 });
@@ -165,9 +165,10 @@ describe("un clip limpio por fotograma (para CapCut)", () => {
     expect(c.prompt).toContain(SIN_TEXTO_VIDEO);
     expect(c.ajustes).toMatchObject({ duration: "5", sonido: "no", aspectRatio: "9:16" });
     // B7, desde el 19-11-2026: el de por defecto es el primero de los motores de prioridad que anima una imagen
-    // (Seedance 2.5), ya no el más barato; luego Kling 3.0. Veo 3.1 Lite sigue en la lista, detrás de los diez.
-    expect(modeloParaClips({ kie: true }).id).toBe("seedance-2-5-kie");
-    expect(PREFERIDOS_CLIPS[1]).toBe("kling-3-kie");
+    // (Kling 3.0 desde que Kie retiró Seedance), ya no el más barato. Veo 3.1 Lite sigue en la lista, detrás de ellos.
+    expect(modeloParaClips({ kie: true }).id).toBe("kling-3-kie");
+    // Lo que está en pausa (no contesta) no se ofrece.
+    expect(modelosParaClips({ kie: true }).some((m) => m.enPausa)).toBe(false);
     const lite = PREFERIDOS_CLIPS.indexOf("veo-3-1-lite-kie");
     expect(lite).toBeGreaterThan(0);
     expect(PREFERIDOS_CLIPS.slice(0, lite).every((id) => modeloPorId(id).prioridad)).toBe(true);

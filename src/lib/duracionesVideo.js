@@ -22,7 +22,7 @@ export const DURACION_REEL_POR_DEFECTO = 10;
 
 /** El orden en que se prefiere cada modelo para UN video: el mismo que el reel (los de prioridad primero, reelPedidos.js). */
 const PREFERIDOS_UNO = PREFERIDOS_REEL;
-/** Y para los clips (animar UNA imagen bien): los de prioridad que animan una imagen, Seedance 2.5 primero (reelPedidos.js). */
+/** Y para los clips (animar UNA imagen bien): los de prioridad que animan una imagen, Kling 3.0 primero (reelPedidos.js). */
 const PREFERIDOS_CLIPS = PREFERIDOS_CLIPS_REEL;
 /**
  * El primer modelo de clips (método de agencia: un clip por plano desde su fotograma, el producto fiel): con su llave,

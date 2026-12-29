@@ -361,7 +361,7 @@ export async function recrearConLaMarca({ client, post, medio, indicacion = "", 
     contexto ? `De qué va: ${contexto}` : "",
   ].filter(Boolean).join(" ");
   const modelo = modeloQueSigueVideo(activos, kit.modelos?.video);
-  if (!modelo) throw new Error("Ningún modelo con llave sigue un video de referencia (Kling Omni, Seedance o Gemini Omni por Kie).");
+  if (!modelo) throw new Error("Ningún modelo con llave sigue un video de referencia (Kling Omni, MiniMax H3 o Gemini Omni por Kie).");
   const base = pedidoDePieza({ kit, idea, apoyos: fotos, modelo, marca: client.name, rubro: client.industry ?? "", video: true, aspectRatio: "9:16" });
   const medios = { ...base.medios, video: [ref.clave] };
   const pedido = { ...base, medios, ajustes: ajustesDe(modelo, base.ajustes, medios) };

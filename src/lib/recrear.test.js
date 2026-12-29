@@ -55,10 +55,10 @@ describe("recrear un anuncio", () => {
 
   it("en video, «version»: un video nuevo sin el original, con las fotos del producto", () => {
     const archivo = { id: "v1", clave: "clientes/c1/anuncio.mp4", tipo: "video" };
-    const p = pedidoParaElCompositor({ archivo, fotos: [{ id: "f", clave: "clientes/c1/f.jpg" }], version: { idea: "0–3 s: …" }, video: true, modo: "version", modelo: modeloPorId("seedance-2-5-kie"), segundos: 20 });
+    const p = pedidoParaElCompositor({ archivo, fotos: [{ id: "f", clave: "clientes/c1/f.jpg" }], version: { idea: "0–3 s: …" }, video: true, modo: "version", modelo: modeloPorId("muse-video-2-kie"), segundos: 20 });
     expect(p.video).toBeUndefined();
     expect(p.referencias).toHaveLength(1);
-    expect(p).toMatchObject({ modelo: "seedance-2-5-kie", ajustes: { duration: "20", sonido: "si" } });
+    expect(p).toMatchObject({ modelo: "muse-video-2-kie", ajustes: { duration: "20", sonido: "si" } });
   });
 
   it("el motor lo propone una regla entre los que tienen llave, con su porqué", () => {
@@ -69,9 +69,9 @@ describe("recrear un anuncio", () => {
     expect(mismo.modelo.id).toBe("gemini-omni-video-kie");
     expect(mismo.porque).toMatch(/conservando el escenario/);
     const largo = motorParaRecrear({ kie: true }, { modo: "version", segundos: 22 });
-    expect(largo.modelo.id).toBe("seedance-2-5-kie");
-    // Seedance 2.5 admite más duraciones: 22 s exactos, sin pagar 30.
+    expect(largo.modelo.id).toBe("muse-video-2-kie");
+    // Muse admite cualquier segundo hasta 30: el catálogo trae más duraciones: 22 s exactos, sin pagar 30.
     expect(largo.segundos).toBe(22);
-    expect(duracionAdmitida(modeloPorId("seedance-2-5-kie"), 13)).toBe(15);
+    expect(duracionAdmitida(modeloPorId("muse-video-2-kie"), 13)).toBe(15);
   });
 });

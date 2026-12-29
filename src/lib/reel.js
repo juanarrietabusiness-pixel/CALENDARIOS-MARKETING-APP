@@ -31,21 +31,21 @@ const MAX_TEXTO = 60;
 /** Lo que se dice cómodo en voz en off: unas 2,5 palabras por segundo. */
 export const PALABRAS_POR_SEGUNDO = 2.5;
 /**
- * Las duraciones del reel: 10 s con Omni, 8 s con Veo (cuesta la mitad) y, en UN solo video por API, 15, 20 y 30 s con
- * Seedance 2.5 por Kie (varios planos, música propia y el storyboard de referencia). Lo de más, en Flow.
+ * Las duraciones del reel: 10 s con Omni, 8 s y, en UN solo video por API, 15 s con Kling u Omni y 20 y 30 s con
+ * Muse Video 2 por Kie (el storyboard de referencia). Lo de más, en Flow.
  */
 export const DURACIONES_REEL = Object.freeze([
-  { segundos: 10, nombre: "10 s · Gemini Omni", modelos: ["gemini-omni-1-2-kie", "gemini-omni-kie", "kling-3-omni-kie", "seedance-2-kie", "gemini-omni-flash"] },
-  { segundos: 8, nombre: "8 s · Veo 3.1 Fast", modelos: ["veo-3-1-fast-kie"] },
-  { segundos: 15, nombre: "15 s · un solo video", modelos: ["gemini-omni-1-2-kie", "seedance-2-5-kie", "kling-3-omni-kie", "seedance-2-kie"] },
-  { segundos: 20, nombre: "20 s · Seedance 2.5", modelos: ["seedance-2-5-kie"] },
-  { segundos: 30, nombre: "30 s · Seedance 2.5", modelos: ["seedance-2-5-kie"] },
+  { segundos: 10, nombre: "10 s · Gemini Omni", modelos: ["gemini-omni-1-2-kie", "gemini-omni-kie", "kling-3-omni-kie", "minimax-h3-kie", "gemini-omni-flash"] },
+  { segundos: 8, nombre: "8 s · un solo video", modelos: ["gemini-omni-kie", "kling-3-omni-kie", "minimax-h3-kie", "muse-video-2-kie"] },
+  { segundos: 15, nombre: "15 s · un solo video", modelos: ["gemini-omni-1-2-kie", "kling-3-omni-kie", "minimax-h3-kie", "muse-video-2-kie"] },
+  { segundos: 20, nombre: "20 s · Muse Video 2", modelos: ["muse-video-2-kie"] },
+  { segundos: 30, nombre: "30 s · Muse Video 2", modelos: ["muse-video-2-kie"] },
   // Lo más largo es para FLOW: varios clips de 10 s de Omni pegados (aquí no se crea por API).
   { segundos: 40, nombre: "40 s · Flow, 4 clips", modelos: [], soloFlow: true },
 ]);
 /** Lo que dura un clip de Omni en Flow: un guion para Flow se parte en clips de esto. */
 export const SEGUNDOS_POR_CLIP = 10;
-/** Hasta dónde llega UN video por API (Seedance 2.5 por Kie). */
+/** Hasta dónde llega UN video por API (Muse Video 2 por Kie). */
 export const MAX_SEGUNDOS_API = 30;
 /** ¿Esta duración sólo se hace en Flow (varios clips pegados)? Pura. */
 export const soloFlow = (segundos) => Boolean(DURACIONES_REEL.find((d) => d.segundos === Number(segundos))?.soloFlow) || Number(segundos) > MAX_SEGUNDOS_API;

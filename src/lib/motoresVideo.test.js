@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { MODELOS, modeloPorId } from "./estudioCatalogo";
 import {
   MOTORES_PRIORIDAD, FORTALEZAS, USOS_VIDEO, esPrioritario, conPrioridadPrimero, usosDeToma, sugerirMotores,
-  sugerenciaDeDesglose, textoDeSugerencia, textoDeLosDiez,
+  sugerenciaDeDesglose, textoDeSugerencia, textoDePrioridad,
 } from "./motoresVideo";
 
 // Un desglose como el del anuncio del tsunami que la agencia recreó para Baby Caleb (19-11-2026).
@@ -17,27 +17,26 @@ const TOMAS = [
 ];
 const DESGLOSE = { tomas: TOMAS, cuenta: { duracion: 14 } };
 
-describe("los diez motores de prioridad", () => {
-  it("son diez, de video, de Kie, con su puesto del 1 al 10 y lo que hace bien cada uno", () => {
-    expect(MOTORES_PRIORIDAD.map((m) => m.prioridad)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+describe("los motores de prioridad", () => {
+  it("son siete (Kie retiró Veo Fast/Quality y Seedance), de video, con su puesto seguido y lo que hace bien cada uno", () => {
+    expect(MOTORES_PRIORIDAD.map((m) => m.prioridad)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(MOTORES_PRIORIDAD.map((m) => m.id)).toEqual([
-      "veo-3-1-kie", "gemini-omni-video-kie", "seedance-2-5-kie", "kling-3-omni-kie", "minimax-h3-kie",
-      "seedance-2-kie", "wan-3-kie", "kling-3-kie", "veo-3-1-fast-kie", "kling-2-6-movimiento-kie",
+      "gemini-omni-video-kie", "kling-3-omni-kie", "minimax-h3-kie", "wan-3-kie", "kling-3-kie", "kling-2-6-movimiento-kie", "muse-video-2-kie",
     ]);
     for (const m of MOTORES_PRIORIDAD) {
       expect(m.tipo, m.id).toBe("video");
       expect(FORTALEZAS[m.id]?.fuerte, m.id).toBeTruthy();
       for (const u of Object.keys(FORTALEZAS[m.id].usos)) expect(USOS_VIDEO[u], `${m.id} ${u}`).toBeTruthy();
     }
-    // Ninguna fortaleza de un modelo que no esté entre los diez (se quedaría sin usar sin que nadie lo vea).
+    // Ninguna fortaleza de un modelo que no sea de prioridad (se quedaría sin usar sin que nadie lo vea).
     expect(Object.keys(FORTALEZAS).sort()).toEqual(MOTORES_PRIORIDAD.map((m) => m.id).sort());
     expect(MODELOS.filter((m) => m.prioridad && m.tipo !== "video")).toEqual([]);
   });
 
-  it("los diez van primero en una lista; los demás detrás, en el orden que traían", () => {
-    const lista = [modeloPorId("veo-3-1-lite-kie"), modeloPorId("kling-3-kie"), modeloPorId("gemini-omni-1-2-kie"), modeloPorId("veo-3-1-kie")];
-    expect(conPrioridadPrimero(lista).map((m) => m.id)).toEqual(["veo-3-1-kie", "kling-3-kie", "veo-3-1-lite-kie", "gemini-omni-1-2-kie"]);
-    expect(esPrioritario("seedance-2-5-kie")).toBe(true);
+  it("los de prioridad van primero en una lista; los demás detrás, en el orden que traían", () => {
+    const lista = [modeloPorId("veo-3-1-lite-kie"), modeloPorId("kling-3-kie"), modeloPorId("gemini-omni-1-2-kie"), modeloPorId("minimax-h3-kie")];
+    expect(conPrioridadPrimero(lista).map((m) => m.id)).toEqual(["minimax-h3-kie", "kling-3-kie", "veo-3-1-lite-kie", "gemini-omni-1-2-kie"]);
+    expect(esPrioritario("kling-3-kie")).toBe(true);
     expect(esPrioritario("veo-3-1-lite-kie")).toBe(false);
   });
 });
@@ -63,13 +62,13 @@ describe("qué motor sugiere", () => {
   it("nunca uno sin llave ni uno que no llegue a la duración", () => {
     expect(sugerirMotores({ gemini: true }, { usos: ["persona"] })).toEqual([]);
     const largos = sugerirMotores({ kie: true }, { usos: ["persona"], segundos: 25 });
-    expect(largos.map((x) => x.modelo.id)).toEqual(["seedance-2-5-kie"]);
+    expect(largos.map((x) => x.modelo.id)).toEqual(["muse-video-2-kie"]);
   });
 
-  it("para alguien que habla, uno con voz en español; Seedance y Wan no", () => {
+  it("para alguien que habla, uno con voz en español; Wan no", () => {
     const habla = sugerirMotores({ kie: true }, { usos: ["dialogo", "persona"], conFotogramas: true });
     expect(habla[0].modelo.id).toBe("kling-3-omni-kie");
-    expect(habla.map((x) => x.modelo.id)).not.toContain("seedance-2-5-kie");
+    expect(habla.map((x) => x.modelo.id)).not.toContain("wan-3-kie");
   });
 
   it("con fotogramas, sólo los que animan una imagen inicial; el que copia un movimiento, sólo si se pide", () => {
@@ -92,10 +91,10 @@ describe("la sugerencia tras un desglose", () => {
     const s = sugerenciaDeDesglose(DESGLOSE, { kie: true });
     expect(s.principal.modelo.id).toBe("kling-3-omni-kie");
     expect(s.principal.costo).toBeCloseTo(modeloPorId("kling-3-omni-kie").costo * 14);
-    // El agua del tsunami y la absorción: Kling Omni flojea en efectos; Veo 3.1 Quality, no.
-    expect(s.excepciones).toEqual([expect.objectContaining({ tomas: [2, 5], modelo: expect.objectContaining({ id: "veo-3-1-kie" }) })]);
+    // Sin Veo Quality, ninguno que anime un fotograma tiene 3 en efectos: el principal hace todas.
+    expect(s.excepciones).toEqual([]);
     expect(s.movimiento).toMatchObject({ modelo: { id: "kling-2-6-movimiento-kie" }, tomas: [1, 3, 4, 6] });
-    expect(s.borrador.id).toBe("veo-3-1-fast-kie");
+    expect(s.borrador.id).toBe("muse-video-2-kie");
     expect(s.tomas).toHaveLength(7);
     expect(s.tomas[2].mejores[0].modelo.id).toBe("kling-3-omni-kie");
   });
@@ -104,12 +103,15 @@ describe("la sugerencia tras un desglose", () => {
     const largo = { tomas: [...TOMAS.slice(0, 3), { n: 4, desde: 5.5, hasta: 26, plano: "plano entero", movimiento: "fijo", contenido: "La madre corre por la playa", dice: "" }] };
     const s = sugerenciaDeDesglose(largo, { kie: true });
     const e = s.excepciones.find((x) => x.tomas.includes(4));
-    if (s.principal.modelo.id !== "seedance-2-5-kie") expect(e.modelo.id).toBe("seedance-2-5-kie");
+    // Muse llega a 30 s, pero no lleva el video entero hasta que la agencia lo apruebe.
+    expect(s.principal.modelo.id).not.toBe("muse-video-2-kie");
+    expect(e.modelo.id).toBe("muse-video-2-kie");
+    expect(textoDeSugerencia(s)).toContain("Se va a notar el cambio de motor");
   });
 
   it("sin llaves no sugiere nada; sin tomas, null", () => {
     expect(sugerenciaDeDesglose(DESGLOSE, { gemini: true }).principal).toBeNull();
-    expect(textoDeSugerencia(sugerenciaDeDesglose(DESGLOSE, { gemini: true }))).toMatch(/ninguno de los diez/);
+    expect(textoDeSugerencia(sugerenciaDeDesglose(DESGLOSE, { gemini: true }))).toMatch(/ninguno de los de prioridad/);
     expect(sugerenciaDeDesglose({ tomas: [] }, { kie: true })).toBeNull();
     // Sin `activos` (la pantalla sin las llaves a mano) no mira las llaves.
     expect(sugerenciaDeDesglose(DESGLOSE).principal).toBeTruthy();
@@ -121,16 +123,15 @@ describe("la sugerencia tras un desglose", () => {
     expect(t).toContain("Principal, para TODO el video");
     expect(t).toContain("kling-3-omni-kie");
     expect(t).toContain("unos 1,41 $ los 14 s");
-    expect(t).toContain("Se va a notar el cambio de motor");
     expect(t).toContain("nada de la otra marca sale en el tuyo");
     expect(t).toMatch(/^ {2}5 · agua, fuego, humo y física, el producto fiel → /m);
     expect(t).not.toContain("≈ ≈");
   });
 
-  it("la lista de los diez dice cuáles no tienen llave", () => {
-    const t = textoDeLosDiez({ gemini: true });
-    expect(t.split("\n")).toHaveLength(10);
-    expect(t).toMatch(/^1\. veo-3-1-kie — .*SIN LLAVE/);
-    expect(textoDeLosDiez({ kie: true })).not.toContain("SIN LLAVE");
+  it("la lista de los de prioridad dice cuáles no tienen llave", () => {
+    const t = textoDePrioridad({ gemini: true });
+    expect(t.split("\n")).toHaveLength(7);
+    expect(t).toMatch(/^1\. gemini-omni-video-kie — .*SIN LLAVE/);
+    expect(textoDePrioridad({ kie: true })).not.toContain("SIN LLAVE");
   });
 });
