@@ -20,7 +20,7 @@ import {
 
 /** Los modelos de video que sirven (imagen inicial y final, una duración de la receta), del más barato al más caro. */
 export function modelosParaProducto(activos = {}) {
-  return porPrecio(MODELOS.filter((m) => sirveParaProducto(m) && duracionesDe(m).length && (m.motor === "prueba" || activos[m.motor])), activos);
+  return porPrecio(MODELOS.filter((m) => !m.enPausa && sirveParaProducto(m) && duracionesDe(m).length && (m.motor === "prueba" || activos[m.motor])), activos);
 }
 
 /** El que se escoge si nadie escoge: el de la lista de preferencia con llave; si no, el primero que no sea de prueba. */

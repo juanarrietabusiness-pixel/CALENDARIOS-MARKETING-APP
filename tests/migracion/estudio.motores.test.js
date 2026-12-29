@@ -541,14 +541,12 @@ describe("Kie.ai: el recorrido de un pedido", () => {
     expect(p("kling-3-omni-kie", { inicio: ["https://i"] })).toMatchObject({ model: "kling-3.0-omni/image-to-video", input: { image_urls: ["https://i"], duration: 10 } });
     expect(p("kling-3-omni-kie", { refs: ["https://a", "https://b"] })).toMatchObject({ model: "kling-3.0-omni/reference-to-video", input: { image_urls: ["https://a", "https://b"], duration: 10, aspect_ratio: "9:16" } });
     expect(p("kling-3-omni-kie", { videos: ["https://v"] }).input).toMatchObject({ video_urls: ["https://v"], aspect_ratio: "auto" });
-    // Seedance: referencias, video y fotogramas en sus campos, la duración como número.
-    expect(p("seedance-2-kie", { refs: ["https://a"], videos: ["https://v"], inicio: ["https://i"] }).input)
-      .toMatchObject({ reference_image_urls: ["https://a"], reference_video_urls: ["https://v"], first_frame_url: "https://i", duration: 10, generate_audio: true });
-    // Veo 3.1: el modelo de arriba es siempre «veo-3-1»; con referencias, 8 s.
-    expect(p("veo-3-1-fast-kie", { refs: ["https://a"], ajustes: { duration: "4" } })).toEqual({
-      model: "veo-3-1", input: { prompt: "p", model: "veo3_fast", aspect_ratio: "9:16", resolution: "720p", duration: 8, generation_type: "REFERENCE_2_VIDEO", image_urls: ["https://a"] },
-    });
-    expect(p("veo-3-1-kie", { inicio: ["https://i"] }).input).toMatchObject({ model: "veo3", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", image_urls: ["https://i"] });
+    // Wan 3.0: referencias, video y fotogramas en sus campos, la duración como número.
+    expect(p("wan-3-kie", { refs: ["https://a"], videos: ["https://v"], inicio: ["https://i"] }).input)
+      .toMatchObject({ reference_image_urls: ["https://a"], reference_video_urls: ["https://v"], first_frame_url: "https://i", duration: 10, audio: true });
+    // Veo 3.1 Lite: el modelo de arriba es siempre «veo-3-1».
+    expect(p("veo-3-1-lite-kie", { inicio: ["https://i"] })).toMatchObject({ model: "veo-3-1" });
+    expect(p("veo-3-1-lite-kie", { inicio: ["https://i"] }).input).toMatchObject({ model: "veo3_lite", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", image_urls: ["https://i"] });
     // Gemini Omni: con imagen inicial, nada más; con referencias y video, el tramo y como mucho 5 imágenes.
     expect(p("gemini-omni-kie", { inicio: ["https://i"], fin: ["https://f"] }).input).toEqual({
       prompt: "p", aspect_ratio: "9:16", resolution: "720p", duration: "10", first_frame_url: "https://i", last_frame_url: "https://f",
@@ -581,7 +579,7 @@ describe("Kie.ai: el recorrido de un pedido", () => {
     expect(v("gemini-omni-kie", { start: ["a"], reference: ["b"] })).toMatch(/no mezcla la imagen inicial/);
     expect(v("gemini-omni-kie", { video: ["v"], reference: ["1", "2", "3", "4", "5", "6"] })).toMatch(/hasta 5 imágenes/);
     expect(v("gemini-omni-kie", { reference: ["a"] })).toBeNull();
-    expect(v("veo-3-1-fast-kie", { start: ["a"], reference: ["b"] })).toMatch(/no mezcla/);
+    expect(v("minimax-h3-kie", { start: ["a"], reference: ["b"] })).toMatch(/no mezcla/);
     expect(estimar("kling-3-kie", 1, { duration: "10" })).toBe(1.14);
     expect(estimar("kling-3-kie", 1, { duration: "10", modo: "pro" })).toBe(1.51);
     expect(estimar("gemini-omni-kie", 1, { duration: "10", resolution: "1080p" })).toBe(0.5);
@@ -596,20 +594,20 @@ describe("Kie.ai: el recorrido de un pedido", () => {
     env.MEDIA.objetos.set("clientes/c1/estudio/2026-09/ref.png", { bytes: PNG, tipo: "image/png" });
     env.MEDIA.objetos.set("clientes/c1/estudio/2026-09/ref.mp4", { bytes: MP4, tipo: "video/mp4" });
     const { trabajo } = await (await pedirTrabajo({
-      modelo: "seedance-2-kie", tipo: "video", prompt: "el bebé gatea", ajustes: { duration: "5" },
+      modelo: "wan-3-kie", tipo: "video", prompt: "el bebé gatea", ajustes: { duration: "5" },
       medios: { start: ["clientes/c1/estudio/2026-09/ref.png"], video: ["clientes/c1/estudio/2026-09/ref.mp4"] }, confirmado: true,
     })).json();
-    expect(trabajo.costoEstimado).toBe(0.4);
+    expect(trabajo.costoEstimado).toBe(0.8);
     await avanzar(trabajo.id);
     const subidas = llamadas.filter((l) => l.url === SUBIDA).map((l) => l.init.body.get("uploadPath"));
     expect(subidas).toEqual(["images/estudio", "videos/estudio"]);
     const crear = JSON.parse(llamadas.find((l) => l.url.endsWith("/createTask")).init.body);
-    expect(crear).toMatchObject({ model: "bytedance/seedance-2", input: { first_frame_url: "https://tempfile.kie.test/ref.png", reference_video_urls: ["https://tempfile.kie.test/ref.mp4"], duration: 5 } });
+    expect(crear).toMatchObject({ model: "wan/3-0-video", input: { first_frame_url: "https://tempfile.kie.test/ref.png", reference_video_urls: ["https://tempfile.kie.test/ref.mp4"], duration: 5 } });
     const fin = await hastaElFinal(trabajo.id);
     expect(fin.estado).toBe("hecho");
     const { archivos } = await galeria();
-    expect(archivos[0]).toMatchObject({ tipo: "video", mime: "video/mp4", modelo: "seedance-2-kie" });
-    expect(consumo()[0]).toMatchObject({ proveedor: "kie", costo_usd: 0.4 });
+    expect(archivos[0]).toMatchObject({ tipo: "video", mime: "video/mp4", modelo: "wan-3-kie" });
+    expect(consumo()[0]).toMatchObject({ proveedor: "kie", costo_usd: 0.8 });
   });
 
   it("Omni con voz: registra la voz (gratis) y la manda en audio_ids; con imagen inicial no se admite", async () => {

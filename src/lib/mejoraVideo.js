@@ -5,7 +5,7 @@
 //
 //   escalar   Topaz por Kie: el mismo video, ampliado (×2 o ×4) y limpio. Cualquier duración, hasta 50 MB.
 //   look      Cambiar SÓLO la luz y el color con uno de nuestros looks escritos (no los de Higgsfield): Omni 1.2 edita
-//             hasta 15 s; de 15 a 30 s, Seedance 2.5 (sigue el video de referencia: puede cambiar algo más).
+//             hasta 15 s (en pausa: va MiniMax H3); de 15 a 30 s, Muse Video 2. Los dos SIGUEN el video: pueden cambiar algo más.
 //   cambiar   Lo mismo con una instrucción libre y, si se quiere, fotos de referencia (el producto exacto).
 //   angulos   De 3 a 5 cámaras nuevas de la MISMA toma, una por ángulo, y un montaje que va saltando entre el original
 //             y los ángulos con el AUDIO ORIGINAL debajo.
@@ -30,7 +30,7 @@ export const MODOS_DE_MEJORAR = Object.freeze(["color", "escalar", "look", "camb
 export const modosOfrecidos = () => MODOS_DE_MEJORAR.filter((m) => m !== "escalar" || !modeloPorId("topaz-video-kie")?.enPausa);
 export const MODOS_DE_GANCHOS = Object.freeze(["ganchos", "gancho-ia", "cierre-ia"]);
 
-/** Lo más que dura un video que Omni 1.2 edita; hasta `HASTA_LARGO`, Seedance 2.5. */
+/** Lo más que dura un video que Omni 1.2 edita o MiniMax H3 sigue; hasta `HASTA_LARGO`, Muse Video 2. */
 export const HASTA_OMNI = 15;
 export const HASTA_LARGO = 30;
 /** Topaz admite hasta 50 MB. */
@@ -90,23 +90,22 @@ export function duracionPara(modelo, segundos) {
   return lista.find((d) => d >= quiero) ?? lista.at(-1);
 }
 
-/** El modelo que edita un video de `segundos`: Omni 1.2 hasta 15 s (si no está en pausa), Seedance 2.5 hasta 30 s. → modelo | null. Pura. */
+/** El modelo que edita un video de `segundos`: hasta 15 s, Omni 1.2 (si no está en pausa) o MiniMax H3; hasta 30 s, Muse Video 2. → modelo | null. Pura. */
 export function modeloQueEdita(segundos) {
   const omni = modeloPorId("gemini-omni-1-2-kie");
-  if (segundos <= HASTA_OMNI && !omni.enPausa) return omni;
-  if (segundos <= HASTA_LARGO) return modeloPorId("seedance-2-5-kie");
+  if (segundos <= HASTA_OMNI) return omni.enPausa ? modeloPorId("minimax-h3-kie") : omni;
+  if (segundos <= HASTA_LARGO) return modeloPorId("muse-video-2-kie");
   return null;
 }
 
 /** Los ajustes del modelo que edita para este video. Pura. */
 function ajustesDeEdicion(modelo, video) {
   const proporcion = proporcionPara(modelo, video.ancho, video.alto);
-  const omni = modelo.id === "gemini-omni-1-2-kie";
   return {
     ...(proporcion ? { aspectRatio: proporcion } : {}),
     duration: String(duracionPara(modelo, video.duracion)),
-    // Omni a 1080p cuesta casi lo mismo que a 720p; Seedance a 1080p, un 60 % más.
-    resolution: omni ? "1080p" : "720p",
+    // Omni a 1080p cuesta casi lo mismo que a 720p; MiniMax en 2K, un 60 % más; Muse sólo hace 720p.
+    resolution: { "gemini-omni-1-2-kie": "1080p", "minimax-h3-kie": "768P" }[modelo.id] ?? "720p",
     // El sonido lo pone el ORIGINAL al unir: el del modelo no se usa.
     ...(modelo.ajustes?.sonido ? { sonido: "no" } : {}),
   };
@@ -261,11 +260,11 @@ export function planDeMejora({
     };
   }
 
-  // ---- Lo que hace Seedance 2.5 desde un FOTOGRAMA del original: alargar, una entrada nueva, un cierre nuevo.
+  // ---- Lo que hace MiniMax H3 (admite SÓLO el cuadro final) desde un FOTOGRAMA del original: alargar, una entrada nueva, un cierre nuevo.
   if (["alargar", "gancho-ia", "cierre-ia"].includes(modo)) {
-    const modelo = modeloPorId("seedance-2-5-kie");
+    const modelo = modeloPorId("minimax-h3-kie");
     const proporcion = proporcionPara(modelo, video.ancho, video.alto);
-    const base = { ...(proporcion ? { aspectRatio: proporcion } : {}), resolution: "720p", sonido: "si" };
+    const base = { ...(proporcion ? { aspectRatio: proporcion } : {}), resolution: "768P" };
     const extra = String(idea ?? "").trim().slice(0, 500);
     if (modo === "alargar") {
       const s = ALARGAR.includes(Number(segundos)) ? Number(segundos) : 6;
@@ -275,7 +274,7 @@ export function planDeMejora({
       const prompt = alInicio ? promptDeAntes(extra) : promptDeSeguir(extra);
       return {
         ok: true, modo, modelo, costo, titulo: `Alargado ${s} s ${alInicio ? "al principio" : "al final"}`,
-        resumen: `Seedance 2.5 hace ${s} s más ${alInicio ? "ANTES del principio, terminando en su primer cuadro" : "desde el último cuadro, siguiendo la escena"}: ${textoCosto(costo)}. Tu audio suena donde estaba; en lo nuevo, el ambiente del modelo.`,
+        resumen: `MiniMax H3 hace ${s} s más ${alInicio ? "ANTES del principio, terminando en su primer cuadro" : "desde el último cuadro, siguiendo la escena"}: ${textoCosto(costo)}. Tu audio suena donde estaba; en lo nuevo, el ambiente del modelo.`,
         pasos: [{ id: "alargar", titulo: `${s} s más`, pedido: { modelo: modelo.id, prompt, n: 1, ajustes, medios: alInicio ? { end: [fotogramaEn(0)] } : { start: [fotogramaEn(-0.05)] } } }],
         union: { versiones: [unaVersion(alInicio ? [delPaso(0, s), original(0, duracion)] : [original(0, duracion), delPaso(0, s)])] },
       };
@@ -289,7 +288,7 @@ export function planDeMejora({
       const corte = Math.max(0, Math.min(Number(saltar) || 0, duracion - 1));
       return {
         ok: true, modo, modelo, costo, titulo: `${ideas.length} ${ideas.length === 1 ? "entrada nueva" : "entradas nuevas"} con IA`,
-        resumen: `Seedance 2.5 hace ${ideas.length === 1 ? "una entrada nueva" : `${ideas.length} entradas nuevas`} de ${SEGUNDOS_GANCHO} s que ${ideas.length === 1 ? "termina" : "terminan"} justo en el cuadro donde sigue tu video${corte ? ` (segundo ${enSegundos(corte)})` : ""}: ${textoCosto(costo)}. Desde ahí, tu audio original.`,
+        resumen: `MiniMax H3 hace ${ideas.length === 1 ? "una entrada nueva" : `${ideas.length} entradas nuevas`} de ${SEGUNDOS_GANCHO} s que ${ideas.length === 1 ? "termina" : "terminan"} justo en el cuadro donde sigue tu video${corte ? ` (segundo ${enSegundos(corte)})` : ""}: ${textoCosto(costo)}. Desde ahí, tu audio original.`,
         aviso: "Si tu video empieza con alguien hablando a cámara, la voz de la entrada nueva no será la suya: mejor un gancho sin IA (el momento fuerte con texto).",
         pasos: ideas.map((t, i) => ({ id: `gancho-${i + 1}`, titulo: `Entrada ${i + 1}`, pedido: { modelo: modelo.id, prompt: promptDeEntrada(t), n: 1, ajustes, medios: { end: [fotogramaEn(corte)] } } })),
         union: { versiones: ideas.map((t, i) => unaVersion([delPaso(i, SEGUNDOS_GANCHO), original(corte, duracion)], { requiere: [i], titulo: t })) },
@@ -298,7 +297,7 @@ export function planDeMejora({
     const fin = Math.max(1, duracion - Math.max(0, Math.min(Number(saltar) || 0, duracion - 1)));
     return {
       ok: true, modo, modelo, costo, titulo: `${ideas.length} ${ideas.length === 1 ? "cierre nuevo" : "cierres nuevos"} con IA`,
-      resumen: `Seedance 2.5 hace ${ideas.length === 1 ? "un cierre nuevo" : `${ideas.length} cierres nuevos`} de ${SEGUNDOS_GANCHO} s que ${ideas.length === 1 ? "sale" : "salen"} del cuadro del segundo ${enSegundos(fin)}: ${textoCosto(costo)}. Hasta ahí, tu video con su audio.`,
+      resumen: `MiniMax H3 hace ${ideas.length === 1 ? "un cierre nuevo" : `${ideas.length} cierres nuevos`} de ${SEGUNDOS_GANCHO} s que ${ideas.length === 1 ? "sale" : "salen"} del cuadro del segundo ${enSegundos(fin)}: ${textoCosto(costo)}. Hasta ahí, tu video con su audio.`,
       pasos: ideas.map((t, i) => ({ id: `cierre-${i + 1}`, titulo: `Cierre ${i + 1}`, pedido: { modelo: modelo.id, prompt: promptDeCierre(t), n: 1, ajustes, medios: { start: [fotogramaEn(fin)] } } })),
       union: { versiones: ideas.map((t, i) => unaVersion([original(0, fin), delPaso(i, SEGUNDOS_GANCHO)], { requiere: [i], titulo: t })) },
     };
@@ -308,7 +307,7 @@ export function planDeMejora({
   if (!modelo) return { ok: false, error: `El video dura ${enSegundos(duracion)}: para cambiar la luz, algo de la escena o los ángulos, hasta ${HASTA_LARGO} s (recórtalo antes). Escalar y color sí admiten videos largos.` };
   const ajustes = ajustesDeEdicion(modelo, { ...video, duracion });
   const unidad = estimar(modelo, 1, ajustes);
-  const nombreModelo = modelo.id === "gemini-omni-1-2-kie" ? "Gemini Omni 1.2" : "Seedance 2.5";
+  const nombreModelo = modelo.nombre.replace(/ \(Kie\).*/, "");
   const cubre = Number(ajustes.duration);
   const recorte = cubre < duracion ? ` El modelo hace ${cubre} s: lo que pase de ahí queda fuera.` : "";
   const uno = { versiones: [{ tramos: [{ fuente: 0, desde: 0, hasta: Math.min(duracion, cubre) }], copiar: true }] };

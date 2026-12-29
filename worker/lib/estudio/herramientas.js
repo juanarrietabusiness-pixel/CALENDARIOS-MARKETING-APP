@@ -69,7 +69,7 @@ import { MODELOS_VOZ } from "../../../src/lib/voces.js";
 import { DEFINICIONES_VIDEO, crearHerramientasVideo } from "./herramientasVideo.js";
 import { LOOKS, ANGULOS } from "../../../src/lib/mejoraVideo.js";
 import { COLORES } from "../../../src/lib/coloresVideo.js";
-import { conPrioridadPrimero, textoDeLosDiez } from "../../../src/lib/motoresVideo.js";
+import { conPrioridadPrimero, textoDePrioridad } from "../../../src/lib/motoresVideo.js";
 import { miniaturasDe, MAX_PIEZAS_VISTAS } from "./miniaturas.js";
 import { vistaDeTrabajo } from "./vistaTrabajo.js";
 import { audioDeMuestra, lineasDeMedios } from "./vistaMedios.js";
@@ -314,14 +314,14 @@ export const DEFINICIONES_ESTUDIO = Object.freeze([
       "«ganchos» (de 1 a 3 versiones del ANUNCIO que abren con el MOMENTO FUERTE del mismo video —momento {desde, hasta}, ≤ 4 s: el resultado, el " +
       "antes y después— con un texto de gancho encima, uno por versión en «textos» (3 a 8 palabras, los escribes TÚ con las formas de gancho del " +
       "método), y siguen con el video desde «saltar» s; para probarlas en el mismo conjunto de Meta). CON IA (cuestan): «gancho-ia» (de 1 a 3 " +
-      "ENTRADAS nuevas de 5 s con Seedance 2.5 que terminan en el cuadro del segundo «saltar», donde sigue el video; en «textos», qué se VE en cada " +
+      "ENTRADAS nuevas de 5 s con MiniMax H3 que terminan en el cuadro del segundo «saltar», donde sigue el video; en «textos», qué se VE en cada " +
       "una; si el video empieza con alguien hablando a cámara, mejor «ganchos»), «cierre-ia» (cierres nuevos de 5 s que salen del cuadro a «saltar» " +
       "s del final), «alargar» (5, 6, 8 o 10 s más, «hacia» final o inicio, con «idea» opcional), " +
       "«look» (cambia sólo la luz y el color " +
       "con uno de los looks de la agencia: " + LOOKS.map((l) => `${l.id} = ${l.nombre}`).join(", ") + "), «cambiar» (una instrucción libre y, " +
       "si hace falta, hasta 3 fotos de referencia de la galería: el producto exacto) o «angulos» (de 3 a 5 cámaras nuevas de la MISMA toma, " +
       "montadas solas saltando de cámara con el audio original; ids: " + ANGULOS.map((a) => `${a.id} = ${a.nombre}`).join(", ") + "; si alguien " +
-      "habla a cámara, la boca no coincidirá en los ángulos nuevos: avísalo). Look, cambiar y ángulos: hasta 30 s, con Seedance 2.5." +
+      "habla a cámara, la boca no coincidirá en los ángulos nuevos: avísalo). Look, cambiar y ángulos: hasta 30 s (MiniMax H3 hasta 15 s; de ahí a 30, Muse Video 2)." +
       " SIEMPRE cuesta y SIEMPRE se confirma: la primera llamada NO crea nada y devuelve el costo y lo que se hará; " +
       "díselo a la persona y sólo con su «sí» repite la MISMA llamada con confirmado=true. Se hace en el servidor (unos minutos): mira cómo va " +
       "con estado_encargo; el resultado queda en la galería como versión del video original.",
@@ -644,7 +644,8 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
       const motores = activos();
       const hay = MODELOS.filter((m) => motores[m.motor] && m.motor !== "prueba");
       const usables = hay.length ? hay : MODELOS.filter((m) => m.motor === "prueba");
-      const porTipo = (tipo) => usables.filter((m) => m.tipo === tipo);
+      // Los que están en pausa (no contestan) no salen: «los que aparecen son los únicos que funcionan».
+      const porTipo = (tipo) => usables.filter((m) => m.tipo === tipo && !m.enPausa);
       const porDefecto = { imagen: modeloPorDefecto(motores, "imagen"), video: modeloPorDefecto(motores, "video") };
       const linea = (m) => {
         const valores = Object.entries(m.ajustes ?? {}).map(([k, d]) => `${k}: ${d.valores.join("/")}`).join("; ");
@@ -681,8 +682,8 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
         `Estudio de ${c.name}.`,
         hay.length ? "" : "AVISO: este servidor sólo tiene el motor de prueba (tarjetas, no imágenes reales): falta la llave de un proveedor.",
         `IMÁGENES:\n${porTipo("imagen").map(linea).join("\n") || "(ninguno)"}`,
-        // Los diez motores de prioridad de la agencia (src/lib/motoresVideo.js), primero y con lo que hace bien cada uno.
-        `LOS 10 MOTORES DE VIDEO DE PRIORIDAD (la agencia hace los videos de sus clientes con estos, no con el más barato; tras deconstruir_video, usa el que sugiere para el video y cada toma, y un solo motor por video):\n${textoDeLosDiez(motores)}`,
+        // Los motores de prioridad de la agencia (src/lib/motoresVideo.js), primero y con lo que hace bien cada uno.
+        `LOS MOTORES DE VIDEO DE PRIORIDAD (la agencia hace los videos de sus clientes con estos, no con el más barato; tras deconstruir_video, usa el que sugiere para el video y cada toma, y un solo motor por video):\n${textoDePrioridad(motores)}`,
         `VIDEO:\n${conPrioridadPrimero(porTipo("video")).map(linea).join("\n") || "(ninguno)"}`,
         kitVacio(kitDe(c))
           ? "KIT DE MARCA: no está preparado (se prepara en la pestaña Marca → Logo, colores y kit). Sin él, pon la guía visual en el prompt."

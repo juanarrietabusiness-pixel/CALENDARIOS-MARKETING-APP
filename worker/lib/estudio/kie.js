@@ -172,10 +172,6 @@ export const MODELOS_KIE = Object.freeze({
     }
     return { model: "kling-3.0-omni/text-to-video", input: { ...comun, duration, aspect_ratio: ajustes.aspectRatio || "9:16" } };
   },
-  "seedance-2-kie": (p) => seedance("bytedance/seedance-2", 9, 3, p),
-  "seedance-2-5-kie": (p) => seedance("bytedance/seedance-2-5", 14, 10, p),
-  "veo-3-1-fast-kie": (p) => veo("veo3_fast", p),
-  "veo-3-1-kie": (p) => veo("veo3", p),
   "gemini-omni-kie": ({ prompt, ajustes, refs, inicio, fin, videos, audios = [] }) => {
     const input = { prompt, aspect_ratio: ajustes.aspectRatio || "9:16", resolution: ajustes.resolution || "720p", duration: String(ajustes.duration || "10") };
     // Con imagen inicial, nada más (ni referencias ni video): así lo exige Kie.
@@ -240,8 +236,6 @@ export const MODELOS_KIE = Object.freeze({
       },
     };
   },
-  "seedance-2-fast-kie": (p) => seedance("bytedance/seedance-2-fast", 9, 3, p),
-  "seedance-2-mini-kie": (p) => seedance("bytedance/seedance-2-mini", 9, 3, p),
   "kling-3-turbo-kie": ({ prompt, ajustes, inicio }) => {
     const input = { prompt: prompt.slice(0, 2500), duration: String(ajustes.duration || "10"), resolution: ajustes.resolution || "720p" };
     return inicio.length
@@ -280,7 +274,8 @@ export const MODELOS_KIE = Object.freeze({
         },
       };
     }
-    if (inicio.length) return { model: "minimax-h3/image-to-video", input: { ...comun, first_frame_url: inicio[0], ...(fin.length ? { last_frame_url: fin[0] } : {}) } };
+    // Basta uno de los dos cuadros: con sólo el final, termina en él (el gancho nuevo de «Nuevos ganchos»).
+    if (inicio.length || fin.length) return { model: "minimax-h3/image-to-video", input: { ...comun, ...(inicio.length ? { first_frame_url: inicio[0] } : {}), ...(fin.length ? { last_frame_url: fin[0] } : {}) } };
     return { model: "minimax-h3/text-to-video", input: { ...comun, aspect_ratio: ajustes.aspectRatio || "9:16" } };
   },
   "muse-video-2-kie": ({ prompt, ajustes, refs, inicio, videos }) => {
@@ -353,21 +348,6 @@ function wan3(model, { prompt, ajustes, refs, inicio, fin, videos }) {
   };
 }
 
-function seedance(model, maxRefs, maxVideos, { prompt, ajustes, refs, inicio, fin, videos }) {
-  return {
-    model,
-    input: {
-      prompt, generate_audio: si(ajustes.sonido), resolution: ajustes.resolution || "720p", aspect_ratio: ajustes.aspectRatio || "9:16",
-      duration: entero(ajustes.duration, 10),
-      // Sólo Seedance 2.5 tiene `output_format` (la documentación de 2.0, Fast y Mini no lo nombra).
-      ...(model === "bytedance/seedance-2-5" ? { output_format: "mp4" } : {}),
-      ...(inicio.length ? { first_frame_url: inicio[0] } : {}), ...(fin.length ? { last_frame_url: fin[0] } : {}),
-      ...(refs.length ? { reference_image_urls: refs.slice(0, maxRefs) } : {}),
-      ...(videos.length ? { reference_video_urls: videos.slice(0, maxVideos) } : {}),
-    },
-  };
-}
-
 function veo(nivel, { prompt, ajustes, refs, inicio, fin }) {
   const input = { prompt, model: nivel, aspect_ratio: ajustes.aspectRatio || "9:16", resolution: ajustes.resolution || "720p", duration: entero(ajustes.duration, 8) };
   // Con referencias, Veo sólo hace 8 s (y sólo en Fast): se fija aquí; `validarKie` ya lo dijo al pedir.
@@ -428,7 +408,6 @@ export function validarKie(modelo, pedido = {}) {
     return "Gemini Omni 1.2 no mezcla la imagen inicial con referencias o video: usa una cosa o la otra.";
   }
   if (modelo.id === "gemini-omni-1-2-kie" && n("video") && n("reference") > 5) return "Con un video, Gemini Omni 1.2 admite hasta 5 imágenes de referencia.";
-  if (modelo.id === "veo-3-1-fast-kie" && n("reference") && n("start")) return "Veo 3.1 no mezcla referencias con imagen inicial: usa una cosa o la otra.";
   if (modelo.id === "kling-3-omni-kie" && n("start") && (n("reference") || n("video"))) return "Kling 3.0 Omni no mezcla la imagen inicial con referencias o video.";
   if (modelo.id === "gemini-omni-video-kie" && n("video") && n("reference") > 5) return "Con un video, Gemini Omni admite hasta 5 imágenes de referencia.";
   if (modelo.id === "minimax-h3-kie" && n("start") && (n("reference") || n("video"))) return "MiniMax H3 no mezcla la imagen inicial con referencias o video: usa una cosa o la otra.";

@@ -60,7 +60,7 @@ describe("los modelos de Kie, contra su documentación", () => {
 
   it("hay modelos nuevos de la documentación de octubre (imagen y video)", () => {
     expect(deKie.filter((m) => m.tipo === "imagen").length).toBeGreaterThanOrEqual(25);
-    expect(deKie.filter((m) => m.tipo === "video").length).toBeGreaterThanOrEqual(22);
+    expect(deKie.filter((m) => m.tipo === "video").length).toBeGreaterThanOrEqual(21);
     for (const m of deKie) {
       expect(m.estimado, m.id).toBe(true);
       expect(m.nota, m.id).toMatch(/aproximado/i);
@@ -128,6 +128,20 @@ describe("los modelos de Kie, contra su documentación", () => {
     expect(p.input.prompt).toBe("Use @Image1 as the first frame. Una cuna\nNo speech. No music.");
     expect(pedidoKie(m, { prompt: "Una cuna", ajustes: porDefecto(m) }).input).toEqual({ prompt: "Una cuna", ratio: "9:16", resolution: "720p", duration: 8 });
     expect(estimar(m, { duration: "8" })).toBeCloseTo(0.24);
-    expect(m.prioridad).toBeUndefined();
+  });
+
+  it("MiniMax H3 con SÓLO el cuadro final (el gancho nuevo que termina donde sigue el video)", () => {
+    const m = modeloPorId("minimax-h3-kie");
+    const p = pedidoKie(m, { prompt: "Una cuna", ajustes: { ...porDefecto(m), duration: "5" }, fin: ["https://final"] });
+    expect(p.model).toBe("minimax-h3/image-to-video");
+    expect(p.input).toMatchObject({ last_frame_url: "https://final", duration: 5 });
+    expect(p.input.first_frame_url).toBeUndefined();
+  });
+
+  it("lo que Kie retiró no se puede pedir, ni tiene pedido escrito", () => {
+    for (const id of ["veo-3-1-kie", "veo-3-1-fast-kie", "seedance-2-5-kie", "seedance-2-kie", "seedance-2-fast-kie", "seedance-2-mini-kie"]) {
+      expect(modeloPorId(id), id).toBeNull();
+      expect(MODELOS_KIE[id], id).toBeUndefined();
+    }
   });
 });

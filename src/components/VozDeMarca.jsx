@@ -86,7 +86,7 @@ export default function VozDeMarca({ client, kit, lectura = false, onGuardar }) 
             <button type="button" className="btn btn-primary btn-sm" disabled={guardando} onClick={guardarOmni}>{guardando ? "Guardando…" : "Fijar esta voz"}</button>
           )}
         </div>
-        <p className="hint">Voces de Google: el idioma lo da el texto. Seedance y Wan van sin voz.</p>
+        <p className="hint">Voces de Google: el idioma lo da el texto. Wan va sin voz.</p>
       </details>}
       <div aria-live="polite">{aviso && <p role={aviso.ok ? "status" : "alert"} className={aviso.ok ? "hint" : "cerebro-error"}>{aviso.texto}</p>}</div>
     </div>

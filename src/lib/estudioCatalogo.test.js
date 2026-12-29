@@ -216,7 +216,7 @@ describe("el video", () => {
   it("Veo 3.1 de Google ya no se pide, pero lo creado con él sigue teniendo nombre", () => {
     for (const id of Object.keys(MODELOS_RETIRADOS)) {
       expect(modeloPorId(id), id).toBeNull();
-      const motivo = id.startsWith("veo-3.1") ? /Google retiró .*Gemini Omni Flash/ : /ya no se ofrece/;
+      const motivo = id.startsWith("veo-3.1") ? /Google retiró .*Gemini Omni Flash/ : /^(veo|seedance).*-kie$/.test(id) ? /Kie\.ai ya no ofrece .*MiniMax H3/ : /ya no se ofrece/;
       expect(validarPedido({ modelo: id, prompt: "a" })).toMatchObject({ ok: false, error: expect.stringMatching(motivo) });
     }
     expect(nombreDelModelo("veo-3.1-lite")).toBe("Veo 3.1 Lite (retirado)");
@@ -314,11 +314,11 @@ describe("la lista de modelos: ordenar y filtrar", () => {
     }
   });
 
-  it("recomendado abre con el predeterminado (en video, los diez de prioridad); calidad, con la mejor; barato, con el más barato; caro, con el más caro", () => {
+  it("recomendado abre con el predeterminado (en video, los de prioridad); calidad, con la mejor; barato, con el más barato; caro, con el más caro", () => {
     expect(modelosParaLista("imagen", { orden: "recomendado", activos })[0].id).toBe("nano-banana");
     const video = modelosParaLista("video", { orden: "recomendado", activos });
-    expect(ids(video.slice(0, 10))).toEqual(ids(MODELOS.filter((m) => m.prioridad).sort((a, b) => a.prioridad - b.prioridad)));
-    expect(video[0].id).toBe("veo-3-1-kie");
+    expect(ids(video.slice(0, 7))).toEqual(ids(MODELOS.filter((m) => m.prioridad).sort((a, b) => a.prioridad - b.prioridad)));
+    expect(video[0].id).toBe("gemini-omni-video-kie");
     // Sin Kie, el predeterminado de siempre.
     expect(modelosParaLista("video", { orden: "recomendado", activos: { gemini: true } })[0].id).toBe("gemini-omni-flash");
     expect(modelosParaLista("imagen", { orden: "calidad", activos })[0].calidad).toBe(4);

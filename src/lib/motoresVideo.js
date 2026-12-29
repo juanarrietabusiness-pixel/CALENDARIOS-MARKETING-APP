@@ -1,8 +1,8 @@
 // ============================================================
-// Los DIEZ MOTORES DE VIDEO de prioridad y cuál conviene para cada toma (puro: la pantalla, el Worker y el MCP)
+// Los MOTORES DE VIDEO de prioridad y cuál conviene para cada toma (puro: la pantalla, el Worker y el MCP)
 //
 // Decisión de la agencia (19-11-2026): los videos de los clientes se hacen con los motores de alta gama, no con el más
-// barato. Cuáles son y en qué orden lo dice el catálogo (`prioridad` en estudioCatalogo.js, 1 a 10); aquí vive qué hace
+// barato. Cuáles son y en qué orden lo dice el catálogo (`prioridad` en estudioCatalogo.js; eran diez hasta que Kie retiró Veo y Seedance); aquí vive qué hace
 // bien cada uno y la REGLA que, tras desglosar un video («Desglosar toma por toma», `deconstruir_video`), sugiere el
 // motor del video entero y de cada toma por lo que pasa en ella: alguien que habla, agua y efectos, personas que se
 // mueven, el producto, la cámara, una toma larga.
@@ -33,34 +33,22 @@ export const USOS_VIDEO = Object.freeze({
 });
 
 /**
- * Qué hace bien cada uno de los diez. `base`: lo bien que sale una toma cualquiera (0 a 3); `usos`: los puntos de más
+ * Qué hace bien cada uno. `base`: lo bien que sale una toma cualquiera (0 a 3); `usos`: los puntos de más
  * en lo que la toma necesita (0 a 3; sin entrada, 0). `principal: false`: nunca lleva un video entero (el borrador y
- * el que sólo copia un movimiento). Seedance y Wan van sin voz en español (`sinVozPropia`): diálogo 0.
+ * el que sólo copia un movimiento). Wan va sin voz en español (`sinVozPropia`): diálogo 0.
  */
 export const FORTALEZAS = Object.freeze({
-  "veo-3-1-kie": {
-    fuerte: "la mejor imagen, la física más creíble (agua, efectos) y la que más obedece al pedido, con voz y labios propios; tomas de 4, 6 u 8 s",
-    base: 3, usos: { protagonista: 3, dialogo: 3, efectos: 3, producto: 2, persona: 2, camara: 2 },
-  },
   "gemini-omni-video-kie": {
     fuerte: "física y efectos muy creíbles, hasta 4K; entiende texto, imágenes y un video, y corrige conversando (sin imagen inicial)",
     base: 3, usos: { efectos: 3, protagonista: 2, persona: 2, referencias: 2, dialogo: 2, camara: 1 },
-  },
-  "seedance-2-5-kie": {
-    fuerte: "el primero en animar una imagen (Artificial Analysis, noviembre de 2026): tomas de hasta 30 s, hasta 14 referencias y la misma cara en todas; sin voz en español",
-    base: 3, usos: { persona: 3, referencias: 3, larga: 3, producto: 2, camara: 2, efectos: 2 },
   },
   "kling-3-omni-kie": {
     fuerte: "voz y labios en español nativos, personajes y producto con referencias; sigue un video",
     base: 3, usos: { dialogo: 3, persona: 3, referencias: 2, producto: 2, camara: 2, efectos: 1 },
   },
   "minimax-h3-kie": {
-    fuerte: "2K con sonido estéreo; fue el n.º 1 en animar una imagen (LMArena, septiembre) y es el de «Video del producto»",
+    fuerte: "2K con sonido estéreo; fue el n.º 1 en animar una imagen (LMArena, septiembre) y es el de «Video del producto»; admite inicio y final",
     base: 3, usos: { producto: 3, protagonista: 2, persona: 2, efectos: 2, camara: 2, dialogo: 1 },
-  },
-  "seedance-2-kie": {
-    fuerte: "el n.º 1 anterior en animar una imagen, más barato: varios planos y referencias; sin voz en español",
-    base: 2, usos: { persona: 2, referencias: 2, producto: 2, camara: 2, efectos: 1 },
   },
   "wan-3-kie": {
     fuerte: "1080p, hasta 10 referencias o un video que seguir, a buen precio; sin voz en español",
@@ -70,23 +58,23 @@ export const FORTALEZAS = Object.freeze({
     fuerte: "cámara de cine y movimiento natural al animar una foto (8,1/10 en Curious Refuge)",
     base: 2, usos: { camara: 3, persona: 2, producto: 2, efectos: 1, dialogo: 1 },
   },
-  "veo-3-1-fast-kie": {
-    fuerte: "Veo con voz a precio de borrador: para probar la toma antes de pagar la buena",
-    base: 1, usos: { borrador: 3, dialogo: 2, persona: 1, camara: 1 }, principal: false,
-  },
   "kling-2-6-movimiento-kie": {
     fuerte: "pone a la persona de TU foto a hacer el movimiento, los gestos y los labios de un video de referencia",
     base: 0, usos: { movimiento: 3 }, principal: false,
   },
+  "muse-video-2-kie": {
+    fuerte: "hasta 30 s en una toma y 19 referencias por 0,03 $ el segundo, con voz en español (comprobado en una prueba de 8 s); sólo 720p y el primer cuadro es aproximado",
+    base: 1, usos: { larga: 3, borrador: 3, dialogo: 2, referencias: 2, persona: 1 }, principal: false,
+  },
 });
 
-/** Los diez, en su orden (del catálogo). */
+/** Los de prioridad, en su orden (del catálogo). */
 export const MOTORES_PRIORIDAD = Object.freeze(MODELOS.filter((m) => m.prioridad).sort((a, b) => a.prioridad - b.prioridad));
 
-/** ¿Es uno de los diez? */
+/** ¿Es uno de los de prioridad? */
 export const esPrioritario = (id) => Boolean(modeloPorId(id)?.prioridad);
 
-/** Una lista de modelos con los diez primero, en su orden; los demás detrás, como venían. Pura. */
+/** Una lista de modelos con los de prioridad primero, en su orden; los demás detrás, como venían. Pura. */
 export function conPrioridadPrimero(lista = []) {
   return lista.map((m, i) => ({ m, i })).sort((a, b) => (a.m.prioridad ?? 99) - (b.m.prioridad ?? 99) || a.i - b.i).map(({ m }) => m);
 }
@@ -140,7 +128,7 @@ function sirve(m, activos, { segundos = 0, conFotogramas = false, usos = [] } = 
   const copia = Boolean(FORTALEZAS[m.id].usos.movimiento);
   if (copia || usos.includes("movimiento")) return copia && usos.includes("movimiento");
   if (conFotogramas && !m.inicial) return false;
-  // Alguien que habla en cuadro necesita voz en español: Seedance y Wan la inventan mal (`sinVozPropia`).
+  // Alguien que habla en cuadro necesita voz en español: Wan la inventa mal (`sinVozPropia`).
   if (usos.includes("dialogo") && !(FORTALEZAS[m.id].usos.dialogo > 0)) return false;
   return !(segundos > 0) || maxDuracion(m) >= segundos;
 }
@@ -153,7 +141,7 @@ const porque = (m, usos) => {
 const copia = (m) => Number(Boolean(FORTALEZAS[m.id]?.usos.movimiento)); // el que copia un movimiento sólo entra si se pide
 
 /**
- * Los mejores de los diez para lo que se pide, del mejor al peor: `[{ modelo, puntos, porque }]`. A igual puntaje, el
+ * Los mejores de prioridad para lo que se pide, del mejor al peor: `[{ modelo, puntos, porque }]`. A igual puntaje, el
  * más barato (sale igual por menos) y luego su orden. `usos`: claves de USOS_VIDEO; `segundos`: lo que dura la toma;
  * `conFotogramas`: se anima una imagen inicial. Pura.
  */
@@ -230,10 +218,10 @@ export const MAX_TOMAS_SUGERENCIA = 12;
 /** La sugerencia en texto (para Claude, el asistente y «Copiar»). Pura. */
 export function textoDeSugerencia(s) {
   if (!s) return "";
-  if (!s.principal) return "MOTORES SUGERIDOS: ninguno de los diez de prioridad tiene llave o hace estas tomas (Ajustes → IA).";
+  if (!s.principal) return "MOTORES SUGERIDOS: ninguno de los de prioridad tiene llave o hace estas tomas (Ajustes → IA).";
   const p = s.principal;
   const lineas = [
-    "MOTORES SUGERIDOS (de los 10 de prioridad de la agencia; los escoge una regla del calendario con lo que pasa en cada toma, no la IA):",
+    "MOTORES SUGERIDOS (de los de prioridad de la agencia; los escoge una regla del calendario con lo que pasa en cada toma, no la IA):",
     `· Principal, para TODO el video (un solo motor: dos en el mismo video se notan): ${p.modelo.nombre} — ${p.modelo.id} · ${porSegundo(p.modelo)}${s.duracion > 0 ? ` (unos ${textoCosto(p.costo).replace("≈ ", "")} los ${String(Math.round(s.duracion * 10) / 10).replace(".", ",")} s, a su precio base)` : ""}. Por qué: ${p.porque}.`,
     ...s.excepciones.map((e) => `· Sólo si ${numeros(e.tomas)} no convence${e.tomas.length > 1 ? "n" : ""} con el principal (${e.motivo}): ${e.modelo.nombre} — ${e.modelo.id}. Se va a notar el cambio de motor: iguala el color en el montaje.`),
     s.movimiento ? `· Para copiar EXACTO el movimiento de la referencia en ${numeros(s.movimiento.tomas)} (con personas): ${s.movimiento.modelo.nombre} — ${s.movimiento.modelo.id}, con la foto de TU personaje y ese tramo del video. El video sólo guía el movimiento: nada de la otra marca sale en el tuyo.` : "",
@@ -245,7 +233,7 @@ export function textoDeSugerencia(s) {
   return lineas.filter(Boolean).join("\n");
 }
 
-/** La lista de los diez con lo que hace bien cada uno (para ver_estudio). Pura. */
-export function textoDeLosDiez(activos = null) {
+/** La lista de los de prioridad con lo que hace bien cada uno (para ver_estudio). Pura. */
+export function textoDePrioridad(activos = null) {
   return MOTORES_PRIORIDAD.map((m) => `${m.prioridad}. ${m.id} — ${m.nombre} · ${porSegundo(m)}${disponible(m, activos) ? "" : " · SIN LLAVE"}: ${FORTALEZAS[m.id]?.fuerte ?? ""}.`).join("\n");
 }

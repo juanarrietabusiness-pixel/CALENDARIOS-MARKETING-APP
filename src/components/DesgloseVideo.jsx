@@ -12,7 +12,7 @@ import "./VideoListo.css";
 // sirve para que un reel siga su FORMA («Seguir un anuncio que ya funciona» del reel por planos, o «Recrear» de «Lo
 // mejor» como video animado). Es caro en tokens de video: sólo a pedido; queda en la ficha y la segunda vez no se paga.
 // `inicial`: el desglose que ya traía la ficha. `lectura`: sólo se mira (quien es de sólo lectura no lo pide).
-// Debajo, «Con qué motor recrearlo»: el principal y las excepciones de los diez motores de prioridad (una regla de
+// Debajo, «Con qué motor recrearlo»: el principal y las excepciones de los motores de prioridad (una regla de
 // src/lib/motoresVideo.js con lo que pasa en cada toma; `activos`: las llaves, para no sugerir uno sin llave).
 // ============================================================
 
@@ -107,7 +107,7 @@ export default function DesgloseVideo({ clienteId, archivoId, src = "", nombre =
 
 /** «Con qué motor recrearlo»: el principal para todo el video, las excepciones y los dos mejores de cada toma. */
 function MotoresSugeridos({ s }) {
-  if (!s.principal) return <p className="hint" style={{ margin: 0 }}>Ninguno de los diez motores de prioridad tiene llave o hace estas tomas (Ajustes → IA).</p>;
+  if (!s.principal) return <p className="hint" style={{ margin: 0 }}>Ninguno de los motores de prioridad tiene llave o hace estas tomas (Ajustes → IA).</p>;
   const tomas = (l) => (l.length === 1 ? `la toma ${l[0]}` : `las tomas ${l.join(", ")}`);
   const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   return (

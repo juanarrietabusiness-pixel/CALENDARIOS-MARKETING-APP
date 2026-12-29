@@ -20,13 +20,13 @@ export function modelosParaReel(activos = {}) {
 }
 
 /**
- * El orden para UN video con todo (el storyboard de referencia): los de los diez motores de prioridad que aceptan un
- * storyboard (src/lib/motoresVideo.js) —Seedance 2.5 primero: hasta 14 referencias, la misma cara en todas las tomas y
- * hasta 30 s—, y detrás los de antes (Omni 1.2, el 1.1, el Flash de Google) para una cuenta sin ellos.
+ * El orden para UN video con todo (el storyboard de referencia): los motores de prioridad que aceptan un
+ * storyboard (src/lib/motoresVideo.js) —Kling 3.0 Omni primero: 7 referencias y voz en
+ * español; hasta el 29-12-2026 era Seedance 2.5, que Kie retiró—, y detrás los de antes (Omni 1.2, el 1.1, el Flash de Google) para una cuenta sin ellos.
  */
 export const PREFERIDOS_REEL = Object.freeze([
-  "seedance-2-5-kie", "kling-3-omni-kie", "gemini-omni-video-kie", "minimax-h3-kie", "seedance-2-kie", "wan-3-kie", "veo-3-1-kie",
-  "kling-3-kie", "veo-3-1-fast-kie", "gemini-omni-1-2-kie", "gemini-omni-kie", "gemini-omni-flash",
+  "kling-3-omni-kie", "gemini-omni-video-kie", "minimax-h3-kie", "wan-3-kie",
+  "kling-3-kie", "gemini-omni-1-2-kie", "gemini-omni-kie", "gemini-omni-flash",
 ]);
 
 /** El que se escoge si nadie escoge: el primero de `PREFERIDOS_REEL` con llave. */
@@ -41,7 +41,7 @@ export const corrigeTramos = (modelo) => (modelo?.video ?? 0) > 0;
 
 /** El modelo para corregir un tramo: Gemini Omni por Kie si hay llave; si no, otro que admita un video. */
 export function modeloParaTramo(activos = {}) {
-  return ["gemini-omni-1-2-kie", "gemini-omni-kie", "kling-3-omni-kie", "seedance-2-kie"].map(modeloPorId).find((m) => m && !m.enPausa && activos[m.motor]) ?? null;
+  return ["gemini-omni-1-2-kie", "gemini-omni-kie", "kling-3-omni-kie"].map(modeloPorId).find((m) => m && !m.enPausa && activos[m.motor]) ?? null;
 }
 
 /**
@@ -74,7 +74,7 @@ export function pedidoDeVideo({ modelo, planos, hilo = "", sonido = "", musica =
   const storyboard = max >= 2 ? fotogramasParaVideo(fotogramas, max).map((a) => a.clave) : [];
   const medios = storyboard.length ? { reference: storyboard } : modelo.inicial && fotogramas[0] ? { start: [fotogramas[0].clave] } : {};
   const duracion = ajusteDeDuracion(modelo, segundos) ?? undefined;
-  // Seedance y Wan inventan la voz (mal, en español): van sin ella, con música y efectos. Con montaje, nadie habla aquí.
+  // Wan inventa la voz (mal, en español): van sin ella, con música y efectos. Con montaje, nadie habla aquí.
   const sinVoz = sinVozPedido || sinVozPropia(modelo);
   // La voz escogida sólo la entiende el modelo que la tiene en su catálogo (Omni por Kie), y no con imagen inicial.
   const conVoz = !sinVoz && voz && modelo.ajustes?.voz?.valores?.includes(voz) && !medios.start;
@@ -92,19 +92,17 @@ export function pedidoDeVideo({ modelo, planos, hilo = "", sonido = "", musica =
 
 /** Los modelos que animan un fotograma (imagen inicial), del más barato al más caro. */
 export function modelosParaClips(activos = {}) {
-  return porPrecio(MODELOS.filter((m) => m.tipo === "video" && m.inicial && !m.necesitaVideo && (m.motor === "prueba" || activos[m.motor])), activos);
+  return porPrecio(MODELOS.filter((m) => m.tipo === "video" && !m.enPausa && m.inicial && !m.necesitaVideo && (m.motor === "prueba" || activos[m.motor])), activos);
 }
 
 /**
- * El orden de los modelos para los CLIPS de un reel (cada uno arranca de su fotograma revisado). Los diez motores de
- * prioridad que animan una imagen (decisión de la agencia del 19-11-2026: alta gama, no el más barato): Seedance 2.5
- * primero —el primero en animar una imagen en noviembre de 2026; los clips van sin voz, así que su falta de voz en
- * español no estorba—, luego Kling 3.0 y los que le siguen. Veo 3.1 Lite (~0,03 $/s, el de antes) y Hailuo quedan
+ * El orden de los modelos para los CLIPS de un reel (cada uno arranca de su fotograma revisado). Los motores de
+ * prioridad que animan una imagen (decisión de la agencia del 19-11-2026: alta gama, no el más barato): Kling 3.0
+ * primero (hasta el 29-12-2026 era Seedance 2.5, que Kie retiró) y los que le siguen. Veo 3.1 Lite (~0,03 $/s, el de antes) y Hailuo quedan
  * detrás, para escogerlos a mano o para una cuenta sin los otros.
  */
 export const PREFERIDOS_CLIPS = Object.freeze([
-  "seedance-2-5-kie", "kling-3-kie", "minimax-h3-kie", "kling-3-omni-kie", "seedance-2-kie", "wan-3-kie", "veo-3-1-kie",
-  "veo-3-1-fast-kie", "veo-3-1-lite-kie", "hailuo-2-3-kie",
+  "kling-3-kie", "minimax-h3-kie", "kling-3-omni-kie", "wan-3-kie", "veo-3-1-lite-kie", "hailuo-2-3-kie",
 ]);
 
 /** El que se escoge si nadie escoge: el primero de `PREFERIDOS_CLIPS` con llave. */
