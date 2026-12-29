@@ -541,7 +541,7 @@ describe("probar en Meta sin crear nada, y encender un conjunto con sus anuncios
     const r = await llamar("editar_borrador_anuncios", { ...deChat, en_campana: "800" });
     llamadas.length = 0;
     alValidar = () => respuesta({ id: "999" });
-    const p = await llamar("revisar_borrador_anuncios", { cliente: "Óptica", borrador: idDe(r.texto), probar_en_meta: true });
+    const p = await llamar("revisar_borrador_anuncios", { cliente: "Óptica", borrador: idDe(r.texto), probar_en_meta: "true" });
     expect(p).toMatchObject({ error: true });
     expect(p.texto).toMatch(/999: puede haber quedado creado/);
     expect(escritas()).toHaveLength(1);
