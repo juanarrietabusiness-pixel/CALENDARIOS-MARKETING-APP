@@ -221,6 +221,7 @@ export function crearHerramientasSubida({ env, acceso, resolverCliente, usuario,
 
   const resumen = (c, a, extra, sitio = []) => [
     `Listo: «${a.prompt}» está en la galería de ${c.name} (ID ${a.id}; ${describirSubida(a)}).`,
+    ...(["imagen", "video"].includes(a.tipo) ? [`Ruta: ${a.clave} (con el ID o la ruta se pone en un anuncio: editar_borrador_anuncios, «clave»).`] : []),
     ...sitio,
     ...avisosDeSubida(a).map((x) => `OJO: ${x}`),
     extra,

@@ -43,6 +43,8 @@ import { fechaEnZona } from "../../src/lib/agenda.js";
 import { claveDelCliente } from "./estudio/archivos.js";
 import { mediosDe } from "../../src/lib/publicacion.js";
 import { ahora, uuid } from "./ids.js";
+import { NULO } from "./acceso.js";
+import { sinTildes } from "../../src/lib/politicasAnuncio.js";
 import { conexionEfectiva, DELEGADA } from "./plataforma.js";
 import { hechosGuardados } from "./revisionPrevia.js";
 import { explicarErrorDeAnuncios, dondeFallo } from "../../src/lib/erroresMeta.js";
@@ -386,19 +388,27 @@ export async function pixelesDeLaCuenta(env, token, cuenta) {
  * Lo que se puede poner en un anuncio de este cliente: la galería del
  * Estudio y los medios de sus publicaciones de los últimos meses (con su
  * texto, para no escribirlo dos veces). Sólo claves de R2 del cliente.
+ *
+ * Cada origen lleva su tope: con uno para los dos, un mes de historias y carruseles dejaba fuera las piezas sueltas de la
+ * galería. Con `busca` (parte del título, o el ID exacto de la pieza o de la publicación) se mira la galería entera.
  */
-export async function mediosDelCliente(acceso, clientId) {
+export const TOPE_MEDIOS = 120;
+export async function mediosDelCliente(acceso, clientId, { busca = "" } = {}) {
+  const q = sinTildes(busca).trim();
   const [archivos, calendarios] = await Promise.all([
-    acceso.leer("estudio_archivos", { client_id: clientId }, "created_at desc", 60),
+    acceso.leerColumnas("estudio_archivos", ["id", "clave", "tipo", "prompt"], { client_id: clientId, borrado_at: NULO }, "created_at desc", q ? 5000 : 500),
     acceso.leer("calendars", { client_id: clientId }, "year desc, month desc", 3),
   ]);
   const salida = [];
-  const vistas = new Set();
+  const vistas = new Map();
   const poner = (m) => {
     const clave = claveDelCliente(m.clave, clientId);
-    if (!clave || vistas.has(clave)) return;
-    vistas.add(clave);
-    salida.push({ ...m, clave, src: `/api/media/${clave}` });
+    if (!clave) return;
+    const ya = vistas.get(clave);
+    if (ya) { ya.archivoId ??= m.archivoId; return; }
+    const medio = { ...m, clave, src: `/api/media/${clave}` };
+    vistas.set(clave, medio);
+    salida.push(medio);
   };
   // Primero las publicaciones: una imagen del Estudio que ya está en el calendario sale con su texto y su estado
   // (Anuncios → Crear la ofrece en «Calendario» o en «Publicadas», no como suelta de la galería).
@@ -416,10 +426,12 @@ export async function mediosDelCliente(acceso, clientId) {
     }
   }
   for (const a of archivos) {
-    if (a.borrado_at || !["imagen", "video"].includes(a.tipo)) continue;
-    poner({ origen: "estudio", clave: a.clave, tipo: a.tipo, nombre: String(a.prompt ?? "").slice(0, 80), texto: "" });
+    if (!["imagen", "video"].includes(a.tipo)) continue;
+    poner({ origen: "estudio", archivoId: a.id, clave: a.clave, tipo: a.tipo, nombre: String(a.prompt ?? "").slice(0, 80), texto: "", ...(q ? { titulo: a.prompt } : {}) });
   }
-  return salida.slice(0, 120);
+  const hallados = q ? salida.filter((m) => [m.archivoId, m.postId].some((id) => id && String(id).toLowerCase() === q) || sinTildes(`${m.titulo ?? m.nombre} ${m.texto}`).includes(q)) : salida;
+  const deOrigen = (o) => hallados.filter((m) => m.origen === o).slice(0, TOPE_MEDIOS);
+  return [...deOrigen("publicacion"), ...deOrigen("estudio")].map(({ titulo: _, ...m }) => m);
 }
 
 /**

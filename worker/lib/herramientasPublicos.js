@@ -77,7 +77,7 @@ export const DEFINICIONES_PUBLICOS = Object.freeze([
           items: {
             type: "object",
             properties: {
-              clave: texto("Un archivo de la galería (buscar_para_anuncios, piezas; o subir_a_galeria)."), claves: textos("Varias imágenes: un carrusel."), publicacion_id: texto("O una publicación."),
+              clave: texto("Un archivo de la galería: su ID o su clave (buscar_para_anuncios, piezas; o subir_a_galeria)."), claves: textos("Varias imágenes: un carrusel."), publicacion_id: texto("O una publicación."),
               nombre: texto(), angulo: texto("La idea de venta: agrupa los conjuntos."), perfil: texto("A qué tipo de cliente le habla."),
               textos: textos("De 1 a 5."), titulos: textos("De 1 a 5."), descripciones: textos("De 1 a 5."), enlace: texto(), boton: { type: "string", enum: BOTONES.map((b) => b.id) },
             },
@@ -142,7 +142,7 @@ export function crearHerramientasPublicos({ env, acceso, resolverCliente, conMet
       const listas = [];
       for (const p of piezas.slice(0, MAX_ANUNCIOS)) {
         const ms = p.publicacion_id ? await ayudas.mediosDePublicacion(c, p.publicacion_id) : null;
-        const claves = ms ? ms.map((m) => m.clave) : (Array.isArray(p.claves) && p.claves.length ? p.claves : [p.clave]).map((k) => ayudas.claveValida(c, k));
+        const claves = ms ? ms.map((m) => m.clave) : await Promise.all((Array.isArray(p.claves) && p.claves.length ? p.claves : [p.clave]).map((k) => ayudas.claveValida(c, k)));
         listas.push({ ...p, claves, textos: p.textos?.length ? p.textos : ms?.[0]?.texto ? [ms[0].texto] : [] });
       }
       const { borrador: b, avisos } = borradorDeLote(listas, { hoy: hoyDe(cuenta), nombre, ...(objetivo ? { objetivo } : {}), ...(destino ? { destino } : {}), enlace });
