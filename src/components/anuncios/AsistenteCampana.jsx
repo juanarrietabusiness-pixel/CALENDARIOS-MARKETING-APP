@@ -6,7 +6,7 @@ import * as api from "../../lib/anunciosApi";
 import { navegar } from "../../lib/rutas";
 import {
   OBJETIVOS, CATEGORIAS_ESPECIALES, PAISES, EDAD_MIN, EDAD_MAX, RADIO_MIN_ESPECIAL_KM,
-  DESTINOS, admiteDestino, optimizacionDe, anunciosDelConjunto, variantesDe, TIPOS_CONJUNTO, MAX_CONJUNTOS, MAX_ANUNCIOS, MAX_ANUNCIOS_CONJUNTO, PASOS_CAMPANA,
+  DESTINOS, verWhatsApp, admiteDestino, optimizacionDe, anunciosDelConjunto, variantesDe, TIPOS_CONJUNTO, MAX_CONJUNTOS, MAX_ANUNCIOS, MAX_ANUNCIOS_CONJUNTO, PASOS_CAMPANA,
   borradorVacio, normalizarBorrador, conjuntoVacio, anuncioVacio, validarBorrador, erroresDelPaso,
   formatoMoneda, nombrePais, diasEntre, deMenores, destinoDe, presupuestoDelBorrador, MODOS_GUARDAR, resumenDeLanzar,
 } from "../../lib/anuncios";
@@ -19,6 +19,7 @@ import { zonaDelEspacio } from "../../lib/zona";
 import { piezasPorSubir, conMedioSubido } from "../../lib/loteABorrador";
 import { tamanoDicho } from "../../lib/publicosMeta";
 import { CrearPublico } from "./PublicosMeta";
+import NumeroWhatsApp from "./NumeroWhatsApp";
 import FormularioMeta from "./FormularioMeta";
 import PuntosDelMapa from "./PuntosDelMapa";
 
@@ -101,11 +102,12 @@ function PasoObjetivo({ b, poner, ids, pixelesCuenta, clientId }) {
           </div>
           <p className="hint">
             {destino === "whatsapp"
-              ? "El botón abre WhatsApp con el número conectado a la página del cliente (se conecta una vez en el Administrador de anuncios). Meta optimiza por conversaciones."
+              ? "El botón abre una conversación de WhatsApp. Meta optimiza por conversaciones."
               : DESTINOS[destino].descripcion}
           </p>
         </fieldset>
       )}
+      {destino === "whatsapp" && <NumeroWhatsApp clientId={clientId} valor={b.whatsapp} onCambiar={(whatsapp) => poner({ whatsapp })} />}
       {destino === "formulario" && <FormularioMeta clientId={clientId} valor={b.formularioId} onEscoger={(f) => poner({ formularioId: f.id, formularioNombre: f.nombre })} />}
       {conPixel && (
         <div className="field">
@@ -582,6 +584,7 @@ function PasoRevisar({ b, cuenta, poner, revision, revisando, falloRevision, onI
   const filas = [
     ["Campaña", b.nombre],
     ["Objetivo", `${obj?.nombre}${destinoDe(b) !== "web" ? ` · ${DESTINOS[destinoDe(b)].nombre}${destinoDe(b) === "formulario" && b.formularioNombre ? ` «${b.formularioNombre}»` : ""}` : ""}`],
+    ...(destinoDe(b) === "whatsapp" ? [["WhatsApp", verWhatsApp(b.whatsapp) || "Sin escoger: el que tenga la página"]] : []),
     ["Categoría especial", b.categorias.length ? CATEGORIAS_ESPECIALES.filter((c) => b.categorias.includes(c.id)).map((c) => c.nombre).join(", ") : "Ninguna"],
     ["Presupuesto", [total.diario && `${formatoMoneda(total.diario, cuenta.moneda)} al día`, total.total && `${formatoMoneda(total.total, cuenta.moneda)} en total`].filter(Boolean).join(" + ")],
     ["Fechas", `${b.inicio}${b.fin ? ` → ${b.fin}` : " · sin fecha de fin"}`],

@@ -65,6 +65,18 @@ describe("a un formulario y a un local", () => {
     expect(JSON.parse(c.targeting).geo_locations.custom_locations[0]).toMatchObject({ latitude: 8.98, longitude: -79.52, radius: 5, distance_unit: "kilometer" });
   });
 
+  it("el número de WhatsApp va en el conjunto, también con Tráfico; sin escoger, no se manda", () => {
+    const promovido = (extra) => { const c = cuerpoConjunto(base(extra), { campanaId: "1", paginaId: "99", hoy: HOY }); return c.promoted_object ? JSON.parse(c.promoted_object) : null; };
+    expect(promovido({ whatsapp: "+507 6123-4567" })).toEqual({ page_id: "99", whatsapp_phone_number: "50761234567" });
+    expect(promovido({ objetivo: "OUTCOME_TRAFFIC", whatsapp: "50761234567" })).toEqual({ page_id: "99", whatsapp_phone_number: "50761234567" });
+    expect(promovido({})).toEqual({ page_id: "99" });
+    expect(promovido({ objetivo: "OUTCOME_TRAFFIC" })).toBeNull();
+    // Un número que se quedó escrito no viaja en una campaña a la web.
+    expect(promovido({ objetivo: "OUTCOME_TRAFFIC", destino: "web", whatsapp: "50761234567" })).toBeNull();
+    expect(validarBorrador(base({ whatsapp: "6123" })).map((e) => e.campo)).toContain("whatsapp");
+    expect(validarBorrador(base({ whatsapp: "+507 6123-4567" })).map((e) => e.campo)).not.toContain("whatsapp");
+  });
+
   it("la revisión habla de cada destino: del formulario y del local, no de la web ni de WhatsApp", () => {
     const f = base({ objetivo: "OUTCOME_LEADS", destino: "formulario", formularioId: "777", anuncios: [{ ...base().anuncios[0], texto: "Deja tus datos y te llamamos." }] });
     const ids = (b, hechos) => revisionPrevia({ borrador: b, moneda: "USD", hoy: HOY, hechos }).puntos;

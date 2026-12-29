@@ -26,7 +26,7 @@ import { difundir } from "./vivo.js";
 import { ahora } from "./ids.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import {
-  formatoMoneda, estadoAnuncio, rangoInsights, DESTINOS, destinoDe, variantesDe, anunciosDelConjunto, validarBorrador, normalizarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO,
+  formatoMoneda, estadoAnuncio, rangoInsights, DESTINOS, destinoDe, verWhatsApp, variantesDe, anunciosDelConjunto, validarBorrador, normalizarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO,
 } from "../../src/lib/anuncios.js";
 import { armarArbol } from "../../src/lib/arbolCampanas.js";
 import { textoDeLoCreado } from "../../src/lib/despuesDeCrear.js";
@@ -139,11 +139,12 @@ const fila = (n, moneda, que) => {
   return `[${que} ${n.id}] «${n.nombre}» — ${estadoAnuncio(n.estado).texto}${p ? ` · ${p}` : ""} · ${cifrasEnTexto(n, moneda)}`;
 };
 
-/** El borrador en texto: lo que se crea y lo que gasta. */
-function resumenDelBorrador(b, moneda) {
+/** El borrador en texto: lo que se crea y lo que gasta. `dePagina`: el WhatsApp de la página, si se leyó. */
+function resumenDelBorrador(b, moneda, { dePagina = "" } = {}) {
   const objetivo = OBJETIVOS[b.objetivo]?.nombre ?? b.objetivo;
   const l = [
     `«${b.nombre || "Sin nombre"}» · ${objetivo}${` · a dónde lleva: ${DESTINOS[destinoDe(b)].nombre}`}${b.formularioNombre ? ` «${b.formularioNombre}»` : b.formularioId ? ` ${b.formularioId}` : ""}`,
+    ...(destinoDe(b) === "whatsapp" ? [`Número de WhatsApp: ${verWhatsApp(b.whatsapp) || `SIN ESCOGER, saldrá con el que tenga la página${dePagina ? ` (${verWhatsApp(dePagina)})` : ""}`}. Después de crearla no se puede cambiar.`] : []),
     `Fechas: desde el ${b.inicio || "—"}${b.fin ? ` hasta el ${b.fin}` : ", sin fecha de fin"}`,
     `Conjuntos (${b.conjuntos.length}):`,
   ];
@@ -345,7 +346,15 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       // le enseña a la persona junto con lo demás.
       const { hechosGuardados } = await import("./revisionPrevia.js");
       const { revisionPrevia, NOMBRE_LUZ } = await import("../../src/lib/revisionPrevia.js");
-      const revision = revisionPrevia({ borrador: b, moneda: cuenta.moneda, minimoDiario: cuenta.minimo_diario, hoy, hechos: (await hechosGuardados(acceso, { cliente: c, cuenta })).hechos });
+      const { hechos, paginaId } = await hechosGuardados(acceso, { cliente: c, cuenta });
+      // El número que va a salir se dice ANTES: es lo único que Meta no deja corregir después.
+      if (confirmado !== true && destinoDe(b) === "whatsapp") {
+        const { whatsappDeLaPagina } = await import("./whatsappAnuncios.js");
+        const token = await lib.conexionMeta(env, acceso).then((x) => lib.exigirPermisos(x)).catch(() => null);
+        const w = await whatsappDeLaPagina(env, token, paginaId);
+        hechos.whatsapp = w.conectado; hechos.whatsappNumero = w.numero;
+      }
+      const revision = revisionPrevia({ borrador: b, moneda: cuenta.moneda, minimoDiario: cuenta.minimo_diario, hoy, hechos });
       const avisos = revision.puntos.filter((p) => p.luz === "rojo" || p.luz === "amarillo").map((p) => `  · ${NOMBRE_LUZ[p.luz]}: ${p.titulo}${p.texto ? ` ${p.texto}` : ""}${p.luz === "rojo" && p.aceptable ? ` [${p.id}]` : ""}`);
       if (!revision.puedeSubir) {
         throw new ErrorAnunciosMCP(`La revisión antes de publicar tiene algo en rojo y no se puede crear:\n${avisos.join("\n")}\nSe corrige con editar_borrador_anuncios o en Anuncios → Crear. ${COMO_SE_DA_POR_REVISADO}`);
@@ -354,7 +363,7 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
         return [
           "NO SE CREÓ NADA.",
           `Esto se crearía en el Ads Manager de ${c.name} (cuenta «${cuenta.nombre}»):`,
-          ...resumenDelBorrador(b, cuenta.moneda),
+          ...resumenDelBorrador(b, cuenta.moneda, { dePagina: hechos.whatsappNumero }),
           lanzar === true ? `Y se ENCENDERÍA: gasta ${gasto}.` : "Se crea EN PAUSA: no gasta hasta encenderla.",
           ...(avisos.length ? ["La revisión antes de publicar avisa de esto (díselo a la persona):", ...avisos] : ["La revisión antes de publicar no ve nada delicado en los textos (el enlace, el píxel y lo escrito dentro de la pieza los mira revisar_borrador_anuncios)."]),
           "",

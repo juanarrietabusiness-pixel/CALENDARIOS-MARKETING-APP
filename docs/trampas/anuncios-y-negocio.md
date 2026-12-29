@@ -943,3 +943,7 @@ y la Biblioteca.
 - **Las piezas del mes y las sueltas de la galería llevan topes SEPARADOS** (`mediosDelCliente`): con un tope común, un mes lleno
   escondía las sueltas en Anuncios → Crear y en `buscar_para_anuncios`. Y donde el MCP pide la «clave» de una pieza acepta
   también su ID de la galería (`claveValida`, asíncrona: siempre con `await`).
+- **El número de WhatsApp va en el CONJUNTO y no se puede cambiar** (`promoted_object.whatsapp_phone_number`; Meta: «immutable»).
+  Sin él, Meta pone el que tenga la página, y una campaña de Baby Caleb salió con el que no era. `borrador.whatsapp` se escoge
+  antes, sale en Revisar y en el resumen de `crear_campana_anuncios`, y al crear se vuelve a leer. Meta no documenta el formato
+  (se mandan sólo dígitos con código de país) ni qué contesta si el número no está vinculado: SIN PROBAR contra Meta real.

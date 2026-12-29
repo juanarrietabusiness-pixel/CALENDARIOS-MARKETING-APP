@@ -24,6 +24,7 @@
 // ============================================================
 
 import { graph } from "./meta.js";
+import { whatsappDeLaPagina } from "./whatsappAnuncios.js";
 import { pixelesConSalud } from "./anuncios.js";
 import { leerMercado } from "./mercado.js";
 import { formulariosDelCliente } from "./publicosAnuncios.js";
@@ -138,7 +139,7 @@ export async function revisarBorrador(env, acceso, { cliente, cuenta, borrador, 
   const conCompras = conPixel && b.objetivo === "OUTCOME_SALES";
   const [deCuenta, dePagina, pixeles, compras28, formularios, ...abiertos] = await Promise.all([
     token && cuenta?.externo_id ? graph(env, token, `/${cuenta.externo_id}`, { params: { fields: "account_status,funding_source" } }).catch(() => null) : nada,
-    token && whatsapp && paginaId ? graph(env, token, `/${paginaId}`, { params: { fields: "has_whatsapp_number,whatsapp_number" } }).catch(() => null) : nada,
+    whatsapp ? whatsappDeLaPagina(env, token, paginaId) : nada,
     token && conPixel ? pixelesConSalud(env, token, cuenta).catch(() => null) : nada,
     token && conCompras ? comprasDelPixel(env, token, conPixel) : nada,
     token && destinoDe(b) === "formulario" ? formulariosDelCliente(env, acceso, { cliente }).catch(() => null) : nada,
@@ -148,9 +149,7 @@ export async function revisarBorrador(env, acceso, { cliente, cuenta, borrador, 
     if (deCuenta.account_status != null) hechos.estadoCuenta = Number(deCuenta.account_status);
     hechos.pago = Boolean(deCuenta.funding_source);
   }
-  if (dePagina && ("has_whatsapp_number" in dePagina || "whatsapp_number" in dePagina)) {
-    hechos.whatsapp = Boolean(dePagina.has_whatsapp_number || dePagina.whatsapp_number);
-  }
+  if (dePagina) { hechos.whatsapp = dePagina.conectado; hechos.whatsappNumero = dePagina.numero; }
   // Las compras, sólo en el píxel del borrador y sólo si hay número: sin el dato no se afirma nada.
   hechos.pixeles = Array.isArray(pixeles) && compras28 !== null
     ? pixeles.map((p) => (String(p.id) === String(conPixel) ? { ...p, compras28 } : p))
