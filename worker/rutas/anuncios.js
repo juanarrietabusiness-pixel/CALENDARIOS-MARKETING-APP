@@ -75,7 +75,7 @@ import {
   buscarIntereses, crearSimilar, objetoDeLaCuenta, datosDeBorrador, pausarObjeto, presupuestoDeConjunto, activarObjeto, objetoParaActivar, resumenDeActivar,
   campanaPublica, detallePublico, cambioDePresupuesto, exigirPermisos, resumenDeCampana,
 } from "../lib/anuncios.js";
-import { whatsappsDelCliente } from "../lib/whatsappAnuncios.js";
+import { whatsappsDelCliente, whatsappGuardado } from "../lib/whatsappAnuncios.js";
 import { rangoInsights, RANGOS, permisosAnunciosQueFaltan } from "../../src/lib/anuncios.js";
 import { ErrorIA } from "../lib/cerebro/ia.js";
 import { ErrorEstratega, leerManual, guardarManual, armarPlan, listarPlanes, guardarPlan, borrarPlan } from "../lib/estratega.js";
@@ -416,7 +416,8 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
   // Los números de WhatsApp para escoger (el de la página y los que ya usan sus conjuntos). Sólo lee.
   if (sub === "whatsapps" && metodo === "GET") {
     const pagina = await acceso.leerUno("cuentas_sociales", { client_id: cliente.id, red: "facebook" });
-    return json(await whatsappsDelCliente(env, token, { cuenta, paginaId: pagina?.externo_id ?? null }));
+    const [numeros, guardado] = await Promise.all([whatsappsDelCliente(env, token, { cuenta, paginaId: pagina?.externo_id ?? null }), whatsappGuardado(acceso, cliente.id)]);
+    return json({ ...numeros, guardado });
   }
 
   if (sub === "similares" && metodo === "POST") {

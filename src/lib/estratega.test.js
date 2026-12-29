@@ -150,8 +150,8 @@ describe("el plan", () => {
     expect(b.anuncios[1].tarjetas.map((t) => t.titulo)).toEqual(["Gris", "Azul"]);
     expect(b.anuncios[0].nombre).toBe("1 · Pieza · Dolor");
     const campos = new Set(validarBorrador(normalizarBorrador(b), { hoy: "2026-10-07" }).map((e) => e.campo));
-    // Lo único que falta es lo que se escoge allí: las piezas, los intereses en Meta y el público similar.
-    expect([...campos].sort()).toEqual(["intereses", "medio", "similares", "tarjetas"]);
+    // Lo único que falta es lo que se escoge allí: las piezas, el número de WhatsApp, los intereses en Meta y el público similar.
+    expect([...campos].sort()).toEqual(["intereses", "medio", "similares", "tarjetas", "whatsapp"]);
   });
 
   it("y como texto, para mandarlo", () => {

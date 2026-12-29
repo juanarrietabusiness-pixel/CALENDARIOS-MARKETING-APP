@@ -71,7 +71,7 @@ export const DEFINICIONES_PUBLICOS = Object.freeze([
       type: "object",
       properties: {
         cliente: clienteP, nombre: texto(), objetivo: { type: "string", enum: Object.keys(OBJETIVOS) }, destino: { type: "string", enum: Object.keys(DESTINOS) },
-        enlace: texto("El de todos, si llevan a la web."), whatsapp: texto("El número al que escriben (+507 6123-4567)."),
+        enlace: texto("El de todos, si llevan a la web."), whatsapp: texto("El número al que escriben (+507 6123-4567); sin él, el guardado del cliente."),
         piezas: {
           type: "array",
           items: {
@@ -145,7 +145,8 @@ export function crearHerramientasPublicos({ env, acceso, resolverCliente, conMet
         const claves = ms ? ms.map((m) => m.clave) : await Promise.all((Array.isArray(p.claves) && p.claves.length ? p.claves : [p.clave]).map((k) => ayudas.claveValida(c, k)));
         listas.push({ ...p, claves, textos: p.textos?.length ? p.textos : ms?.[0]?.texto ? [ms[0].texto] : [] });
       }
-      const { borrador: b, avisos } = borradorDeLote(listas, { hoy: hoyDe(cuenta), nombre, ...(objetivo ? { objetivo } : {}), ...(destino ? { destino } : {}), enlace, whatsapp: await ayudas.numeroDicho(whatsapp) });
+      const { borrador: sinNumero, avisos } = borradorDeLote(listas, { hoy: hoyDe(cuenta), nombre, ...(objetivo ? { objetivo } : {}), ...(destino ? { destino } : {}), enlace });
+      const b = await ayudas.conNumero(c, sinNumero, await ayudas.numeroDicho(whatsapp));
       if (piezas.length > listas.length) avisos.unshift(`Quedaron fuera ${piezas.length - listas.length} piezas: una campaña lleva ${MAX_ANUNCIOS}.`);
       const f = await ayudas.guardarNuevo(lib, c, b, "lote");
       avisar(c);

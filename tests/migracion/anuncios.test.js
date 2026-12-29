@@ -527,7 +527,7 @@ describe("una campaña con varios públicos y anuncios, a WhatsApp", () => {
   const publico = { paises: ["PA"], ciudades: [], edadMin: 18, edadMax: 65, sexo: "todos", intereses: [], similares: [] };
   const campana = () => ({
     ...borradorVacio("2026-10-01"),
-    nombre: "Sofá · Ventas", objetivo: "OUTCOME_SALES", destino: "whatsapp",
+    nombre: "Sofá · Ventas", objetivo: "OUTCOME_SALES", destino: "whatsapp", whatsapp: "+507 6123-4567",
     conjuntos: [
       { nombre: "Intereses", tipo: "intereses", presupuesto: { tipo: "diario", monto: "5" }, publico: { ...publico, intereses: [{ id: "6003139266461", nombre: "Muebles" }] } },
       { nombre: "Advantage+", tipo: "advantage", presupuesto: { tipo: "diario", monto: "5" }, publico },
@@ -548,7 +548,7 @@ describe("una campaña con varios públicos y anuncios, a WhatsApp", () => {
       "/act_111/ads", "/act_111/ads", "/act_111/ads", "/act_111/ads",
     ]);
     for (const l of posts.filter((x) => x.ruta !== "/act_111/adcreatives")) expect(l.cuerpo.status).toBe("PAUSED");
-    expect(posts[1].cuerpo).toMatchObject({ optimization_goal: "CONVERSATIONS", destination_type: "WHATSAPP", promoted_object: '{"page_id":"PAGINA1"}' });
+    expect(posts[1].cuerpo).toMatchObject({ optimization_goal: "CONVERSATIONS", destination_type: "WHATSAPP", promoted_object: '{"page_id":"PAGINA1","whatsapp_phone_number":"50761234567"}' });
     expect(JSON.parse(posts[2].cuerpo.targeting).targeting_automation).toEqual({ advantage_audience: 1 });
     expect(posts.slice(5).map((l) => [l.cuerpo.adset_id, JSON.parse(l.cuerpo.creative).creative_id, l.cuerpo.name])).toEqual([
       ["901", "902", "Sofá · Ventas · Intereses · Foto"], ["901", "9022", "Sofá · Ventas · Intereses · Carrusel"],

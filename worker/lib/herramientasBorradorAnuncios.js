@@ -19,13 +19,14 @@
 
 import { ahora, uuid } from "./ids.js";
 import { claveDelCliente } from "./estudio/archivos.js";
+import { whatsappGuardado, guardarWhatsapp, whatsappsDelCliente } from "./whatsappAnuncios.js";
 import { localDe } from "./configIA.js";
 import { numeroWhatsApp } from "../../src/lib/enviarCliente.js";
 import { categoriasDeCampana, problemasDeCampana } from "../../src/lib/enCampana.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { mediosDe } from "../../src/lib/publicacion.js";
 import {
-  verWhatsApp, borradorVacio, conjuntoVacio, anuncioVacio, normalizarBorrador, validarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO, BOTONES,
+  verWhatsApp, destinoDe, borradorVacio, conjuntoVacio, anuncioVacio, normalizarBorrador, validarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO, BOTONES,
   CATEGORIAS_ESPECIALES, DESTINOS, MAX_CONJUNTOS, MAX_ANUNCIOS, MAX_TEXTO, MAX_TARJETAS, MAX_VARIANTES, RADIO_MIN_KM, RADIO_MAX_KM, coordenadasDe,
 } from "../../src/lib/anuncios.js";
 import { piezasPorSubir, conMedioSubido } from "../../src/lib/loteABorrador.js";
@@ -66,7 +67,7 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
       properties: {
         cliente: clienteP, mes: texto("AAAA-MM. Sin él, este mes."), canal: { type: "string", enum: ["whatsapp", "web"], description: "Sólo si vende por los dos." },
         campana: texto("Cuál del plan: presentacion, evaluacion, conversion, ascension o temporada."),
-        whatsapp: texto("El número al que escriben, el mismo en todas."),
+        whatsapp: texto("El número al que escriben, el mismo en todas; sin él, el guardado del cliente."),
         otro: { type: "boolean", description: "true: hacer otro aunque ya haya un borrador de esa campaña." },
       },
       required: ["cliente"],
@@ -100,7 +101,7 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
         copiar_de: texto("Sin borrador: empieza con una copia de una campaña creada desde el calendario (su id): conjuntos, piezas y textos."),
         destino: { type: "string", enum: Object.keys(DESTINOS), description: "formulario: el de Meta (objetivo OUTCOME_LEADS). local: gente cerca de un punto (OUTCOME_AWARENESS)." },
         formulario_id: texto("Con destino formulario (buscar_para_anuncios, formularios)."), inicio: texto("AAAA-MM-DD"), fin: texto("AAAA-MM-DD; \"\" la quita."), pixel_id: texto(),
-        whatsapp: texto("El número al que escriben (+507 6123-4567), con destino whatsapp. Meta no deja cambiarlo después: que lo diga la persona. \"\" lo quita (lo pondría Meta, y puede no ser el de la página)."),
+        whatsapp: texto("El número al que escriben (+507 6123-4567), con destino whatsapp. Meta no deja cambiarlo después: que lo diga la persona. Obligatorio; la primera vez queda guardado para ese cliente y después sale puesto."),
         categorias: lista({ type: "string", enum: CATEGORIAS_ESPECIALES.map((c) => c.id) }, "Sólo si es vivienda, empleo, finanzas o política."),
         conjuntos: lista({
           type: "object",
@@ -240,6 +241,12 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
     return k;
   };
 
+  /** El número de un borrador a WhatsApp: el que dijo la persona (la primera vez queda guardado) o el guardado del cliente. */
+  const conNumero = async (c, b, dicho = "") => {
+    if (destinoDe(b) !== "whatsapp") return dicho ? { ...b, whatsapp: dicho } : b;
+    if (dicho) await guardarWhatsapp(acceso, c.id, dicho, { soloSiFalta: true });
+    return { ...b, whatsapp: dicho || b.whatsapp || verWhatsApp(await whatsappGuardado(acceso, c.id)) };
+  };
   /** El WhatsApp que dijo la persona, con su código de país (el del espacio si no lo trae). "" lo quita; mal escrito, se dice. */
   const numeroDicho = async (valor) => {
     const dado = String(valor ?? "").trim();
@@ -320,7 +327,7 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
 
   return {
     conVideosAlDia,
-    ayudas: { guardarNuevo, mediosDePublicacion, claveValida, faltasEnTexto, numeroDicho },
+    ayudas: { guardarNuevo, mediosDePublicacion, claveValida, faltasEnTexto, numeroDicho, conNumero },
     hoyDe, cuentaDe,
     herramientas: {
       plan_a_borrador_anuncios: ({ cliente, mes, canal = "", campana, whatsapp = "", otro = false } = {}) => conMeta(async (lib) => {
@@ -347,8 +354,8 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
         const l = [];
         let hechos = 0;
         for (const x of elegidas) {
-          const { borrador: b, avisos } = borradorDelPlan(x, { hoy, publicos });
-          if (numero) b.whatsapp = numero;
+          const { borrador: sinNumero, avisos } = borradorDelPlan(x, { hoy, publicos });
+          const b = await conNumero(c, sinNumero, numero);
           const ya = previos.find((f) => f.origen === "plan" && f.nombre === String(b.nombre).trim());
           if (ya && otro !== true) { l.push("", `«${b.nombre}» ya tiene un borrador del plan: [borrador ${ya.id}]. Sigue con ése (o otro: true para hacer uno nuevo).`); continue; }
           const f = await guardarNuevo(lib, c, b, "plan");
@@ -392,10 +399,10 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
           return ps.length ? ps.map((x) => `{ id: "${x.id}", nombre: "${x.nombre}" } · ${x.similar ? "similar (va en similares)" : "va en personalizados o excluidos"} · ${tamanoDicho(x)}`).join("\n") : `La cuenta de ${c.name} no tiene públicos. Se crean con crear_publico.`;
         }
         if (que === "whatsapp") {
-          const { whatsappsDelCliente } = await import("./whatsappAnuncios.js");
           const pagina = await acceso.leerUno("cuentas_sociales", { client_id: c.id, red: "facebook" });
           const w = await whatsappsDelCliente(env, token, { cuenta, paginaId: pagina?.externo_id ?? null });
-          const l = [...(w.pagina ? [`${verWhatsApp(w.pagina)} · el conectado a la página`] : []), ...w.usados.map((n) => `${verWhatsApp(n)} · usado en sus anuncios`)];
+          const guardado = await whatsappGuardado(acceso, c.id);
+          const l = [...(guardado ? [`${verWhatsApp(guardado)} · el guardado para sus anuncios (sale puesto)`] : []), ...(w.pagina ? [`${verWhatsApp(w.pagina)} · el conectado a la página`] : []), ...w.usados.map((n) => `${verWhatsApp(n)} · usado en sus anuncios`)];
           return l.length ? `${l.join("\n")}\nQue la persona diga cuál: después de crear la campaña no se puede cambiar.` : `Meta no dice ningún número de WhatsApp de ${c.name}: pídeselo a la persona.`;
         }
         if (["ciudades", "intereses"].includes(que) && String(q).trim().length < 2) throw new ErrorMCP("Di qué buscar en «texto» (dos letras o más).");
@@ -429,7 +436,6 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
           if (e[de] !== undefined) b[k] = String(e[de] ?? "");
         }
         if (e.formulario_id !== undefined && String(e.formulario_id) !== String(b.formularioId ?? "")) { b.formularioId = String(e.formulario_id ?? ""); b.formularioNombre = ""; }
-        if (e.whatsapp !== undefined) b.whatsapp = await numeroDicho(e.whatsapp);
         if (e.en_campana === "") b.enCampana = null;
         else if (e.en_campana !== undefined) {
           if (!/^\d{1,30}$/.test(String(e.en_campana))) throw new ErrorMCP("en_campana es el id de la campaña, como lo da ver_anuncios.");
@@ -443,6 +449,9 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
           b = b2;
         }
         if (Array.isArray(e.categorias)) b.categorias = e.categorias;
+
+        // El último: el destino y el objetivo ya son los definitivos.
+        b = await conNumero(c, b, await numeroDicho(e.whatsapp));
 
         // Una subida por archivo y llamada; Meta se toca sólo si hay algo que subir.
         let meta = null;

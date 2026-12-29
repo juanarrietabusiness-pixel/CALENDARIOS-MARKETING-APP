@@ -119,7 +119,8 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-const BASE = { cliente: "Óptica", nombre: "Lentes hoy", objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", conjuntos: [{ n: 1, nombre: "David", presupuesto: 8, ciudades: [{ key: "2510", nombre: "David", pais: "PA" }] }] };
+const BASE = {
+  whatsapp: "6123-4567", cliente: "Óptica", nombre: "Lentes hoy", objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", conjuntos: [{ n: 1, nombre: "David", presupuesto: 8, ciudades: [{ key: "2510", nombre: "David", pais: "PA" }] }] };
 const idDe = (texto) => /\[borrador ([^\]]+)\]/.exec(texto)[1];
 
 describe("el número de WhatsApp", () => {
@@ -141,10 +142,32 @@ describe("el número de WhatsApp", () => {
     expect((await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: id, confirmado: true })).error).toBe(true);
     for (const l of llamadas.filter((x) => x.metodo === "POST" && x.ruta === "/act_111/adsets")) expect(JSON.parse(l.cuerpo.promoted_object).whatsapp_phone_number).toBe("50761234567");
   });
-  it("sin escoger se avisa, y uno incompleto se rechaza", async () => {
-    expect((await llamar("editar_borrador_anuncios", BASE)).texto).toMatch(/Número de WhatsApp: SIN ESCOGER/);
-    const mal = await llamar("editar_borrador_anuncios", { ...BASE, whatsapp: "6123" });
-    expect(mal).toMatchObject({ error: true, texto: expect.stringMatching(/no es un número de WhatsApp completo/) });
+  const guardado = () => db.sqlite.prepare("select whatsapp_anuncios w from anuncios_clientes where client_id = 'c1'").get()?.w ?? "";
+  const SIN = { ...BASE, whatsapp: undefined };
+  const COMPLETO = { ...SIN, anuncios: [{ n: 1, nombre: "Lentes", texto: "Lentes listos hoy. Escríbenos.", titulo: "Lentes", clave: "clientes/c1/a.png" }], subir_piezas: true };
+
+  it("sin número no se crea nada; uno incompleto se rechaza", async () => {
+    const r = await llamar("editar_borrador_anuncios", COMPLETO);
+    expect(r.texto).toMatch(/Número de WhatsApp: FALTA/);
+    llamadas = [];
+    const ya = await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: idDe(r.texto), confirmado: true });
+    expect(ya).toMatchObject({ error: true, texto: expect.stringMatching(/Escoge el número de WhatsApp/) });
+    expect(escritas()).toEqual([]);
+    expect(guardado()).toBe("");
+    expect(await llamar("editar_borrador_anuncios", { ...BASE, whatsapp: "6123" })).toMatchObject({ error: true, texto: expect.stringMatching(/no es un número de WhatsApp completo/) });
+  });
+
+  it("la primera vez queda guardado para el cliente; después sale puesto y se puede cambiar", async () => {
+    await llamar("editar_borrador_anuncios", { ...BASE, whatsapp: "6123-4567" });
+    expect(guardado()).toBe("50761234567");
+    expect((await llamar("editar_borrador_anuncios", SIN)).texto).toMatch(/Número de WhatsApp: \+507 6123-4567/);
+    // Otro en un borrador no cambia el guardado hasta que se crea con él.
+    const otro = idDe((await llamar("editar_borrador_anuncios", { ...COMPLETO, whatsapp: "6999-0000" })).texto);
+    expect(guardado()).toBe("50761234567");
+    expect((await llamar("crear_campana_anuncios", { cliente: "Óptica", borrador: otro, confirmado: true })).error).toBe(false);
+    expect(guardado()).toBe("50769990000");
+    // Cada cliente tiene el suyo.
+    expect(db.sqlite.prepare("select count(*) n from anuncios_clientes where whatsapp_anuncios <> '' and client_id <> 'c1'").get().n).toBe(0);
   });
   it("buscar_para_anuncios dice los que ya usa el cliente", async () => {
     vi.stubGlobal("fetch", vi.fn((u, i) => (String(u).includes("/act_111/adsets") ? Promise.resolve(respuesta({ data: [{ promoted_object: { page_id: "PAGINA1", whatsapp_phone_number: "+507 6123-4567" } }, { promoted_object: { page_id: "OTRA", whatsapp_phone_number: "50760000000" } }] })) : meta(u, i))));
@@ -265,7 +288,7 @@ describe("del plan a la campaña en pausa, sin la pantalla", () => {
     const sobran = f.borrador.conjuntos.slice(1).map((_, i) => ({ n: i + 2, quitar: true }));
     const sinPieza = f.borrador.anuncios.map((a, i) => (a.piezaPostId ? null : { n: i + 1, quitar: true })).filter(Boolean);
     const e = await llamar("editar_borrador_anuncios", {
-      cliente: "Óptica", borrador: f.id, objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", subir_piezas: true, anuncios: sinPieza,
+      cliente: "Óptica", borrador: f.id, objetivo: "OUTCOME_ENGAGEMENT", destino: "whatsapp", whatsapp: "6123-4567", subir_piezas: true, anuncios: sinPieza,
       conjuntos: [{ n: 1, tipo: "abierto", presupuesto: 8, paises: ["PA"], similares: [], intereses: [], personalizados: [] }, ...sobran],
     }, "editor");
     expect(e.error, e.texto).toBe(false);
@@ -403,7 +426,7 @@ describe("agregar o reemplazar un anuncio", () => {
 describe("públicos, formularios y un lote de piezas por MCP", () => {
   it("un lote de la galería pasa a borrador sin tocar Meta; se completa, se sube y se crea en pausa con todos sus textos", async () => {
     const r = await llamar("piezas_a_borrador_anuncios", {
-      cliente: "Óptica", nombre: "Lote", destino: "whatsapp",
+      cliente: "Óptica", nombre: "Lote", destino: "whatsapp", whatsapp: "6123-4567",
       piezas: [{ clave: "clientes/c1/a.png", textos: ["Lentes listos hoy. Escríbenos.", "Sin filas. Escríbenos."], titulos: ["En 40 minutos", "Hoy mismo"] }, { clave: "clientes/c1/b.png", textos: ["Tu receta, hoy. Escríbenos."], titulos: ["Hoy"] }],
     }, "editor");
     expect(r.texto).toMatch(/2 anuncios\. No se creó nada[\s\S]*presupuesto va vacío/);

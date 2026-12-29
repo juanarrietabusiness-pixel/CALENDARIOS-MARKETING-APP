@@ -34,8 +34,10 @@ describe("la revisión antes de publicar", () => {
     expect(con("50761234567", { whatsappNumero: "50761234567" })).toMatchObject({ luz: "verde", titulo: "Escribirán al WhatsApp +507 6123-4567" });
     expect(con("50761234567", { whatsappNumero: "50769999999" })).toMatchObject({ luz: "amarillo", titulo: expect.stringMatching(/6123-4567, que no es el de la página/) });
     expect(con("50761234567", { whatsappNumero: "" }).luz).toBe("manual");
-    expect(con("", { whatsappNumero: "50769999999" }).texto).toMatch(/\+507 6999-9999.*no se puede cambiar/);
-    expect(con("", { whatsappNumero: "" })).toMatchObject({ luz: "amarillo", titulo: "No escogiste el número de WhatsApp" });
+    // Sin número no se crea, y sale una sola vez, en rojo y con su paso.
+    const sin = revisar(borrador({ whatsapp: "" }), HECHOS);
+    expect(sin.puedeSubir).toBe(false);
+    expect(sin.puntos.filter((x) => /número de WhatsApp/.test(`${x.titulo} ${x.texto}`))).toMatchObject([{ luz: "rojo", paso: 1 }]);
   });
 
   it("lo que falta sale en rojo con su paso, y no deja subir", () => {

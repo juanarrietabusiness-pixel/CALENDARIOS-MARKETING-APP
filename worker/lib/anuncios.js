@@ -36,7 +36,7 @@ import { graph, urlGraph, urlGraphVideo, ErrorMeta, mensajeMeta, descifrarMeta, 
 import {
   permisosAnunciosQueFaltan, CAMPOS_INSIGHTS, modificadorInsights, validarBorrador,
   cuerpoCampana, cuerpoConjunto, cuerpoCreativo, cuerpoAnuncio, normalizarBorrador, presupuestoDelBorrador,
-  MAX_CONJUNTOS, MAX_ANUNCIOS, anunciosDelConjunto, variantesDe, deMenores, aMenores, formatoMoneda, resumenPresupuesto,
+  MAX_CONJUNTOS, MAX_ANUNCIOS, anunciosDelConjunto, variantesDe, destinoDe, deMenores, aMenores, formatoMoneda, resumenPresupuesto,
 } from "../../src/lib/anuncios.js";
 import { publicoDeMeta } from "../../src/lib/publicosMeta.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
@@ -50,6 +50,7 @@ import { hechosGuardados } from "./revisionPrevia.js";
 import { explicarErrorDeAnuncios, dondeFallo } from "../../src/lib/erroresMeta.js";
 import { comprobarLoCreado, CAMPOS_COMPROBAR } from "../../src/lib/despuesDeCrear.js";
 import { conCampanaExistente, leerConjuntosNuevos } from "./campanaExistente.js";
+import { guardarWhatsapp } from "./whatsappAnuncios.js";
 import { campanaDelBorrador } from "../../src/lib/enCampana.js";
 import { revisionPrevia, rojosDeRevision } from "../../src/lib/revisionPrevia.js";
 
@@ -625,6 +626,8 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
       }
     }
 
+    // El número que se usó queda guardado para la próxima campaña de este cliente. Un fallo aquí no tumba lo creado.
+    if (destinoDe(borrador) === "whatsapp") await guardarWhatsapp(acceso, cliente.id, borrador.whatsapp).catch(() => {});
     const p = presupuestoDelBorrador(borrador);
     if (existente) {
       const nombre = borrador.enCampana.nombre || nombreBase;

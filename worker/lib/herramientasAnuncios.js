@@ -145,7 +145,7 @@ function resumenDelBorrador(b, moneda, { dePagina = "" } = {}) {
   const objetivo = OBJETIVOS[b.objetivo]?.nombre ?? b.objetivo;
   const l = [
     `«${b.nombre || "Sin nombre"}» · ${objetivo}${` · a dónde lleva: ${DESTINOS[destinoDe(b)].nombre}`}${b.formularioNombre ? ` «${b.formularioNombre}»` : b.formularioId ? ` ${b.formularioId}` : ""}`,
-    ...(destinoDe(b) === "whatsapp" ? [`Número de WhatsApp: ${verWhatsApp(b.whatsapp) || `SIN ESCOGER, lo pondrá Meta y puede no ser el de la página${dePagina ? ` (${verWhatsApp(dePagina)})` : ""}`}. Después de crearla no se puede cambiar.`] : []),
+    ...(destinoDe(b) === "whatsapp" ? [`Número de WhatsApp: ${verWhatsApp(b.whatsapp) || `FALTA escogerlo (whatsapp en editar_borrador_anuncios)${dePagina ? `; el de la página es ${verWhatsApp(dePagina)}` : ""}`}. Después de crearla no se puede cambiar.`] : []),
     ...(campanaDelBorrador(b) ? [`NO es una campaña nueva: ${b.conjuntos.length === 1 ? "el conjunto va" : "los conjuntos van"} DENTRO de «${b.enCampana.nombre}» [campaña ${b.enCampana.id}], en pausa. Lo que ya corre ahí no se toca.`] : []),
     `Fechas: desde el ${b.inicio || "—"}${b.fin ? ` hasta el ${b.fin}` : ", sin fecha de fin"}`,
     `Conjuntos (${b.conjuntos.length}):`,
