@@ -1,0 +1,9 @@
+/* Públicos, formularios, puntos del mapa y «varias piezas a una campaña» (PublicosMeta, FormularioMeta, PuntosDelMapa,
+   LoteACampana). Lo demás es de Campanas.css. */
+.anu-publico-nuevo, .anu-formulario, .anu-variantes { display: grid; gap: var(--sp-3); min-width: 0; }
+.anu-publico-nuevo > .btn, .anu-formulario > .btn, .anu-variantes > .btn { justify-self: start; }
+.anu-publicos-uso { margin: 0; padding-left: var(--sp-4); display: grid; gap: var(--sp-1); }
+.anu-variantes .field { margin: 0; }
+.anu-variantes .anu-buscar { flex-wrap: nowrap; align-items: flex-start; }
+.anu-variantes .anu-buscar .textarea { flex: 1 1 180px; min-width: 0; }
+.anu-ciudades .hint { flex: none; white-space: nowrap; }

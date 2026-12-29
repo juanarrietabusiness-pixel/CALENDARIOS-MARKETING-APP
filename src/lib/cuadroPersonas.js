@@ -681,6 +681,17 @@ function repartoDeTanda({ filas, casillas, mensajes, huecos, cuadra, piezas = PI
 // ------------------------------------------------------------
 
 /**
+ * Los NOMBRES de las personas a las que el plan de campañas tiene que hablarles primero: las desatendidas (con datos de
+ * sobra) y, si los anuncios ya se leyeron y están asignados, las que no tienen ninguno. Mientras queden anuncios sin
+ * asignar no se sabe: un hueco puede no serlo. Pura.
+ */
+export function personasDesatendidas(cuadro) {
+  if (!cuadro || cuadro.falta || cuadro.sinLectura) return [];
+  const seSabe = !cuadro.provisional && (cuadro.anuncios ?? []).length > 0;
+  return (cuadro.personas ?? []).filter((p) => p.atencion?.estado === "desatendida" || (seSabe && p.anuncios === 0)).map((p) => p.nombre);
+}
+
+/**
  * Los cruces persona × mensaje que YA tienen algún anuncio corriendo, para que el plan de campañas no proponga como
  * nuevo lo que ya corre. Sale de `cuadro.anuncios` (todos los que corren), no de las casillas: vale igual con el
  * cuadro de seis columnas que con el de todas. Los «para todos» y los sin asignar no son de ningún cruce.

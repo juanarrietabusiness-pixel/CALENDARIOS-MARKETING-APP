@@ -124,7 +124,7 @@ describe("la ascensión pide cuatro cosas juntas", () => {
     const p = plan({ presupuesto: { valor: 1500, origen: "cliente" }, recompra: "si" });
     expect(ids(p)).toContain("ascension");
     expect(p.sinAscension).toEqual([]);
-    expect(aviso(p, "ascension-publico")).toMatch(/tamaño suficiente/);
+    expect(aviso(p, "ascension-publico")).toMatch(/todavía no se ha leído el tamaño/);
     expect(p.avisos.some((a) => a.codigo === "sin-ascension")).toBe(false);
   });
 

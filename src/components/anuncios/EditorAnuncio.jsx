@@ -1,8 +1,9 @@
 import { useState } from "react";
 import Icon from "../Icon";
-import { BOTONES, MAX_TEXTO, MAX_TARJETAS, PASOS_CAMPANA, tarjetaVacia } from "../../lib/anuncios";
+import { BOTONES, BOTONES_FORMULARIO, botonDeFormulario, MAX_TEXTO, MAX_TITULO, MAX_DESCRIPCION, MAX_TARJETAS, MAX_VARIANTES, PASOS_CAMPANA, tarjetaVacia } from "../../lib/anuncios";
 import { GRUPOS_REVISION, NOMBRE_LUZ } from "../../lib/revisionPrevia";
 import { deLaFuente } from "../../hooks/useMediosDelAnuncio";
+import "./PublicosMeta.css";
 
 // ============================================================
 // Las piezas de UN anuncio, compartidas
@@ -29,6 +30,26 @@ export function Selector({ etiqueta, lista, activo, onActivo, nombreDe, onAnadir
       {lista.length < max && (
         <button type="button" className="filter-chip" onClick={onAnadir}><Icon name="plus" size={14} /> {textoAnadir}</button>
       )}
+    </div>
+  );
+}
+
+/** Los textos 2 a 5 (o títulos, o descripciones) de un anuncio: Meta muestra a cada persona la combinación que mejor funciona. */
+function MasVariantes({ id, que, valores, max, largo = false, onCambiar }) {
+  const lista = Array.isArray(valores) ? valores : [];
+  const Campo = largo ? "textarea" : "input";
+  return (
+    <div className="anu-variantes">
+      {lista.map((t, k) => (
+        <div key={k} className="field">
+          <label className="label" htmlFor={`${id}-${k}`}>{que} {k + 2}</label>
+          <div className="anu-buscar">
+            <Campo id={`${id}-${k}`} className={largo ? "textarea" : "input"} rows={largo ? 3 : undefined} value={t} maxLength={max} onChange={(e) => onCambiar(lista.map((x, j) => (j === k ? e.target.value : x)))} />
+            <button type="button" className="btn-icon" aria-label={`Quitar ${que.toLowerCase()} ${k + 2}`} onClick={() => onCambiar(lista.filter((_, j) => j !== k))}><Icon name="close" size={16} /></button>
+          </div>
+        </div>
+      ))}
+      {lista.length < MAX_VARIANTES - 1 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCambiar([...lista, ""])}><Icon name="plus" size={14} /> {`Otro ${que.toLowerCase()}`.replace("Otro descripción", "Otra descripción")}</button>}
     </div>
   );
 }
@@ -101,8 +122,11 @@ function Fuentes({ fuente, onFuente }) {
  *                          y en el orden de siempre (el editor de campañas).
  * @param nombrePorDefecto  el nombre que llevará el anuncio si no se escribe uno
  */
-export function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, ponerA, fuente, onFuente, onSalir, plegado = false, nombrePorDefecto = "" }) {
+export function EditorAnuncio({ a, i, ids, destino = "web", lista, subir, subiendo, ponerA, fuente, onFuente, onSalir, plegado = false, nombrePorDefecto = "" }) {
   const id = `${ids}-a${i}`;
+  // Sólo la web pide un enlace; el local lo admite (sin él, el botón dice cómo llegar).
+  const whatsapp = destino === "whatsapp";
+  const conEnlace = destino === "web" || destino === "local";
   const [tarjeta, setTarjeta] = useState(0);
   const t = Math.min(tarjeta, Math.max(0, a.tarjetas.length - 1));
   const estado = (m) => (!m ? "" : m.tipo === "video" && !m.listo ? "Meta está procesando el video…" : m.hash || m.listo ? "Listo en Meta." : "Subiendo a Meta…");
@@ -149,7 +173,7 @@ export function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, pon
                 onChange={(e) => ponerA((x) => ({ tarjetas: x.tarjetas.map((y, k) => (k === t ? { ...y, descripcion: e.target.value } : y)) }))} placeholder="Ej.: Entrega gratis" />
             </div>
           </div>
-          {!whatsapp && (
+          {destino === "web" && (
             <div className="field">
               <label className="label" htmlFor={`${id}-t${t}-enl`}>Enlace de la tarjeta (opcional: si no, el del anuncio)</label>
               <input id={`${id}-t${t}-enl`} className="input" type="url" inputMode="url" value={a.tarjetas[t].enlace}
@@ -179,6 +203,15 @@ export function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, pon
           </div>
         ) : lista ? <p className="hint">La publicación que escogió el plan ya no tiene imagen ni video en los últimos tres meses: escoge otra pieza.</p> : null;
       })()}
+      {a.piezaClave && !a.medio && (
+        <div className="anu-del-plan">
+          <p><Icon name="info" size={14} /> Este anuncio ya tiene su pieza escogida; falta subirla a la cuenta publicitaria.</p>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={subiendo}
+            onClick={() => subir({ clave: a.piezaClave, src: `/api/media/${a.piezaClave}`, tipo: /\.(mp4|mov|webm|m4v)$/i.test(a.piezaClave) ? "video" : "imagen" }, (medio) => ponerA({ medio }))}>
+            <Icon name="upload" size={14} /> Subir esta pieza
+          </button>
+        </div>
+      )}
       <Fuentes fuente={fuente} onFuente={onFuente} />
       <Galeria lista={lista} fuente={fuente} onSalir={onSalir} elegido={a.medio?.clave} subiendo={subiendo}
         onEscoger={(m) => subir(m, (medio) => ponerA((x) => ({ medio, ...(m.texto && !x.texto ? { texto: m.texto.slice(0, MAX_TEXTO) } : {}) })))} />
@@ -191,6 +224,8 @@ export function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, pon
     <div className="field">
       <label className="label" htmlFor={`${id}-texto`}>Texto principal</label>
       <textarea id={`${id}-texto`} className="textarea" value={a.texto} maxLength={MAX_TEXTO} onChange={(e) => ponerA({ texto: e.target.value })} placeholder="Lo que se lee encima de la imagen." />
+      {a.formato !== "carrusel" && <MasVariantes id={`${id}-textos`} que="Texto" largo valores={a.textos} max={MAX_TEXTO} onCambiar={(textos) => ponerA({ textos })} />}
+      {a.formato !== "carrusel" && a.textos?.length > 0 && <p className="hint">Meta enseña a cada persona la combinación que mejor le funciona. Si no los acepta, sube el primero y te avisa.</p>}
     </div>
   );
 
@@ -199,26 +234,29 @@ export function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, pon
       <div className="field">
         <label className="label" htmlFor={`${id}-titulo`}>Título (opcional)</label>
         <input id={`${id}-titulo`} className="input" value={a.titulo} maxLength={255} onChange={(e) => ponerA({ titulo: e.target.value })} placeholder="Ej.: Sofá cama desde $400" />
+        <MasVariantes id={`${id}-titulos`} que="Título" valores={a.titulos} max={MAX_TITULO} onCambiar={(titulos) => ponerA({ titulos })} />
       </div>
       <div className="field">
         <label className="label" htmlFor={`${id}-desc`}>Descripción (opcional)</label>
-        <input id={`${id}-desc`} className="input" value={a.descripcion} maxLength={120} onChange={(e) => ponerA({ descripcion: e.target.value })} placeholder="Ej.: Entrega gratis en la ciudad" />
+        <input id={`${id}-desc`} className="input" value={a.descripcion} maxLength={MAX_DESCRIPCION} onChange={(e) => ponerA({ descripcion: e.target.value })} placeholder="Ej.: Entrega gratis en la ciudad" />
+        <MasVariantes id={`${id}-descs`} que="Descripción" valores={a.descripciones} max={MAX_DESCRIPCION} onCambiar={(descripciones) => ponerA({ descripciones })} />
       </div>
     </div>
   );
 
   const deWhatsapp = <p className="hint"><Icon name="message" size={14} /> El botón es «Enviar mensaje de WhatsApp».</p>;
+  const deLocal = destino === "local" && !a.enlace ? <p className="hint"><Icon name="info" size={14} /> Sin enlace, el botón dice «Cómo llegar» y abre el mapa en tu local.</p> : null;
   const enlace = (
     <div className="field">
-      <label className="label" htmlFor={`${id}-enlace`}>Enlace</label>
+      <label className="label" htmlFor={`${id}-enlace`}>Enlace{destino === "local" ? " (opcional)" : ""}</label>
       <input id={`${id}-enlace`} className="input" type="url" inputMode="url" value={a.enlace} onChange={(e) => ponerA({ enlace: e.target.value.trim() })} placeholder="https://" />
     </div>
   );
   const boton = (
     <div className="field">
       <label className="label" htmlFor={`${id}-boton`}>Botón</label>
-      <select id={`${id}-boton`} className="input" value={a.boton} onChange={(e) => ponerA({ boton: e.target.value })}>
-        {BOTONES.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+      <select id={`${id}-boton`} className="input" value={destino === "formulario" ? botonDeFormulario(a.boton) : a.boton} onChange={(e) => ponerA({ boton: e.target.value })}>
+        {BOTONES.filter((x) => destino !== "formulario" || BOTONES_FORMULARIO.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
       </select>
     </div>
   );
@@ -228,7 +266,7 @@ export function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, pon
       <div className="anu-conjunto">
         {pieza}
         {texto}
-        {whatsapp ? deWhatsapp : enlace}
+        {whatsapp ? deWhatsapp : conEnlace ? enlace : null}
         <details className="anu-mas">
           <summary>Más opciones: nombre, carrusel, título{whatsapp ? "" : " y botón"}</summary>
           <div className="anu-mas-cuerpo">
@@ -244,13 +282,15 @@ export function EditorAnuncio({ a, i, ids, whatsapp, lista, subir, subiendo, pon
   return (
     <div className="anu-conjunto">
       {nombreYFormato}
+      {a.perfil && <p className="hint"><Icon name="user" size={12} /> Le habla a «{a.perfil}».</p>}
 
       {a.pieza && <p className="hint"><Icon name="image" size={12} /> Pieza sugerida por el estratega: {a.pieza}</p>}
       {pieza}
 
       {texto}
       {tituloYDescripcion}
-      {whatsapp ? deWhatsapp : <div className="anu-fechas">{enlace}{boton}</div>}
+      {whatsapp ? deWhatsapp : <div className="anu-fechas">{conEnlace && enlace}{(destino !== "local" || a.enlace) && boton}</div>}
+      {deLocal}
     </div>
   );
 }
@@ -318,11 +358,12 @@ export function ListaDeRevision({ revision, revisando, fallo, onIr = null, onAce
 }
 
 /** El anuncio como se vería (aproximado): la pieza, el texto, el título y el botón. */
-export function VistaPrevia({ a, cliente, whatsapp }) {
+export function VistaPrevia({ a, cliente, destino = "web" }) {
   if (!a) return null;
   const src = a.formato === "carrusel" ? a.tarjetas[0]?.medio?.src : a.medio?.tipo !== "video" ? a.medio?.src : null;
   const video = a.formato !== "carrusel" && a.medio?.tipo === "video";
-  const boton = whatsapp ? "WhatsApp" : BOTONES.find((x) => x.id === a.boton)?.nombre ?? "Más información";
+  const whatsapp = destino === "whatsapp";
+  const boton = whatsapp ? "WhatsApp" : destino === "local" && !a.enlace ? "Cómo llegar" : destino === "formulario" ? BOTONES.find((x) => x.id === botonDeFormulario(a.boton))?.nombre : BOTONES.find((x) => x.id === a.boton)?.nombre ?? "Más información";
   const titulo = a.formato === "carrusel" ? a.tarjetas[0]?.titulo : a.titulo;
   return (
     <figure className="anu-previa" aria-label="Vista previa del anuncio">

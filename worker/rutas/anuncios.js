@@ -14,6 +14,10 @@
 //   GET  /clientes/:c/pixeles                      Píxeles de la cuenta
 //   GET  /clientes/:c/intereses?q=                 Buscar intereses de Meta (conjuntos por intereses)
 //   GET  /clientes/:c/publicos                     Públicos de la cuenta (personalizados y similares)
+//   POST /clientes/:c/publicos { tipo, dias?, pixelId?, origenId?, filas?, confirmado? }  Crear uno (no gasta; la lista de
+//                                                  clientes pide `confirmado` y llega cifrada; worker/lib/publicosAnuncios.js)
+//   GET|POST /clientes/:c/formularios { formulario, confirmado }   Los formularios de Meta de su página
+//   GET  /clientes/:c/local                        La dirección del local, como la tiene su página de Facebook
 //   POST /clientes/:c/similares { origenId, pais, porcentaje }  Crear un público similar (no gasta)
 //   GET|POST /clientes/:c/revision { conIA? }       La revisión 3Q de lo que corre en el Ads Manager (worker/lib/revision3q.js)
 //   PUT  /clientes/:c/etapas { campanaId, etapa }  La etapa de una campaña cuyo nombre no la dice
@@ -68,7 +72,7 @@ import {
   ErrorAnuncios, mensajeAnuncios, conexionMeta, cuentaPublica, sincronizarCuentasAnuncios, clienteYCuenta,
   listarCampanas, campanaDeLaCuenta, detalleCampana, estadisticasCuenta, buscarCiudades, pixelesDeLaCuenta,
   mediosDelCliente, prepararMedio, estadoVideo, crearCampana, apuntar, cambiarEstado,
-  buscarIntereses, publicosDeLaCuenta, crearSimilar, objetoDeLaCuenta, datosDeBorrador, pausarObjeto, presupuestoDeConjunto, activarObjeto, objetoParaActivar, resumenDeActivar,
+  buscarIntereses, crearSimilar, objetoDeLaCuenta, datosDeBorrador, pausarObjeto, presupuestoDeConjunto, activarObjeto, objetoParaActivar, resumenDeActivar,
   campanaPublica, detallePublico, cambioDePresupuesto, exigirPermisos, resumenDeCampana,
 } from "../lib/anuncios.js";
 import { rangoInsights, RANGOS, permisosAnunciosQueFaltan } from "../../src/lib/anuncios.js";
@@ -85,6 +89,7 @@ import { rutasCiclo } from "../lib/planCampanas.js";
 import { recorridoDelCliente } from "../lib/recorridoAnuncios.js";
 import { revisarBorrador } from "../lib/revisionPrevia.js";
 import { agregarAnuncio, revisarAnuncioSuelto } from "../lib/anuncioEnConjunto.js";
+import { leerPublicos, crearPublico, avisoDePublico, formulariosDelCliente, crearFormulario, localDeLaPagina } from "../lib/publicosAnuncios.js";
 import { rutasEnPauta } from "../lib/enPauta.js";
 import { rutasCuadro } from "../lib/cuadroPersonas.js";
 import { COLUMNAS } from "../../src/lib/arbolCampanas.js";
@@ -388,7 +393,23 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
 
   if (sub === "intereses" && metodo === "GET") return json(await buscarIntereses(env, token, url.searchParams.get("q")));
 
-  if (sub === "publicos" && metodo === "GET") return json(await publicosDeLaCuenta(env, token, cuenta));
+  // ---- Los públicos (worker/lib/publicosAnuncios.js): leerlos guarda su tamaño para el plan; crear uno no gasta ----
+  if (sub === "publicos" && metodo === "GET") return json(await leerPublicos(env, token, acceso, { cliente, cuenta }));
+  if (sub === "publicos" && metodo === "POST") {
+    const r = await crearPublico(env, token, acceso, { cliente, cuenta, datos: (await cuerpo(req)) ?? {}, usuario });
+    difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
+    return json({ ...r, texto: avisoDePublico(r) }, 201);
+  }
+
+  // ---- Los formularios de Meta de la página y la dirección de su local ----
+  if (sub === "formularios" && metodo === "GET") return json(await formulariosDelCliente(env, acceso, { cliente, permisos: conexion.permisos }));
+  if (sub === "formularios" && metodo === "POST") {
+    const b = (await cuerpo(req)) ?? {};
+    const creado = await crearFormulario(env, acceso, { cliente, formulario: b.formulario, permisos: conexion.permisos, usuario, confirmado: b.confirmado === true });
+    difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
+    return json(creado, 201);
+  }
+  if (sub === "local" && metodo === "GET") return json({ local: await localDeLaPagina(env, token, acceso, cliente.id) });
 
   if (sub === "similares" && metodo === "POST") {
     const datos = (await cuerpo(req)) ?? {};

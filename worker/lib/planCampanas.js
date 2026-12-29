@@ -34,7 +34,9 @@ import { difundir, firma } from "./vivo.js";
 import { ahora, uuid } from "./ids.js";
 import { llamarIA } from "./cerebro/ia.js";
 import { contexto as contextoCerebro, textoParaEscribir } from "./cerebro/cerebro.js";
-import { clienteYCuenta } from "./anuncios.js";
+import { clienteYCuenta, conexionMeta, exigirPermisos } from "./anuncios.js";
+import { publicosAlDia } from "./publicosAnuncios.js";
+import { tamanosDelPlan } from "../../src/lib/publicosMeta.js";
 import { leerMercado } from "./mercado.js";
 import { leerNegocio, guardarRecompra } from "./negocio.js";
 import { leerManual } from "./estratega.js";
@@ -55,7 +57,7 @@ import { textoDelCliente } from "../../src/lib/loteAnuncios.js";
 import { tipoArteDe, limpiarTiposArte } from "../../src/lib/tiposArte.js";
 import { numeroMagicoDelCliente } from "../../src/lib/numerosNegocio.js";
 import { limpiarEsencial } from "../../src/lib/esencialMarca.js";
-import { armarCuadro, crucesCubiertos, avisoDeLoQueYaCorre } from "../../src/lib/cuadroPersonas.js";
+import { armarCuadro, crucesCubiertos, avisoDeLoQueYaCorre, personasDesatendidas } from "../../src/lib/cuadroPersonas.js";
 
 const leerJSON = (t, d) => {
   if (t && typeof t === "object") return t;
@@ -106,6 +108,8 @@ export function limpiarAjustes(a) {
       ...(diario > 0 && diario < 1e7 ? { diario: Math.round(diario * 100) / 100 } : {}),
     },
     ...(inversion > 0 && inversion < 1e9 ? { inversion: Math.round(inversion * 100) / 100 } : {}),
+    // «Volver a un conjunto por público»: con historial y buen presupuesto, presentación va con un conjunto por idea.
+    ...(x.porIdea === false ? { porIdea: false } : {}),
     // «Armar las cuatro»: con poco presupuesto el plan arma una o dos campañas; esto lo apaga para ESTE mes.
     ...(x.todas === true ? { todas: true } : {}),
     que: limpiarQue(x.que),
@@ -118,7 +122,7 @@ export function limpiarAjustes(a) {
  * calendarios (el del mes y los de antes) más los de las publicaciones escogidas a mano o que ya funcionaron como
  * anuncio (de cualquier mes), la cola publicada y las métricas. → { plan, guardado, avance, candidatas, mercado }
  */
-async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = "" } = {}) {
+async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = "", publicos = null } = {}) {
   const hoy = await hoyDe(acceso);
   const meses = new Set(mesesHasta(mes, MESES_DE_PIEZAS));
   const [negocio, manual, mercado, guardado, cals, cola, metricas, aprendido, filaAnuncios] = await Promise.all([
@@ -131,7 +135,7 @@ async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = ""
     acceso.leerColumnas("metricas_publicacion", ["id", "cuenta_id", "red", "externo_id", "interacciones", "guardados", "compartidos"], { client_id: cliente.id }, "publicada_at desc", 3000).catch(() => []),
     // Lo que se aprendió de sus anuncios (lo que ya corrió en el Ads Manager): null sin muestra o si falla.
     preferenciasDelCliente(acceso, cliente.id),
-    acceso.leerColumnas("anuncios_clientes", ["reparto", "en_pauta", "cuadro"], { client_id: cliente.id }, "created_at asc", 1).then((f) => f[0] ?? null).catch(() => null),
+    acceso.leerColumnas("anuncios_clientes", ["reparto", "en_pauta", "cuadro", "publicos"], { client_id: cliente.id }, "created_at asc", 1).then((f) => f[0] ?? null).catch(() => null),
   ]);
   const deMes = (c) => `${c.year}-${String(Number(c.month) + 1).padStart(2, "0")}`;
   const aCalendario = (c) => ({
@@ -158,12 +162,23 @@ async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = ""
   // La temporada va en el ciclo del canal principal: con dos canales, el segundo no la repite (se pagaría dos veces).
   const local = await localDe(acceso);
   const temporada = canal ? null : temporadaDelMes({ mes, calendario: delMes, fechasEspeciales: leerJSON(cliente.fechas_especiales, null), hoy, local });
+  // El cuadro de personas (sólo con estudio aprobado): quién está desatendido (va primero) y qué mensajes ya corren.
+  let cuadro = null;
+  if (mercado.estudio && filaAnuncios) {
+    try {
+      cuadro = armarCuadro({ estudio: mercado.estudio, catalogo: mercado.catalogo, enPauta: filaAnuncios.en_pauta ?? null, asignados: filaAnuncios.cuadro, mes, hoy, todos: true });
+    } catch { /* el cuadro no debe tumbar el plan */ }
+  }
+  // Con presentación ya montándose (pasos marcados) no se le cambia la forma a mitad de camino.
+  const enMarcha = guardado.ajustes.porIdea === undefined && Object.keys(guardado.progreso).some((id) => id.startsWith("presentacion:"));
   const base = planDelCiclo({
+    tamanos: tamanosDelPlan(publicos ?? filaAnuncios?.publicos),
+    desatendidas: personasDesatendidas(cuadro),
     canal,
     negocio, numeros: { tasaDefecto: manual.tasaCierre, inversion: guardado.ajustes.inversion }, manual, reparto: filaAnuncios?.reparto ?? null, mes, hoy,
     // Los ángulos de venta de cada hueco salen SÓLO del estudio aprobado (un borrador no se prueba con dinero).
     calendario: delMes, kit: { tiposArte: limpiarTiposArte(kit?.tiposArte) }, estudio, estudioAprobado: mercado.estudio ?? null,
-    catalogo: mercado.catalogo, temporada, ajustes: guardado.ajustes,
+    catalogo: mercado.catalogo, temporada, ajustes: { ...guardado.ajustes, ...(enMarcha ? { porIdea: false } : {}) },
     // DÓNDE se muestran los anuncios: lo escrito en «Lo esencial» de la marca («Dónde estás o hasta dónde llegas») o,
     // en una empresa de la plataforma, su país. La agencia no lleva país: sin lo escrito, el plan dice que falta.
     cliente: {
@@ -177,9 +192,8 @@ async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = ""
   const plan = conPiezas(base, candidatas, { ofertas: ofertasVigentes(delMes?.offers, { mes, hoy }), codigo: delMes?.promoCode ?? "", hoy, aprendido, funcionaron, elegidos: guardado.anuncios });
   // El plan mira el MISMO cuadro de personas: si alguno de sus mensajes ya tiene anuncios corriendo, lo avisa (no
   // cambia lo que propone). Sólo con estudio aprobado y anuncios ya asignados en el cuadro; sin ellos no dice nada.
-  if (mercado.estudio && filaAnuncios?.cuadro && Array.isArray(plan.avisos)) {
+  if (cuadro && filaAnuncios?.cuadro && Array.isArray(plan.avisos)) {
     try {
-      const cuadro = armarCuadro({ estudio: mercado.estudio, catalogo: mercado.catalogo, enPauta: filaAnuncios.en_pauta ?? null, asignados: filaAnuncios.cuadro, mes, hoy, todos: true });
       const aviso = avisoDeLoQueYaCorre(plan.angulos, crucesCubiertos(cuadro));
       if (aviso) plan.avisos.push(aviso);
     } catch { /* el cuadro no debe tumbar el plan */ }
@@ -191,6 +205,13 @@ async function armarCiclo(env, acceso, cliente, mes, { cuenta = null, canal = ""
   const numeroMagico = numeroMagicoDelCliente(negocio, { destino: base.canal, tasaDefecto: manual.tasaCierre, nombre: cliente.name ?? "", moneda: cuenta?.moneda || "USD" });
   return { plan, guardado: { ...guardado, progreso }, avance: avanceDeGuia(guia, progreso), candidatas, mercado, numeroMagico };
 }
+
+/**
+ * El tamaño de los públicos del cliente para el plan: lo guardado, o recién leído de Meta si tiene más de un día (una
+ * petición). Nunca lanza: si no se puede leer, el plan sale igual y dice por qué.
+ */
+export const publicosDelPlan = (env, acceso, cliente, cuenta) =>
+  publicosAlDia(env, acceso, { cliente, cuenta }, async () => exigirPermisos(await conexionMeta(env, acceso))).catch(() => null);
 
 /** El plan del cliente para un mes, con sus piezas y lo guardado. → { plan, guardado, avance, numeroMagico } */
 export async function cicloDelCliente(env, acceso, cliente, mes, opciones = {}) {
@@ -399,7 +420,7 @@ async function textosDePersonaAlPost(env, acceso, cliente, plan, cambios, por) {
 export async function planDeCampanasEnTexto(env, acceso, cliente, mes, { canal = "" } = {}) {
   const { cuenta } = await clienteYCuenta(acceso, cliente.id, { exigirCuenta: false });
   const segundo = canalSegundo(await leerNegocio(acceso, cliente.id), canal);
-  const { plan, avance } = await cicloDelCliente(env, acceso, cliente, await mesPedido(acceso, mes), { cuenta, canal: segundo });
+  const { plan, avance } = await cicloDelCliente(env, acceso, cliente, await mesPedido(acceso, mes), { cuenta, canal: segundo, publicos: await publicosDelPlan(env, acceso, cliente, cuenta) });
   const otro = plan.dosCanales ? plan.canales.find((c) => c !== plan.canal) : "";
   return textoDelPlan(plan, avance) + (otro ? `\n\nEste cliente vende también por ${otro === "web" ? "la web" : "WhatsApp"}: su ciclo va aparte (pídelo con canal: "${otro}").` : "");
 }
@@ -420,7 +441,7 @@ export async function rutasCiclo(req, env, { acceso, usuario, clientId, metodo }
   // Con los dos canales, `canal` escoge el ciclo; "" es el del canal principal (el de siempre).
   const negocio = await leerNegocio(acceso, cliente.id);
   const canalDe = (pedido) => canalSegundo(negocio, pedido);
-  if (metodo === "GET") return json(await cicloDelCliente(env, acceso, cliente, await mesPedido(acceso, url.searchParams.get("mes")), { cuenta, canal: canalDe(url.searchParams.get("canal")) }));
+  if (metodo === "GET") return json(await cicloDelCliente(env, acceso, cliente, await mesPedido(acceso, url.searchParams.get("mes")), { cuenta, canal: canalDe(url.searchParams.get("canal")), publicos: await publicosDelPlan(env, acceso, cliente, cuenta) }));
   // Sin pestaña: también la que lo pidió relee lo que cambió en sus calendarios.
   const sinPestana = { ...firma(usuario, req), tab: null };
   if (metodo === "POST") {

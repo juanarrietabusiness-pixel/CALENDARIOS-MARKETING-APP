@@ -23,8 +23,10 @@ import { fechaEnZona } from "../../src/lib/agenda.js";
 import { mediosDe } from "../../src/lib/publicacion.js";
 import {
   borradorVacio, conjuntoVacio, anuncioVacio, normalizarBorrador, validarBorrador, resumenDeLanzar, OBJETIVOS, TIPOS_CONJUNTO, BOTONES,
-  CATEGORIAS_ESPECIALES, MAX_CONJUNTOS, MAX_ANUNCIOS, MAX_TEXTO, MAX_TARJETAS,
+  CATEGORIAS_ESPECIALES, DESTINOS, MAX_CONJUNTOS, MAX_ANUNCIOS, MAX_TEXTO, MAX_TARJETAS, MAX_VARIANTES, RADIO_MIN_KM, RADIO_MAX_KM, coordenadasDe,
 } from "../../src/lib/anuncios.js";
+import { piezasPorSubir, conMedioSubido } from "../../src/lib/loteABorrador.js";
+import { tamanoDicho } from "../../src/lib/publicosMeta.js";
 import { NOMBRE_LUZ } from "../../src/lib/revisionPrevia.js";
 
 const clienteP = { type: "string", description: "Nombre del cliente (o su id)." };
@@ -38,7 +40,9 @@ const tarjetaP = { type: "object", properties: { publicacion_id: texto(), clave:
 /** Lo que se escribe de un anuncio: igual en un borrador y al agregarlo a un conjunto. */
 const CAMPOS_DEL_ANUNCIO = {
   nombre: texto(), texto: texto(`El texto principal (hasta ${MAX_TEXTO} caracteres).`), titulo: texto(), descripcion: texto(),
-  enlace: texto("Con https://. No hace falta si lleva a WhatsApp."), boton: { type: "string", enum: BOTONES.map((b) => b.id) },
+  textos: lista({ type: "string" }, `Hasta ${MAX_VARIANTES - 1} textos más, además de texto: Meta combina y muestra el mejor.`),
+  titulos: lista({ type: "string" }, "Más títulos, igual."), descripciones: lista({ type: "string" }, "Más descripciones, igual."),
+  enlace: texto("Con https://. Sólo si lleva a la web (en local es opcional)."), boton: { type: "string", enum: BOTONES.map((b) => b.id) },
   publicacion_id: texto("La pieza: una publicación del cliente (su ID)."), clave: texto("O la clave de un archivo suyo (clientes/…, de buscar_para_anuncios o subir_a_galeria)."),
   carrusel: { type: "boolean", description: "true: todas las imágenes de esa publicación, como carrusel." },
   tarjetas: lista(tarjetaP, `Un carrusel a mano: de 2 a ${MAX_TARJETAS} tarjetas.`),
@@ -67,11 +71,11 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
   },
   {
     name: "buscar_para_anuncios",
-    description: "Busca en Meta, para un borrador de campaña del cliente, lo que va con su id: ciudades, intereses, publicos (los de su cuenta) o pixeles; y piezas, sus imágenes y videos. Sólo lee.",
+    description: "Busca en Meta, para un borrador de campaña del cliente, lo que va con su id: ciudades, intereses, publicos (los de su cuenta, con su tamaño), pixeles, formularios (los de Meta de su página) o local (la dirección de la página, para puntos); y piezas, sus imágenes y videos, publicadas o no. Sólo lee.",
     inputSchema: {
       type: "object",
       properties: {
-        cliente: clienteP, que: { type: "string", enum: ["ciudades", "intereses", "publicos", "pixeles", "piezas"] },
+        cliente: clienteP, que: { type: "string", enum: ["ciudades", "intereses", "publicos", "pixeles", "formularios", "local", "piezas"] },
         texto: texto("Qué buscar (obligatorio en ciudades e intereses)."), pais: texto("Dos letras (PA), para ciudades."),
       },
       required: ["cliente", "que"],
@@ -82,13 +86,14 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
     name: "editar_borrador_anuncios",
     description:
       "Completa un borrador de campaña, o crea uno desde cero (sin `borrador`). Sólo cambia lo que pases; en conjuntos y anuncios, `n` dice " +
-      "cuál (1, 2…; sin n, o el siguiente, añade uno). subir_piezas: true sube a la biblioteca de la cuenta publicitaria las piezas que " +
-      "escogió el plan (no gasta ni crea anuncios). Devuelve lo que falta. Los textos y el presupuesto, enséñaselos a la persona. No crea nada en el Ads Manager.",
+      "cuál (1, 2…; sin n, o el siguiente, añade uno). subir_piezas: true sube a la biblioteca de la cuenta publicitaria las piezas ya " +
+      "escogidas (no gasta ni crea anuncios). Devuelve lo que falta. Los textos y el presupuesto, enséñaselos a la persona. No crea nada en el Ads Manager.",
     inputSchema: {
       type: "object",
       properties: {
         cliente: clienteP, borrador: borradorP, nombre: texto(), objetivo: { type: "string", enum: Object.keys(OBJETIVOS) },
-        destino: { type: "string", enum: ["web", "whatsapp"] }, inicio: texto("AAAA-MM-DD"), fin: texto("AAAA-MM-DD; \"\" la quita."), pixel_id: texto(),
+        destino: { type: "string", enum: Object.keys(DESTINOS), description: "formulario: el de Meta (objetivo OUTCOME_LEADS). local: gente cerca de un punto (OUTCOME_AWARENESS)." },
+        formulario_id: texto("Con destino formulario (buscar_para_anuncios, formularios)."), inicio: texto("AAAA-MM-DD"), fin: texto("AAAA-MM-DD; \"\" la quita."), pixel_id: texto(),
         categorias: lista({ type: "string", enum: CATEGORIAS_ESPECIALES.map((c) => c.id) }, "Sólo si es vivienda, empleo, finanzas o política."),
         conjuntos: lista({
           type: "object",
@@ -96,11 +101,13 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
             n: { type: "integer" }, quitar: { type: "boolean" }, nombre: texto(), tipo: { type: "string", enum: Object.keys(TIPOS_CONJUNTO) },
             presupuesto: { type: "number", description: "En la moneda de la cuenta." }, presupuesto_tipo: { type: "string", enum: ["diario", "total"] },
             paises: lista({ type: "string" }, "Dos letras (PA)."), ciudades: lista({ type: "object", properties: { key: texto(), nombre: texto(), pais: texto(), radio: { type: "number", description: "km" } }, required: ["key"] }),
+            puntos: lista({ type: "object", properties: { nombre: texto(), lat: { type: "number" }, lng: { type: "number" }, mapa: texto("O el enlace largo de Google Maps."), radio: { type: "number", description: `km, de ${RADIO_MIN_KM} a ${RADIO_MAX_KM}` } } }, "Gente cerca de un punto del mapa (sin el país)."),
+            idea: texto("Un conjunto por idea: los anuncios con esta misma idea van sólo aquí."),
             edad_min: { type: "integer" }, edad_max: { type: "integer" }, sexo: { type: "string", enum: ["todos", "hombres", "mujeres"] },
             intereses: lista(objetoId()), similares: lista(objetoId()), personalizados: lista(objetoId()), excluidos: lista(objetoId()),
           },
         }, "Las listas reemplazan a las que hubiera. Los id, de buscar_para_anuncios."),
-        anuncios: lista({ type: "object", properties: { n: { type: "integer" }, quitar: { type: "boolean" }, ...CAMPOS_DEL_ANUNCIO } }),
+        anuncios: lista({ type: "object", properties: { n: { type: "integer" }, quitar: { type: "boolean" }, idea: texto("La de su conjunto; \"\" lo pone en todos."), perfil: texto("A qué tipo de cliente le habla."), ...CAMPOS_DEL_ANUNCIO } }),
         subir_piezas: { type: "boolean" }, dar_por_revisado: revisadoP,
         borrar: { type: "boolean", description: "true: borra el borrador entero. Sólo si la persona lo pidió." },
       },
@@ -126,7 +133,7 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
       type: "object",
       properties: {
         cliente: clienteP, conjunto: texto("El id del conjunto (ver_anuncios con su campaña)."), reemplaza_a: texto("El id del anuncio viejo, del mismo conjunto."),
-        anuncio: { type: "object", properties: { ...CAMPOS_DEL_ANUNCIO, video_id: texto("El video ya subido, si una llamada anterior te lo dio.") } },
+        anuncio: { type: "object", properties: { ...CAMPOS_DEL_ANUNCIO, formulario_id: texto("Si el conjunto lleva a un formulario de Meta."), video_id: texto("El video ya subido, si una llamada anterior te lo dio.") } },
         encender: { type: "boolean" }, dar_por_revisado: revisadoP, confirmado: { type: "boolean", description: "Sólo con el sí de la persona a lo que se le enseñó." },
       },
       required: ["cliente", "conjunto", "anuncio"],
@@ -136,6 +143,8 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
 ]);
 
 const esVideo = (clave) => /\.(mp4|mov|webm|m4v)$/i.test(String(clave));
+/** Cuántas piezas por clave se suben en una llamada. */
+const MAX_SUBIDAS = 8;
 const recortar = (t, n) => String(t ?? "").slice(0, n);
 /** Sin subir nada: lo justo para que la revisión juzgue el resto del anuncio antes del sí. */
 const medioDeMentira = (clave) => (esVideo(clave) ? { tipo: "video", clave, videoId: "0", listo: true } : { tipo: "imagen", clave, hash: "pendiente", listo: true });
@@ -162,6 +171,14 @@ export function conjuntoCambiado(c, e) {
     // Meta no admite un país y sus ciudades a la vez: al poner ciudades, su país sale (salvo que se pida lo contrario).
     if (e.paises === undefined) p.paises = p.paises.filter((x) => !p.ciudades.some((y) => !y.pais || y.pais === x));
   }
+  if (e.puntos !== undefined) {
+    p.puntos = (Array.isArray(e.puntos) ? e.puntos : []).map((x) => {
+      const c = coordenadasDe(x?.mapa) ?? { lat: Number(x?.lat), lng: Number(x?.lng) };
+      return { nombre: String(x?.nombre ?? "").slice(0, 100), direccion: "", ...c, radio: Number(x?.radio) > 0 ? Number(x.radio) : 5 };
+    });
+    // Un punto del mapa y el país entero tampoco van juntos.
+    if (p.puntos.length && e.paises === undefined) p.paises = [];
+  }
   if (e.edad_min !== undefined) p.edadMin = Number(e.edad_min);
   if (e.edad_max !== undefined) p.edadMax = Number(e.edad_max);
   if (e.sexo !== undefined) p.sexo = e.sexo;
@@ -169,6 +186,7 @@ export function conjuntoCambiado(c, e) {
     ...c, publico: p,
     ...(e.nombre !== undefined ? { nombre: recortar(e.nombre, 80) } : {}),
     ...(e.tipo !== undefined ? { tipo: e.tipo } : {}),
+    ...(e.idea !== undefined ? { idea: recortar(e.idea, 60) } : {}),
     presupuesto: {
       tipo: e.presupuesto_tipo ?? c.presupuesto?.tipo ?? "diario",
       monto: e.presupuesto !== undefined ? String(e.presupuesto) : c.presupuesto?.monto ?? "",
@@ -210,7 +228,9 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
   /** Lo que se pasa de un anuncio, sobre el que había. `subir(clave)` → el medio (de verdad o de mentira). */
   const anuncioCambiado = async (c, a, e, subir) => {
     const x = { ...a };
-    for (const k of ["nombre", "texto", "titulo", "descripcion", "enlace", "boton"]) if (e[k] !== undefined) x[k] = String(e[k] ?? "");
+    for (const k of ["nombre", "texto", "titulo", "descripcion", "enlace", "boton", "idea", "perfil"]) if (e[k] !== undefined) x[k] = String(e[k] ?? "");
+    for (const k of ["textos", "titulos", "descripciones"]) if (e[k] !== undefined) x[k] = (Array.isArray(e[k]) ? e[k] : []).map((t) => String(t ?? "").trim()).filter(Boolean).slice(0, MAX_VARIANTES - 1);
+    if (e.formulario_id !== undefined) x.formularioId = String(e.formulario_id ?? "");
     let delTexto = "";
     if (Array.isArray(e.tarjetas) && e.tarjetas.length) {
       if (e.tarjetas.length > MAX_TARJETAS) throw new ErrorMCP(`Un carrusel lleva como mucho ${MAX_TARJETAS} tarjetas.`);
@@ -231,6 +251,7 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
         x.formato = "unico"; x.tarjetas = []; x.medio = await subir(ms[0].clave);
       }
       if (e.publicacion_id) x.piezaPostId = String(e.publicacion_id); else delete x.piezaPostId;
+      delete x.piezaClave;
     }
     // Sin texto propio, el caption de la publicación: lo mismo que hace la pantalla.
     if (!x.texto && delTexto) x.texto = recortar(delTexto, MAX_TEXTO);
@@ -275,6 +296,8 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
 
   return {
     conVideosAlDia,
+    ayudas: { guardarNuevo, mediosDePublicacion, claveValida, faltasEnTexto },
+    hoyDe, cuentaDe,
     herramientas: {
       plan_a_borrador_anuncios: ({ cliente, mes, canal = "", campana, otro = false } = {}) => conMeta(async (lib) => {
         const c = await resolverCliente(cliente);
@@ -321,12 +344,24 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
           return ms.length ? [`Piezas de ${c.name}:`, ...ms.map((m) => `[${m.clave}] ${m.tipo}${m.postId ? ` · publicación ${m.postId} del ${m.fecha}` : " · galería"}${m.nombre ? ` · «${m.nombre}»` : ""}`)].join("\n") : `${c.name} no tiene piezas${busca ? " con eso" : ""} en su galería ni en sus tres últimos meses.`;
         }
         const { cuenta, token } = await deMeta(lib, cliente);
+        if (["publicos", "formularios", "local"].includes(que)) {
+          const p = await import("./publicosAnuncios.js");
+          if (que === "local") {
+            const x = await p.localDeLaPagina(env, token, acceso, c.id);
+            return x ? `puntos: [{ nombre: "${x.nombre}", lat: ${x.lat}, lng: ${x.lng}, radio: 5 }]${x.direccion ? ` · ${x.direccion}` : ""}. Que la persona confirme que es la puerta del local.` : "La página no tiene la dirección del local: pide a la persona el enlace de Google Maps (va en puntos, mapa).";
+          }
+          if (que === "formularios") {
+            const fs = await p.formulariosDelCliente(env, acceso, { cliente: c, permisos: (await lib.conexionMeta(env, acceso)).permisos });
+            return fs.length ? fs.map((x) => `formulario_id: "${x.id}" · «${x.nombre}»`).join("\n") : `La página de ${c.name} no tiene formularios activos. Se crea uno con crear_formulario_anuncios.`;
+          }
+          const ps = await p.leerPublicos(env, token, acceso, { cliente: c, cuenta });
+          return ps.length ? ps.map((x) => `{ id: "${x.id}", nombre: "${x.nombre}" } · ${x.similar ? "similar (va en similares)" : "va en personalizados o excluidos"} · ${tamanoDicho(x)}`).join("\n") : `La cuenta de ${c.name} no tiene públicos. Se crean con crear_publico.`;
+        }
         if (["ciudades", "intereses"].includes(que) && String(q).trim().length < 2) throw new ErrorMCP("Di qué buscar en «texto» (dos letras o más).");
         const hallado = que === "ciudades" ? (await lib.buscarCiudades(env, token, q, String(pais).toUpperCase())).map((x) => `{ key: "${x.key}", nombre: "${x.nombre}", pais: "${x.pais}" }${x.region ? ` · ${x.region}` : ""}`)
           : que === "intereses" ? (await lib.buscarIntereses(env, token, q)).map((x) => `{ id: "${x.id}", nombre: "${x.nombre}" }${x.ruta ? ` · ${x.ruta}` : ""}${x.tamano ? ` · hasta ${x.tamano} personas en el mundo` : ""}`)
-            : que === "publicos" ? (await lib.publicosDeLaCuenta(env, token, cuenta)).map((x) => `{ id: "${x.id}", nombre: "${x.nombre}" } · ${x.similar ? "similar (va en similares)" : "va en personalizados o excluidos"}${x.tamano ? ` · desde ${x.tamano} personas` : ""}`)
               : que === "pixeles" ? (await lib.pixelesDeLaCuenta(env, token, cuenta)).map((x) => `pixel_id: "${x.id}" · «${x.nombre}»`) : null;
-        if (!hallado) throw new ErrorMCP("«que» es ciudades, intereses, publicos, pixeles o piezas.");
+        if (!hallado) throw new ErrorMCP("«que» es ciudades, intereses, publicos, pixeles, formularios, local o piezas.");
         return hallado.length ? hallado.join("\n") : `Meta no devolvió ${que}${q ? ` para «${q}»` : ""}.`;
       }),
 
@@ -344,6 +379,7 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
         for (const [k, de] of [["nombre", "nombre"], ["objetivo", "objetivo"], ["destino", "destino"], ["inicio", "inicio"], ["fin", "fin"], ["pixelId", "pixel_id"]]) {
           if (e[de] !== undefined) b[k] = String(e[de] ?? "");
         }
+        if (e.formulario_id !== undefined && String(e.formulario_id) !== String(b.formularioId ?? "")) { b.formularioId = String(e.formulario_id ?? ""); b.formularioNombre = ""; }
         if (Array.isArray(e.categorias)) b.categorias = e.categorias;
 
         // Una subida por archivo y llamada; Meta se toca sólo si hay algo que subir.
@@ -373,7 +409,7 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
           if (x.quitar === true) { anuncios[i] = null; revisados = []; continue; }
           anuncios[i] = await anuncioCambiado(c, anuncios[i] ?? anuncioVacio(), x, subir);
           // Un texto nuevo no hereda el visto bueno que una persona le dio al anterior.
-          if (["texto", "titulo", "descripcion", "tarjetas", "publicacion_id"].some((k) => x[k] !== undefined)) revisados = revisados.filter((id) => !String(id).endsWith(`:${i}`));
+          if (["texto", "titulo", "descripcion", "textos", "titulos", "descripciones", "tarjetas", "publicacion_id"].some((k) => x[k] !== undefined)) revisados = revisados.filter((id) => !String(id).endsWith(`:${i}`));
         }
         b = { ...b, conjuntos: conjuntos.filter(Boolean), anuncios: anuncios.filter(Boolean) };
         if (!b.conjuntos.length || !b.anuncios.length) throw new ErrorMCP("Una campaña lleva al menos un conjunto y un anuncio.");
@@ -381,11 +417,17 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
         const sinSubir = [];
         if (e.subir_piezas === true) {
           for (const [i, a] of b.anuncios.entries()) {
-            if (a.medio?.clave || a.formato === "carrusel" || !a.piezaPostId) continue;
+            if (a.medio?.clave || a.formato === "carrusel" || a.piezaClave || !a.piezaPostId) continue;
             // Una pieza que no sube no se lleva a las demás por delante: se dice cuál y por qué.
             try { b.anuncios[i] = await anuncioCambiado(c, a, { publicacion_id: a.piezaPostId }, subir); } catch (x) { sinSubir.push(`  · Anuncio ${i + 1}: ${x?.name === "ErrorMeta" || x instanceof lib.ErrorAnuncios ? lib.mensajeAnuncios(x) : x.message}`); }
           }
         }
+        // Las de un lote o de la galería, por su clave. De a pocas: cada subida son varias peticiones y el Worker tiene tope.
+        const porClave = e.subir_piezas === true ? piezasPorSubir(b) : [];
+        for (const p of porClave.slice(0, MAX_SUBIDAS)) {
+          try { b = conMedioSubido(b, p, await subir(claveValida(c, p.clave))); } catch (x) { sinSubir.push(`  · Anuncio ${p.anuncio + 1}: ${x?.name === "ErrorMeta" || x instanceof lib.ErrorAnuncios ? lib.mensajeAnuncios(x) : x.message}`); }
+        }
+        const quedanPorSubir = Math.max(0, porClave.length - MAX_SUBIDAS);
         b.revisados = [...new Set([...revisados, ...(Array.isArray(e.dar_por_revisado) ? e.dar_por_revisado.map(String) : [])])].slice(0, 20);
         b = await conVideosAlDia(lib, c, b);
 
@@ -402,6 +444,7 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
           `${f ? "Guardado" : "Creado"} el [borrador ${id}] de ${c.name}. No se creó nada en el Ads Manager.`,
           ...resumenDelBorrador(b, cuenta?.moneda || "USD"),
           ...(sinSubir.length ? ["No se pudieron subir:", ...sinSubir] : []),
+          ...(quedanPorSubir ? [`Quedan ${quedanPorSubir} piezas por subir: vuelve a llamar con subir_piezas: true.`] : []),
           ...(enProceso ? [`Meta está procesando ${enProceso === 1 ? "un video" : `${enProceso} videos`}: tarda uno o dos minutos. revisar_borrador_anuncios dice cuándo está.`] : []),
           ...faltasEnTexto(b, cuenta),
         ].join("\n");

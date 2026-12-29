@@ -42,6 +42,7 @@ export const HERRAMIENTAS_DE_FUNCION = Object.freeze({
     "plan_de_campanas", "revisar_campanas", "escribir_textos_anuncios", "ajustar_plan_campanas", "ver_anuncios",
     "pausar_anuncios", "activar_anuncios", "cambiar_presupuesto_anuncios", "borradores_de_anuncios", "crear_campana_anuncios",
     "plan_a_borrador_anuncios", "buscar_para_anuncios", "editar_borrador_anuncios", "revisar_borrador_anuncios", "agregar_anuncio",
+    "crear_publico", "crear_formulario_anuncios", "piezas_a_borrador_anuncios",
     "campana_de_producto",
   ]),
   tendencias: Object.freeze(["rubro_del_cliente"]),

@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import Icon from "../Icon";
 import { useDialogA11y } from "../../hooks/useDialogA11y";
 import { publicacionesParaAnuncio, textosATexto, faltanTextos } from "../../lib/anunciosPlan";
-import { origenDelAnuncio, diaCorto, textoDeLaPieza } from "../../lib/planCiclo";
+import { huecosDeCampana, ideaDelHueco, origenDelAnuncio, diaCorto, textoDeLaPieza } from "../../lib/planCiclo";
 import { textoDeNivel, nombreNivelTexto } from "../../lib/textosNivel";
 import { BOTONES_PAUTA, MAX_TEXTOS, MAX_TITULOS, MAX_TITULO_ANUNCIO, MAX_DESCRIPCION_ANUNCIO, MAX_TEXTO_ANUNCIO, botonPorDefecto } from "../../lib/pauta";
 import { tipoArteDe } from "../../lib/tiposArte";
@@ -37,7 +37,7 @@ export default function AnunciosDeCampana({ c, plan, cliente, soloLectura, ocupa
   return (
     <>
       <div className="plan-anuncios-cabeza">
-        <h4 className="plan-mini">Anuncios ({c.anunciosPorConjunto} por conjunto{c.conjuntos.length > 1 ? ", los mismos en todos" : ""}{c.encendidos < c.anunciosPorConjunto ? `; ${c.encendidos} encendidos y ${c.anunciosPorConjunto - c.encendidos} de reserva` : ""})</h4>
+        <h4 className="plan-mini">Anuncios ({c.anunciosPorConjunto} por conjunto{c.porIdea ? ", los de su idea en cada uno" : c.conjuntos.length > 1 ? ", los mismos en todos" : ""}{c.encendidos < c.anunciosPorConjunto ? `; ${c.encendidos} encendidos y ${c.anunciosPorConjunto - c.encendidos} de reserva` : ""})</h4>
         {!soloLectura && pendientes.length > 0 && (
           <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(ocupado)} aria-busy={escribiendo || undefined}
             onClick={() => onEscribir(pendientes, { clave: `campana:${c.id}` })}>
@@ -46,7 +46,7 @@ export default function AnunciosDeCampana({ c, plan, cliente, soloLectura, ocupa
         )}
       </div>
       <ol className="plan-anuncios">
-        {Array.from({ length: c.anunciosPorConjunto }, (_, i) => {
+        {Array.from({ length: huecosDeCampana(c) }, (_, i) => {
           const a = c.anuncios.find((x) => x.n === i + 1) ?? null;
           return (
             <AnuncioDelPlan key={`${c.id}-${i}-${a?.pieza?.postId ?? (a?.nuevo ? "nuevo" : "vacio")}`} a={a} n={i + 1} c={c} plan={plan} soloLectura={soloLectura}
@@ -84,6 +84,13 @@ function AnuncioDelPlan({ a, n, c, plan, soloLectura, ocupado, onGuardar, onEscr
     ? <p className="hint"><span className="badge plan-reserva">De reserva</span> Se sube apagado: se enciende cuando uno de los encendidos se canse.</p>
     : null;
 
+  // A qué tipo de cliente le habla y, con un conjunto por idea, en cuál va.
+  const persona = c.personasHuecos?.[n - 1];
+  const suConjunto = c.porIdea ? c.conjuntos.find((x) => x.idea === ideaDelHueco(c, n - 1)) : null;
+  const aQuien = persona || suConjunto
+    ? <p className="hint">{[persona && `Le habla a «${persona.nombre}»${persona.desatendida ? " (hoy es a quien menos le hablas)" : ""}`, suConjunto && `Va en el conjunto «${suConjunto.nombreCorto ?? suConjunto.nombre}»`].filter(Boolean).join(" · ")}</p>
+    : null;
+
   const guardarTextos = async () => {
     const textos = {
       textos: conPublicacion ? [] : b.textos.map((t) => t.trim()).filter(Boolean),
@@ -104,6 +111,7 @@ function AnuncioDelPlan({ a, n, c, plan, soloLectura, ocupado, onGuardar, onEscr
             <strong>Anuncio {n} · por escoger o producir</strong>
             <p className="hint">Nivel {nombreNivelTexto(nivel).toLowerCase() || "de su etapa"}{info ? `: ${info.hablale}` : ""}</p>
             {marcaReserva}
+            {aQuien}
           </div>
         </div>
         <AnguloDelHueco c={c} n={n} plan={plan} slot={slot} soloLectura={soloLectura} onGuardar={onGuardar} />
