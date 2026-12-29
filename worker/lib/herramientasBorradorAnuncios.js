@@ -536,7 +536,8 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
         const { revisarBorrador } = await import("./revisionPrevia.js");
         const r = await revisarBorrador(env, acceso, { cliente: c, cuenta, borrador: b, token });
         let prueba = [];
-        if (probar === true) {
+        // También como texto: una conexión abierta antes de que existiera el campo lo manda así. Sólo valida: no crea ni gasta.
+        if (probar === true || probar === "true") {
           if (!token) throw new ErrorMCP(sinMeta);
           const redes = await acceso.leer("cuentas_sociales", { client_id: c.id });
           const pagina = redes.find((x) => x.red === "facebook" && x.externo_id);
