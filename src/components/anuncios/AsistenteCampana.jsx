@@ -586,7 +586,7 @@ function PasoRevisar({ b, cuenta, poner, revision, revisando, falloRevision, onI
   const filas = [
     ["Campaña", b.enCampana?.id ? `Dentro de «${b.enCampana.nombre}», que ya existe` : b.nombre],
     ["Objetivo", `${obj?.nombre}${destinoDe(b) !== "web" ? ` · ${DESTINOS[destinoDe(b)].nombre}${destinoDe(b) === "formulario" && b.formularioNombre ? ` «${b.formularioNombre}»` : ""}` : ""}`],
-    ...(destinoDe(b) === "whatsapp" ? [["WhatsApp", verWhatsApp(b.whatsapp) || "Sin escoger: el que tenga la página"]] : []),
+    ...(destinoDe(b) === "whatsapp" ? [["WhatsApp", verWhatsApp(b.whatsapp) || "Sin escoger: lo pone Meta y puede no ser el de la página"]] : []),
     ["Categoría especial", b.categorias.length ? CATEGORIAS_ESPECIALES.filter((c) => b.categorias.includes(c.id)).map((c) => c.nombre).join(", ") : "Ninguna"],
     ["Presupuesto", [total.diario && `${formatoMoneda(total.diario, cuenta.moneda)} al día`, total.total && `${formatoMoneda(total.total, cuenta.moneda)} en total`].filter(Boolean).join(" + ")],
     ["Fechas", `${b.inicio}${b.fin ? ` → ${b.fin}` : " · sin fecha de fin"}`],

@@ -342,7 +342,7 @@ export function borradorVacio(hoy = "") {
     pixelId: "",
     formularioId: "",
     formularioNombre: "",
-    // El número al que escriben (destino WhatsApp). Vacío: el que tenga la página. Meta no deja cambiarlo después.
+    // El número al que escriben (destino WhatsApp). Vacío lo pone Meta, y no siempre el de la página. Meta no deja cambiarlo después.
     whatsapp: "",
     conjuntos: [conjuntoVacio("abierto")],
     anuncios: [anuncioVacio()],

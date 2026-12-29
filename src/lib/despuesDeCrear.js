@@ -108,7 +108,7 @@ export function comprobarLoCreado({ borrador: entrada = {}, leido = null, avisos
     const otros = enMeta.filter((n) => n && n !== pedido);
     if (pedido && otros.length) noQuedo.push(`El número de WhatsApp: pediste ${verWhatsApp(pedido)} y quedó ${otros.map(verWhatsApp).join(", ")}. Meta no deja cambiarlo: no la enciendas y créala otra vez.`);
     else if (enMeta.length === 1 && enMeta[0]) quedo.push(`El botón abre WhatsApp con el ${verWhatsApp(enMeta[0])}.${pedido ? "" : " Lo puso Meta: si no es ése, no se puede cambiar; crea la campaña otra vez con el número escogido."}`);
-    else aMano.push(`Mira el número de WhatsApp en el conjunto antes de encender${pedido ? `: tiene que ser ${verWhatsApp(pedido)}` : ": Meta puso el de la página"}. Si no es, no se puede cambiar: hay que crearla otra vez.`);
+    else aMano.push(`Mira el número de WhatsApp en el conjunto antes de encender${pedido ? `: tiene que ser ${verWhatsApp(pedido)}` : ": lo puso Meta y puede no ser el de la página"}. Si no es, no se puede cambiar: hay que crearla otra vez.`);
     aMano.push("Revisa el saludo y el mensaje ya escrito del chat: en el Ads Manager, en cada anuncio → «Plantilla de mensaje». Que el mensaje ya escrito nombre el producto, para saber de qué anuncio viene cada conversación.");
     aMano.push("Las preguntas frecuentes del chat déjalas sólo en campañas para quien ya conoce la marca: a quien llega por primera vez lo distraen de escribir.");
   }

@@ -100,7 +100,7 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
         copiar_de: texto("Sin borrador: empieza con una copia de una campaña creada desde el calendario (su id): conjuntos, piezas y textos."),
         destino: { type: "string", enum: Object.keys(DESTINOS), description: "formulario: el de Meta (objetivo OUTCOME_LEADS). local: gente cerca de un punto (OUTCOME_AWARENESS)." },
         formulario_id: texto("Con destino formulario (buscar_para_anuncios, formularios)."), inicio: texto("AAAA-MM-DD"), fin: texto("AAAA-MM-DD; \"\" la quita."), pixel_id: texto(),
-        whatsapp: texto("El número al que escriben (+507 6123-4567), con destino whatsapp. Meta no deja cambiarlo después: que lo diga la persona. \"\" pone el de la página."),
+        whatsapp: texto("El número al que escriben (+507 6123-4567), con destino whatsapp. Meta no deja cambiarlo después: que lo diga la persona. \"\" lo quita (lo pondría Meta, y puede no ser el de la página)."),
         categorias: lista({ type: "string", enum: CATEGORIAS_ESPECIALES.map((c) => c.id) }, "Sólo si es vivienda, empleo, finanzas o política."),
         conjuntos: lista({
           type: "object",
