@@ -1020,3 +1020,8 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   · **Facebook**: la portada va después de publicar (`POST /{video-id}/thumbnails`); si Meta la rechaza, sólo queda el aviso.
   **Sin probar contra Meta de verdad**: su documentación nombra `pages_manage_engagement`, que la app no pide.
   · Un carrusel que empieza por un video y las historias no se revisan (la API no les admite portada).
+- **Un video 4:5 puesto como reel NO se enseña en un marco 9:16 a sangre** (`conSuForma` en calendario/vistaRed.jsx). Los posts de
+  una imagen con música van como video 4:5 en una publicación de formato «reel»: «Ver el mes → Feed» los ampliaba a 9:16 y les
+  cortaba un 30 % de los lados, así que la pieza parecía mal hecha y el archivo estaba bien. En Instagram toma la forma del video
+  (se sabe al cargar sus metadatos: por eso `preload="metadata"` también con portada); en las demás, entero con bandas. Y la lista
+  de esa pantalla (`TiraMini`) enseña el cuadro de un video sin portada, en 3:4, no un cuadro vacío.

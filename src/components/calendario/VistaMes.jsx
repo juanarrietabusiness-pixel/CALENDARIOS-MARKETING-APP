@@ -719,12 +719,39 @@ function Feed({ base, feed, indice, actual, detalle, client, onIr, onAbrir, onDe
   );
 }
 
-/** La miniatura de la tira: la primera imagen (o la portada), sin ajustar; sin imagen, el icono del formato. */
+/** El primer cuadro de un video sin portada (lo que hoy saldría en el perfil). Sólo se lee al acercarse a la pantalla. */
+function MiniVideo({ src, segundo }) {
+  const ref = useRef(null);
+  const [cerca, setCerca] = useState(false);
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") { setCerca(true); return undefined; }
+    const io = new IntersectionObserver((xs) => { if (xs.some((x) => x.isIntersecting)) { setCerca(true); io.disconnect(); } }, { rootMargin: "200px" });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <video
+      ref={ref}
+      src={cerca ? src : undefined}
+      muted
+      playsInline
+      preload="metadata"
+      aria-hidden="true"
+      tabIndex={-1}
+      onLoadedMetadata={(e) => { e.currentTarget.currentTime = segundo > 0 ? segundo : 0.1; }}
+    />
+  );
+}
+
+/** La miniatura de la tira: la primera imagen (o la portada), sin ajustar; un video sin portada, su cuadro; sin nada, el icono. */
 function TiraMini({ post }) {
   const imagen = typeof post.portada === "string" && post.portada
     ? post.portada
     : (post.medios ?? []).find((m) => m?.src && m.tipo !== "video" && !/\.(mp4|mov|webm)(\?|$)/i.test(m.src))?.src || post.image || "";
-  return imagen ? <img src={imagen} alt="" loading="lazy" /> : <Icon name={FORMAT_ICONS[post.format] || "formatPost"} size={16} />;
+  if (imagen) return <img src={imagen} alt="" loading="lazy" />;
+  const video = (post.medios ?? []).find((m) => m?.src)?.src;
+  if (video) return <MiniVideo src={video} segundo={Number.isFinite(post.portadaMs) ? post.portadaMs / 1000 : 0} />;
+  return <Icon name={FORMAT_ICONS[post.format] || "formatPost"} size={16} />;
 }
 
 // ------------------------------------------------------------
