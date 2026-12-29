@@ -15,7 +15,7 @@
 // SIN PROBAR contra Meta real: la forma de lo leído es la de su documentación. Lo que no venga, no se afirma.
 // ============================================================
 
-import { normalizarBorrador, destinoDe, etiquetasDelAnuncio, MAX_CONJUNTOS, anunciosDelConjunto, variantesDe, whatsappDe, verWhatsApp } from "./anuncios.js";
+import { normalizarBorrador, destinoDe, etiquetasDelAnuncio, MAX_CONJUNTOS, anunciosDelConjunto, variantesDe, whatsappDe, verWhatsApp, conFeedEHistorias } from "./anuncios.js";
 
 const lista = (x) => (Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : []);
 const objeto = (x) => {
@@ -58,8 +58,10 @@ export function comprobarLoCreado({ borrador: entrada = {}, leido = null, avisos
   const sinWhatsApp = plataformas.length === conjuntos.length && conjuntos.length > 0 && plataformas.every((p) => !p.includes("whatsapp"));
   if (avisos.conWhatsApp || (hay && conjuntos.length > 0 && !sinWhatsApp)) {
     noQuedo.push("Las ubicaciones quedaron en automático, con WhatsApp incluido. Quítalo a mano: en cada conjunto → Ubicaciones → Manual → desmarca WhatsApp y deja las demás.");
+  } else if (sinWhatsApp && conjuntos.every((c) => conFeedEHistorias(objeto(c?.targeting)))) {
+    quedo.push("Los anuncios salen en el feed, las historias y los reels de Facebook e Instagram, y no en WhatsApp.");
   } else if (sinWhatsApp) {
-    quedo.push("Los anuncios salen en todas las ubicaciones menos WhatsApp.");
+    noQuedo.push("No se ve encendido el feed o las historias. Míralo a mano: en cada conjunto → Ubicaciones → marca feeds e historias.");
   }
 
   // Los retoques automáticos de Meta.

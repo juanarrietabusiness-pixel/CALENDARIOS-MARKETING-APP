@@ -1132,6 +1132,7 @@ describe("la revisión antes de publicar", () => {
     expect(r.comprobacion.noQuedo.join(" ")).toMatch(/desmarca WhatsApp/);
     const conjuntos = llamadas.filter((l) => l.ruta === "/act_111/adsets");
     expect(conjuntos).toHaveLength(2);
+    expect(JSON.parse(conjuntos[1].cuerpo.targeting)).not.toHaveProperty("facebook_positions");
     expect(JSON.parse(conjuntos[1].cuerpo.targeting).publisher_platforms).toBeUndefined();
     expect(llamadas.some((l) => l.metodo === "DELETE")).toBe(false);
   });

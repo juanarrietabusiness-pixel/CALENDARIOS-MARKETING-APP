@@ -955,3 +955,8 @@ y la Biblioteca.
   (2026-12-29) con presupuesto por conjunto; con presupuesto de campaña, SIN PROBAR.
 - **El número de WhatsApp de cada cliente se guarda** (`anuncios_clientes.whatsapp_anuncios`, 0107): la primera vez se escoge, después sale
   puesto (pantalla y Claude) y al crear queda el último que se usó. Un borrador de antes, sin número, no se crea hasta escogerlo.
+- **Quitar WhatsApp de las ubicaciones obliga a ESCRIBIR las posiciones de Facebook e Instagram** (`POSICIONES`, src/lib/anuncios.js). Con sólo
+  `publisher_platforms`, la documentación de Meta dice «todas las posiciones», pero en el Ads Manager cuatro conjuntos salieron con el
+  feed, Marketplace y las historias apagados (2026-12-29). Al crear se vuelve a leer y se dice si el feed y las historias quedaron. Una
+  posición que dependa del objetivo (columna derecha, video dentro de otros) haría rechazar el conjunto entero: no va en la lista. SIN
+  PROBAR contra Meta real con las posiciones escritas.
