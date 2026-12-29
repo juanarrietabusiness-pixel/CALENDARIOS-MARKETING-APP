@@ -119,4 +119,15 @@ describe("los modelos de Kie, contra su documentación", () => {
     const mov = pedidoKie(modeloPorId("kling-2-6-movimiento-kie"), { prompt: "p", ajustes: porDefecto(modeloPorId("kling-2-6-movimiento-kie")), inicio: ["https://yo"], videos: ["https://baile"] });
     expect(mov.input).toMatchObject({ input_urls: ["https://yo"], video_urls: ["https://baile"], character_orientation: "video", mode: "720p" });
   });
+
+  it("Muse Video 2: la imagen inicial va la primera y se dice en el pedido; sin sonido se pide callado; de 4 a 30 s", () => {
+    const m = modeloPorId("muse-video-2-kie");
+    const p = pedidoKie(m, { prompt: "Una cuna", ajustes: { ...porDefecto(m), sonido: "no", duration: "30" }, refs: ["https://producto"], inicio: ["https://cuadro"] });
+    expect(p.model).toBe("muse/video-2-0");
+    expect(p.input).toMatchObject({ reference_images: ["https://cuadro", "https://producto"], ratio: "9:16", resolution: "720p", duration: 30 });
+    expect(p.input.prompt).toBe("Use @Image1 as the first frame. Una cuna\nNo speech. No music.");
+    expect(pedidoKie(m, { prompt: "Una cuna", ajustes: porDefecto(m) }).input).toEqual({ prompt: "Una cuna", ratio: "9:16", resolution: "720p", duration: 8 });
+    expect(estimar(m, { duration: "8" })).toBeCloseTo(0.24);
+    expect(m.prioridad).toBeUndefined();
+  });
 });

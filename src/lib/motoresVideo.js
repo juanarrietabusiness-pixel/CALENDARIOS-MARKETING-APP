@@ -136,7 +136,9 @@ export function puntosPara(id, usos = []) {
  */
 function sirve(m, activos, { segundos = 0, conFotogramas = false, usos = [] } = {}) {
   if (!disponible(m, activos) || !FORTALEZAS[m.id]) return false;
-  if (FORTALEZAS[m.id].usos.movimiento) return usos.includes("movimiento");
+  // Copiar un movimiento sólo lo hace el que copia: que no lo gane otro por ser más barato.
+  const copia = Boolean(FORTALEZAS[m.id].usos.movimiento);
+  if (copia || usos.includes("movimiento")) return copia && usos.includes("movimiento");
   if (conFotogramas && !m.inicial) return false;
   // Alguien que habla en cuadro necesita voz en español: Seedance y Wan la inventan mal (`sinVozPropia`).
   if (usos.includes("dialogo") && !(FORTALEZAS[m.id].usos.dialogo > 0)) return false;

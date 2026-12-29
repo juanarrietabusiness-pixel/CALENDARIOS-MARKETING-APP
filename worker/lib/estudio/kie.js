@@ -283,6 +283,21 @@ export const MODELOS_KIE = Object.freeze({
     if (inicio.length) return { model: "minimax-h3/image-to-video", input: { ...comun, first_frame_url: inicio[0], ...(fin.length ? { last_frame_url: fin[0] } : {}) } };
     return { model: "minimax-h3/text-to-video", input: { ...comun, aspect_ratio: ajustes.aspectRatio || "9:16" } };
   },
+  "muse-video-2-kie": ({ prompt, ajustes, refs, inicio, videos }) => {
+    // Un solo modelo para todo. No hay `first_frame`: la imagen inicial va la PRIMERA y se dice en el pedido. Un campo de
+    // más (images, aspect_ratio…) es un 422: por eso `ratio` y nada que no esté en su documentación.
+    const imagenes = [...inicio.slice(0, 1), ...refs].slice(0, 20);
+    const antes = inicio.length ? "Use @Image1 as the first frame. " : "";
+    const despues = ajustes.sonido === "no" ? "\nNo speech. No music." : "";
+    return {
+      model: "muse/video-2-0",
+      input: {
+        prompt: `${antes}${prompt.slice(0, 31900)}${despues}`,
+        ratio: ajustes.aspectRatio || "9:16", resolution: "720p", duration: Math.min(30, Math.max(4, entero(ajustes.duration, 8))),
+        ...(imagenes.length ? { reference_images: imagenes } : {}), ...(videos.length ? { reference_videos: videos.slice(0, 1) } : {}),
+      },
+    };
+  },
   "pixverse-6-kie": ({ prompt, ajustes, inicio, fin }) => {
     const comun = { prompt, quality: ajustes.resolution || "720p", duration: entero(ajustes.duration, 10), generate_audio_switch: ajustes.sonido === "si" };
     if (inicio.length && fin.length) return { model: "pixverse-v6/transition", input: { ...comun, first_frame_image_url: inicio[0], last_frame_image_url: fin[0] } };
