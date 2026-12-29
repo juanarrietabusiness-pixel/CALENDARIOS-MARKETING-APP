@@ -49,6 +49,8 @@ import { conexionEfectiva, DELEGADA } from "./plataforma.js";
 import { hechosGuardados } from "./revisionPrevia.js";
 import { explicarErrorDeAnuncios, dondeFallo } from "../../src/lib/erroresMeta.js";
 import { comprobarLoCreado, CAMPOS_COMPROBAR } from "../../src/lib/despuesDeCrear.js";
+import { conCampanaExistente, leerConjuntosNuevos } from "./campanaExistente.js";
+import { campanaDelBorrador } from "../../src/lib/enCampana.js";
 import { revisionPrevia, rojosDeRevision } from "../../src/lib/revisionPrevia.js";
 
 export class ErrorAnuncios extends Error {
@@ -528,6 +530,9 @@ export const nivelCreativo = () => ({ retoques: 0, textoUnico: false, sinMapa: f
  * Crea la campaña → sus conjuntos → un creativo por anuncio → un anuncio por conjunto y creativo, TODO en pausa, y
  * apunta la campaña (con todos los ids, para activarla entera) y la acción en D1. Lo que valida la pantalla se valida
  * otra vez aquí: el borrador lo manda el navegador.
+ *
+ * Con `borrador.enCampana` no se crea campaña: los conjuntos nacen, en pausa, DENTRO de la que ya existe. Si algo falla
+ * se borran sólo los conjuntos nuevos; esa campaña no se borra ni se cambia nunca.
  */
 export async function crearCampana(env, token, acceso, { cliente, cuenta, borrador: entrada, usuario }) {
   const hoy = fechaEnZona(new Date(), cuenta.zona_horaria || "America/Panama");
@@ -544,7 +549,13 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
       400, { revision: rojos },
     );
   }
-  const borrador = normalizarBorrador(entrada);
+  let borrador = normalizarBorrador(entrada);
+  const existente = campanaDelBorrador(borrador);
+  if (existente) {
+    const r = await conCampanaExistente(env, token, cuenta, borrador);
+    if (r.problemas.length) throw new ErrorAnuncios(r.problemas.join(" "), 409);
+    borrador = r.borrador;
+  }
   const conjuntos = borrador.conjuntos.slice(0, MAX_CONJUNTOS);
   const anuncios = borrador.anuncios.slice(0, MAX_ANUNCIOS);
 
@@ -566,14 +577,13 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
   }
 
   const act = cuenta.externo_id;
-  let campanaId = null;
+  let campanaId = existente || null;
+  const idsConjuntos = [];
   // En qué nivel va la creación: si Meta dice que no, el aviso dice dónde (y que no quedó nada a medias).
   let paso = "campana";
   try {
-    const campana = await graph(env, token, `/${act}/campaigns`, { metodo: "POST", params: cuerpoCampana(borrador) });
-    campanaId = String(campana.id);
+    if (!existente) campanaId = String((await graph(env, token, `/${act}/campaigns`, { metodo: "POST", params: cuerpoCampana(borrador) })).id);
     paso = "conjunto";
-    const idsConjuntos = [];
     // Las ubicaciones van «todas menos WhatsApp». Nunca se probó contra Meta real: si rechaza el conjunto con esa
     // parte, se crea con las ubicaciones automáticas y se AVISA para quitar WhatsApp a mano.
     let conWhatsApp = false;
@@ -616,6 +626,15 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
     }
 
     const p = presupuestoDelBorrador(borrador);
+    if (existente) {
+      const nombre = borrador.enCampana.nombre || nombreBase;
+      await apuntar(acceso, {
+        clientId: cliente.id, campanaId, accion: "crear", usuario,
+        detalle: { nombre: `${idsConjuntos.length} ${idsConjuntos.length === 1 ? "conjunto" : "conjuntos"} en ${nombre}`, enCampana: true, conjuntos: idsConjuntos.length, anuncios: idsAnuncios.length },
+      });
+      const comprobacion = comprobarLoCreado({ borrador, leido: await leerConjuntosNuevos(env, token, idsConjuntos), avisos: { retoquesSinApagar, anadidosSinApagar, conWhatsApp, textosSinSubir, sinMapa: nivel.sinMapa } });
+      return { campana_id: campanaId, nombre, estado: "PAUSED", enCampana: true, conjuntos: idsConjuntos, anuncios: idsAnuncios, comprobacion, ...(retoquesSinApagar ? { retoquesSinApagar: true } : {}) };
+    }
     const fila = {
       id: uuid(), client_id: cliente.id, cuenta_id: act, campana_id: campanaId, conjunto_id: idsConjuntos[0],
       creativo_id: idsCreativos[0], anuncio_id: idsAnuncios[0], nombre: nombreBase,
@@ -648,7 +667,8 @@ export async function crearCampana(env, token, acceso, { cliente, cuenta, borrad
     // En pausa no gasta, pero una campaña a medias en la cuenta del
     // cliente es ruido: se borra (con sus hijos). Si el borrado también
     // falla, queda en pausa, que es lo seguro.
-    if (campanaId) await graph(env, token, `/${campanaId}`, { metodo: "DELETE" }).catch(() => {});
+    // Si la campaña ya existía, se borran SÓLO los conjuntos que se acaban de crear.
+    for (const id of existente ? idsConjuntos : [campanaId]) if (id) await graph(env, token, `/${id}`, { metodo: "DELETE" }).catch(() => {});
     // Dónde se quedó: el aviso dice en qué nivel falló y que no quedó nada a medias (`mensajeAnuncios`).
     if (e instanceof ErrorMeta) e.pasoAlCrear = paso;
     throw e;

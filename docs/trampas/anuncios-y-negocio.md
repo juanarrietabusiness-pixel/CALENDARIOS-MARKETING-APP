@@ -947,3 +947,7 @@ y la Biblioteca.
   Sin él, Meta pone el que tenga la página, y una campaña de Baby Caleb salió con el que no era. `borrador.whatsapp` se escoge
   antes, sale en Revisar y en el resumen de `crear_campana_anuncios`, y al crear se vuelve a leer. Meta no documenta el formato
   (se mandan sólo dígitos con código de país) ni qué contesta si el número no está vinculado: SIN PROBAR contra Meta real.
+- **Agregar conjuntos a una campaña que ya existe es el mismo borrador con `enCampana`** (src/lib/enCampana.js). `crearCampana` borra lo
+  que dejó a medias si algo falla: ahí borra SÓLO los conjuntos nuevos, nunca la campaña, que ya corre. No se guarda en
+  `campanas_anuncios` (es única por campaña y «Activar» encendería lo de otro). Con presupuesto de campaña, Meta no deja
+  presupuesto por conjunto: se dice y no se crea. «Lanzar» no va ahí: encendería la campaña entera. SIN PROBAR contra Meta real.

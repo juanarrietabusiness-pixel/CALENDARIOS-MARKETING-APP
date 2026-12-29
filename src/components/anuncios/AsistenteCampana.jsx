@@ -19,6 +19,7 @@ import { zonaDelEspacio } from "../../lib/zona";
 import { piezasPorSubir, conMedioSubido } from "../../lib/loteABorrador";
 import { tamanoDicho } from "../../lib/publicosMeta";
 import { CrearPublico } from "./PublicosMeta";
+import EnCampana from "./EnCampana";
 import NumeroWhatsApp from "./NumeroWhatsApp";
 import FormularioMeta from "./FormularioMeta";
 import PuntosDelMapa from "./PuntosDelMapa";
@@ -78,7 +79,8 @@ function PasoObjetivo({ b, poner, ids, pixelesCuenta, clientId }) {
         <label className="label" htmlFor={`${ids}-nombre`}>Nombre de la campaña</label>
         <input id={`${ids}-nombre`} className="input" value={b.nombre} maxLength={200} onChange={(e) => poner({ nombre: e.target.value })} placeholder="Ej.: Octubre · Ventas · Sofá cama" />
       </div>
-      <fieldset className="anu-fieldset">
+      <EnCampana clientId={clientId} valor={b.enCampana} poner={poner} />
+      {!b.enCampana?.id && <fieldset className="anu-fieldset">
         <legend className="label">¿Qué quieres conseguir?</legend>
         <div className="anu-objetivos">
           {Object.entries(OBJETIVOS).map(([id, o]) => (
@@ -89,7 +91,7 @@ function PasoObjetivo({ b, poner, ids, pixelesCuenta, clientId }) {
             </label>
           ))}
         </div>
-      </fieldset>
+      </fieldset>}
       {destinos.length > 1 && (
         <fieldset className="anu-fieldset">
           <legend className="label">¿A dónde lleva el anuncio?</legend>
@@ -582,7 +584,7 @@ function PasoRevisar({ b, cuenta, poner, revision, revisando, falloRevision, onI
   const enMeta = deConjunto.reduce((s, n) => s + n, 0);
   const lugares = (pub) => [...(pub.puntos ?? []).map((p) => `a ${p.radio} km de ${p.nombre || `${p.lat}, ${p.lng}`}`), ...pub.paises.map(nombrePais), ...pub.ciudades.map((c) => `${c.nombre}${c.radio ? ` (+${c.radio} km)` : ""}`)].join(", ");
   const filas = [
-    ["Campaña", b.nombre],
+    ["Campaña", b.enCampana?.id ? `Dentro de «${b.enCampana.nombre}», que ya existe` : b.nombre],
     ["Objetivo", `${obj?.nombre}${destinoDe(b) !== "web" ? ` · ${DESTINOS[destinoDe(b)].nombre}${destinoDe(b) === "formulario" && b.formularioNombre ? ` «${b.formularioNombre}»` : ""}` : ""}`],
     ...(destinoDe(b) === "whatsapp" ? [["WhatsApp", verWhatsApp(b.whatsapp) || "Sin escoger: el que tenga la página"]] : []),
     ["Categoría especial", b.categorias.length ? CATEGORIAS_ESPECIALES.filter((c) => b.categorias.includes(c.id)).map((c) => c.nombre).join(", ") : "Ninguna"],
@@ -679,7 +681,7 @@ export default function AsistenteCampana({
   const [creando, setCreando] = useState(false);
   const [fallo, setFallo] = useState("");
   const [aviso, setAviso] = useState("");
-  const [modo, setModo] = useState("borrador");
+  const [escogido, setModo] = useState("borrador");
   const [borradorId, setBorradorId] = useState(borradorInicial);
   const [confirmar, setConfirmar] = useState(null);
   const [pixelesCuenta, setPixeles] = useState(null);
@@ -687,6 +689,8 @@ export default function AsistenteCampana({
 
   // Estable: el sondeo de los videos depende de ella y no debe reiniciarse con cada tecla.
   const poner = useCallback((cambios) => setB((p) => ({ ...p, ...(typeof cambios === "function" ? cambios(p) : cambios) })), []);
+  // Los conjuntos de una campaña que ya existe nacen en pausa: «lanzar» encendería la campaña entera.
+  const modo = b.enCampana?.id && escogido === "lanzar" ? "pausa" : escogido;
   const errores = validarBorrador(b, { moneda: cuenta.moneda, minimoDiario: cuenta.minimoDiario, hoy });
   // La revisión antes de publicar: las luces se pintan aquí con los HECHOS que averiguó el servidor (cuenta, página,
   // WhatsApp, píxel, enlace, precios). Sin hechos todavía, lo que depende de ellos sale «revísalo tú».
@@ -797,7 +801,7 @@ export default function AsistenteCampana({
         onGuardado?.({ modo, borrador: r, cerrar: false });
       } else {
         const r = await crearEnMeta();
-        onGuardado?.({ modo, campana: r, cerrar: true, aviso: `«${r.nombre}» está en Meta, en pausa. No gasta hasta activarla.${avisoRetoques(r)}` });
+        onGuardado?.({ modo, campana: r, cerrar: true, aviso: r.enCampana ? `Los conjuntos nuevos están en «${r.nombre}», en pausa. No gastan hasta encender cada conjunto y sus anuncios.${avisoRetoques(r)}` : `«${r.nombre}» está en Meta, en pausa. No gasta hasta activarla.${avisoRetoques(r)}` });
       }
     } catch (e) { setFallo(e.message); }
     setCreando(false);
@@ -825,7 +829,7 @@ export default function AsistenteCampana({
     } catch (e) { setFallo(e.message); }
   };
 
-  const modos = Object.entries(MODOS_GUARDAR).filter(([id]) => id !== "lanzar" || puedeLanzar);
+  const modos = Object.entries(MODOS_GUARDAR).filter(([id]) => id !== "lanzar" || (puedeLanzar && !b.enCampana?.id));
   const anuncioPrevio = b.anuncios[Math.min(activo, b.anuncios.length - 1)];
 
   return (

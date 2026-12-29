@@ -302,6 +302,7 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     difundir(env, acceso.ownerId, { tipo: "anuncios", clientId: cliente.id, por: firma(usuario, req) });
     return json({
       id: fila.campana_id, nombre: fila.nombre, estado: fila.estado,
+      ...(fila.enCampana ? { enCampana: true } : {}),
       ...(fila.retoquesSinApagar ? { retoquesSinApagar: true } : {}),
       // Qué quedó en Meta, qué no y qué falta a mano (se volvió a leer la campaña recién creada).
       ...(fila.comprobacion ? { comprobacion: fila.comprobacion } : {}),

@@ -145,6 +145,15 @@ export function revisionPrevia({ borrador: entrada = {}, moneda = "USD", minimoD
   if (!errores.length) poner({ id: "completo", grupo: "campana", luz: "verde", titulo: "No falta ningún dato", texto: "Objetivo, fechas, presupuesto, públicos y anuncios están completos." });
   errores.forEach((e, i) => poner({ id: `falta:${i}`, grupo: "campana", luz: "rojo", titulo: e.mensaje, texto: "", paso: e.paso, campo: e.campo, ...(e.indice != null && e.paso === 3 ? { anuncio: e.indice } : {}) }));
 
+  // Conjuntos para una campaña que ya existe: lo que ella no admite se dice antes (lo lee el servidor de Meta).
+  if (b.enCampana) {
+    const c = hechos.enCampana;
+    const cual = `«${c?.nombre || b.enCampana.nombre || b.enCampana.id}»`;
+    if (!c) poner({ id: "en-campana", grupo: "campana", luz: "manual", titulo: `Los conjuntos van dentro de ${cual}`, texto: "No se pudo leer esa campaña. Al crear se comprueba que los admita." });
+    else if (c.problemas?.length) c.problemas.forEach((t, i) => poner({ id: `en-campana:${i}`, grupo: "campana", luz: "rojo", paso: 1, titulo: `No se pueden agregar conjuntos a ${cual}`, texto: t }));
+    else poner({ id: "en-campana", grupo: "campana", luz: "verde", titulo: `Los conjuntos van dentro de ${cual}`, texto: `Nacen en pausa${c.encendida ? " aunque la campaña esté encendida" : ""}, y lo que ya corre no se toca.` });
+  }
+
   const todoElTexto = sinTildes([b.nombre, ...b.anuncios.flatMap(textosDe)].join(" \n "));
   const marcadas = new Set(Array.isArray(b.categorias) ? b.categorias : []);
   const sugeridas = SENALES_CATEGORIA.filter((c) => c.re.test(todoElTexto) && !marcadas.has(c.id));

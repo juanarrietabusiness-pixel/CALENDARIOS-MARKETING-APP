@@ -45,6 +45,7 @@ export function comprobarLoCreado({ borrador: entrada = {}, leido = null, avisos
   if (hay) {
     const enPausa = String(leido.status ?? "").toUpperCase() === "PAUSED";
     if (enPausa) quedo.push("La campaña está en pausa: no gasta hasta que la enciendas.");
+    if (b.enCampana && conjuntos.length && [...conjuntos, ...anuncios].every((x) => String(x?.status ?? "").toUpperCase() === "PAUSED")) quedo.push(`Los conjuntos nuevos y sus anuncios están en pausa dentro de «${b.enCampana.nombre}»; lo que ya corría no se tocó.`);
     if (conjuntos.length === nConjuntos && anuncios.length === nAnuncios) {
       quedo.push(`Se crearon ${plural(nConjuntos, "conjunto", "conjuntos")} y ${plural(nAnuncios, "anuncio", "anuncios")}, como en el borrador.`);
     } else if (conjuntos.length || anuncios.length) {

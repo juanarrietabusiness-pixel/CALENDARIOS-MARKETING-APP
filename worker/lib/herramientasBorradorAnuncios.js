@@ -21,6 +21,7 @@ import { ahora, uuid } from "./ids.js";
 import { claveDelCliente } from "./estudio/archivos.js";
 import { localDe } from "./configIA.js";
 import { numeroWhatsApp } from "../../src/lib/enviarCliente.js";
+import { categoriasDeCampana, problemasDeCampana } from "../../src/lib/enCampana.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
 import { mediosDe } from "../../src/lib/publicacion.js";
 import {
@@ -95,6 +96,8 @@ export const DEFINICIONES_BORRADOR = Object.freeze([
       type: "object",
       properties: {
         cliente: clienteP, borrador: borradorP, nombre: texto(), objetivo: { type: "string", enum: Object.keys(OBJETIVOS) },
+        en_campana: texto("Para AGREGAR conjuntos a una campaña que ya existe: su id (ver_anuncios). No crea otra: nacen en pausa dentro de ésa, con su objetivo. \"\" vuelve a campaña nueva."),
+        copiar_de: texto("Sin borrador: empieza con una copia de una campaña creada desde el calendario (su id): conjuntos, piezas y textos."),
         destino: { type: "string", enum: Object.keys(DESTINOS), description: "formulario: el de Meta (objetivo OUTCOME_LEADS). local: gente cerca de un punto (OUTCOME_AWARENESS)." },
         formulario_id: texto("Con destino formulario (buscar_para_anuncios, formularios)."), inicio: texto("AAAA-MM-DD"), fin: texto("AAAA-MM-DD; \"\" la quita."), pixel_id: texto(),
         whatsapp: texto("El número al que escriben (+507 6123-4567), con destino whatsapp. Meta no deja cambiarlo después: que lo diga la persona. \"\" pone el de la página."),
@@ -414,11 +417,31 @@ export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscar
         }
         const cuenta = await cuentaDe(c);
         let b = normalizarBorrador(f ? JSON.parse(f.borrador || "{}") : borradorVacio(hoyDe(cuenta)));
+        if (e.copiar_de) {
+          if (f) throw new ErrorMCP("copiar_de empieza un borrador nuevo: llámalo sin borrador.");
+          const de = await acceso.leerUno("campanas_anuncios", { campana_id: String(e.copiar_de), client_id: c.id });
+          if (!de) throw new ErrorMCP(`La campaña ${e.copiar_de} de ${c.name} no se creó desde el calendario: no hay de dónde copiarla.`);
+          const hoy = hoyDe(cuenta);
+          b = normalizarBorrador(JSON.parse(de.borrador || "{}"));
+          b = { ...b, inicio: b.inicio > hoy ? b.inicio : hoy, fin: b.fin > hoy ? b.fin : "" };
+        }
         for (const [k, de] of [["nombre", "nombre"], ["objetivo", "objetivo"], ["destino", "destino"], ["inicio", "inicio"], ["fin", "fin"], ["pixelId", "pixel_id"]]) {
           if (e[de] !== undefined) b[k] = String(e[de] ?? "");
         }
         if (e.formulario_id !== undefined && String(e.formulario_id) !== String(b.formularioId ?? "")) { b.formularioId = String(e.formulario_id ?? ""); b.formularioNombre = ""; }
         if (e.whatsapp !== undefined) b.whatsapp = await numeroDicho(e.whatsapp);
+        if (e.en_campana === "") b.enCampana = null;
+        else if (e.en_campana !== undefined) {
+          if (!/^\d{1,30}$/.test(String(e.en_campana))) throw new ErrorMCP("en_campana es el id de la campaña, como lo da ver_anuncios.");
+          const { token, cuenta: suya } = await conToken(lib, c);
+          const { leerCampanaExistente } = await import("./campanaExistente.js");
+          const campana = await leerCampanaExistente(env, token, suya, String(e.en_campana));
+          // El objetivo es el de la campaña: un conjunto no puede tener otro.
+          const b2 = { ...b, objetivo: campana.objective, ...categoriasDeCampana(campana), enCampana: { id: String(campana.id), nombre: String(campana.name ?? "") }, nombre: b.nombre || String(campana.name ?? "").slice(0, 200) };
+          const problemas = problemasDeCampana(campana, b2);
+          if (problemas.length) throw new ErrorMCP(`A «${campana.name}» no se le pueden agregar conjuntos desde aquí: ${problemas.join(" ")}`);
+          b = b2;
+        }
         if (Array.isArray(e.categorias)) b.categorias = e.categorias;
 
         // Una subida por archivo y llamada; Meta se toca sólo si hay algo que subir.
