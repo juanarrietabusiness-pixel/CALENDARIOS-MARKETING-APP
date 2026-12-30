@@ -522,6 +522,13 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
   } catch (e) {
     console.error("revisión 3Q: qué publicación es cada anuncio", cliente.id, e);
   }
+  // Qué ángulo del estudio lleva cada anuncio, para decir qué duda responde el mejor (src/lib/porQueGano.js). Un extra.
+  try {
+    const { dudasDeLosAnuncios } = await import("./dudasAnuncios.js");
+    salida.mensajes = await dudasDeLosAnuncios(acceso, cliente.id, salida.campanas.flatMap((c) => c.anuncios ?? []), fila?.cuadro);
+  } catch (e) {
+    console.error("revisión 3Q: qué duda responde cada anuncio", cliente.id, e);
+  }
   const aEscribir = { ...(pauta?.cambios ?? {}), ...(marcar ? { revisada_at: ahora() } : {}) };
   if (Object.keys(aEscribir).length) await escribirFila(acceso, cliente.id, fila, aEscribir);
   return salida;

@@ -1045,3 +1045,6 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   «mirar atrás» `(?<…)`: antes de iOS 16.4 es un error de sintaxis y la página entera se queda en blanco.
 - **Sin conexión no es «enlace no válido»**: el error de `publico()` lleva `.estado` (0 = sin red) y sólo 400/404 dicen que el
   enlace no sirve.
+- **La auditoría de perfil por MCP es la de la pantalla** (`generarAuditoria`): sin `confirmado: true` sólo dice qué haría, porque la escribe
+  la IA del calendario. No marca nada como aplicado ni abre el enlace público: eso lo hace la persona. Un prospecto se lee por
+  business_discovery, así que tiene que ser cuenta de empresa o de creador.

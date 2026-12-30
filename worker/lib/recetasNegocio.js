@@ -39,7 +39,7 @@ export const RECETAS_NEGOCIO = Object.freeze([
     controles: ["Las fechas que importan a este negocio", "Ningún precio que no esté guardado", "Una pieza de muestra aprobada antes de hacer las demás"],
     instrucciones: [
       "1. ver_calendario del mes, mi_mercado y ver_resultados: qué hay, qué vende y qué funcionó.",
-      "2. Propón el mes en pocas líneas: el objetivo, dos o tres temas y las fechas. Con su «sí», plan con estrategia.",
+      "2. Propón el mes en pocas líneas: el objetivo, dos o tres temas y las fechas. Con su «sí», guia_de_pieza con pieza estrategia (su método y el codigo) y plan con estrategia.",
       "3. plan sin datos: cuánto y cuándo publica, y debajo «YA SE SABE» y «PREGUNTA SÓLO ESTO»: no repitas lo que ya contestó; pregunta sólo lo que falta y guárdalo (semana: respuestas). Dile cuántas piezas son y de qué formato. Con su «sí», plan con poner y el mes.",
       `4. Por tandas hasta que no queden: ${TEXTOS}`,
       "5. revisar_mes y arregla lo que diga. Enséñale el mes por semanas y pregunta qué cambiaría.",

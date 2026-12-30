@@ -9,6 +9,10 @@
 .cmp-concentracion { margin: 0; font-size: var(--fs-sm); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-2); border-left: 3px solid var(--border); }
 .cmp-concentracion[data-tono="mal"] { border-left-color: var(--danger); }
 .cmp-concentracion[data-tono="ok"] { border-left-color: var(--success); }
+.cmp-gano { padding: var(--sp-3); border-radius: var(--radius); background: var(--surface-2); display: grid; gap: var(--sp-2); font-size: var(--fs-sm); }
+.cmp-gano h3 { margin: 0; font-size: var(--fs-md); }
+.cmp-gano p { margin: 0; }
+.cmp-gano ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); display: grid; gap: var(--sp-1); }
 /* Lo que dice el anuncio, bajo su nombre: dos líneas como mucho. */
 .cmp-dice { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 34ch; white-space: normal; }
 .cmp-tabla td[data-col="fechas"] { white-space: nowrap; }

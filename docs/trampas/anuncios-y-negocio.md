@@ -971,3 +971,7 @@ y la Biblioteca.
   ya existe, y si Meta devolviera un id se para. Es la validación de campos: que la pase no garantiza la revisión del anuncio.
 - **Encender un conjunto recién agregado enciende sus anuncios** (`anunciosPorEncender`): sólo si NINGUNO está encendido. Si hay alguno
   encendido, los que están en pausa los pausó alguien. Primero los anuncios y al final el conjunto: si uno falla, no gasta nada.
+- **«Por qué ganó» no adivina** (src/lib/porQueGano.js): compara sólo anuncios con el MISMO tipo de resultado, sin los de poco gasto y con
+  cinco resultados o más; a menos de un 10 % «van parejos» y no hay ganador. El porqué son los pasos donde supera en un 20 % la mediana
+  de los demás; si no hay, lo dice. La duda sale del ángulo del estudio (cuadro o plan) y nunca del texto: por MCP, Claude recibe el
+  texto y las dudas del estudio para PROPONERLA. Con menos de 50 resultados avisa que es una señal.

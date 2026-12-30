@@ -10,7 +10,9 @@
 //                     marca cambia, caduca y el Claude vuelve a pedir el manual.
 //   estilos_de_marca  El catálogo (los estilos del catálogo y lo que ya estaba en el kit) y las temporadas.
 //   guardar_estilo / quitar_estilo   Cambiar el catálogo: con CANDADO (worker/lib/marca/candado.js).
-//   temporada         Los ajustes de temporada: LIBRES, como la estrategia del mes (no cambian la base de la marca).
+//   temporada         Los ajustes de temporada: LIBRES (no cambian la base de la marca).
+//   proponer_estilo_visual   Para la marca que NO tiene estilo: los datos y el método para proponerlo (estiloInicial.js).
+//   La estrategia y las campañas pasan la puerta con SU método (metodos.js), no con el manual de cualquier pieza.
 // ============================================================
 
 import { ESTILOS_FABRICA, fabricaDe, estiloDesdeFabrica, estiloDeRespaldo } from "../../../src/lib/estilosFabrica.js";
@@ -21,6 +23,7 @@ import { secretoDeVista } from "../medioVista.js";
 import { sha256, ahora } from "../ids.js";
 import { NULO } from "../acceso.js";
 import { CANDADO } from "./candado.js";
+import { MANUALES_DE_METODO, METODO_DE_HERRAMIENTA, PUERTA_SEGUN, metodoDe } from "./metodos.js";
 import { difundir } from "../vivo.js";
 import { kitDe, guardarKit } from "../estudio/kit.js";
 import { miniaturaDe } from "../estudio/miniaturas.js";
@@ -28,6 +31,7 @@ import { pautasDe } from "../cerebro/cerebro.js";
 import { correccionesDelCliente } from "../estudio/fichas.js";
 import { sumarDias } from "../../../src/lib/agenda.js";
 import { bloqueDeMarca } from "../../../src/lib/kitMarca.js";
+import { lineaDeLexico } from "../../../src/lib/lexico.js";
 import {
   PIEZAS_ESTILO, IDS_PIEZA, IDS_METODO, METODOS_ESTILO, catalogoCompleto, resolverEstilo, textoDelEstilo, temporadasActivas,
   textoDeTemporada, caminoDeLaPieza, limpiarEstiloMarca, limpiarEstilosMarca, limpiarTemporada, limpiarTemporadas,
@@ -47,26 +51,31 @@ const corto = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " ").trim();
 
 /**
  * Las herramientas que escriben y NO pasan por la puerta: no son contenido (tareas, ideas, la papelera, el negocio, los
- * anuncios del Ads Manager), son la salida de emergencia (cancelar_programacion), tienen su propio candado (los cambios
- * de marca: se proponen), son libres por decisión de Juan (estrategia_del_mes, temporada) o las llama la vista previa,
- * no el modelo. TODA otra herramienta que escribe pide el código: una nueva entra con puerta.
+ * pausar o encender del Ads Manager), son la salida de emergencia (cancelar_programacion), tienen su propio candado (los
+ * cambios de marca: se proponen), son libres por decisión de Juan (temporada) o las llama la vista previa, no el modelo.
+ * TODA otra herramienta que escribe pide el código: una nueva entra con puerta. Las de `PUERTA_SEGUN` (metodos.js) lo
+ * piden sólo en la llamada que escribe; la estrategia del mes y las campañas, el de SU método (decisión de Juan, 2026-12-30).
  */
 export const EXENTAS_PUERTA = Object.freeze(new Set([
   "crear_tarea", "completar_tarea", "anadir_idea", "cancelar_programacion",
   "mover_a_papelera", "recuperar_de_papelera", "vaciar_papelera", "borrar_carpeta", "ordenar_galeria",
-  "guardar_numeros_negocio", "ajustar_plan_campanas", "estrategia_del_mes", "acta_de_edicion", "previsualizar_voz",
+  "guardar_numeros_negocio", "acta_de_edicion", "previsualizar_voz",
   "temporada", "plan_semanal", "fechas_del_negocio",
   // El catálogo de la plataforma (worker/lib/herramientasCatalogo.js): no es contenido de un cliente.
   "publicar_estilo", "quitar_estilo_publicado", "catalogo_de_empresa", "plantilla_de_plan",
-  // El Ads Manager: tienen su propio permiso (puede_lanzar) y no crean piezas del calendario.
-  "pausar_anuncios", "activar_anuncios", "cambiar_presupuesto_anuncios", "crear_campana_anuncios",
-  "plan_a_borrador_anuncios", "editar_borrador_anuncios", "agregar_anuncio",
+  // El Ads Manager sobre lo que YA existe: tienen su propio permiso (puede_lanzar). Pausar no puede esperar a leer nada.
+  "pausar_anuncios", "activar_anuncios", "cambiar_presupuesto_anuncios",
+  // Analiza y propone (worker/lib/herramientasAuditorias.js): no escribe contenido de nadie.
+  "auditar_perfil",
   // Las que sólo llama la vista previa del chat (MCP Apps), no el modelo.
   "me_gusta_pieza", "vista_encargo", "vista_medios", "vista_trabajo", "vista_video",
 ]));
 
 /** Si una herramienta pasa por la puerta del manual: escribe, no está exenta y no es un cambio de marca (ésos se proponen). Pura. */
-export const pidePuerta = (h) => Boolean(h?.name) && !h.annotations?.readOnlyHint && !EXENTAS_PUERTA.has(h.name) && !(h.name in CANDADO);
+export const pidePuerta = (h) => Boolean(h?.name) && !h.annotations?.readOnlyHint && !EXENTAS_PUERTA.has(h.name) && !(h.name in CANDADO) && !(h.name in PUERTA_SEGUN);
+
+/** Si ESTA llamada pide el código: siempre en las de la puerta, y en las de `PUERTA_SEGUN` sólo cuando escribe. Pura. */
+export const pideCodigo = (h, argumentos = {}) => pidePuerta(h) || Boolean(PUERTA_SEGUN[h?.name]?.(argumentos ?? {}));
 
 const PROPIEDAD_CODIGO = Object.freeze({
   type: "string",
@@ -75,11 +84,16 @@ const PROPIEDAD_CODIGO = Object.freeze({
 
 /** La definición como la ve Claude: las que pasan por la puerta llevan `codigo_manual` (requerido). Pura. */
 export function conCodigoManual(h) {
-  if (!pidePuerta(h)) return h;
   const schema = h.inputSchema ?? { type: "object", properties: {} };
+  const metodo = METODO_DE_HERRAMIENTA[h.name];
+  const cual = metodo ? `de manual_de_pieza del cliente con pieza: ${metodo}` : "de manual_de_pieza del cliente";
+  if (h.name in PUERTA_SEGUN) {
+    return { ...h, description: `${h.description ?? ""} Para ${metodo === "estrategia" ? "guardar" : "crearlo o cambiarlo"} pide codigo_manual (${cual}).`.trim(), inputSchema: { ...schema, properties: { ...(schema.properties ?? {}), codigo_manual: PROPIEDAD_CODIGO } } };
+  }
+  if (!pidePuerta(h)) return h;
   return {
     ...h,
-    description: `${h.description ?? ""} Pide codigo_manual (de manual_de_pieza del cliente).`.trim(),
+    description: `${h.description ?? ""} Pide codigo_manual (${cual}).`.trim(),
     inputSchema: { ...schema, properties: { ...(schema.properties ?? {}), codigo_manual: PROPIEDAD_CODIGO }, required: [...new Set([...(schema.required ?? []), "codigo_manual"])] },
   };
 }
@@ -93,17 +107,18 @@ export async function versionDelManual(acceso, cliente) {
 }
 
 /** El código del manual de un cliente (firmado: no se puede inventar). */
-export async function codigoDelManual(env, acceso, cliente) {
+export async function codigoDelManual(env, acceso, cliente, { metodo = "" } = {}) {
   const secreto = await secretoDeVista(env);
-  return firmarCon(secreto, USO, { o: acceso.ownerId, c: cliente.id, v: await versionDelManual(acceso, cliente) }, VIDA_CODIGO_MS);
+  return firmarCon(secreto, USO, { o: acceso.ownerId, c: cliente.id, v: await versionDelManual(acceso, cliente), ...(metodo ? { m: metodo } : {}) }, VIDA_CODIGO_MS);
 }
 
 /**
  * Comprueba un código: firmado por este servidor, de este espacio, no caducado y con la versión de HOY del manual de su
- * cliente. `clienteId` (si se sabe de qué cliente es la llamada) tiene que ser el del código.
+ * cliente. `clienteId` (si se sabe de qué cliente es la llamada) tiene que ser el del código. `metodo`: el que hay que
+ * haber leído (estrategia o campana); el código de una pieza no lo demuestra.
  * → { ok: true, clientId } | { ok: false, motivo }.
  */
-export async function comprobarCodigo(env, acceso, codigo, { clienteId = null, tolerante = false } = {}) {
+export async function comprobarCodigo(env, acceso, codigo, { clienteId = null, tolerante = false, metodo = "" } = {}) {
   if (!codigo) return { ok: false, motivo: "falta" };
   const secreto = await secretoDeVista(env).catch(() => null);
   if (!secreto) return { ok: false, motivo: "sin-secreto" };
@@ -115,19 +130,23 @@ export async function comprobarCodigo(env, acceso, codigo, { clienteId = null, t
   // `tolerante` (el conector corto de un negocio, M9): quien trabaja es quien cambia su marca, y que un retoque a mitad
   // de una tanda la obligue a releerlo todo sólo la frena. El código sigue caducando por tiempo.
   if (!tolerante && (await versionDelManual(acceso, c)) !== d.v) return { ok: false, motivo: "caducado", cliente: c };
+  if (metodo && d.m !== metodo) return { ok: false, motivo: "otro-metodo", cliente: c };
   return { ok: true, clientId: c.id };
 }
 
 /** El texto que devuelve la puerta cuando falta el código o no vale. Pura. */
 export function textoDePuerta(nombre, motivo) {
+  const metodo = METODO_DE_HERRAMIENTA[nombre];
+  const que = metodo === "estrategia" ? "guardar la estrategia de un mes" : "preparar, cambiar o crear una campaña";
   const porque = {
-    falta: "Antes de crear, cambiar, subir o programar contenido de un cliente hay que leer su manual.",
+    ...(metodo ? { "otro-metodo": `Ese código es del manual de otra cosa: para ${que} hay que leer su método.` } : {}),
+    falta: metodo ? `NO SE GUARDÓ NADA. Antes de ${que} hay que leer el método y el manual de la marca.` : "Antes de crear, cambiar, subir o programar contenido de un cliente hay que leer su manual.",
     invalido: "Ese codigo_manual no es válido.",
     "otro-cliente": "Ese codigo_manual es de OTRO cliente: cada cliente tiene su manual.",
     caducado: "La marca de este cliente cambió desde que leíste su manual (o el código caducó): léelo otra vez.",
     "sin-secreto": "No pude comprobar el código ahora.",
   }[motivo] ?? "Hace falta el manual del cliente.";
-  return `${porque} Llama a manual_de_pieza (cliente y tipo de pieza), sigue lo que dice y repite ${nombre} con los MISMOS datos más codigo_manual: el código que te dé. No hace falta preguntarle nada a la persona para esto.`;
+  return `${porque} Llama a manual_de_pieza (${metodo ? `cliente y pieza: "${metodo}"` : "cliente y tipo de pieza"}), sigue lo que dice y repite ${nombre} con los MISMOS datos más codigo_manual: el código que te dé. No hace falta preguntarle nada a la persona para esto.`;
 }
 
 /** Lo publicado en las últimas semanas, en texto: formatos, largo de los captions, cómo arrancan, hashtags. */
@@ -198,14 +217,18 @@ async function ejemplosDe(env, acceso, cliente, estilo) {
 }
 
 const clienteP = { type: "string", description: "Nombre o ID del cliente (de listar_clientes)." };
-const piezaP = { type: "string", enum: IDS_PIEZA, description: `El tipo de pieza: ${IDS_PIEZA.map((p) => `${p} (${PIEZAS_ESTILO[p]})`).join(", ")}.` };
+const IDS_METODO_MANUAL = Object.keys(MANUALES_DE_METODO);
+const piezaP = {
+  type: "string", enum: [...IDS_PIEZA, ...IDS_METODO_MANUAL],
+  description: `El tipo de pieza: ${IDS_PIEZA.map((p) => `${p} (${PIEZAS_ESTILO[p]})`).join(", ")}. O el método de lo que no es una pieza: estrategia (antes de guardar la del mes) y campana (antes de preparar o crear una campaña de anuncios).`,
+};
 const soloLectura = { readOnlyHint: true, openWorldHint: false };
 const escribe = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
 export const DEFINICIONES_MARCA = Object.freeze([
   {
     name: "manual_de_pieza",
-    description: "EL MANUAL DE LA MARCA PARA UNA PIEZA: LLÁMALO ANTES DE CREAR, CAMBIAR, SUBIR O PROGRAMAR CONTENIDO DE UN CLIENTE. "
+    description: "EL MANUAL DE LA MARCA PARA UNA PIEZA: LLÁMALO ANTES DE CREAR, CAMBIAR, SUBIR O PROGRAMAR CONTENIDO DE UN CLIENTE, y (con pieza estrategia o campana) ANTES DE GUARDAR LA ESTRATEGIA DEL MES O PREPARAR UNA CAMPAÑA. "
       + "Da en una respuesta lo esencial de su kit, sus pautas (reglas que se cumplen SIEMPRE), la temporada activa, el ESTILO que le "
       + "toca a esa pieza (lo escoge el calendario: sus reglas, su método de producción, ejemplos en miniatura), lo publicado en las "
       + "últimas 4 semanas, lo que funcionó y el camino a seguir, y el CÓDIGO DEL MANUAL: las herramientas que escriben lo piden en "
@@ -230,6 +253,13 @@ export const DEFINICIONES_MARCA = Object.freeze([
       + "que ya estaba en su kit: plantillas, estilos de video y de edición— y sus AJUSTES DE TEMPORADA. Para ver uno entero, «estilo» "
       + "con su id o su nombre. No gasta nada.",
     inputSchema: { type: "object", properties: { cliente: clienteP, estilo: { type: "string", description: "Opcional: id o nombre de uno." } }, required: ["cliente"] },
+    annotations: soloLectura,
+  },
+  {
+    name: "proponer_estilo_visual",
+    description: "Para una marca que TODAVÍA NO TIENE estilo visual: reúne su estudio de mercado, sus productos y lo esencial de la marca, y da el método para que TÚ le propongas uno (paleta, letras, composición, lo que nunca se hace) con una muestra. "
+      + "Se guarda con guardar_estilo y queda PROPUESTO. Si la marca ya tiene estilo, lo dice y no cambia nada. No gasta.",
+    inputSchema: { type: "object", properties: { cliente: clienteP }, required: ["cliente"] },
     annotations: soloLectura,
   },
   {
@@ -305,10 +335,48 @@ export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }
   let fabricaLeida = null;
   const fabricaDelEspacio = () => (fabricaLeida ??= env?.DB ? estilosDeEspacio(env.DB, acceso.ownerId).catch(() => ESTILOS_FABRICA) : Promise.resolve(ESTILOS_FABRICA));
 
+  /** El manual de lo que no es una pieza: la marca, sus pautas y el método de la estrategia o de las campañas. */
+  async function manualDeMetodo(c, metodo) {
+    const kit = kitDe(c);
+    const hoy = await hoyDe(acceso);
+    const [pautas, publicado, funciono, codigo] = await Promise.all([
+      pautasDe(env, acceso, c.id), loPublicado(acceso, c, hoy), loQueFunciono(acceso, c, hoy), codigoDelManual(env, acceso, c, { metodo }),
+    ]);
+    const temporadas = temporadasActivas(kit, hoy);
+    const { lineas, camino } = metodoDe(metodo);
+    const texto = [
+      `MANUAL DE ${c.name.toUpperCase()} · ${MANUALES_DE_METODO[metodo]}`,
+      `CODIGO_MANUAL (pásalo en codigo_manual; vale para ${metodo === "estrategia" ? "guardar la estrategia" : "preparar y crear campañas"} de ${c.name} y para sus piezas mientras su marca no cambie): ${codigo}`,
+      "",
+      "1. LA MARCA (obligatoria)",
+      bloqueDeMarca(kit) || "El kit no tiene paleta, letras ni reglas guardadas: no las inventes; pregúntale a la persona.",
+      lineaDeLexico(kit.lexico),
+      "",
+      "2. LAS PAUTAS DEL CEREBRO (se cumplen SIEMPRE)",
+      pautas || "Sin pautas guardadas.",
+      "",
+      temporadas.length ? "3. TEMPORADA ACTIVA" : "3. TEMPORADA: ninguna activa hoy.",
+      ...temporadas.map((t) => `· ${textoDeTemporada(t)}`),
+      "",
+      "4. EL MÉTODO",
+      ...lineas,
+      "",
+      "5. LO PUBLICADO (4 semanas)",
+      publicado,
+      funciono ? "\n6. LO QUE FUNCIONÓ" : "",
+      funciono,
+      "",
+      "7. EL CAMINO",
+      camino,
+    ].join("\n").replace(/\n{3,}/g, "\n\n");
+    return { texto, imagenes: [] };
+  }
+
   return {
     async manual_de_pieza({ cliente, pieza, producto = "", pauta, tema = "", estilo: estiloPedido = "" }) {
       const c = await resolverCliente(cliente);
-      if (!IDS_PIEZA.includes(pieza)) throw new ErrorManual(`«pieza» es una de: ${IDS_PIEZA.join(", ")}.`);
+      if (pieza in MANUALES_DE_METODO) return manualDeMetodo(c, pieza);
+      if (!IDS_PIEZA.includes(pieza)) throw new ErrorManual(`«pieza» es una de: ${[...IDS_PIEZA, ...IDS_METODO_MANUAL].join(", ")}.`);
       const kit = kitDe(c);
       const hoy = await hoyDe(acceso);
       let { estilo, otros, motivo } = resolverEstilo(kit, { pieza, pauta: typeof pauta === "boolean" ? pauta : null, producto, tema, estiloId: estiloPedido });
@@ -328,13 +396,14 @@ export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }
       const temporadas = temporadasActivas(kit, hoy, pieza);
       const marca = bloqueDeMarca(kit);
       const metodo = METODOS_ESTILO[estilo?.metodo];
+      const todosLosEstilos = catalogoCompleto(kit).length;
       const secciones = [
         `MANUAL DE ${c.name.toUpperCase()} · ${PIEZAS_ESTILO[pieza]}${producto ? ` · ${producto}` : ""}${pauta === true ? " · va a pauta" : ""}`,
         `CODIGO_MANUAL (pásalo en codigo_manual a las herramientas que escriben; vale para todas las piezas de ${c.name} mientras su marca no cambie): ${codigo}`,
         "",
         "1. LA MARCA (obligatoria)",
         marca || "El kit no tiene paleta, letras ni reglas guardadas: no las inventes; pregúntale a la persona.",
-        kit.lexico?.length ? `Léxico: ${kit.lexico.map((r) => (r.di ? `«${r.no}» → «${r.di}»` : `nunca «${r.no}»`)).join("; ")}.` : "",
+        lineaDeLexico(kit.lexico),
         "",
         "2. LAS PAUTAS DEL CEREBRO (se cumplen SIEMPRE)",
         pautas || "Sin pautas guardadas.",
@@ -345,7 +414,7 @@ export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }
         "4. EL ESTILO DE ESTA PIEZA",
         estilo
           ? [`${textoDelEstilo(estilo)}`, `(Escogido por: ${motivo}.)`].join("\n  ")
-          : `${c.name} NO tiene estilo guardado para «${PIEZAS_ESTILO[pieza]}». No inventes uno: pregúntale a la persona cómo lo quiere (o si hay una pieza anterior que sirva de modelo) y, cuando te diga que quedó bien, propón guardarlo con guardar_estilo.${respaldo ? ` Los de fábrica, por si prefiere partir de uno: ${[respaldo.estilo, ...respaldo.otros].map((e) => `«${e.nombre}» (${e.id})`).join(", ")}; se ponen con guardar_estilo y { fabrica: id }.` : ""}`,
+          : `${c.name} NO tiene estilo guardado para «${PIEZAS_ESTILO[pieza]}». ${todosLosEstilos ? "" : "Si quiere que le propongas la imagen de la marca, proponer_estilo_visual da los datos y el método. "}No inventes uno: pregúntale a la persona cómo lo quiere (o si hay una pieza anterior que sirva de modelo) y, cuando te diga que quedó bien, propón guardarlo con guardar_estilo.${respaldo ? ` Los de fábrica, por si prefiere partir de uno: ${[respaldo.estilo, ...respaldo.otros].map((e) => `«${e.nombre}» (${e.id})`).join(", ")}; se ponen con guardar_estilo y { fabrica: id }.` : ""}`,
         otros.length ? `Otros estilos de este tipo (sólo si la persona pide otro): ${otros.slice(0, 5).map((e) => `«${e.nombre}» (${e.id})`).join(", ")}.` : "",
         ejemplos.nombres.length ? `Ejemplos (videos o archivos de la galería): ${ejemplos.nombres.join("; ")}.` : "",
         ejemplos.vistas.length ? `Van ${ejemplos.vistas.length} ejemplos en miniatura: es el nivel y el estilo a igualar.` : "",
@@ -364,6 +433,11 @@ export function crearHerramientasMarca({ env, acceso, resolverCliente, usuario }
         "Los cambios de la marca (voz, léxico, identidad, estilos, notas del cerebro) quedan PROPUESTOS para que los apruebe quien lleva la agencia: no se aplican solos.",
       ];
       return { texto: secciones.filter((s) => s !== null && s !== undefined).join("\n").replace(/\n{3,}/g, "\n\n"), imagenes: ejemplos.vistas };
+    },
+
+    async proponer_estilo_visual({ cliente }) {
+      const { estiloInicial } = await import("./estiloInicial.js");
+      return estiloInicial(acceso, await resolverCliente(cliente));
     },
 
     async estilos_de_marca({ cliente, estilo: pedido = "" }) {

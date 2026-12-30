@@ -82,6 +82,7 @@ const FACHADA = [
       mes: MES,
       estrategia: O("Para guardar la del mes: { objetivo, foco, campana, ofertas, codigo, semanas: [{ concepto, etapa }] }"),
       campana: O("Contenido para ANUNCIOS de un producto: { producto, video: ugc|codigo|ia, oferta }. Tres publicaciones «para pauta» (gente nueva, quien compara, quien decide) en los próximos días libres, con la guía para montarlas en Meta. Sin poner sólo enseña."),
+      codigo: T("Para guardar la estrategia: el de guia_de_pieza con pieza estrategia."),
       poner: SI("true: pone las publicaciones del mes, o sólo de desde a hasta."),
       desde: T("AAAA-MM-DD"), hasta: T("AAAA-MM-DD"), confirmado: CONFIRMADO,
     },
@@ -92,7 +93,7 @@ const FACHADA = [
       if (a.fechas) pasos.push(() => ej("fechas_del_negocio", { ...a.fechas, mes: a.mes, ...c }));
       if (a.estrategia) {
         if (!a.mes) return falta("Dime de qué mes es la estrategia (mes: AAAA-MM).");
-        pasos.push(() => ej("estrategia_del_mes", { ...c, mes: a.mes, guardar: a.estrategia, confirmado: a.confirmado }));
+        pasos.push(() => ej("estrategia_del_mes", { ...c, mes: a.mes, guardar: a.estrategia, confirmado: a.confirmado, codigo_manual: a.codigo_manual }));
       }
       if (a.campana) return ej("campana_de_producto", { ...a.campana, ...c, poner: a.poner === true });
       if (a.poner) {
@@ -154,9 +155,9 @@ const FACHADA = [
   },
   {
     name: "guia_de_pieza", annotations: lee, usa: ["manual_de_pieza", "guia_de_diseno"],
-    description: "Pídela ANTES de crear o subir una pieza: su marca, el estilo que toca, medidas, colores, letras y productos, y el codigo que piden subir_pieza, crear_con_ia, voz y musica.",
+    description: "Pídela ANTES de crear o subir una pieza: su marca, el estilo que toca, medidas, colores, letras y productos, y el codigo que piden subir_pieza, crear_con_ia, voz y musica. Con pieza estrategia o campana, el método y el codigo para guardar la estrategia del mes (plan) o preparar una campaña (cambiar_anuncios).",
     campos: {
-      pieza: UNO(["post", "carrusel", "historia", "anuncio", "video-animado", "video-letra", "grabado", "reel-ia"]), producto: T(), tema: T(), estilo: T(),
+      pieza: UNO(["post", "carrusel", "historia", "anuncio", "video-animado", "video-letra", "grabado", "reel-ia", "estrategia", "campana"]), producto: T(), tema: T(), estilo: T(),
       diseno: SI("true: además, el manual de diseño completo con el catálogo (para imágenes que vas a armar)."),
     },
     requiere: ["pieza"],
@@ -347,20 +348,22 @@ const FACHADA = [
     description: "Pausar, encender, cambiar el presupuesto, ajustar el plan, pasarlo a borrador (borrador_del_plan), completarlo (editar_borrador), crear la campaña (en pausa, salvo lanzar) o agregar un anuncio a un conjunto. GASTA dinero real: di cuánto al día y hazlo sólo con su sí.",
     campos: {
       hacer: UNO(["pausar", "encender", "presupuesto", "plan", "borrador_del_plan", "editar_borrador", "crear", "agregar", "publico", "formulario", "piezas_a_borrador"]), id: T("De ver_anuncios."), nivel: UNO(["campana", "conjunto", "anuncio"]), diario: N("El nuevo, por día."),
+      codigo: T("Para todo lo que prepara o crea (plan, borradores, crear, agregar, publico, formulario): el de guia_de_pieza con pieza campana."),
       borrador: T(), lanzar: SI(), mes: MES, plan: O("{ que: { campanas, productos, producto_ids, logro }, anuncio, anuncios, reparto }, con los nombres del plan."),
       datos: O("editar_borrador: { nombre, objetivo, destino, saludo, mensaje_chat, inicio, fin, pixel_id, formulario_id, subir_piezas, conjuntos: [{ n, tipo, idea, presupuesto, paises, ciudades, puntos: [{ lat, lng, mapa, radio }], edad_min, edad_max, intereses, personalizados, excluidos }], anuncios: [{ n, idea, texto, textos, titulo, titulos, enlace, boton, publicacion_id }] }. agregar (id: el conjunto): { reemplaza_a, encender, anuncio: { texto, titulo, enlace, publicacion_id } }. publico: { tipo: interactuaron | escribieron | visitaron | producto | carrito | pago | compradores | lista | similares, dias, origen_id, contactos }. formulario: { nombre, datos, preguntas, privacidad }. piezas_a_borrador (sin publicarlas): { nombre, destino, piezas: [{ clave, publicacion_id, angulo, textos, titulos }] }. dar_por_revisado: sólo lo que la persona leyó."), confirmado: CONFIRMADO,
     },
     requiere: ["hacer"],
     hacer(a, { ej }) {
-      const c = { cliente: a.cliente, confirmado: a.confirmado };
+      const conCodigo = { cliente: a.cliente, codigo_manual: a.codigo_manual };
+      const c = { ...conCodigo, confirmado: a.confirmado };
       if (a.hacer === "pausar") return ej("pausar_anuncios", { cliente: a.cliente, id: a.id, nivel: a.nivel });
       if (a.hacer === "encender") return ej("activar_anuncios", { ...c, id: a.id, nivel: a.nivel });
       if (a.hacer === "presupuesto") return ej("cambiar_presupuesto_anuncios", { ...c, [a.nivel === "campana" ? "campana" : "conjunto"]: a.id, diario: a.diario });
-      if (a.hacer === "borrador_del_plan") return ej("plan_a_borrador_anuncios", { ...(a.datos ?? {}), cliente: a.cliente, mes: a.mes });
-      if (a.hacer === "editar_borrador") return ej("editar_borrador_anuncios", { ...(a.datos ?? {}), cliente: a.cliente, borrador: a.borrador });
+      if (a.hacer === "borrador_del_plan") return ej("plan_a_borrador_anuncios", { ...(a.datos ?? {}), ...conCodigo, mes: a.mes });
+      if (a.hacer === "editar_borrador") return ej("editar_borrador_anuncios", { ...(a.datos ?? {}), ...conCodigo, borrador: a.borrador });
       if (a.hacer === "publico") return ej("crear_publico", { ...(a.datos ?? {}), ...c });
       if (a.hacer === "formulario") return ej("crear_formulario_anuncios", { ...(a.datos ?? {}), ...c });
-      if (a.hacer === "piezas_a_borrador") return ej("piezas_a_borrador_anuncios", { ...(a.datos ?? {}), cliente: a.cliente });
+      if (a.hacer === "piezas_a_borrador") return ej("piezas_a_borrador_anuncios", { ...(a.datos ?? {}), ...conCodigo });
       if (a.hacer === "agregar") return ej("agregar_anuncio", { ...(a.datos ?? {}), ...c, conjunto: a.id });
       return a.hacer === "crear" ? ej("crear_campana_anuncios", { ...c, borrador: a.borrador, lanzar: a.lanzar }) : ej("ajustar_plan_campanas", { ...(a.plan ?? {}), ...c, mes: a.mes });
     },
@@ -446,6 +449,7 @@ const NOMBRE_CORTO = Object.freeze({
 });
 // Lo que se quedó fuera del conector corto: si un texto nuestro lo nombra, se dice en palabras.
 const EN_PALABRAS = Object.freeze({
+  proponer_estilo_visual: "mi_marca (estilos)", ver_auditorias: "la pantalla", auditar_perfil: "la pantalla",
   tiempos_locucion: "los tiempos de la voz", identidad_video: "guia_de_pieza (video-animado)", listar_videos: "fotos", ver_video: "ver_pieza", kit_edicion: "tus propias herramientas",
   guardar_estilo_video: "recordar (estilo)", borrar_carpeta: "la pantalla", vaciar_papelera: "la pantalla", ordenar_galeria: "la pantalla", quitar_estilo: "la pantalla",
   crear_video: "tu propio código", crear_reel: "crear_con_ia (video)", video_con_cancion: "musica (poner)", deconstruir_video: "ver_lo_mejor", ver_estructuras: "metodo_de_textos",

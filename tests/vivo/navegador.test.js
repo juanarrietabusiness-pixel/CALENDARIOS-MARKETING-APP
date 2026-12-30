@@ -914,6 +914,9 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
         // Tres anuncios encendidos: los dos de WhatsApp y el de la campaña de la web.
         await comparar.getByText(/^De 3 anuncios, /).waitFor({ timeout: 20_000 });
         await comparar.getByRole("table").getByRole("button", { name: "Gancho humo", exact: true }).waitFor();
+        // Por qué ganó el mejor: una frase con el costo, sin inventar la duda si no se conoce su ángulo.
+        const gano = comparar.getByRole("region", { name: "Por qué ganó el mejor anuncio" });
+        await gano.getByText(/cada resultado|va(n)? parejo|todavía/i).first().waitFor();
         await comparar.getByLabel("Formato").selectOption("imagen");
         await comparar.getByText(/anuncios · últimos 30 días/).waitFor();
         await comparar.getByRole("table").getByRole("button", { name: "Testimonio humo", exact: true }).click();

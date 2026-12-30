@@ -6,7 +6,8 @@ import { sha256 } from "../../worker/lib/ids.js";
 import { HERRAMIENTAS_MCP } from "../../worker/lib/mcp.js";
 import { HERRAMIENTAS_CON_VISTA } from "../../worker/rutas/mcp.js";
 import { CANDADO, pideCandado, apruebaMarca } from "../../worker/lib/marca/candado.js";
-import { EXENTAS_PUERTA, pidePuerta, textoDePuerta } from "../../worker/lib/marca/manual.js";
+import { METODO_DE_HERRAMIENTA, PUERTA_SEGUN } from "../../worker/lib/marca/metodos.js";
+import { EXENTAS_PUERTA, pideCodigo, pidePuerta, textoDePuerta } from "../../worker/lib/marca/manual.js";
 import {
   limpiarEstiloMarca, limpiarTemporadas, temporadasActivas, catalogoCompleto, resolverEstilo, bloqueDeEstilos, caminoDeLaPieza, textoDelEstilo,
 } from "../../src/lib/estilosMarca.js";
@@ -115,7 +116,7 @@ describe("la puerta y el candado cubren lo que deben", () => {
   it("TODA herramienta que escribe pide el código del manual, salvo las exentas y las del candado", () => {
     for (const h of HERRAMIENTAS_CON_VISTA) {
       const escribe = !h.annotations?.readOnlyHint;
-      const debe = escribe && !EXENTAS_PUERTA.has(h.name) && !(h.name in CANDADO);
+      const debe = escribe && !EXENTAS_PUERTA.has(h.name) && !(h.name in CANDADO) && !(h.name in PUERTA_SEGUN);
       expect(pidePuerta(h), h.name).toBe(debe);
       expect(Boolean(h.inputSchema?.required?.includes("codigo_manual")), h.name).toBe(debe);
     }
@@ -123,6 +124,25 @@ describe("la puerta y el candado cubren lo que deben", () => {
     for (const n of ["crear_publicacion", "editar_publicacion", "disenar_piezas", "crear_video", "programar_publicacion", "subir_a_galeria"]) {
       expect(HERRAMIENTAS_CON_VISTA.find((h) => h.name === n)?.inputSchema.required, n).toContain("codigo_manual");
     }
+  });
+
+  it("la estrategia y las campañas piden SU método; leer, pausar y borrar un borrador son libres", () => {
+    const de = (n) => HERRAMIENTAS_CON_VISTA.find((h) => h.name === n);
+    for (const n of ["ajustar_plan_campanas", "plan_a_borrador_anuncios", "crear_campana_anuncios", "agregar_anuncio", "piezas_a_borrador_anuncios"]) {
+      expect(pideCodigo(de(n), {}), n).toBe(true);
+      expect(METODO_DE_HERRAMIENTA[n], n).toBe("campana");
+    }
+    expect(pideCodigo(de("estrategia_del_mes"), { cliente: "x", mes: "2026-12" })).toBe(false);
+    expect(pideCodigo(de("estrategia_del_mes"), { cliente: "x", mes: "2026-12", guardar: { campana: "y" } })).toBe(true);
+    expect(pideCodigo(de("editar_borrador_anuncios"), { borrador: "b", borrar: true })).toBe(false);
+    expect(pideCodigo(de("editar_borrador_anuncios"), { borrador: "b", nombre: "z" })).toBe(true);
+    expect(de("estrategia_del_mes").inputSchema.required).not.toContain("codigo_manual");
+    expect(de("estrategia_del_mes").inputSchema.properties.codigo_manual).toBeTruthy();
+    // Frenar un gasto no puede esperar a leer nada (decisión de Juan).
+    expect(pideCodigo(de("pausar_anuncios"), { cliente: "x" })).toBe(false);
+    for (const n of Object.keys(METODO_DE_HERRAMIENTA)) expect(de(n), n).toBeTruthy();
+    expect(textoDePuerta("estrategia_del_mes", "falta")).toMatch(/NO SE GUARDÓ NADA.*método y el manual de la marca.*pieza: "estrategia"/s);
+    expect(textoDePuerta("crear_campana_anuncios", "otro-metodo")).toMatch(/manual de otra cosa.*pieza: "campana"/s);
   });
 
   it("leer la marca no es cambiarla: sólo la llamada que escribe pide el candado", () => {

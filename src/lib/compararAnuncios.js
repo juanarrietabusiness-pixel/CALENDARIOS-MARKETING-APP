@@ -180,7 +180,7 @@ function dondePierde(e, grupos, u) {
  * anuncio → pieza, de `piezasDeLosAnuncios`), `umbrales` (los del Manual) y `orden` (ver `ordenarFilas`).
  * → [{ id, nombre, miniatura, campana, campanaId, etapa, nombreEtapa, canal, tipoResultado, nombreResultado, formato,
  *      gasto, resultados, costo, veces, tono, pierde, pierdeTexto, pierdeDetalle, noEsElAnuncio, nota, pocoGasto,
- *      queHacer, queHacerTexto, queHacerTono, motivo, veredicto, pieza }]. Pura.
+ *      queHacer, queHacerTexto, queHacerTono, motivo, veredicto, pieza, tasas }]. Pura.
  */
 export function filasParaComparar(revision, { ventana = 30, numeroMagico = 0, canal = "", piezas = {}, umbrales = null, orden = "costo" } = {}) {
   const campanas = Array.isArray(revision) ? revision : revision?.campanas ?? [];
@@ -234,7 +234,7 @@ export function filasParaComparar(revision, { ventana = 30, numeroMagico = 0, ca
       pierdeDetalle: p.detalle ?? DETALLE_SIN_DATO[p.porque] ?? "",
       pierdeCaida: p.caida ?? null, pierdeFrente: p.frente ?? "", noEsElAnuncio,
       nota: noEsElAnuncio ? `Pierde ${tipo === "conversacion" ? "después del clic" : p.pierde === "compra" ? "en la compra" : "en la página"}: no es el anuncio.` : "",
-      pocoGasto,
+      pocoGasto, tasas: e.tasas,
       queHacer, queHacerTexto: v.id === "completar" ? "Faltan tus números" : v.id === "revisar" ? "Revisar la entrega" : NOMBRE_QUE_HACER[queHacer],
       queHacerTono: TONO_QUE_HACER[queHacer] ?? VEREDICTOS[v.id]?.tono ?? "pausa",
       motivo: v.motivo ?? "", veredicto: v.id ?? "", semaforo: a.semaforo?.id ?? "",

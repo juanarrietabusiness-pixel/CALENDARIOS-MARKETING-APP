@@ -458,6 +458,8 @@ describe("el asistente y Claude (MCP)", () => {
     expect(r.content[0].text).toMatch(/Revisión 3Q de las campañas de Café Luna/);
     expect(r.content[0].text).toMatch(/Número mágico \(el mismo para todas las etapas\): costo por conversación/);
     expect(r.content[0].text).toMatch(/«Café · Presentación · Octubre» · Presentación/);
+    // Por qué ganó el mejor anuncio, con la comparación a la vista; la duda no se inventa: aquí no hay estudio ni ángulo.
+    expect(r.content[0].text).toMatch(/Reel bebé[\s\S]*No se sabe qué duda responde/);
     expect(db.sqlite.prepare("select revisada_at from anuncios_clientes where client_id = 'c1'").get().revisada_at).toBeNull();
     // El asistente de la aplicación, igual; sin cuenta publicitaria, el motivo vuelve como error de la herramienta.
     const ej = crearEjecutor({ env, acceso });

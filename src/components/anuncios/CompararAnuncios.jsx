@@ -7,6 +7,9 @@ import { numeroCorto } from "../../lib/resultados";
 import {
   filasParaComparar, filtrarFilas, ordenarFilas, opcionesDeFiltro, resumenDeComparacion, concentracionDeAnuncios, diaCorto, ORDENES, NOMBRE_FORMATO,
 } from "../../lib/compararAnuncios";
+import { porQueGano } from "../../lib/porQueGano";
+
+const SIN_MENSAJES = {};
 
 // ============================================================
 // «Comparar anuncios» (Anuncios → Campañas, la otra vista del árbol): todos los anuncios encendidos en una tabla plana,
@@ -41,10 +44,11 @@ function CabeceraOrden({ id, orden, onOrden }) {
 /**
  * @param arbol     el árbol ya armado (con lo pausado desde aquí y la pieza de cada anuncio)
  * @param umbrales  los del Manual de campañas (vienen con la revisión)
+ * @param mensajes  id de anuncio → su ángulo del estudio de mercado (viene con la revisión): qué duda responde
  * @param ventana   30, 14 o 7 días · `canal`: "" (todos), "whatsapp" o "web"
  * @param abierta   el id de la fila con el panel 3Q abierto · `onAbrir(id)`: abrirlo
  */
-export default function CompararAnuncios({ arbol = [], umbrales = null, ventana = 30, canal = "", moneda = "USD", cliente = "", abierta = "", onAbrir = () => {} }) {
+export default function CompararAnuncios({ arbol = [], mensajes = SIN_MENSAJES, umbrales = null, ventana = 30, canal = "", moneda = "USD", cliente = "", abierta = "", onAbrir = () => {} }) {
   const ids = useId();
   const [formato, setFormato] = useState("");
   const [etapa, setEtapa] = useState("");
@@ -62,6 +66,7 @@ export default function CompararAnuncios({ arbol = [], umbrales = null, ventana 
   const resumen = useMemo(() => resumenDeComparacion(todas), [todas]);
   const concentracion = useMemo(() => concentracionDeAnuncios(todas), [todas]);
   const d = (n) => formatoMoneda(n, moneda);
+  const ganadores = useMemo(() => porQueGano(todas, { mensajes, dinero: (n) => formatoMoneda(n, moneda) }), [todas, mensajes, moneda]);
 
   // La misma columna otra vez invierte el orden; otra columna empieza por su sentido de siempre.
   const ordenarPor = (id) => setOrden((o) => (o.por === id ? { por: id, sentido: o.sentido === "asc" ? "desc" : "asc" } : { por: id, sentido: ORDENES[id].sentido }));
@@ -80,6 +85,30 @@ export default function CompararAnuncios({ arbol = [], umbrales = null, ventana 
     <section className="cmp" aria-label="Comparar anuncios">
       <p className="cmp-resumen">{resumen}</p>
       {concentracion && <p className="cmp-concentracion" data-tono={concentracion.tono || undefined}>{concentracion.texto}</p>}
+      {ganadores.length > 0 && (
+        <section className="cmp-gano" aria-label="Por qué ganó el mejor anuncio">
+          <h3>Por qué ganó el mejor</h3>
+          {ganadores.map((g) => (
+            <div key={g.nombreResultado}>
+              <p>
+                {g.titulo}
+                {g.ganador && <> <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => onAbrir(g.id)}>Ver el anuncio</button></>}
+              </p>
+              {g.ganador && (
+                <ul>
+                  {g.razones.map((r) => <li key={r}>{r}</li>)}
+                  <li>
+                    {g.duda
+                      ? <><strong>La duda que responde:</strong> «{g.duda.duda}»{g.duda.respuesta && <>. Lo que contesta: {g.duda.respuesta}</>}</>
+                      : g.sinDuda}
+                  </li>
+                  {g.aviso && <li className="hint">{g.aviso}</li>}
+                </ul>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
       <p className="hint cmp-como">
         Cada fila es un anuncio encendido. «Dónde pierde» dice en qué paso se le va más gente que a los demás anuncios de la cuenta,
         y «Qué hacer» es lo mismo que dice su 3Q. Toca un anuncio para ver el porqué.
