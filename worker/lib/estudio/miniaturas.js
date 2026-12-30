@@ -275,6 +275,9 @@ export async function copiasQueFaltan(env, clienteId, claves) {
  */
 export async function copiasPendientes(env, cuando = new Date()) {
   if (!env?.VIDEO || !env?.MEDIA) return false;
+  // Uno de cada tres minutos queda libre: ponerse al día con miles de archivos son horas, y en la cascada del cron lo de
+  // abajo («Lo mejor», el cerebro, la 3Q; las suscripciones a los :47 y la limpieza a los :23) no correría en todo ese rato.
+  if (cuando.getUTCMinutes() % 3 === 2) return false;
   const mes = await mesSinCopias(env.DB, cuando.getUTCFullYear() * 12 + cuando.getUTCMonth() - 1);
   if (!mes) return false;
   let dias = [];
