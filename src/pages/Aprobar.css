@@ -139,7 +139,7 @@
 .aprobar-feed > li { content-visibility: auto; contain-intrinsic-size: auto 760px; min-width: 0; }
 .aprobar-post {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
-  overflow: hidden; box-shadow: 0 2px 10px rgba(11,18,32,.05); scroll-margin-top: 60px; outline: none;
+  overflow: hidden; box-shadow: 0 2px 10px rgba(11,18,32,.05); scroll-margin-top: 54px; outline: none;
 }
 .aprobar-post:focus-visible { box-shadow: 0 0 0 3px var(--accent-line); }
 .aprobar-post[data-estado="aprobada"] { border-color: rgba(30,142,62,.35); }
@@ -324,5 +324,5 @@
 @media (max-width: 719px) {
   /* En el teléfono, las publicaciones van de borde a borde. */
   .aprobar-post { border-radius: 0; border-left: none; border-right: none; box-shadow: none; }
-  .aprobar-post-cabecera { padding: var(--sp-2) var(--sp-3); }
+  .aprobar-post-cabecera { padding: 5px var(--sp-3); }
 }
