@@ -14,3 +14,31 @@
   .plegado-telefono > summary { min-height: var(--tap); }
   .plegado-telefono[open] > summary svg:last-child { transform: rotate(180deg); }
 }
+
+/* El tipo, en color sólido: REEL, POST, CARRUSEL. */
+.etiqueta-tipo { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 5px; color: #0B1220; font-size: var(--fs-3xs); font-weight: 800; line-height: 1.45; text-transform: uppercase; white-space: nowrap; }
+.cal-post > .etiqueta-tipo { grid-area: icon; justify-self: start; }
+/* Las historias del día: círculos, como arriba en Instagram. */
+.cal-historias { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 2px 4px; }
+.cal-historias-titulo { flex-basis: 100%; display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-3xs); font-weight: 700; }
+.cal-historias[data-vecina] { opacity: .6; }
+.cal-historia { position: relative; width: var(--tap-sm); height: var(--tap-sm); padding: 2px; border: 2px solid; border-radius: 50%; background: var(--surface); cursor: grab; }
+.cal-historia[data-idea] { border-style: dashed; }
+.cal-historia[data-estado="fallo"] { border-color: var(--danger) !important; }
+.cal-historia-mini { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: var(--surface-3); }
+.cal-historia-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cal-historia .cal-post-estado { position: absolute; right: -4px; bottom: -4px; box-shadow: 0 0 0 2px var(--surface); }
+.cal-leyenda-historia { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #C77DFF; vertical-align: -2px; }
+/* Todo · Sólo feed · Sólo historias */
+.cal-tipos { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: var(--sp-2); border-radius: var(--radius); background: var(--surface-2); max-width: 100%; }
+.cal-tipos button { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap-sm); padding: 0 var(--sp-3); border: none; border-radius: var(--radius-sm); background: transparent; color: var(--text-dim); font-size: var(--fs-xs); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cal-tipos button[aria-pressed="true"] { background: var(--surface-3); color: var(--text); }
+@media (max-width: 1023px) { .cal-tipos { display: flex; } .cal-tipos button { flex: 1; justify-content: center; min-height: 40px; padding: 0 var(--sp-1); } }
+/* El mes en siete columnas en el teléfono: la etiqueta, sólo su icono; las historias, más pequeñas. */
+@media (max-width: 599px) {
+  .cal-post > .etiqueta-tipo { font-size: 0; gap: 0; padding: 2px 3px; justify-self: center; }
+  .cal-historias { justify-content: center; gap: 1px; padding: 2px 0; }
+  .cal-historias-titulo { display: none; }
+  .cal-historia { width: 24px; height: 24px; padding: 1px; border-width: 1.5px; }
+  .cal-historia .cal-post-estado { width: 11px; height: 11px; right: -2px; bottom: -2px; }
+}

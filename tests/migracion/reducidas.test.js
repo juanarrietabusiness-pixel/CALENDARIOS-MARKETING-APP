@@ -3,7 +3,7 @@ import { d1EnMemoria } from "../utils/d1Memoria.js";
 import worker from "../../worker/index.js";
 import { COOKIE } from "../../worker/lib/sesion.js";
 import { sha256 } from "../../worker/lib/ids.js";
-import { claveReducida, LADO_REDUCIDA } from "../../worker/lib/estudio/miniaturas.js";
+import { claveReducida, clavePantalla, copiasPendientes, LADO_REDUCIDA, LADO_PANTALLA } from "../../worker/lib/estudio/miniaturas.js";
 import { reducida } from "../../src/lib/reducida.js";
 
 // ============================================================
@@ -37,6 +37,8 @@ function r2() {
       const cuerpo = valor instanceof Uint8Array ? valor : new Uint8Array(await new Response(valor).arrayBuffer());
       objetos.set(clave, { cuerpo, tipo: op.httpMetadata?.contentType ?? "application/octet-stream", meta: op.customMetadata });
     },
+    async head(clave) { return objetos.has(clave) ? objeto(objetos.get(clave)) : null; },
+    async list({ prefix }) { return { objects: [...objetos].filter(([k]) => k.startsWith(prefix)).map(([key, b]) => ({ key, size: b.cuerpo.length, customMetadata: b.meta ?? {} })), truncated: false }; },
     async delete(clave) { for (const k of [].concat(clave)) objetos.delete(k); },
   };
 }
@@ -148,5 +150,82 @@ describe("sin sesión: la página del cliente", () => {
   it("lo que no está en el calendario, tampoco reducido", async () => {
     const r = await pedir(`/api/publico/testigo-de-prueba-123456/media/${SVG}?mini=1`, { sesion: false });
     expect(r.status).toBe(404);
+  });
+});
+
+describe("la copia de pantalla (?mini=2)", () => {
+  it("es otra copia, de LADO_PANTALLA, con el mismo permiso", async () => {
+    expect((await pedir(`/api/media/${CLAVE}?mini=2`)).status).toBe(302);
+    expect(pedidos).toEqual([{ ruta: "/miniatura", lado: LADO_PANTALLA }]);
+    expect(objetos.has(clavePantalla(CLAVE))).toBe(true);
+    expect(objetos.has(claveReducida(CLAVE))).toBe(false);
+    expect((await pedir(`/api/publico/testigo-de-prueba-123456/media/${CLAVE}?mini=2`, { sesion: false })).status).toBe(200);
+  });
+});
+
+describe("la copia de un VIDEO: un cuadro nítido", () => {
+  const VIDEO = "clientes/c1/posts/v.mp4";
+  /** Un Container que da los cuadros de un video; `cae`: el que se pide siempre falla. */
+  const conVideo = ({ cae = false, vivo = true } = {}) => {
+    pedidos = [];
+    env.VIDEO = {
+      idFromName: (n) => n,
+      get: () => ({
+        async fetch(req) {
+          const ruta = new URL(req.url).pathname;
+          pedidos.push(ruta);
+          if (ruta === "/salud") return new Response("{}", { status: vivo ? 200 : 503 });
+          if (cae) return new Response(JSON.stringify({ error: "no" }), { status: 500 });
+          if (ruta === "/portada") {
+            const medida = { nitidez: 50, brillo: 120, contraste: 50, movimiento: 0 };
+            return Response.json({ cuadros: [{ segundo: 0, medida: { ...medida, brillo: 0, contraste: 0, nitidez: 0 } }, { segundo: 1.5, medida }] });
+          }
+          if (ruta === "/fotograma") return new Response(PNG);
+          if (ruta === "/miniatura") return Response.json({ datos: btoa("cuadro"), mime: "image/jpeg", ancho: 1, alto: 1 });
+          return Response.json({ ok: true, faltan: [] });
+        },
+      }),
+    };
+  };
+  beforeEach(async () => {
+    await env.MEDIA.put(VIDEO, PNG, { httpMetadata: { contentType: "video/mp4" } });
+    const dias = [{ date: "2026-10-05", posts: [{ id: "p1", medios: [{ src: `/api/media/${CLAVE}`, tipo: "imagen" }, { src: `/api/media/${VIDEO}`, tipo: "video" }] }] }];
+    db.sqlite.prepare("update calendars set days = ? where id = 'oct'").run(JSON.stringify(dias));
+  });
+
+  it("mientras no está contesta 404 (nunca el video) y al rato, el cuadro en sus dos tamaños", async () => {
+    conVideo();
+    const r = await pedir(`/api/media/${VIDEO}?mini=1`);
+    expect(r.status).toBe(404);
+    expect(r.headers.get("Cache-Control")).toBe("no-store");
+    expect(objetos.get(claveReducida(VIDEO)).tipo).toBe("image/jpeg");
+    expect(await (await pedir(`/api/media/${VIDEO}?mini=2`)).text()).toBe("cuadro");
+  });
+
+  it("si no se puede, se intenta tres veces y se deja; con el Container caído no cuenta", async () => {
+    conVideo({ cae: true, vivo: false });
+    await pedir(`/api/media/${VIDEO}?mini=1`);
+    expect(objetos.has(claveReducida(VIDEO))).toBe(false);
+    conVideo({ cae: true });
+    for (let i = 0; i < 3; i++) await pedir(`/api/media/${VIDEO}?mini=1`);
+    expect(objetos.get(claveReducida(VIDEO)).meta).toEqual({ sin: "video" });
+    pedidos.length = 0;
+    await pedir(`/api/media/${VIDEO}?mini=1`);
+    expect(pedidos).toEqual([]);
+  });
+
+  it("el cron hace las de lo que ya estaba y no vuelve a mirar el mes hasta que cambie", async () => {
+    conVideo();
+    const cuando = new Date("2026-10-10T12:00:00Z");
+    expect(await copiasPendientes(env, cuando)).toBe(true);
+    for (const c of [claveReducida(CLAVE), clavePantalla(CLAVE), claveReducida(VIDEO), clavePantalla(VIDEO)]) expect(objetos.has(c), c).toBe(true);
+    pedidos.length = 0;
+    expect(await copiasPendientes(env, cuando)).toBe(false);
+    expect(pedidos).toEqual([]);
+    // Alguien cambió el mes: se vuelve a mirar.
+    db.sqlite.prepare("update calendars set updated_at = '2099-01-01T00:00:00.000Z' where id = 'oct'").run();
+    objetos.delete(claveReducida(VIDEO));
+    expect(await copiasPendientes(env, cuando)).toBe(true);
+    expect(objetos.has(claveReducida(VIDEO))).toBe(true);
   });
 });

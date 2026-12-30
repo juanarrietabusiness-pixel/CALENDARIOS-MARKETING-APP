@@ -8,14 +8,15 @@
 // ============================================================
 
 import { Fragment, useState } from "react";
-import { FORMATS, FORMAT_ICONS, STATUSES } from "../../constants";
+import { FORMATS, STATUSES } from "../../constants";
 import { fmtDate } from "../../utils";
 import { completitud, resumenCompletitud } from "../../lib/completitud";
 import Icon from "../Icon";
 import { fmt12h } from "./formato";
 import { resumenCola } from "../../lib/cola";
 import { ordenarPorHora } from "../../lib/publicacion";
-import { estadoDelChip, miniaturaDe, enPauta, ESTADOS_CHIP, reducida } from "../../lib/estadoChip";
+import { estadoDelChip, vistaDelChip, enPauta, ESTADOS_CHIP } from "../../lib/estadoChip";
+import { PiezaMini, EtiquetaTipo } from "./PiezaMini";
 
 /**
  * `vecinos`: los días de los meses de al lado que asoman en la rejilla
@@ -142,7 +143,8 @@ export function MonthGrid({ cal, cola = [], miembros = [], onPostClick, onMove, 
               </span>
             )}
             {/* En el orden en que salen (lib/publicacion.js): la de las 5 de la mañana antes que la de las 7 de la noche. */}
-            {ordenarPorHora(dd?.posts).map((post) => {
+            {/* El feed arriba, con su miniatura y su etiqueta; las historias abajo, en círculos, como en Instagram. */}
+            {ordenarPorHora(dd?.posts).filter((p) => p.format !== "historia").map((post) => {
               const f = FORMATS[post.format] || FORMATS.post;
               const st = STATUSES[post.status || "pending"];
               // Sin categorías: el chip se colorea por formato, y el estado lo
@@ -154,7 +156,7 @@ export function MonthGrid({ cal, cola = [], miembros = [], onPostClick, onMove, 
               const { etiqueta: textoEstado, icono: iconoEstado } = ESTADOS_CHIP[estado];
               // Con contenido subido, su miniatura; sin él es una idea: borde
               // punteado y la barrita de lo que le falta, que ahí sí dice algo.
-              const mini = miniaturaDe(post);
+              const mini = vistaDelChip(post);
               const avance = mini ? null : completitud(post, dd);
               const resumen = resumenCompletitud(post, dd);
               const lleva = post.responsableId ? miembros.find((m) => m.userId === post.responsableId) : null;
@@ -179,10 +181,10 @@ export function MonthGrid({ cal, cola = [], miembros = [], onPostClick, onMove, 
                   {lleva && <span className="cal-post-quien" style={{ background: lleva.color }} aria-hidden="true" />}
                   {mini && (
                     <span className="cal-post-mini" aria-hidden="true">
-                      {mini.src ? <img src={reducida(mini.src)} alt="" loading="lazy" decoding="async" /> : <Icon name="play" size={14} />}
+                      <PiezaMini vista={mini} formato={post.format} />
                     </span>
                   )}
-                  <Icon name={FORMAT_ICONS[post.format] || "formatPost"} size={13} />
+                  <EtiquetaTipo formato={post.format} />
                   {iconoEstado && (
                     <span className="cal-post-estado" data-estado={estado} aria-hidden="true">
                       <Icon name={iconoEstado} size={12} />
@@ -202,6 +204,14 @@ export function MonthGrid({ cal, cola = [], miembros = [], onPostClick, onMove, 
                 </button>
               );
             })}
+            <HistoriasDelDia
+              historias={ordenarPorHora(dd?.posts).filter((p) => p.format === "historia")}
+              cola={cola}
+              vecina={vecina}
+              onAbrir={(post) => (vecina ? onVecina?.(vecina.cal, post) : onPostClick(post, dd))}
+              onArrastrar={(post) => setDrag(post ? { postId: post.id, sourceDate: date } : null)}
+              fecha={date}
+            />
             {cur && (
               <button
                 type="button"
@@ -222,12 +232,51 @@ export function MonthGrid({ cal, cola = [], miembros = [], onPostClick, onMove, 
   );
 }
 
+/** Las historias de un día: círculos con su miniatura y su estado, y cuántas son. Se arrastran como lo demás. */
+function HistoriasDelDia({ historias, cola, vecina, onAbrir, onArrastrar, fecha }) {
+  if (!historias.length) return null;
+  const color = FORMATS.historia.color;
+  return (
+    <div className="cal-historias" role="group" aria-label={`${historias.length} ${historias.length === 1 ? "historia" : "historias"}`} data-vecina={vecina ? true : undefined}>
+      <span className="cal-historias-titulo" style={{ color }} aria-hidden="true"><Icon name="formatHistoria" size={11} /> {historias.length} {historias.length === 1 ? "historia" : "historias"}</span>
+      {historias.map((post) => {
+        const enCola = resumenCola(cola, post.id);
+        const estado = estadoDelChip(post, enCola);
+        const { etiqueta, icono } = ESTADOS_CHIP[estado];
+        const vista = vistaDelChip(post);
+        const hora = post.publishTime ? fmt12h(post.publishTime) : "";
+        const texto = `Historia${post.title ? `: ${post.title.slice(0, 40)}` : ""}${hora ? `, ${hora}` : ""} — ${estado === "programada" && enCola ? enCola.texto : etiqueta}${vista ? "" : ", sin contenido todavía"}`;
+        return (
+          <button
+            key={post.id}
+            type="button"
+            className="cal-historia"
+            draggable={!vecina}
+            data-estado={estado}
+            data-idea={vista ? undefined : true}
+            style={{ borderColor: color, color }}
+            title={texto}
+            aria-label={`${vecina ? "Del mes de al lado. " : ""}${texto}`}
+            onDragStart={(e) => { if (vecina) return; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", JSON.stringify({ postId: post.id, sourceDate: fecha })); onArrastrar(post); }}
+            onDragEnd={() => onArrastrar(null)}
+            onClick={() => onAbrir(post)}
+          >
+            <span className="cal-historia-mini" aria-hidden="true"><PiezaMini vista={vista} formato="historia" /></span>
+            {icono && <span className="cal-post-estado" data-estado={estado} aria-hidden="true"><Icon name={icono} size={10} /></span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Qué significa cada marca del chip. Plegada: se aprende una vez. */
 function LeyendaMes() {
   return (
     <details className="cal-leyenda">
       <summary>¿Qué significa cada marca?</summary>
       <ul>
+        <li><span className="cal-leyenda-historia" aria-hidden="true" /> Círculo: es una historia. Lo demás (con su etiqueta) va al feed</li>
         <li><span className="cal-leyenda-mini" aria-hidden="true" /> Con miniatura: tiene su imagen o video subido</li>
         <li><span className="cal-leyenda-idea" aria-hidden="true" /> Borde punteado: es una idea, aún sin contenido (la barra dice cuánto le falta)</li>
         {Object.entries(ESTADOS_CHIP).filter(([, e]) => e.icono).map(([k, e]) => (

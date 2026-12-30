@@ -31,6 +31,7 @@ import { semanasDelMes, conceptosDelMes, pedidoDeNombres, leerNombres } from "..
 import { semanaDelMes } from "../lib/semanas";
 import { limpiarEstrategia } from "../lib/embudo";
 import { esVirtual } from "../lib/meses";
+import { TIPOS_DEL_MES, esDelTipo } from "../lib/estadoChip";
 import Icon from "./Icon";
 import { Interruptor } from "./Interruptor";
 import { useConfigIA } from "../hooks/useConfigIA";
@@ -252,6 +253,8 @@ export default function CalendarView({
 
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterFormat, setFilterFormat] = useState("all");
+  // Todo · Sólo feed · Sólo historias: siempre a la vista, porque es lo que más costaba distinguir (Juan, 2026-12-30).
+  const [tipoVisto, setTipoVisto] = useState("todo");
   // «all», «mias» o el id de una persona del equipo.
   const [filterPersona, setFilterPersona] = useState("all");
   const miembros = useEquipo(pulso);
@@ -574,6 +577,7 @@ export default function CalendarView({
   const filteredDays = (cal.days || []).map((day) => ({
     ...day,
     posts: (day.posts || []).filter((p) => {
+      if (!esDelTipo(p, tipoVisto)) return false;
       if (filterStatus !== "all" && p.status !== filterStatus) return false;
       if (filterFormat !== "all" && p.format !== filterFormat) return false;
       if (filterPersona !== "all" && p.responsableId !== personaFiltrada) return false;
@@ -585,7 +589,7 @@ export default function CalendarView({
       const dow = new Date(day.date + "T12:00:00").getDay();
       if (String(dow) !== filterDOW) return false;
     }
-    return day.posts.length > 0 || (filterStatus === "all" && filterFormat === "all" && filterPersona === "all");
+    return day.posts.length > 0 || (tipoVisto === "todo" && filterStatus === "all" && filterFormat === "all" && filterPersona === "all");
   });
 
   const addDebug = (msg) => setDebugLog((prev) => [...prev, { time: new Date().toLocaleTimeString(), msg }]);
@@ -1401,12 +1405,21 @@ export default function CalendarView({
       {/* Calendar + Ideas Bank layout */}
       <div className={`cal-layout${capa === "banco" || capa === "inspiracion" ? " bank-visible" : ""}`}>
       <div className="cal-layout-main">
+      {(cal.days || []).some((d) => d.posts?.some((p) => p.format === "historia")) && (
+        <div className="cal-tipos" role="group" aria-label="Qué ver del mes">
+          {TIPOS_DEL_MES.map(([id, nombre]) => (
+            <button key={id} type="button" aria-pressed={tipoVisto === id} onClick={() => setTipoVisto(id)}>
+              {id !== "todo" && <Icon name={id === "feed" ? "grid" : "formatHistoria"} size={14} />} {nombre}
+            </button>
+          ))}
+        </div>
+      )}
       {/* Grid view */}
       {viewMode === "agenda" ? (
         <Suspense fallback={null}>
           <AgendaMovil
             key={mesDelCal}
-            cal={cal}
+            cal={tipoVisto === "todo" ? cal : { ...cal, days: (cal.days || []).map((d) => ({ ...d, posts: (d.posts || []).filter((p) => esDelTipo(p, tipoVisto)) })) }}
             cola={cola}
             hoy={fechaEnZona()}
             fechas={fechasDia}

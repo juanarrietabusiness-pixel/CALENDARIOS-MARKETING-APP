@@ -12,6 +12,10 @@ describe("lo que sigue con una publicación", () => {
     expect(loQueSigue(con(pieza)).clave).toBe("revisar");
     expect(loQueSigue(con({ ...pieza, status: "approved" }))).toMatchObject({ clave: "programar", pestana: "salida" });
   });
+  it("una historia con su pieza no pide texto; sin pieza, sí", () => {
+    expect(loQueSigue(con({ format: "historia", medios: [{ src: "k/1.mp4", tipo: "video" }] })).clave).toBe("revisar");
+    expect(loQueSigue(con({ format: "historia" })).clave).toBe("escribir");
+  });
   it("la cola manda: lo que falló se mira, lo programado y lo publicado se ven", () => {
     expect(loQueSigue(con({ idea: "x" }), { estado: "error" }).clave).toBe("fallo");
     expect(loQueSigue(con({ idea: "x" }), { estado: "programada" }).clave).toBe("ver");

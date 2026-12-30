@@ -1,0 +1,29 @@
+/* El visor de la página del cliente: una pieza a pantalla completa (Visor.jsx). */
+.visor-capa { padding: 0; align-items: stretch; }
+.aprobar.visor { position: relative; width: 100%; max-width: 560px; height: 100vh; height: 100dvh; min-height: 0; margin: 0 auto; padding: 0; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+@media (min-width: 600px) { .aprobar.visor { height: 94dvh; margin: auto; border-radius: var(--radius-lg); } }
+.visor-barra { height: 4px; background: var(--surface-3); margin-top: var(--safe-top); }
+.visor-barra span { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.visor-cabecera { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); }
+.visor-cabecera p { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); min-width: 0; }
+.visor-cuenta { color: var(--text-faint); }
+.visor-cuerpo { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-2); }
+.visor-cuerpo > .aprobar-texto { padding: 0 var(--sp-3) var(--sp-2); }
+.visor-cuerpo > .aprobar-tipo { margin-bottom: 0; }
+/* La pieza se queda con el alto que haya: se ve entera sin bajar. */
+.visor-pieza { flex: 1 0 min(100%, 320px); min-height: 0; display: flex; }
+.visor-cuerpo:not([data-historia]) .visor-pieza { flex-basis: min(calc(100% - 64px), 1000px); }
+.visor-pieza .aprobar-medios { width: 100%; }
+.visor-pieza .aprobar-medios-pista { height: 100%; }
+.visor-pieza .aprobar-medio { height: 100%; aspect-ratio: auto !important; max-height: none; }
+.visor-pieza .aprobar-sin-medio { width: 100%; aspect-ratio: auto; }
+.visor-pie { background: var(--surface); border-top: 1px solid var(--border); padding: var(--sp-1) var(--sp-3) calc(var(--sp-3) + var(--safe-bottom)); max-height: 70%; overflow-y: auto; }
+.visor-pie .aprobar-pedir { padding-top: var(--sp-2); }
+.visor-mover { display: flex; align-items: center; justify-content: space-between; }
+.visor-mover .btn { min-height: var(--tap); padding: 0 var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); }
+.visor-botones { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.visor-botones .btn { min-height: 52px; font-size: var(--fs-sm); padding: 0 var(--sp-2); justify-content: center; }
+.visor-fin { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); text-align: center; padding: var(--sp-6); color: var(--success); }
+.visor-fin h2 { font-size: var(--fs-xl); color: var(--text); }
+.visor-fin p { color: var(--text-dim); max-width: 320px; }
+.visor .aprobar-aviso { position: absolute; top: calc(56px + var(--safe-top)); bottom: auto; }

@@ -1198,3 +1198,24 @@ export async function mesesConLimiteVencido(db, desde, hasta, limite = 3) {
     .all();
   return results ?? [];
 }
+
+/**
+ * UN mes con contenido, de `desde` (año × 12 + mes) en adelante, que cambió desde la última vez que se miraron las copias
+ * de sus piezas (`copias_de` es el `updated_at` de entonces, 0108), de TODOS los espacios. Los que se comparten con el
+ * cliente, primero: son los que se abren en un teléfono.
+ */
+export async function mesSinCopias(db, desde) {
+  return db
+    .prepare(
+      `select id, client_id, days, updated_at from calendars
+        where year * 12 + month >= ? and coalesce(copias_de, '') <> updated_at
+        order by share_enabled desc, year * 12 + month limit 1`,
+    )
+    .bind(desde)
+    .first();
+}
+
+/** Las copias de ese mes, al día para lo que tenía en `version`. No toca `updated_at`: es la condición de todo guardado. */
+export async function apuntarCopias(db, id, version) {
+  await db.prepare("update calendars set copias_de = ? where id = ?").bind(version, id).run();
+}

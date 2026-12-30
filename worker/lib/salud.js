@@ -46,6 +46,7 @@ export const TAREAS_CRON = Object.freeze([
   { id: "a-mano", nombre: "Avisos de «La publico yo»", que: "10 minutos antes y a la hora." },
   { id: "estudio", nombre: "Estudio sin pantalla", que: "Lo que se pidió y nadie está mirando." },
   { id: "encargos", nombre: "Encargos del Estudio", que: "Lotes, carruseles y reels que siguen en el servidor." },
+  { id: "copias", nombre: "Copias ligeras de las piezas", que: "La imagen ligera de cada pieza y un cuadro nítido de cada video, para el mes y la página del cliente." },
   { id: "inspiracion", nombre: "Inspiración", que: "Lo que publican las cuentas que sigue cada cliente." },
   { id: "lo-mejor", nombre: "Lo mejor del momento", que: "Anuncios de las búsquedas guardadas, TikTok y clasificar." },
   { id: "rubro", nombre: "Lo mejor por rubro", que: "Lo que está en tendencia del rubro de cada cliente que lo tiene encendido (TikTok, anuncios e Instagram)." },

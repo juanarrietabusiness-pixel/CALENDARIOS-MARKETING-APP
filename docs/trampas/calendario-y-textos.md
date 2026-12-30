@@ -706,3 +706,7 @@ flechas y «saltar a la siguiente por revisar» siguen el orden del MES, no el d
   (gana lo más corto) y `RECUENTO` («así fue», «así se vivió», «cierre del evento») es `nunca`. «Hasta el 6 de enero»
   sigue valiendo hasta el 6 de enero. Los días escritos con letras («quince, dieciséis») no se leen: cuenta el campo
   que los trae en números.
+- **En el mes, la historia es un círculo y el feed una tarjeta con etiqueta** (MonthGrid.jsx, AgendaMovil.jsx, PiezaMini.jsx): iban
+  mezcladas y no se distinguían (Juan, 2026-12-30). Los colores y nombres salen de `FORMATS` y son los mismos que ve el cliente.
+  «Todo / Sólo feed / Sólo historias» es `tipoVisto` en CalendarView.jsx, aparte del filtro por formato. Una historia con su
+  pieza no pide «Escribir» (loQueSigue.js): su texto va dentro de la pieza.

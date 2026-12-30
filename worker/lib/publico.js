@@ -249,12 +249,24 @@ export async function comentarCliente(db, { token, postId, texto, nombre }) {
   if (typeof postId !== "string" || !perteneceAlCalendario(cal, postId)) {
     throw new Error("El elemento no pertenece a este calendario");
   }
+  const encontrada = buscarConDia(cal, postId);
+  // La página reintenta lo que no pudo mandar (sin señal): si lo de antes SÍ entró y sólo se perdió la respuesta, no se
+  // repite el comentario ni el aviso.
+  const repetido = await db
+    .prepare("select id, nombre, created_at from comentarios_aprobacion where calendar_id = ? and post_id = ? and autor = 'cliente' and texto = ? and created_at > ? limit 1")
+    .bind(cal.id, postId, limpio, new Date(Date.now() - 10 * 60_000).toISOString())
+    .first();
+  if (repetido?.id) {
+    return {
+      ok: true, repetido: true, comentario: { id: repetido.id, postId, autor: "cliente", nombre: repetido.nombre, texto: limpio, fecha: repetido.created_at },
+      calendarId: cal.id, ownerId: cal.owner_id, clientId: cal.client_id, publicacion: null,
+    };
+  }
   const fila = { id: uuid(), post_id: postId, nombre: corta(nombre ?? "", 120) || "El cliente", texto: limpio, created_at: ahora() };
   await db
     .prepare("insert into comentarios_aprobacion (id, calendar_id, post_id, autor, nombre, texto, created_at) values (?,?,?,?,?,?,?)")
     .bind(fila.id, cal.id, fila.post_id, "cliente", fila.nombre, fila.texto, fila.created_at)
     .run();
-  const encontrada = buscarConDia(cal, postId);
   return {
     ok: true, comentario: { id: fila.id, postId, autor: "cliente", nombre: fila.nombre, texto: fila.texto, fecha: fila.created_at },
     calendarId: cal.id, ownerId: cal.owner_id, clientId: cal.client_id,
@@ -451,27 +463,50 @@ export async function actualizarContenido(db, { token, postId, descripcion, guio
  * cambiar la clave en la dirección.
  */
 export async function mediaPermitida(db, token, clave) {
-  const cal = await calendarioVigente(db, token);
+  if (!testigoValido(token)) return false;
+  // Sólo lo ligero en cada archivo: quién es el mes, si sigue compartido y su versión. El enlace desactivado o caducado
+  // deja de servir al instante, como antes.
+  const cal = await db
+    .prepare(
+      `select id, client_id, owner_id, updated_at from calendars
+        where share_token = ? and share_enabled = 1
+          and (share_expires_at is null or share_expires_at > ?)`,
+    )
+    .bind(token, ahora())
+    .first();
   if (!cal) return false;
   // Que la ruta esté escrita en el mes no basta: lo escribe quien lo edita, y con la de otra empresa la leía por su
   // propio enlace. Sólo lo que cuelga de la carpeta de ESTE cliente (lo demás de R2, secretos incluidos, nunca).
   if (!claveDelCliente(clave, cal.client_id)) return false;
-
-  // La interfaz guarda la imagen como ruta (`/api/media/<clave>`), que
-  // es lo que pinta un <img>; aquí llega la clave a secas.
-  // Todos los medios de la publicación —carrusel, video, portada y la
-  // imagen de antes de una corrección—, no sólo `image`.
-  const days = JSON.parse(cal.days || "[]");
-  for (const dia of days) {
-    for (const post of dia?.posts ?? []) {
-      if (rutasDeMedios(post).some((r) => r === clave || r === `/api/media/${clave}`)) return true;
-    }
-  }
-  const refs = JSON.parse(cal.visual_references || "[]");
-  if (refs.some((r) => r?.url === clave)) return true;
-
+  if ((await clavesDelMes(db, cal)).has(clave)) return true;
   const cliente = await db.prepare("select logo from clients where id = ? and owner_id = ?").bind(cal.client_id, cal.owner_id).first();
   return cliente?.logo === clave;
+}
+
+/**
+ * Las claves de los medios de un mes, recordadas por su VERSIÓN en esta instancia: la página del cliente pide decenas de
+ * archivos seguidos y cada uno leía y desmenuzaba el mes entero (hasta 300 kB). Si el mes cambia, su `updated_at` es otro
+ * y se vuelve a leer.
+ */
+const recordadas = new Map();
+const MAX_RECORDADAS = 40;
+async function clavesDelMes(db, cal) {
+  const guardada = recordadas.get(cal.id);
+  if (guardada && cal.updated_at && guardada.version === cal.updated_at) return guardada.claves;
+  const fila = await db.prepare("select days, visual_references, updated_at from calendars where id = ?").bind(cal.id).first();
+  const claves = new Set();
+  // La interfaz guarda la imagen como ruta (`/api/media/<clave>`), que es lo que pinta un <img>; aquí llega la clave a
+  // secas. Todos los medios de la publicación —carrusel, video, portada y la imagen de antes de una corrección—.
+  for (const dia of JSON.parse(fila?.days || "[]")) {
+    for (const post of dia?.posts ?? []) for (const r of rutasDeMedios(post)) claves.add(String(r).replace(/^\/api\/media\//, ""));
+  }
+  for (const r of JSON.parse(fila?.visual_references || "[]")) if (r?.url) claves.add(r.url);
+  if (fila?.updated_at) {
+    recordadas.delete(cal.id);
+    recordadas.set(cal.id, { version: fila.updated_at, claves });
+    if (recordadas.size > MAX_RECORDADAS) recordadas.delete(recordadas.keys().next().value);
+  }
+  return claves;
 }
 
 /**

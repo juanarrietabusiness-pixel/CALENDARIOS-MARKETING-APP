@@ -509,6 +509,11 @@ no aquí.
   por cliente, apagado de partida, se busca lo más viral de su rubro sin país (TikTok y anuncios por Scrape Creators,
   Instagram por hashtags de Meta o por Scrape Creators), cada semana, quincena o mes, dentro del tope; «No me sirve» y lo
   recreado enseñan. `src/lib/rubro.js`, `worker/lib/rubro.js`, `RubroPanel.jsx`. Sin probar contra los servicios reales.
+- `docs/auditoria-vista-cliente-2026-12.md` — auditoría (2026-12-30) de lo que ve el CLIENTE en su enlace y de cómo la agencia
+  distingue historia y feed, medida antes y después. APROBADA y HECHA (las cuatro entregas, 0108): copias ligeras y cuadro
+  automático de los videos (tarea «copias» del cron), pestañas Feed · Historias · El mes, el visor, deshacer y cola sin señal
+  (`src/pages/aprobar/`, `useRespuestas.js`), y en la agencia las historias en círculos con «Todo / Sólo feed / Sólo historias».
+  Sin probar en un iPhone real.
 - `docs/propuesta-cerebro-por-cliente.md` — un cerebro por cliente (notas en D1, índice
   en R2, ficha técnica y cifras, búsqueda por pasajes) en lugar de volcar el ADN entero
   en cada llamada. Fases 0 y 1 implementadas; memoria de decisiones, visualización,

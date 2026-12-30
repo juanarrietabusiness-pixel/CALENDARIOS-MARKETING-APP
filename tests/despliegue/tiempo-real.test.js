@@ -364,7 +364,7 @@ describe("el acceso lleva la sesión a la pantalla", () => {
     // pantalla concreta dice «Failed to fetch».
     const fuentes = listar("src", /\.jsx?$/)
       .filter((f) => !/\.test\.js$/.test(rel(f)))
-      .filter((f) => !["src/lib/db.js", "src/lib/auth.js", "src/api.js", "src/pages/Aprobar.jsx"].includes(rel(f)));
+      .filter((f) => !["src/lib/db.js", "src/lib/auth.js", "src/api.js", "src/pages/aprobar/comun.js"].includes(rel(f)));
 
     const sueltos = buscar(fuentes, /fetch\(\s*[`"']\/api/);
     const lista = sueltos.map((h) => fallo({

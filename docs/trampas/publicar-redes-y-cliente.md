@@ -1025,3 +1025,23 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   cortaba un 30 % de los lados, así que la pieza parecía mal hecha y el archivo estaba bien. En Instagram toma la forma del video
   (se sabe al cargar sus metadatos: por eso `preload="metadata"` también con portada); en las demás, entero con bandas. Y la lista
   de esa pantalla (`TiraMini`) enseña el cuadro de un video sin portada, en 3:4, no un cuadro vacío.
+- **La página del cliente no baja un video hasta que lo tocan** (`Medios`, src/pages/aprobar/Piezas.jsx). Había un `<video>` por
+  pieza y el iPhone bajaba 11,6 MB en diez segundos sin tocar nada: se trababa. Ahora se pinta la copia ligera (`?mini=1` y
+  `?mini=2`, la de pantalla) y el `<video>` se crea al tocar, uno a la vez. No vuelvas a montar varios `<video>` en una lista.
+- **La copia de un VIDEO es un cuadro nítido y, mientras no existe, contesta 404, nunca el video** (`sirveReducida`,
+  worker/lib/estudio/miniaturas.js): quien la pide es un `<img>`. Se hace al subir, al pedirla y, para lo que ya estaba, con la
+  tarea «copias» del cron, un mes a la vez (`calendars.copias_de` guarda la versión ya mirada). A los tres intentos se deja
+  (`sin: "video"`), y sólo cuentan si el Container contesta `/salud`. `miniaturaDe` (estadoChip.js) sigue dando el ORIGINAL
+  porque otros lo guardan; para pintar, `vistaDelChip`.
+- **«Deshacer» del cliente es RETENER el envío 5 s en su teléfono, no borrar en el servidor** (hooks/useRespuestas.js): una
+  aprobación ya enviada avisa al equipo, puede programar y enseña al cerebro. Lo que falla por falta de señal se queda en
+  `localStorage` (`aprobar:cola:<testigo>`) y se reintenta; al esconder la página se manda con `keepalive`. Por el reintento,
+  `comentarCliente` no repite un comentario idéntico en 10 minutos.
+- **La lista del visor se congela al abrir y los botones esperan 450 ms al cambiar de pieza** (Visor.jsx, con un reloj en una
+  ref y no con estado: el segundo toque llega antes de que React pinte). La «Revisión rápida» recalculaba lo pendiente y un
+  doble toque saltaba una pieza sin verla.
+- **«Este me gusta» llegaba como PEDIDO DE CAMBIO** (siete veces en diciembre): `suenaAAprobacion` lo detecta y pregunta «¿La
+  aprobamos?». En una expresión con tildes `\b` no vale («está» termina en letra que no es `\w`): se usa `\p{L}` con `u`, y sin
+  «mirar atrás» `(?<…)`: antes de iOS 16.4 es un error de sintaxis y la página entera se queda en blanco.
+- **Sin conexión no es «enlace no válido»**: el error de `publico()` lleva `.estado` (0 = sin red) y sólo 400/404 dicen que el
+  enlace no sirve.
