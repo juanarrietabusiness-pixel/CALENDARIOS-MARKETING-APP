@@ -67,6 +67,8 @@ export const EXENTAS_PUERTA = Object.freeze(new Set([
   "pausar_anuncios", "activar_anuncios", "cambiar_presupuesto_anuncios",
   // Analiza y propone (worker/lib/herramientasAuditorias.js): no escribe contenido de nadie.
   "auditar_perfil",
+  // Escribe sólo el borrador del estudio, que se aprueba en la pantalla (worker/lib/herramientasFicha.js).
+  "corregir_estudio_mercado",
   // Las que sólo llama la vista previa del chat (MCP Apps), no el modelo.
   "me_gusta_pieza", "vista_encargo", "vista_medios", "vista_trabajo", "vista_video",
 ]));

@@ -435,3 +435,13 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   por `lineaDeLexico` (kitMarca.js), que es la que usan los demás bloques.
 - **`proponer_estilo_visual` no propone: da los datos y el método** a Claude (cero créditos), sólo si `catalogoCompleto(kit)` está vacío, y
   lo que salga entra por guardar_estilo, que tiene CANDADO: queda propuesto. Sin estudio, productos ni lo esencial, contesta qué falta.
+- **Lo que Claude reemplaza deja guardado lo de antes** (0109, `worker/lib/versionesMarca.js`; decisión de Juan, 2026-12-30). Lo hace UN sitio
+  —`conVersion` en mcp.js, con toda herramienta del CANDADO y con corregir_estudio_mercado—: una herramienta nueva que cambie la marca sólo
+  necesita estar en `CANDADO`. Una nota del cerebro la apunta quien la reemplaza (sólo ahí se sabe cuál es). Se guardan 60 por cliente. Lo
+  que se cambia en la PANTALLA no deja versión, ni los videos, estilos de edición de otra tabla o la firma de una empresa.
+- **`confirmado` puede llegar como el texto «true»** (conexiones con el esquema de antes). El candado y la herramienta tienen que entender lo
+  MISMO: si una lo acepta como sí y el candado no, el cambio se aplica sin aprobación. En candado.js, siempre `dicho()`.
+- **Una propuesta se comprueba antes de proponerse** (`CON_PREVIA`): se llama a la herramienta sin `confirmado`, un error vuelve a Claude y
+  el «antes → después» es el resumen que lee quien aprueba.
+- **corregir_estudio_mercado sólo escribe el BORRADOR** y aprobar sigue siendo de la pantalla. `limpiarDeProducto` descarta en silencio un
+  estudio con menos de tres maletas: la herramienta lo dice. Un servicio sin precio (una iglesia) va con `sin_precio`, nunca con un 0.

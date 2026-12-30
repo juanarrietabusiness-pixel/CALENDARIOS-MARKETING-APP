@@ -122,6 +122,15 @@ describe("una empresa en modo negocio", () => {
     token = await conectar(empresa.id);
   });
 
+  it("corrige sus datos y los recupera, sin pedir otra aprobación", async () => {
+    expect(dicho(await usar(token, "corregir_datos", { que: "ficha", datos: { ficha: { rubro: "Pastelería" } } }))).toContain("Repostería → Pastelería");
+    await usar(token, "corregir_datos", { que: "ficha", datos: { ficha: { rubro: "Pastelería" } }, confirmado: true });
+    const rubro = () => db.sqlite.prepare("select industry from clients where id = ?").get(CLIENTE).industry;
+    expect(rubro()).toBe("Pastelería");
+    const version = /version ([\w-]+)/.exec(dicho(await usar(token, "corregir_datos", { que: "recuperar" })))[1];
+    await usar(token, "corregir_datos", { que: "recuperar", datos: { version }, confirmado: true });
+    expect(rubro()).toBe("Repostería");
+  });
   it("ve unas treinta, en menos de 9.000 tokens, y su manual sólo nombra las que ve", async () => {
     const { tools } = await rpc(token, "tools/list");
     const suyas = tools.filter((h) => !SOLO_DE_LA_VISTA.includes(h.name));

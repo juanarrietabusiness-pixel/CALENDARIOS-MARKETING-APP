@@ -319,6 +319,17 @@ const FACHADA = [
     },
   },
   {
+    name: "corregir_datos", annotations: escribe, usa: ["ficha_del_cliente", "kit_de_marca", "plantilla_de_diseno", "corregir_catalogo", "corregir_estudio_mercado", "recuperar_version"],
+    description: "Corrige o reemplaza lo que el calendario sabe: ficha (contacto, voz, lo esencial), kit (colores, letras, logo), plantilla, catalogo, estudio (borrador) o recuperar lo de antes. Sin datos, enseña lo que hay con sus campos; con datos, qué cambiaría.",
+    campos: { que: UNO(["ficha", "kit", "plantilla", "catalogo", "estudio", "recuperar"]), datos: O("Sólo lo que cambia."), confirmado: CONFIRMADO },
+    hacer(a, { ej }) {
+      const nombre = { ficha: "ficha_del_cliente", kit: "kit_de_marca", plantilla: "plantilla_de_diseno", catalogo: "corregir_catalogo", estudio: "corregir_estudio_mercado", recuperar: "recuperar_version" }[a.que];
+      if (!nombre) return falta("¿Qué se corrige? ficha, kit, plantilla, catalogo, estudio o recuperar.");
+      const datos = a.datos && typeof a.datos === "object" && !Array.isArray(a.datos) ? a.datos : {};
+      return ej(nombre, { ...datos, cliente: a.cliente, ...(a.confirmado === undefined ? {} : { confirmado: a.confirmado }) });
+    },
+  },
+  {
     name: "mi_mercado", annotations: escribe, usa: ["ver_estudio_mercado", "proponer_angulos"],
     description: "Sus productos con precio exacto, a quién le vende, qué le duele a esa gente y los ángulos para venderle.",
     campos: { producto: T(), proponer: SI("true: la IA propone ángulos de ese producto (gasta créditos)."), codigo: T("Para proponer.") },
@@ -434,6 +445,8 @@ export function herramientasNegocio(usuario, todas) {
 /** Cómo se llama ahora cada herramienta de siempre. Las que no salen en ninguna corta, dichas en palabras. */
 const NOMBRE_CORTO = Object.freeze({
   ...Object.fromEntries(FACHADA.flatMap((h) => h.usa.map((n) => [n, h.name]))),
+  ficha_del_cliente: "corregir_datos (ficha)", kit_de_marca: "corregir_datos (kit)", plantilla_de_diseno: "corregir_datos (plantilla)", corregir_catalogo: "corregir_datos (catalogo)",
+  corregir_estudio_mercado: "corregir_datos (estudio)", recuperar_version: "corregir_datos (recuperar)",
   listar_clientes: "empezar", manual_de_pieza: "guia_de_pieza", guia_de_diseno: "guia_de_pieza (con diseno)", editar_publicacion: "guardar_textos",
   preparar_mes: "plan (con poner)", estrategia_del_mes: "plan (con estrategia)", plan_semanal: "plan (con semana)", campana_de_producto: "plan (con campana)", fechas_del_negocio: "plan (con fechas)",
   poner_en_publicacion: "subir_pieza (con archivo_ids)", confirmar_subida: "subir_pieza (con subida_id)", exportar_piezas: "fotos (con originales)",

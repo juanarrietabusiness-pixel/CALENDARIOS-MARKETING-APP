@@ -70,7 +70,7 @@ export async function olvidarLogo(env, clientId, anterior, actual) {
  * «Tu logo y tus colores»: { logo?: clave del original en la galería, miniatura?: data:, colores?: {principal,
  * secundario, acento} }. Escribe el kit, la ficha y —en una empresa de una sola marca— la firma. → el cliente guardado.
  */
-export async function aplicarIdentidad(env, acceso, usuario, cliente, { logo = null, miniatura = null, colores = null } = {}) {
+export async function aplicarIdentidad(env, acceso, usuario, cliente, { logo = null, miniatura = null, colores = null, conservarLogo = false } = {}) {
   const pequeno = miniatura ? leerIncrustado(miniatura) : null;
   if (miniatura && !pequeno) return { error: "Ese logo no se pudo leer: súbelo en PNG, JPG o WEBP." };
   const tres = Object.fromEntries(["principal", "secundario", "acento"].map((k) => [k, normalizarColor(colores?.[k])]).filter(([, v]) => v));
@@ -88,7 +88,8 @@ export async function aplicarIdentidad(env, acceso, usuario, cliente, { logo = n
   if (tres.acento) cambios.accent_color = tres.acento;
   if (pequeno) cambios.logo = await guardarCopia(env, cliente.id, pequeno);
   await acceso.actualizar("clients", { id: cliente.id }, cambios);
-  if (cambios.logo) await olvidarLogo(env, cliente.id, cliente.logo, cambios.logo);
+  // `conservarLogo`: el archivo de antes se queda, para poder recuperarlo (worker/lib/versionesMarca.js).
+  if (cambios.logo && !conservarLogo) await olvidarLogo(env, cliente.id, cliente.logo, cambios.logo);
 
   if (pequeno && usuario?.empresa?.modo === "negocio" && usuario.rol === "admin") {
     const clave = `${CARPETA_FIRMA}${uuid()}.${pequeno.ext}`;
