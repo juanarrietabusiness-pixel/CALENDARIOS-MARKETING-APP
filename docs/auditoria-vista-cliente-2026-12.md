@@ -41,3 +41,23 @@ Sin probar en un iPhone real.
 
 Se quita: las pestañas y filtros de estado en cero, y «Aprobar todas» siempre a la vista (pasa a cada sección, con
 confirmación).
+
+## C. Hecho (2026-12-30, las cuatro entregas, migración 0108)
+
+Medido con el mismo montaje (iPhone 13 simulado, 10 Mbps, CPU 4×, 16 publicaciones y 62 historias):
+
+| | Antes | Después |
+|---|---|---|
+| Bajado a los 10 s sin tocar nada | 11,6 MB | 1,6 MB (en local, con las imágenes originales; con las copias ligeras, menos) |
+| `<video>` montados | 70 | 0 hasta tocar uno |
+| Nodos | 2617 | 478 |
+| Alto al abrir | 81 pantallas | 11 (se pinta más al acercarse) |
+| Doble toque al aprobar | saltaba una pieza sin guardarla | aprueba sólo la que se ve |
+| Agenda de la agencia en el teléfono | 276 de 366 px | 366 |
+
+- Las portadas de los videos que ya estaban salen solas con la tarea «copias» del cron (4 archivos por vuelta, un mes a la vez)
+  o la primera vez que alguien los pide; mientras, se ve el icono.
+- «Deshacer» retiene el envío 5 segundos en el teléfono; después, para cambiar de idea, se responde otra vez.
+
+**Sin probar:** en un iPhone o un Android reales, y el cuadro de los videos contra el Container de producción antes de desplegar
+(en local no hay Container: se probó con uno falso).

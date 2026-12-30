@@ -19,6 +19,8 @@ src/
   hooks/useAnchoAmplio.js ¿Pantalla ancha? (asistente acoplado, panel a dos columnas)
   hooks/useAltoVisible.js Lo que se ve de la pantalla con el teclado abierto (el asistente flotante mide eso)
   hooks/useEquipo.js      Los miembros del espacio (para «Lo lleva», menciones, carga)
+  hooks/useRespuestas.js  Las respuestas del cliente: se ven al instante, se pueden deshacer (5 s), se guardan en el
+                          teléfono y se reintentan sin señal (con lib/respuestasCliente.js, la cola, pura)
   hooks/useTareas.js      Todas las tareas y sus acciones (marcar, pasar a hoy, mover, convertir notas):
                           las comparten Mi día y el panel lateral
   hooks/useLoMejor.js     Leer una ventana de «Lo mejor», releer con los avisos y clasificar sólo lo que se ve sin tipo
@@ -516,6 +518,8 @@ src/
     dictado.js            El micrófono del asistente: escucha hasta que se vuelve a pulsar, se reenciende si el
                           navegador lo corta, cada frase una vez, lo provisional aparte (SR inyectado)
     idioma.js             La regla del español latino neutro, puesta en toda llamada de texto (puro)
+    components/calendario/PiezaMini.jsx  La miniatura y la etiqueta del tipo del mes y de la agenda (los colores del cliente)
+    respuestasCliente.js  La cola de respuestas de /aprobar (pura): «suena a que le gustó», qué se reintenta, lo que se ve
     estadoChip.js         Qué dice el chip del mes: miniatura, icono de estado, idea (puro)
     youtube.js            Cliente de /api/redes/youtube (conectar, enlace, elegir canal, privacidad)
     lote.js               Editar muchas publicaciones de una vez (puro)
@@ -964,6 +968,10 @@ src/
                           el detalle de sólo lectura (queda en el registro), los créditos, «Redes» (lo que va a cada empresa
                           por el portafolio de la agencia), las altas y el registro. «Mi agencia» vuelve al panel
     Aprobar.jsx           Página pública que ve el cliente final
+    aprobar/              Las piezas de esa página: comun.js (fetch, medios, fechas, estados), Piezas.jsx (etiqueta del
+                          tipo, miniatura, medios: el video sólo se pide al tocarlo), Tarjeta.jsx (una publicación del feed),
+                          Historias.jsx (por día, en vertical) y, lazy, Visor.jsx (una pieza a pantalla completa),
+                          MesCliente.jsx (calendario y perfil), Referencias.jsx, PedirCambio.jsx, PedirNombre.jsx
     Tareas.jsx            «Mi día»: la semana (por defecto), la lista Atrasadas/Hoy/Próximas y la vista por empresa (`?empresa=`)
     Resultados.jsx        La pestaña Resultados de un cliente y /resultados (la agencia)
     Programacion.jsx      /produccion («Producción», era /programacion) como Business Suite: Por producir · Publicadas (con cifras) · Programadas · No publicadas, filtros
@@ -1776,6 +1784,7 @@ tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la fo
                           cuentas publicitarias) igual antes y después de que una empresa abra su cuenta y reciba sus redes por
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
 migraciones/d1/0107_whatsapp_anuncios.sql  anuncios_clientes.whatsapp_anuncios: el número de WhatsApp de los anuncios de cada cliente
+migraciones/d1/0108_copias_mes.sql  calendars.copias_de: la versión del mes cuyas copias ligeras (y cuadros de video) ya están hechas
 migraciones/d1/0105_publicos.sql  anuncios_clientes.publicos: el último tamaño leído de los públicos, para decidir el plan
 migraciones/d1/0106_motor_video.sql  ajustes_espacio.motor_video: un motor de video para todo (nulo = el recomendado)
 migraciones/d1/0104_cuadro_personas.sql  anuncios_clientes.cuadro: a qué persona y con qué mensaje habla cada anuncio, dicho a mano

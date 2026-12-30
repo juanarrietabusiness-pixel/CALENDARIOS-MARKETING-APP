@@ -19,7 +19,7 @@
 .agenda-tarjeta { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .agenda-tarjeta[data-estado="fallo"] { border-color: var(--danger, var(--border)); }
 .agenda-tarjeta-cuerpo { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); min-height: 64px; padding: 0; background: none; border: none; color: var(--text); text-align: left; cursor: pointer; }
-.agenda-mini { flex-shrink: 0; width: 56px; height: 56px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); background: var(--surface-2); overflow: hidden; }
+.agenda-mini { flex-shrink: 0; width: 64px; height: 80px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); background: var(--surface-2); overflow: hidden; }
 .agenda-mini img { width: 100%; height: 100%; object-fit: cover; }
 .agenda-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .agenda-meta { font-size: var(--fs-3xs); font-weight: 700; color: var(--text-dim); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -31,3 +31,15 @@
 .agenda-nada { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
 .agenda-anadir { width: 100%; justify-content: center; margin-top: var(--sp-2); min-height: var(--tap); }
 .agenda-proximo { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); width: 100%; min-height: var(--tap); padding: var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+/* Las historias del día: verticales y en una fila que se desliza. */
+.agenda-historias { margin-top: var(--sp-2); }
+.agenda-historias p { display: flex; align-items: center; gap: 4px; margin: 0 0 var(--sp-1); font-size: var(--fs-2xs); font-weight: 700; }
+.agenda-historias ul { list-style: none; margin: 0; padding: 0 0 var(--sp-1); display: flex; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; }
+.agenda-historia { position: relative; width: 92px; display: flex; flex-direction: column; padding: 0; background: var(--surface); border: 2px solid; border-radius: var(--radius); overflow: hidden; color: var(--text); cursor: pointer; }
+.agenda-historia[data-idea] { border-style: dashed; }
+.agenda-historia-mini { width: 100%; aspect-ratio: 3 / 4; display: flex; align-items: center; justify-content: center; background: var(--surface-2); }
+.agenda-historia-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.agenda-historia-hora { position: absolute; left: 4px; top: 4px; padding: 1px 5px; border-radius: var(--radius-pill); background: rgba(11, 18, 32, .7); color: #fff; font-size: var(--fs-3xs); font-weight: 700; }
+.agenda-historia .cal-post-estado { position: absolute; right: 4px; top: 4px; width: 18px; height: 18px; }
+.agenda-historia-sigue { min-height: 30px; display: flex; align-items: center; justify-content: center; padding: 2px 4px; font-size: var(--fs-3xs); font-weight: 700; line-height: 1.1; color: var(--text-dim); }
+.agenda-historia-sigue[data-tono="peligro"], .agenda-historia-sigue[data-tono="aviso"] { color: var(--accent-alt); }

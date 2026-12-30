@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import Icon from "../Icon";
-import { FORMATS, FORMAT_ICONS } from "../../constants";
+import { FORMATS } from "../../constants";
 import { fmt12h } from "./formato";
 import { resumenCola } from "../../lib/cola";
 import { ordenarPorHora } from "../../lib/publicacion";
-import { estadoDelChip, miniaturaDe, enPauta, ESTADOS_CHIP, reducida } from "../../lib/estadoChip";
+import { estadoDelChip, vistaDelChip, enPauta, ESTADOS_CHIP } from "../../lib/estadoChip";
+import { PiezaMini, EtiquetaTipo } from "./PiezaMini";
 import { loQueSigue, semanasDelMes } from "../../lib/loQueSigue";
 import "./AgendaMovil.css";
 
@@ -47,19 +48,19 @@ export default function AgendaMovil({ cal, cola = [], hoy, fechas = null, onAbri
     const enCola = resumenCola(cola, post.id);
     const estado = estadoDelChip(post, enCola);
     const sigue = loQueSigue(post, enCola);
-    const mini = miniaturaDe(post);
-    const titulo = post.title || (post.idea || post.descripcion || "").split(/[.\n]/)[0].slice(0, 80) || "Sin idea todavía";
+    const mini = vistaDelChip(post);
+    const titulo = post.title || (post.idea || post.descripcion || "").split(/[.\n]/)[0].slice(0, 80) || (mini ? "Pieza lista, sin texto" : "Sin idea todavía");
     const textoEstado = estado === "programada" && enCola ? enCola.texto : ESTADOS_CHIP[estado].etiqueta;
     return (
       <li key={post.id} className="agenda-tarjeta" data-estado={estado}>
         <button type="button" className="agenda-tarjeta-cuerpo" onClick={() => onAbrir(post, day)} aria-label={`${f.label}: ${titulo}. ${textoEstado}. Abrir`}>
           <span className="agenda-mini" style={{ color: f.color }} aria-hidden="true">
-            {mini?.src ? <img src={reducida(mini.src)} alt="" loading="lazy" decoding="async" /> : <Icon name={mini ? "play" : FORMAT_ICONS[post.format] || "formatPost"} size={22} />}
+            <PiezaMini vista={mini} formato={post.format} tamano={22} />
           </span>
           <span className="agenda-texto">
             <span className="agenda-meta">
-              <span style={{ color: f.color }}>{f.label}</span>
-              {post.publishTime && <span> · {fmt12h(post.publishTime)}</span>}
+              <EtiquetaTipo formato={post.format} />
+              {post.publishTime && <span>{fmt12h(post.publishTime)}</span>}
               {enPauta(post) && <span className="agenda-pauta"><Icon name="megaphone" size={12} /> Pauta</span>}
             </span>
             <span className="agenda-titulo">{titulo}</span>
@@ -75,9 +76,31 @@ export default function AgendaMovil({ cal, cola = [], hoy, fechas = null, onAbri
     );
   };
 
+  // Las historias, aparte y en vertical: en una fila que se desliza, con lo que sigue con cada una.
+  const historia = (post, day) => {
+    const enCola = resumenCola(cola, post.id);
+    const estado = estadoDelChip(post, enCola);
+    const sigue = loQueSigue(post, enCola);
+    const vista = vistaDelChip(post);
+    const textoEstado = estado === "programada" && enCola ? enCola.texto : ESTADOS_CHIP[estado].etiqueta;
+    return (
+      <li key={post.id}>
+        <button type="button" className="agenda-historia" data-estado={estado} data-idea={vista ? undefined : true} style={{ borderColor: FORMATS.historia.color }} onClick={() => onAbrir(post, day, sigue.pestana)}
+          aria-label={`Historia${post.publishTime ? `, ${fmt12h(post.publishTime)}` : ""}. ${textoEstado}. ${sigue.etiqueta}`}>
+          <span className="agenda-historia-mini" style={{ color: FORMATS.historia.color }}><PiezaMini vista={vista} formato="historia" tamano={24} /></span>
+          {post.publishTime && <span className="agenda-historia-hora">{fmt12h(post.publishTime)}</span>}
+          {ESTADOS_CHIP[estado].icono && <span className="cal-post-estado" data-estado={estado}><Icon name={ESTADOS_CHIP[estado].icono} size={12} /></span>}
+          <span className="agenda-historia-sigue" data-tono={sigue.tono}>{sigue.etiqueta}</span>
+        </button>
+      </li>
+    );
+  };
+
   const bloqueDia = (fecha, principal = false) => {
     const day = porFecha.get(fecha);
     const posts = ordenarPorHora(day?.posts);
+    const feed = posts.filter((p) => p.format !== "historia");
+    const historias = posts.filter((p) => p.format === "historia");
     const especiales = fechas?.get?.(fecha) ?? [];
     if (!principal && !posts.length) return null;
     const dow = semana.indexOf(fecha);
@@ -87,9 +110,14 @@ export default function AgendaMovil({ cal, cola = [], hoy, fechas = null, onAbri
           <span>{fecha === hoy ? "Hoy · " : ""}{NOMBRES[dow]} {numero(fecha)} de {MESES[Number(fecha.slice(5, 7)) - 1]}</span>
           {especiales.length > 0 && <span className="agenda-especial"><Icon name="star" size={12} /> {especiales[0].nombre}</span>}
         </h3>
-        {posts.length > 0
-          ? <ul className="agenda-lista">{posts.map((p) => tarjeta(p, day))}</ul>
-          : <p className="agenda-nada">Nada este día.</p>}
+        {!posts.length && <p className="agenda-nada">Nada este día.</p>}
+        {feed.length > 0 && <ul className="agenda-lista" aria-label="Feed">{feed.map((p) => tarjeta(p, day))}</ul>}
+        {historias.length > 0 && (
+          <div className="agenda-historias">
+            <p style={{ color: FORMATS.historia.color }}><Icon name="formatHistoria" size={14} /> {historias.length} {historias.length === 1 ? "historia" : "historias"}</p>
+            <ul aria-label="Historias">{historias.map((p) => historia(p, day))}</ul>
+          </div>
+        )}
         {principal && onAnadir && delMes(fecha, cal) && (
           <button type="button" className="btn btn-secondary agenda-anadir" onClick={() => onAnadir(fecha)}>
             <Icon name="plus" size={18} /> Añadir publicación

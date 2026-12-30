@@ -94,7 +94,7 @@ import { rutasWhatsApp, rutaVozPublica } from "./rutas/whatsapp.js";
 import { rutasFormulario, rutaFormularioPublico } from "./rutas/formulario.js";
 import { rutaPrimerosPasos } from "./rutas/primerosPasos.js";
 import { rutasTrozos } from "./rutas/trozos.js";
-import { sirveReducida, crearReducida, claveReducida } from "./lib/estudio/miniaturas.js";
+import { sirveReducida, crearCopias, copiasDe, copiasPendientes } from "./lib/estudio/miniaturas.js";
 import { avanzarPendientes } from "./lib/estudio/trabajos.js";
 import { rutasMCP, rutasMCPPublicas } from "./rutas/mcp.js";
 import { informePendiente } from "./lib/informes.js";
@@ -299,7 +299,7 @@ const trabajador = {
           const clave = partes.slice(3).join("/");
           if (!(await mediaPermitida(env.DB, testigo, clave))) return noEncontrado("Archivo");
           // `?mini=1`: su copia reducida (worker/lib/estudio/miniaturas.js), con el permiso del original.
-          if (url.searchParams.has("mini")) return sirveReducida(env, clave, { original: url.pathname, exec: ctx });
+          if (url.searchParams.has("mini")) return sirveReducida(env, clave, { original: url.pathname, exec: ctx, tamano: url.searchParams.get("mini") });
           return sirveMedia(env, clave, true, req);
         }
 
@@ -676,7 +676,7 @@ const trabajador = {
           });
           await sumarSubida(acceso, archivo.size);
           // Su copia reducida, ya (la pintan el chip del mes y la página del cliente): detrás de la respuesta.
-          if (/^image\/(jpeg|png|webp|gif)$/i.test(archivo.type ?? "")) ctx?.waitUntil?.(crearReducida(env, clave));
+          if (/^(image\/(jpeg|png|webp|gif)|video\/)/i.test(archivo.type ?? "")) ctx?.waitUntil?.(crearCopias(env, clave));
           return json({ clave }, 201);
         }
 
@@ -690,12 +690,12 @@ const trabajador = {
         if (!(await acceso.leerUno("clients", { id: m[1] }))) return noEncontrado("Archivo");
         if (metodo === "GET") {
           // `?mini=1`: su copia reducida (worker/lib/estudio/miniaturas.js).
-          if (url.searchParams.has("mini")) return sirveReducida(env, clave, { original: url.pathname, exec: ctx });
+          if (url.searchParams.has("mini")) return sirveReducida(env, clave, { original: url.pathname, exec: ctx, tamano: url.searchParams.get("mini") });
           return sirveMedia(env, clave, true, req);
         }
         if (metodo === "DELETE") {
           await env.MEDIA.delete(clave);
-          try { await env.MEDIA.delete(claveReducida(clave)); } catch { /* no tenía copia */ }
+          try { await env.MEDIA.delete(copiasDe(clave)); } catch { /* no tenía copia */ }
           return json({ ok: true });
         }
         return error(`Método ${metodo} no permitido aquí`, 405);
@@ -743,6 +743,7 @@ const trabajador = {
         ["a-mano", () => avisosAManoPendiente(env, cuando)],
         ["estudio", () => avanzarPendientes(env, cuando)],
         ["encargos", () => encargosDelCron(env, cuando)],
+        ["copias", () => copiasPendientes(env, cuando)], // la copia ligera y el cuadro nítido de las piezas de un mes
         ["inspiracion", () => inspiracionPendiente(env, cuando)],
         ["lo-mejor", () => loMejorPendiente(env, cuando)],
         ["rubro", () => rubroPendiente(env, cuando)], // «Lo mejor» por rubro: UN cliente encendido que lleve su plazo

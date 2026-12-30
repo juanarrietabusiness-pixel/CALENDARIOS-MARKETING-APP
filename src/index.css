@@ -1223,20 +1223,23 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
 .cal-post-label { grid-area: texto; }
 .cal-post-time { grid-area: hora; justify-self: end; }
 .cal-post-quien { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
-/* Con contenido subido, su miniatura a la izquierda, en las dos filas: es
-   lo que deja ver de un vistazo qué tiene pieza y qué es sólo una idea. */
+/* Con contenido subido, su miniatura a la izquierda, en 4:5 y a lo alto del chip: es lo que deja ver de un vistazo qué
+   tiene pieza y qué es sólo una idea. */
 .cal-post.con-mini {
-  grid-template-columns: 30px auto auto 1fr;
+  grid-template-columns: 44px auto 1fr;
   grid-template-areas:
-    "mini icon estado hora"
-    "mini texto texto texto";
+    "mini icon estado"
+    "mini hora hora"
+    "mini texto texto";
+  grid-template-rows: auto auto 1fr;
 }
+.cal-post.con-mini .cal-post-time { justify-self: start; }
 .cal-post-mini {
   grid-area: mini;
   align-self: start;
-  width: 30px;
-  height: 30px;
-  border-radius: 4px;
+  width: 44px;
+  height: 55px;
+  border-radius: 6px;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -1524,7 +1527,8 @@ button.campana-semana-boton:hover { border-color: var(--accent-line); }
 .bank-ref-enlace:hover { text-decoration: underline; }
 
 @media (max-width: 1023px) {
-  .cal-layout { flex-direction: column; }
+  /* `stretch`: con `flex-start`, en columna, la agenda medía 276 de 366 px y dejaba un hueco a la derecha. */
+  .cal-layout { flex-direction: column; align-items: stretch; }
   /* En el teléfono, el banco y «Lo mejor» del calendario son una HOJA INFERIOR encima de la barra de abajo: antes iban
      debajo del mes entero y había que bajar hasta el final para verlos. El mes sigue a la vista por encima. */
   .bank-panel:not(.bank-panel-pagina) {

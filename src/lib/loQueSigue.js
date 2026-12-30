@@ -13,7 +13,8 @@ export function loQueSigue(post, enCola = null) {
   if (estado === "publicada") return { clave: "ver", etiqueta: "Ver", pestana: "salida", tono: "quieto" };
   if (estado === "programada") return { clave: "ver", etiqueta: "Ver", pestana: "salida", tono: "quieto" };
   if (estado === "cambios") return { clave: "corregir", etiqueta: "Corregir", pestana: "idea", tono: "aviso" };
-  if (!conTexto(post)) return { clave: "escribir", etiqueta: "Escribir", pestana: "idea" };
+  // Una historia con su imagen o su video no lleva texto aparte: va dentro de la pieza.
+  if (!conTexto(post) && !(post?.format === "historia" && mediosDe(post).length)) return { clave: "escribir", etiqueta: "Escribir", pestana: "idea" };
   if (!mediosDe(post).length) return { clave: "pieza", etiqueta: "Crear la pieza", pestana: "pieza" };
   if (estado === "aprobada") return { clave: "programar", etiqueta: "Programar", pestana: "salida" };
   return { clave: "revisar", etiqueta: "Revisar", pestana: "pieza", tono: "quieto" };

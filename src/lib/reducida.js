@@ -7,3 +7,6 @@
  * en la carga inicial y en la página del cliente.
  */
 export const reducida = (src) => (typeof src === "string" && src.startsWith("/api/media/clientes/") && !src.includes("?") ? `${src}?mini=1` : src);
+
+/** La DE PANTALLA (~1600 px): lo que ve el cliente a todo el ancho. De un video, las dos son un cuadro nítido suyo. */
+export const dePantalla = (src) => (typeof src === "string" && src.startsWith("/api/media/clientes/") && !src.includes("?") ? `${src}?mini=2` : src);

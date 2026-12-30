@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   calendarioPorTestigo, perteneceAlCalendario,
-  enviarAprobacion, enviarAprobaciones, actualizarContenido, mediaPermitida, abrirToca, MAX_APROBAR_DE_UNA_VEZ,
+  enviarAprobacion, enviarAprobaciones, actualizarContenido, mediaPermitida, abrirToca, comentarCliente, MAX_APROBAR_DE_UNA_VEZ,
 } from "../../worker/lib/publico.js";
+import { d1EnMemoria } from "../utils/d1Memoria.js";
 
 const TESTIGO = "a".repeat(48);
 
@@ -348,5 +349,34 @@ describe("mediaPermitida: el testigo no abre los medios de otro", () => {
     // ver los medios de cualquier otro cliente de la agencia.
     const db = d1Con({ calendario: CAL() });
     expect(await mediaPermitida(db, TESTIGO, "clientes/OTRO/posts/x.jpg")).toBe(false);
+  });
+});
+
+describe("con la base de verdad: lo que la página repite", () => {
+  const base = () => {
+    const db = d1EnMemoria();
+    const s = db.sqlite;
+    s.prepare("insert into users (id, email, password_hash, salt) values ('u1','a@a.com','x','x')").run();
+    s.prepare("insert into clients (id, owner_id, name) values ('c1','u1','Café')").run();
+    s.prepare("insert into calendars (id, client_id, owner_id, name, month, year, days, share_token, share_enabled) values ('versiones','c1','u1','Mes',7,2026,?,?,1)").run(CAL().days, TESTIGO);
+    return db;
+  };
+
+  it("el mismo comentario, reintentado porque se fue la señal, no se escribe dos veces", async () => {
+    const db = base();
+    const uno = await comentarCliente(db, { token: TESTIGO, postId: "p1", texto: "¿Y el precio?", nombre: "María" });
+    const dos = await comentarCliente(db, { token: TESTIGO, postId: "p1", texto: "¿Y el precio?", nombre: "María" });
+    expect(dos).toMatchObject({ repetido: true, comentario: { id: uno.comentario.id } });
+    await comentarCliente(db, { token: TESTIGO, postId: "p1", texto: "Otra cosa", nombre: "María" });
+    expect(db.sqlite.prepare("select count(*) n from comentarios_aprobacion").get().n).toBe(2);
+  });
+
+  it("el permiso de un archivo se recuerda por la versión del mes: si cambia, o si se deja de compartir, manda lo nuevo", async () => {
+    const db = base();
+    expect(await mediaPermitida(db, TESTIGO, "clientes/c1/posts/a.jpg")).toBe(true);
+    db.sqlite.prepare("update calendars set days = '[]', updated_at = '2099-01-01T00:00:00.000Z' where id = 'versiones'").run();
+    expect(await mediaPermitida(db, TESTIGO, "clientes/c1/posts/a.jpg")).toBe(false);
+    db.sqlite.prepare("update calendars set days = ?, updated_at = '2099-01-02T00:00:00.000Z', share_enabled = 0 where id = 'versiones'").run(CAL().days);
+    expect(await mediaPermitida(db, TESTIGO, "clientes/c1/posts/a.jpg")).toBe(false);
   });
 });

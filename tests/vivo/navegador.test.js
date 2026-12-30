@@ -634,21 +634,31 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
     const errores = vigilar(pagina);
     try {
       await pagina.goto(`${espacio.base}/aprobar?t=${T}`);
-      await pagina.getByLabel(/Tu nombre/i).fill("Cliente de prueba");
-      await pagina.getByRole("button", { name: /Empezar a revisar/ }).click();
+      // Se ve sin presentarse: el nombre se pide al responder.
       await pagina.locator(".aprobar-post .aprobar-medio img").first().waitFor({ timeout: 20_000 });
       // Al llegar a la segunda publicación (como al bajar con el dedo), su imagen cabe entera entre arriba y la barra fija.
       const medida = await pagina.locator(".aprobar-post").nth(1).evaluate(async (post) => {
-        window.scrollTo(0, post.getBoundingClientRect().top + window.scrollY - 8);
+        post.scrollIntoView({ block: "start" });
         await new Promise((ok) => setTimeout(ok, 300));
         const medio = post.querySelector(".aprobar-medios").getBoundingClientRect();
+        const pestanas = document.querySelector(".aprobar-barra").getBoundingClientRect();
         const fija = document.querySelector(".aprobar-fija").getBoundingClientRect();
-        return { arriba: medio.top, abajo: fija.top - medio.bottom, ancho: medio.width, barra: fija.height };
+        return { arriba: medio.top - pestanas.bottom, abajo: fija.top - medio.bottom, ancho: medio.width, barra: fija.height };
       });
       expect(medida.arriba, "nada pegado arriba tapa la imagen").toBeGreaterThanOrEqual(0);
       expect(medida.abajo, `la barra de abajo tapa ${-medida.abajo}px de la imagen`).toBeGreaterThanOrEqual(0);
       expect(medida.ancho, "de borde a borde").toBeGreaterThanOrEqual(388);
       expect(medida.barra, "la barra de abajo, una fila").toBeLessThanOrEqual(72);
+      // Aprobar pregunta el nombre una vez, se puede deshacer y llega a la base.
+      const primera = pagina.locator(".aprobar-post").first();
+      await primera.getByRole("button", { name: /Me gusta, aprobar/ }).click();
+      await pagina.getByLabel(/Tu nombre/i).fill("Cliente de prueba");
+      await pagina.getByRole("button", { name: "Guardar mi respuesta" }).click();
+      await pagina.getByRole("button", { name: "Deshacer" }).click();
+      await primera.getByRole("button", { name: /Me gusta, aprobar/ }).click();
+      const enviada = pagina.waitForResponse((r) => r.request().method() === "POST" && /aprobacion/.test(r.url()), { timeout: 15_000 });
+      await primera.getByText("Aprobada", { exact: true }).waitFor();
+      expect((await enviada).status()).toBe(200);
       expect(errores, errores.join("\n")).toEqual([]);
     } finally {
       await contexto.close();
@@ -662,9 +672,6 @@ describe.skipIf(!disponible.playwright)("la aplicación abierta en Chromium", ()
     try {
       await pagina.goto(`${espacio.base}/aprobar?t=${TESTIGO}`);
       await pagina.getByText(CLIENTE.nombre).first().waitFor({ timeout: 20_000 });
-      // Primero pide su nombre (así la agencia sabe quién aprobó), y luego enseña el mes.
-      await pagina.getByLabel(/Tu nombre/i).fill("Cliente de prueba");
-      await pagina.getByRole("button", { name: /Empezar a revisar/ }).click();
       await pagina.getByText(TEXTO).first().waitFor({ timeout: 20_000 });
       await noEnBlanco(pagina);
       expect(errores, errores.join("\n")).toEqual([]);

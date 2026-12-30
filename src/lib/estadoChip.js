@@ -15,7 +15,8 @@ import { mediosDe } from "./publicacion.js";
 
 // La copia reducida de la miniatura (~480 px): lo que PINTA el chip (MonthGrid). `miniaturaDe` sigue dando el original:
 // lo guardan otros (lo que está en pauta) y lo comparan con lo de la publicación.
-export { reducida } from "./reducida.js";
+import { reducida } from "./reducida.js";
+export { reducida };
 import { porProducir } from "./aprobacion.js";
 
 /** Cada estado, con su icono (de Icon.jsx) y su nombre. En orden de la leyenda. */
@@ -62,3 +63,18 @@ export function miniaturaDe(post) {
   const portada = typeof post?.portada === "string" ? post.portada : post?.portada?.src;
   return { src: portada || null, video: true };
 }
+
+/**
+ * Lo que se PINTA de una publicación en el mes: { src, video } con la copia ligera, o null si no tiene nada subido. De un
+ * video sin portada, el cuadro nítido que saca el servidor (`?mini=1` de su propia ruta, worker/lib/estudio/miniaturas.js):
+ * mientras no exista contesta 404 y la pantalla deja su icono.
+ */
+export function vistaDelChip(post) {
+  const m = miniaturaDe(post);
+  if (!m) return null;
+  return { src: reducida(m.src ?? mediosDe(post)[0].src), video: m.video };
+}
+
+/** Lo que se está mirando en el mes: todo, sólo el feed o sólo las historias. */
+export const TIPOS_DEL_MES = Object.freeze([["todo", "Todo"], ["feed", "Sólo feed"], ["historias", "Sólo historias"]]);
+export const esDelTipo = (post, tipo) => tipo === "todo" || (tipo === "historias") === (post?.format === "historia");
