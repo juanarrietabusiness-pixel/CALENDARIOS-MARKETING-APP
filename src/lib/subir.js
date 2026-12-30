@@ -173,7 +173,7 @@ export function copiaDePublicacion(post = {}, id = crypto.randomUUID().slice(0, 
   const copia = { ...post, id, status: "pending" };
   for (const campo of [
     "cambiosPedidos", "cambiosAt", "actualizadaAt", "mediosCambiadosAt", "publicadaAMano", "guardadoDrive",
-    "etapa", "subidaRapida", "aprobadaComo", "huellaAprobada", "aprobadaAt", "comment",
+    "etapa", "subidaRapida", "aprobadaComo", "huellaAprobada", "aprobadaAt", "comment", "revisionAgencia", "correccionInterna",
   ]) delete copia[campo];
   return copia;
 }

@@ -267,7 +267,9 @@ export function caminoDeLaPieza(pieza, metodo) {
   if (pieza === "reel-ia" || metodo === "reel-ia") return "crear_reel (reel por planos), estado_reel y montar_reel.";
   if (pieza === "video-letra") return "Receta crear-con-claude con la canción: lo produces TÚ con código, con la letra a tiempo de la canción. video_con_cancion (el motor del calendario) sólo si la persona lo pide.";
   if (pieza === "video-animado") return "Receta crear-con-claude: lo produces TÚ con código en tu computadora, escena por escena, con las fotos, los logos y los productos oficiales de la galería, la voz de la marca y su música; lo subes con subir_a_galeria. La plantilla rápida (crear_video) sólo si la persona la pide.";
-  return "Receta crear-con-claude (LÁMINAS): textos con ficha_de_textos (guárdalos con editar_publicacion); la ficha de cada lámina con guia_de_diseno, y la pieza la armas TÚ con código, con las fotos de producto y los logos oficiales de la galería compuestos tal cual, las letras y colores del estilo de arriba; súbela con subir_a_galeria y ponla con poner_en_publicacion. disenar_piezas (el motor del calendario) sólo si la persona lo pide.";
+  const aparte = pieza === "post" ? " Un post solo SALE COMO VIDEO: 10 segundos, del mismo tamaño (1080×1350), quieto, con música y con esa imagen de portada (paso 10 de la receta, o publicar_con_musica)."
+    : pieza === "historia" ? " La historia se diseña APARTE (1080×1920), no se repite la pieza del feed; puede ser un video quieto de 10 segundos con música si suma." : "";
+  return "Receta crear-con-claude (LÁMINAS): textos con ficha_de_textos (guárdalos con editar_publicacion); la ficha de cada lámina con guia_de_diseno, y la pieza la armas TÚ con código, con las fotos de producto y los logos oficiales de la galería compuestos tal cual, las letras y colores del estilo de arriba; súbela con subir_a_galeria y ponla con poner_en_publicacion. disenar_piezas (el motor del calendario) sólo si la persona lo pide." + aparte;
 }
 
 /**

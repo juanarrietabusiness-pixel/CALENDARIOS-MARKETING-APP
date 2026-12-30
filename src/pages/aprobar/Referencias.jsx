@@ -18,14 +18,14 @@ export default function Referencias({ refs, token, approvals, onAprobar, onNoMeG
               {esImagen
                 ? <img src={src} alt={r.name || "Referencia"} loading="lazy" />
                 : <a href={r.url} target="_blank" rel="noopener noreferrer">{r.name || r.url}</a>}
-              <div className="aprobar-fila">
+              {onAprobar && <div className="aprobar-fila">
                 <button type="button" className="btn aprobar-btn-ok" aria-pressed={a === "aprobado"} onClick={() => onAprobar(r, "")} aria-label={`Aprobar referencia ${r.name || ""}`}>
                   <Icon name="thumbsUp" size={16} />
                 </button>
                 <button type="button" className="btn aprobar-btn-cambios" aria-pressed={a === "cambios"} onClick={() => onNoMeGusta(r)} aria-label={`No me gusta la referencia ${r.name || ""}`}>
                   <Icon name="thumbsDown" size={16} />
                 </button>
-              </div>
+              </div>}
             </li>
           );
         })}

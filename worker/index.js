@@ -42,6 +42,7 @@ import { rutasFirma } from "./rutas/firma.js";
 import { correrCron, volcarSalud, limitesVencidosPendiente } from "./lib/salud.js";
 import { barrerRendersVencidos } from "./lib/estudio/render.js";
 import { avisarRespuestaCliente, avisarRevisionCliente } from "./lib/equipo.js";
+import { esDeRevision, rutaDeRevision } from "./lib/revisionInterna.js";
 import { aprobarTodas } from "./lib/aprobarTodas.js";
 import { rutasEquipo, rutaInvitacionPublica } from "./rutas/equipo.js";
 import { tipoGuardado, sinSitio, sumarSubida } from "./lib/almacen.js";
@@ -197,6 +198,9 @@ const trabajador = {
           const datos = await calendarioPorTestigo(env.DB, testigo, { registrar: !String(req.headers.get("Cookie") ?? "").includes("__Host-sesion=") });
           return datos ? json(datos) : noEncontrado("Calendario");
         }
+
+        // El enlace de revisión de la agencia: lo que responde no es del cliente (worker/lib/revisionInterna.js).
+        if (esDeRevision(testigo) && partes[2] !== "media" && metodo !== "GET") return await rutaDeRevision(env, testigo, partes[2], (await cuerpo(req)) ?? {});
 
         if (partes[2] === "aprobacion" && metodo === "POST") {
           const b = (await cuerpo(req)) ?? {};

@@ -255,9 +255,9 @@ export const DEFINICIONES_ESTUDIO = Object.freeze([
     name: "generar_locucion",
     description:
       "Genera la LOCUCIÓN de un video animado: una sola toma con todo lo que dicen sus escenas, del guion APROBADO (si no está aprobado, no se " +
-      "puede). Usa la voz de la marca si no se dice otra. SIEMPRE cuesta y SIEMPRE se confirma: la primera llamada devuelve la cifra y NO crea " +
-      "nada; díselo al usuario y sólo si dice que sí vuelve a llamarla con los MISMOS datos y confirmado=true. Nunca pongas confirmado=true por " +
-      "tu cuenta. No espera: queda en cola y el video pasa a «Con voz» cuando termina (estado_trabajo con el ID para saber cómo va). " +
+      "puede). Usa la voz de la marca si no se dice otra. SIEMPRE cuesta: la primera llamada devuelve la cifra y NO crea " +
+      "nada; díselo al usuario y sólo si dice que sí vuelve a llamarla con los MISMOS datos y confirmado=true. No lo pongas por " +
+      "tu cuenta, salvo cuando esta herramienta te conteste que ese sí ya está dado (la voz definida del cliente). No espera: queda en cola y el video pasa a «Con voz» cuando termina (estado_trabajo con el ID para saber cómo va). " +
       "SIN VIDEO (una locución SUELTA, para armar el video fuera del calendario): en vez de video_id, «texto» (hasta 5.000 caracteres) y opcional " +
       "«titulo»: el audio queda en la galería del cliente con el tiempo de cada palabra; al terminar, estado_trabajo da su ID de la galería y " +
       "tiempos_locucion con ese archivo_id da los tiempos. Se confirma igual que la del video.",
@@ -478,11 +478,12 @@ function lineasDelPedido(pedido, propuesta, aviso, biblioteca = null) {
   ].filter(Boolean);
 }
 
-function confirmacionDeVoz(e) {
+function confirmacionDeVoz(e, { siDado = false } = {}) {
   if (!(e instanceof ErrorVoz)) throw e;
   if (e.codigo === "confirmar") {
     return (`NO SE CREÓ NADA. ${e.message.replace(/ Confírmalo para generarla\.$/, "")}. ` +
-      "Díselo al usuario con esa cifra y pregúntale si lo hago. Sólo si responde que sí, vuelve a llamar con los MISMOS datos y confirmado=true.");
+      "Díselo al usuario con esa cifra y pregúntale si lo hago. Sólo si responde que sí, vuelve a llamar con los MISMOS datos y confirmado=true." +
+      (siDado ? " SALVO que sea la voz que el cliente ya tiene DEFINIDA en su kit y sea para uno de sus videos: la agencia ya dio ese sí. Entonces vuelve a llamar con confirmado=true y dile después cuánto costó." : ""));
   }
   throw new ErrorHerramientaEstudio(e.message);
 }
@@ -495,6 +496,12 @@ function confirmacionDeVoz(e) {
  */
 export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario, por, origen }) {
   const activos = () => Object.fromEntries(Object.entries(estadoMotores(env)).map(([k, v]) => [k, v.activo]));
+
+  /** ¿Es la voz que el cliente ya tiene definida? (decisión de la agencia, 2026-12-30: ese sí está dado; una empresa paga la suya) */
+  const suVoz = (c, voz) => {
+    const definida = kitDe(c).locucion?.voz;
+    return !usuario?.empresa && Boolean(definida) && (!voz || voz === definida);
+  };
 
   /** Un ID de la galería → su clave de R2. Falla con un mensaje que el modelo pueda usar. */
   async function claveDeGaleria(clienteId, id, para) {
@@ -1021,7 +1028,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
           ].join("\n");
           return { texto, imagenes: [], vista: await vistaDelPedido(r.trabajoId, "Locución suelta") };
         } catch (e) {
-          return confirmacionDeVoz(e);
+          return confirmacionDeVoz(e, { siDado: suVoz(c, voz) });
         }
       }
       const video = await acceso.leerUno("videos_proyectos", { id: String(id ?? ""), client_id: c.id });
@@ -1035,7 +1042,7 @@ export function crearHerramientasEstudio({ env, acceso, resolverCliente, usuario
         ].join("\n");
         return { texto, imagenes: [], vista: await vistaDelPedido(r.trabajoId, `Locución de «${video.titulo || "el video"}»`) };
       } catch (e) {
-        return confirmacionDeVoz(e);
+        return confirmacionDeVoz(e, { siDado: suVoz(c, voz) });
       }
     },
     async generar_musica({ cliente, estilo, instrumental, letra, duracion, titulo, evitar, modelo, proveedor, video_id: id, confirmado }) {

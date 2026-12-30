@@ -42,6 +42,7 @@ import { sumarDias } from "../../src/lib/agenda.js";
 import { vaAPauta, describirPauta, limpiarAnuncio } from "../../src/lib/pauta.js";
 import { limpiarEnPauta, lineaEnPauta, clavePublicacion } from "../../src/lib/enPauta.js";
 import { diasConRespuestas } from "../../src/lib/aprobacion.js";
+import { cambioTrasRevisar } from "../../src/lib/revisionAgencia.js";
 import { buscar as buscarCerebro, leerNota } from "./cerebro/cerebro.js";
 import { pack } from "./cerebro/memoria.js";
 import { lineaDeIdea, ideaDeFila as publicaIdea } from "../../src/lib/bancoIdeas.js";
@@ -281,6 +282,8 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
             `${d.date} · ID ${p.id} · ${p.format}${p.category ? ` · ${p.category}` : ""}${p.publishTime ? ` · ${p.publishTime}` : ""}${comoEnTexto(p)} · ${estadoDe(p)}${p.status === "published" ? "" : faltaDe(p)}${vaAPauta(p) ? ` · VA A PAUTA (${describirPauta(p.pauta)}; su descripción ES el texto del anuncio${limpiarAnuncio(p.anuncio)?.textos.length ? `, con ${limpiarAnuncio(p.anuncio).textos.length} textos de anuncio aparte` : ", sin sus textos de anuncio aparte"})` : ""}${enPautaDe(p)}`,
             // La corrección que dejó la agencia en su revisión (Ver el mes → Feed) va igual que la del cliente: Claude la corrige.
             p.cambiosPedidos ? `  ${p.correccionInterna ? "La agencia pidió corregir" : "El cliente pidió"}: «${recorta(p.cambiosPedidos, 300)}»` : "",
+            // Lo que respondió la agencia en su enlace de revisión, también cuando no quedó como corrección (el cliente ya respondió, o está programada).
+            p.revisionAgencia ? `  Revisión de la agencia: ${p.revisionAgencia.estado === "aprobado" ? "le gustó" : p.correccionInterna ? "pidió cambios" : `pidió cambios («${recorta(p.revisionAgencia.texto, 300)}»); la respuesta del cliente o su programación siguen igual`}${cambioTrasRevisar(p) ? " · cambió después: le falta verla" : ""}` : "",
             p.idea ? `  Idea: ${recorta(p.idea, 300)}` : "",
             (p.descripcion || p.script) ? `  Descripción: ${recorta(p.descripcion || p.script, 600)}` : "",
             p.guion ? `  Guion: ${recorta(p.guion, 600)}` : "",

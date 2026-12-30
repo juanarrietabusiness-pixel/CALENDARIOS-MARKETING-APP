@@ -10,6 +10,10 @@
 //     enlaces que el cliente ya tiene; crearlo es «Enviar al cliente» de la aplicación). El mensaje es el MISMO de la
 //     pantalla (`mensajeDeEnvio`, src/lib/aprobacion.js), con lo que respondió el cliente aplicado (`conAprobacion`), no
 //     el `status` guardado en los días, que sólo se pone al día al abrir el mes.
+//   · enlace_de_revision: el mismo mes en la misma página, para que lo revise la AGENCIA antes (worker/lib/revisionInterna.js):
+//     crea su propio testigo, no toca el del cliente ni marca nada como enviado.
+//   · historias_automaticas: el interruptor por cliente de repetir lo publicado como historia (worker/lib/historiasAuto.js).
+//     Apagarlo no saca de la cola lo que ya está programado.
 //   · ver_avisos: los de QUIEN CONECTA (`user_id` del token), nunca los de otra persona del equipo.
 //   · ver_bandeja: sólo con la bandeja del cliente ENCENDIDA (si no, como la pantalla: no se enseña). Responder sigue
 //     siendo de la Bandeja de la aplicación (la ventana de 24 h, ocultar, borrar).
@@ -24,6 +28,9 @@ import { ahora } from "./ids.js";
 import { MONTHS } from "../../src/constants.js";
 import { conAprobacion, estadoDelEnvio, mensajeDeEnvio } from "../../src/lib/aprobacion.js";
 import { visibleParaCliente } from "../../src/lib/trabajo.js";
+import { resumenDeRevision } from "../../src/lib/revisionAgencia.js";
+import { crearEnlaceDeRevision, quitarEnlaceDeRevision } from "./revisionInterna.js";
+import { ajustesHistorias, guardarAjustesHistorias } from "./historiasAuto.js";
 import { ventanaMensajes, haceCuanto } from "../../src/lib/bandejaVista.js";
 
 export class ErrorEquipo extends Error {}
@@ -46,6 +53,7 @@ export const MAX_AVISOS = 30;
 export const MAX_BANDEJA = 25;
 
 const clienteParam = { cliente: { type: "string", description: "Nombre del cliente (o su id). Basta con parte del nombre." } };
+const escribe = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const soloLectura = { readOnlyHint: true, openWorldHint: false };
 
 export const DEFINICIONES_EQUIPO = Object.freeze([
@@ -56,6 +64,29 @@ export const DEFINICIONES_EQUIPO = Object.freeze([
       "Sólo lee: si el mes nunca se compartió, no tiene enlace todavía y se crea en la aplicación con «Enviar al cliente» (luego siempre es el mismo).",
     inputSchema: { type: "object", properties: { ...clienteParam, mes: { type: "string", description: "AAAA-MM. Si se omite, el más reciente." } }, required: ["cliente"] },
     annotations: soloLectura,
+  },
+  {
+    name: "enlace_de_revision",
+    description:
+      "El enlace para que la AGENCIA revise el mes ANTES que el cliente: la misma página que verá él, con sus botones. Lo crea si no lo hay (luego siempre es el mismo) y dice cómo va esa revisión. Es lo que se entrega al terminar de poner el contenido de un mes. " +
+      "Lo que se apruebe o corrija ahí NO cuenta como respuesta del cliente, no programa nada y no marca el mes como enviado; las correcciones salen en ver_calendario. No se lo mandes al cliente: para él es enlace_del_cliente.",
+    inputSchema: {
+      type: "object",
+      properties: { ...clienteParam, mes: { type: "string", description: "AAAA-MM. Si se omite, el más reciente." }, quitar: { type: "boolean", description: "true: ese enlace deja de abrir (el del cliente sigue igual)." } },
+      required: ["cliente"],
+    },
+    annotations: escribe,
+  },
+  {
+    name: "historias_automaticas",
+    description:
+      "Las historias automáticas de un cliente (repetir como historia lo ya publicado en el feed): ver si están encendidas, apagarlas o encenderlas. Las historias de la agencia se DISEÑAN APARTE (1080×1920); esto es sólo el interruptor. Apagarlas no quita lo que ya está en la cola. Cámbialo sólo si la persona lo pide.",
+    inputSchema: {
+      type: "object",
+      properties: { ...clienteParam, encender: { type: "boolean", description: "true las enciende, false las apaga. Sin esto, sólo lo dice." } },
+      required: ["cliente"],
+    },
+    annotations: escribe,
   },
   {
     name: "ver_avisos",
@@ -99,7 +130,7 @@ export function crearHerramientasEquipo({ env, acceso, resolverCliente, usuario,
 
   async function calendarioDelMes(c, mes) {
     const cals = await acceso.leerColumnas(
-      "calendars", ["id", "name", "month", "year", "days", "share_token", "share_enabled", "revision_enviada"],
+      "calendars", ["id", "name", "month", "year", "days", "share_token", "share_enabled", "revision_enviada", "revision_token"],
       { client_id: c.id }, "year desc, month desc",
     );
     if (!cals.length) throw new ErrorEquipo(`${c.name} no tiene ningún mes en el calendario todavía.`);
@@ -144,6 +175,35 @@ export function crearHerramientasEquipo({ env, acceso, resolverCliente, usuario,
       lineas.push(avisos.length ? `ANTES DE MANDARLO:\n${avisos.map((a) => `· ${a}`).join("\n")}` : `${envio.total ? `Las ${envio.total} pendientes llevan su pieza y su hora.` : "No queda nada pendiente de aprobar en este mes."}`);
       lineas.push("", "Desde aquí no se marca nada como enviado: al copiar el enlace o el mensaje en la aplicación, las publicaciones pasan a «Con el cliente».");
       return lineas.join("\n");
+    },
+
+    async enlace_de_revision({ cliente, mes = "", quitar = false } = {}) {
+      const c = await resolverCliente(cliente);
+      const cal = await calendarioDelMes(c, mes);
+      const nombre = nombreDelMes(cal);
+      if (quitar) {
+        await quitarEnlaceDeRevision(acceso, cal);
+        return `El enlace de revisión de ${nombre} de ${c.name} ya no abre. El del cliente sigue como estaba.`;
+      }
+      const token = await crearEnlaceDeRevision(acceso, cal);
+      const days = leerJSON(cal.days, []) ?? [];
+      const r = resumenDeRevision(days);
+      const envio = estadoDelEnvio(days);
+      return [
+        `ENLACE DE REVISIÓN DE ${nombre.toUpperCase()} · ${c.name} (para la agencia, no para el cliente)`,
+        url(`/aprobar?t=${encodeURIComponent(token)}`), "",
+        `Cómo va: ${r.aprobadas} aprobadas, ${r.cambios} con cambios por hacer, ${r.corregidas} ya corregidas por volver a ver, ${r.faltan} por revisar (de ${r.total}).`,
+        ...(envio.sinPieza ? [`OJO: ${envio.sinPieza} todavía no llevan su pieza: se verán como idea.`] : []),
+        ...(envio.sinHora ? [`${envio.sinHora} no tienen hora.`] : []),
+        "", "Lo que responda ahí no cuenta como respuesta del cliente ni programa nada. Lo que corrija sale en ver_calendario. Cuando quede bien, enlace_del_cliente es el que se manda.",
+      ].join("\n");
+    },
+
+    async historias_automaticas({ cliente, encender } = {}) {
+      const c = await resolverCliente(cliente);
+      const a = typeof encender === "boolean" ? await guardarAjustesHistorias(acceso, c.id, { activa: encender }) : await ajustesHistorias(acceso, c.id);
+      const estado = a.activa ? `ENCENDIDAS: ${a.porDia} al día, a las ${a.horas.join(", ")}, en ${a.redes.join(" y ")}` : "APAGADAS";
+      return `Historias automáticas de ${c.name}: ${estado}.${encender === false ? " Lo que ya estaba en la cola sigue ahí: se quita con cancelar_programacion, sólo si la persona lo pide." : ""} También se cambia en Producción → Historias automáticas.`;
     },
 
     async ver_avisos({ solo_sin_leer: soloSinLeer = false, marcar_leidos: marcar = false } = {}) {

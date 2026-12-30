@@ -57,7 +57,7 @@ const corto = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " ").trim();
  * piden sólo en la llamada que escribe; la estrategia del mes y las campañas, el de SU método (decisión de Juan, 2026-12-30).
  */
 export const EXENTAS_PUERTA = Object.freeze(new Set([
-  "crear_tarea", "completar_tarea", "anadir_idea", "cancelar_programacion",
+  "crear_tarea", "completar_tarea", "enlace_de_revision", "historias_automaticas", "anadir_idea", "cancelar_programacion",
   "mover_a_papelera", "recuperar_de_papelera", "vaciar_papelera", "borrar_carpeta", "ordenar_galeria",
   "guardar_numeros_negocio", "acta_de_edicion", "previsualizar_voz",
   "temporada", "plan_semanal", "fechas_del_negocio",

@@ -141,7 +141,7 @@ export default function Tarjeta({
               <Icon name="pencil" size={18} /> {estado === "cambios" ? "Pedir otro cambio" : "Pedir un cambio"}
             </button>
             <div className="aprobar-acciones-otras">
-              <button type="button" className="btn btn-ghost" onClick={() => setAbierto("comentario")}><Icon name="message" size={16} /> Comentar</button>
+              {onComentar && <button type="button" className="btn btn-ghost" onClick={() => setAbierto("comentario")}><Icon name="message" size={16} /> Comentar</button>}
               {permiteEditar && (
                 <button type="button" className="btn btn-ghost" onClick={() => { setBorrador(post.descripcion || ""); setAbierto("texto"); }}>Editar el texto</button>
               )}

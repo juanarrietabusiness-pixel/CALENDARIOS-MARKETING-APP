@@ -36,7 +36,7 @@ describe("en la pestaña Pieza", () => {
   it("ya es un reel con música: el video y «Volver a la foto»", () => {
     const post = { id: "p1", format: "reel", medios: [{ src: "/api/media/clientes/c1/v.mp4", tipo: "video" }], portada: foto.src, conMusica: { foto, formato: "post" } };
     const html = pintar(ConMusica, props(post));
-    expect(html).toContain("Es un reel con música");
+    expect(html).toContain("Es un video con música");
     expect(html).toContain("Volver a la foto");
     expect(html).toContain("<video");
     expect(html).toContain("Cambiar la música o el movimiento");

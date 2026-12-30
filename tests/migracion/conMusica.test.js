@@ -100,7 +100,8 @@ describe("de una foto, un reel con su música", () => {
     expect(JSON.parse(f.origen)).toEqual({ tipo: "foto", encargoId: "", foto: FOTO });
     expect(JSON.parse(f.sonido)).toMatchObject({ efectos: false, musica: { archivoId: "m1", clave: "clientes/bc/estudio/tema.mp3" } });
     const capa = JSON.parse(f.guion).escenas[0].capas[0];
-    expect(capa).toMatchObject({ tipo: "imagen", encuadre: "completo", movimiento: "paneo", dura: 15, recorte: "contener" });
+    expect(capa).toMatchObject({ tipo: "imagen", encuadre: "completo", movimiento: "paneo", dura: 15, recorte: "cubrir" });
+    expect(JSON.parse(f.guion).formatos).toEqual(["4:5"]);
     // La foto quedó en la galería (apuntando al MISMO objeto de R2: origen «app», la papelera no lo borra).
     const archivo = db.sqlite.prepare("select * from estudio_archivos where id = ?").get(capa.archivo);
     expect(archivo).toMatchObject({ clave: "clientes/bc/posts/foto.jpg", tipo: "imagen", origen: "app", subido: 0 });

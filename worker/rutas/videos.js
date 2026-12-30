@@ -341,7 +341,7 @@ async function rutasDelCliente(req, env, { acceso, usuario, partes, metodo }) {
     const b = (await cuerpo(req)) ?? {};
     const opciones = {
       postId: typeof b.postId === "string" ? b.postId : "", calendarId: typeof b.calendarId === "string" ? b.calendarId : null,
-      musicaId: typeof b.musicaId === "string" ? b.musicaId : "", segundos: b.segundos, movimiento: b.movimiento,
+      musicaId: typeof b.musicaId === "string" ? b.musicaId : "", segundos: b.segundos, movimiento: b.movimiento, formato: b.formato === "9:16" ? "9:16" : "igual",
       logo: typeof b.logo === "boolean" ? b.logo : undefined, confirmado: b.confirmado === true, usuario, por: firma(usuario, req),
     };
     try {

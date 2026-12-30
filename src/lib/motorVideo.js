@@ -249,6 +249,7 @@ export const colorDe = (c, paleta) => (HEX.test(String(c ?? "")) ? c : paleta?.[
  */
 export const ZONA_SEGURA = Object.freeze({
   "9:16": Object.freeze({ arriba: 0.12, abajo: 0.2, lados: 0.09 }),
+  "4:5": Object.freeze({ arriba: 0.07, abajo: 0.1, lados: 0.07 }),
   "1:1": Object.freeze({ arriba: 0.07, abajo: 0.1, lados: 0.07 }),
   // 16:9 es YouTube: un 5 % a cada lado (lo que recorta una tele); la esquina de abajo a la derecha la vigila la revisión.
   "16:9": Object.freeze({ arriba: 0.08, abajo: 0.12, lados: 0.05 }),
@@ -329,7 +330,7 @@ export const CRECER_MAX = 1.35;
  * Lo que puede crecer cada formato. En 1:1 y 16:9 el lado corto es el mismo (1080) pero hay más sitio alrededor: con
  * 1,35 el contenido se quedaba pequeño en medio del cuadro.
  */
-export const CRECER_POR_FORMATO = Object.freeze({ "9:16": CRECER_MAX, "1:1": 1.55, "16:9": 1.8 });
+export const CRECER_POR_FORMATO = Object.freeze({ "9:16": CRECER_MAX, "4:5": 1.55, "1:1": 1.55, "16:9": 1.8 });
 
 /**
  * En 16:9, lo que va en la columna de la IZQUIERDA cuando hay también texto: lo visual y las piezas que se leen de un

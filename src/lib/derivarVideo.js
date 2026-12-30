@@ -16,7 +16,7 @@
 //     canción no van efectos en las transiciones (Juan): con gancho, ése es el único.
 // ============================================================
 
-import { palabrasDe, FORMATOS_VIDEO } from "./videoEscenas.js";
+import { palabrasDe, FORMATOS_ELEGIBLES } from "./videoEscenas.js";
 import { EFECTO_AUTOMATICO } from "./efectosColocados.js";
 
 /** Lo que tiene que caer dentro del tramo de una escena sin letra para quedarse (s). */
@@ -57,7 +57,7 @@ function momentoMovido(m, primera, n) {
  * escena), avisos } o { error }. Pura.
  */
 export function derivarGuion(maestro, { palabras = [], linea, desde = 0, hasta = Infinity, formato = "9:16", gancho = false, cola = 0 } = {}) {
-  if (!FORMATOS_VIDEO[formato]) return { error: `«${formato}» no es un formato: ${Object.keys(FORMATOS_VIDEO).join(", ")}.` };
+  if (!FORMATOS_ELEGIBLES.includes(formato)) return { error: `«${formato}» no es un formato: ${FORMATOS_ELEGIBLES.join(", ")}.` };
   if (!(hasta > desde)) return { error: "«hasta» va después de «desde»." };
   const escenas = [];
   const avisos = [];

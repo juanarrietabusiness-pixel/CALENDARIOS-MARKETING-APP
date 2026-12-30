@@ -51,6 +51,8 @@ export default function Aprobar() {
   const [susComentarios, setComentarios] = useState([]);
   // Quién firma la página (0094): una empresa de la plataforma con su nombre y su logo. null = la agencia, como siempre.
   const [firma, setFirma] = useState(null);
+  // El enlace de REVISIÓN de la agencia (worker/lib/revisionInterna.js): la misma página, y nada cuenta como del cliente.
+  const [interno, setInterno] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
   const [aviso, setAviso] = useState("");
@@ -74,6 +76,7 @@ export default function Aprobar() {
       setDatos(d.calendar);
       setApprovals(d.approvals || {});
       setComentarios(d.comentarios || []);
+      setInterno(d.interno === true);
       setFirma(d.firma?.nombre ? d.firma : null);
       // La pestaña, con su nombre y no con el de la agencia (la de la agencia sigue con el título de siempre).
       if (d.firma?.nombre) document.title = `Calendario de ${d.calendar.client?.name ?? "contenido"} · ${d.firma.nombre}`;
@@ -128,7 +131,7 @@ export default function Aprobar() {
     despues?.();
   });
   const pedirCambio = (post, comentario, despues) => firmado((nombre) => {
-    responder([post.id], "cambios", { comentario, revisor: nombre, texto: "Tu cambio va para la agencia." });
+    responder([post.id], "cambios", { comentario, revisor: nombre, texto: interno ? "Cambio anotado." : "Tu cambio va para la agencia." });
     despues?.();
   });
   const comentar = (post, comentario, despues) => firmado((nombre) => {
@@ -264,6 +267,11 @@ export default function Aprobar() {
 
   return (
     <div className="aprobar" style={estiloMarca}>
+      {interno && (
+        <p className="aprobar-interno" role="note">
+          <Icon name="eye" size={16} /> <span><strong>Revisión de la agencia.</strong> Así lo verá el cliente. Lo que respondas aquí no cuenta como suyo; no le mandes este enlace.</span>
+        </p>
+      )}
       <a className="skip-link" href="#publicaciones">Saltar a las publicaciones</a>
       <Portada client={client} mes={mes} calendar={calendar} vencida={vencida} piezas={piezasDePortada(publicaciones)} token={token}>
         <p className="aprobar-portada-cuenta">
@@ -325,7 +333,7 @@ export default function Aprobar() {
                     onEnfocado={() => setEnfocar(null)}
                     onAprobar={aprobar}
                     onCambio={pedirCambio}
-                    onComentar={comentar}
+                    onComentar={interno ? null : comentar}
                     onSugerir={sugerirTexto}
                   />
                 )}
@@ -346,12 +354,12 @@ export default function Aprobar() {
             <MesCliente calendar={calendar} estados={estados} token={token} usuario={usuario} logo={client?.logo} nombre={client?.name} onElegir={irAPublicacion} onHistorias={verHistoria} />
           )}
           {refs.length > 0 && pestana !== "historias" && (
-            <Referencias refs={refs} token={token} approvals={approvals} onAprobar={aprobar} onNoMeGusta={(r) => pedirCambio(r, "")} />
+            <Referencias refs={refs} token={token} approvals={approvals} onAprobar={interno ? null : aprobar} onNoMeGusta={(r) => pedirCambio(r, "")} />
           )}
         </Suspense>
 
         {publicaciones.length > 0 && (
-          <Cierre faltan={porRevisar.length} revisadas={revisadas} cambios={cuenta(publicaciones, "cambios")} enviada={calendar.revisionEnviada} enviando={enviandoRevision} onRevisar={revisarLoQueFalta} onEnviar={enviarRevision} />
+          <Cierre interno={interno} faltan={porRevisar.length} revisadas={revisadas} cambios={cuenta(publicaciones, "cambios")} enviada={calendar.revisionEnviada} enviando={enviandoRevision} onRevisar={revisarLoQueFalta} onEnviar={enviarRevision} />
         )}
       </main>
 
@@ -381,7 +389,7 @@ export default function Aprobar() {
           </div>
           {porRevisar.length > 0 ? (
             <button type="button" className="btn aprobar-btn-marca" onClick={revisarLoQueFalta}><Icon name="bolt" size={18} /> Revisar ({porRevisar.length})</button>
-          ) : (
+          ) : !interno && (
             <button type="button" className="btn aprobar-btn-marca" disabled={enviandoRevision} onClick={enviarRevision}><Icon name="send" size={18} /> {calendar.revisionEnviada ? "Avisar otra vez" : "Avisar a la agencia"}</button>
           )}
         </div>
@@ -458,7 +466,7 @@ function PorTandas({ lista, hasta, children }) {
 }
 
 /** Cómo termina: qué falta, o qué pasa después. */
-function Cierre({ faltan, revisadas, cambios, enviada, enviando, onRevisar, onEnviar }) {
+function Cierre({ interno, faltan, revisadas, cambios, enviada, enviando, onRevisar, onEnviar }) {
   return (
     <section className="aprobar-cierre" data-listo={!faltan || undefined} aria-labelledby="aprobar-cierre-t">
       <Icon name={faltan ? "clock" : "checkCircle"} size={36} />
@@ -466,13 +474,15 @@ function Cierre({ faltan, revisadas, cambios, enviada, enviando, onRevisar, onEn
       <p>
         {faltan
           ? "Cada respuesta se guarda al tocarla: puedes cerrar y seguir otro día desde el mismo enlace."
+          : interno
+            ? cambios ? `${cambios === 1 ? "El cambio que pediste queda anotado" : `Los ${cambios} cambios que pediste quedan anotados`} en el calendario. Al corregirlos vuelven a salir aquí.` : "El mes está listo para mandárselo al cliente con su enlace."
           : cambios
             ? `Tu agencia prepara ${cambios === 1 ? "el cambio que pediste" : `los ${cambios} cambios que pediste`} y te los vuelve a enseñar aquí. Lo aprobado queda listo para publicarse en su fecha.`
             : "Lo que aprobaste queda listo para que tu agencia lo publique en su fecha. No tienes que hacer nada más."}
       </p>
       <div className="aprobar-fila">
         {faltan > 0 && <button type="button" className="btn aprobar-btn-marca" onClick={onRevisar}>Revisar lo que falta</button>}
-        {(revisadas > 0 || !faltan) && (
+        {!interno && (revisadas > 0 || !faltan) && (
           <button type="button" className={`btn ${faltan ? "btn-secondary" : "aprobar-btn-marca"}`} disabled={enviando} onClick={onEnviar}>
             <Icon name="send" size={16} /> {enviando ? "Avisando…" : enviada ? "Avisar otra vez a mi agencia" : "Avisar a mi agencia que terminé"}
           </button>

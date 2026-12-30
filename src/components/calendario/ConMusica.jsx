@@ -4,7 +4,7 @@ import Icon from "../Icon";
 import { mediosDe } from "../../lib/publicacion";
 import {
   puedeConMusica, esCarruselParaMusica, fotoDe, postConMusica, volverALaFoto, musicaPorDefecto, puedeCarruselAReel, laminasDe,
-  DURACIONES_FOTO, DURACION_FOTO, MOVIMIENTOS_FOTO, MOVIMIENTO_FOTO, FRASE_COSTO,
+  DURACIONES_FOTO, DURACION_FOTO, MOVIMIENTOS_FOTO, MOVIMIENTO_FOTO, FORMATOS_FOTO, FRASE_COSTO,
   SEGUNDOS_LAMINA, SEGUNDOS_LAMINA_INICIAL, TRANSICIONES_CARRUSEL, TRANSICION_CARRUSEL, MOVIMIENTOS_CARRUSEL,
 } from "../../lib/conMusica";
 import { cancionSugerida, ultimaCancionUsada, cancionParaGuardar, textoDeCancion, limpiarCanciones } from "../../lib/cancionesInstagram";
@@ -120,6 +120,7 @@ function ReelConMusica({ post, setForm, client, clientId, cal, onError, kit }) {
   const [musicaId, setMusicaId] = useState("");
   const [segundos, setSegundos] = useState(DURACION_FOTO);
   const [movimiento, setMovimiento] = useState(MOVIMIENTO_FOTO);
+  const [formato, setFormato] = useState("igual");
   const [logo, setLogo] = useState(kit.logoModo === "estampado" && Boolean(kit.logo));
   const [pidiendo, setPidiendo] = useState(false);
   const [confirmar, setConfirmar] = useState(null);
@@ -144,7 +145,7 @@ function ReelConMusica({ post, setForm, client, clientId, cal, onError, kit }) {
     setMensaje(null);
     try {
       const r = await pedirConMusica(clientId, {
-        postId: post.id, calendarId: cal.dbId || cal.id, musicaId, segundos, movimiento, confirmado, ...(kit.logo ? { logo } : {}),
+        postId: post.id, calendarId: cal.dbId || cal.id, musicaId, segundos, movimiento, formato, confirmado, ...(kit.logo ? { logo } : {}),
       });
       // Lo pendiente va EN la publicación: lo sigue quien tenga el panel abierto, en cualquier pestaña.
       setForm((p) => ({ ...p, conMusicaPendiente: { videoId: r.video.id, foto } }));
@@ -166,15 +167,15 @@ function ReelConMusica({ post, setForm, client, clientId, cal, onError, kit }) {
   return (
     <section className="card con-musica" aria-labelledby={`${ids}-titulo`} style={{ display: "grid", gap: "var(--sp-2)", padding: "var(--sp-3)" }}>
       <h3 id={`${ids}-titulo`} className="label" style={{ margin: 0, display: "flex", alignItems: "center", gap: "var(--sp-1)" }}>
-        <Icon name="music" size={18} /> {yaEs ? "Es un reel con música" : "Publicar con música"}
+        <Icon name="music" size={18} /> {yaEs ? "Es un video con música" : "Publicar con música"}
       </h3>
       {!yaEs && (
         <p className="hint" style={{ margin: 0 }}>
-          Instagram no deja poner su música en una foto: la foto pasa a un reel corto con movimiento suave y una música del
+          Instagram no deja poner su música en una foto: la foto pasa a un video corto, quieto y del mismo tamaño, con una música del
           cliente, que sale como «audio original». No gasta IA.
         </p>
       )}
-      {yaEs && video && <video src={video.src} controls playsInline preload="metadata" style={{ width: "100%", maxWidth: 260, borderRadius: "var(--radius-sm)" }} aria-label="El reel con música" />}
+      {yaEs && video && <video src={video.src} controls playsInline preload="metadata" style={{ width: "100%", maxWidth: 260, borderRadius: "var(--radius-sm)" }} aria-label="El video con música" />}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--sp-2)" }}>
         <button type="button" className={yaEs ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm"} aria-expanded={abierto} aria-controls={`${ids}-opciones`}
@@ -222,6 +223,7 @@ function ReelConMusica({ post, setForm, client, clientId, cal, onError, kit }) {
           )}
         </div>
         <Opciones etiqueta="Duración" opciones={DURACIONES_FOTO.map((x) => [x, `${x} s`])} valor={segundos} onCambiar={setSegundos} deshabilitado={ocupado} />
+        {post.format !== "historia" && <Opciones etiqueta="Tamaño" opciones={FORMATOS_FOTO.map((f) => [f.id, f.nombre])} valor={formato} onCambiar={setFormato} deshabilitado={ocupado} />}
         <Opciones etiqueta="Movimiento de la foto" opciones={MOVIMIENTOS_FOTO.map((m) => [m.id, m.nombre])} valor={movimiento} onCambiar={setMovimiento} deshabilitado={ocupado} />
         {kit.logo && (
           <label style={{ display: "flex", gap: "var(--sp-2)", alignItems: "center" }}>

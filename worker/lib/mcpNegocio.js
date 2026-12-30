@@ -396,15 +396,16 @@ const FACHADA = [
     hacer: (a, { ej }) => ej(a.recuperar ? "recuperar_de_papelera" : "mover_a_papelera", { cliente: a.cliente, archivo_ids: a.archivo_ids }),
   },
   {
-    name: "otros", annotations: escribe, usa: ["ver_bandeja", "ver_avisos", "ver_informes", "kit_whatsapp", "enlace_del_cliente", "ver_tareas", "crear_tarea", "completar_tarea"],
-    description: "Lo demás: mensajes y comentarios, avisos, informe del mes, su WhatsApp (respuestas y mensajes), el enlace para que alguien apruebe el mes, y sus tareas.",
-    campos: { que: UNO(["mensajes", "avisos", "informe", "whatsapp", "enlace_para_aprobar", "tareas", "nueva_tarea", "tarea_hecha"]), mes: MES, titulo: T("De la tarea."), fecha: T("AAAA-MM-DD"), id: T("De la tarea.") },
+    name: "otros", annotations: escribe, usa: ["ver_bandeja", "ver_avisos", "ver_informes", "kit_whatsapp", "enlace_del_cliente", "enlace_de_revision", "historias_automaticas", "ver_tareas", "crear_tarea", "completar_tarea"],
+    description: "Lo demás: mensajes y comentarios, avisos, informe del mes, su WhatsApp (respuestas y mensajes), el enlace para que alguien apruebe el mes (o para revisarlo antes, sin contar como aprobado), apagar las historias automáticas y sus tareas.",
+    campos: { que: UNO(["mensajes", "avisos", "informe", "whatsapp", "enlace_para_aprobar", "enlace_para_revisar", "historias_automaticas", "tareas", "nueva_tarea", "tarea_hecha"]), mes: MES, titulo: T("De la tarea."), fecha: T("AAAA-MM-DD"), id: T("De la tarea."), encender: SI("Historias automáticas.") },
     requiere: ["que"],
     hacer(a, { ej }) {
       const c = { cliente: a.cliente };
       const que = {
         mensajes: () => ej("ver_bandeja", c), avisos: () => ej("ver_avisos", {}), informe: () => ej("ver_informes", { ...c, mes: a.mes }), whatsapp: () => ej("kit_whatsapp", c),
-        enlace_para_aprobar: () => ej("enlace_del_cliente", { ...c, mes: a.mes }), tareas: () => ej("ver_tareas", c),
+        enlace_para_aprobar: () => ej("enlace_del_cliente", { ...c, mes: a.mes }), enlace_para_revisar: () => ej("enlace_de_revision", { ...c, mes: a.mes }),
+        historias_automaticas: () => ej("historias_automaticas", { ...c, encender: a.encender }), tareas: () => ej("ver_tareas", c),
         nueva_tarea: () => ej("crear_tarea", { ...c, titulo: a.titulo, fecha_limite: a.fecha }), tarea_hecha: () => ej("completar_tarea", { tarea_id: a.id }),
       }[a.que];
       return que ? que() : falta("No sé qué es eso.");

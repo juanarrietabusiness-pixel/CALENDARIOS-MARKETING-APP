@@ -49,9 +49,14 @@ export const FPS = 30;
 /** Los lienzos de salida. El primero de `formatos` es el principal (el de la vista previa). */
 export const FORMATOS_VIDEO = Object.freeze({
   "9:16": Object.freeze({ ancho: 1080, alto: 1920, nombre: "Vertical (reel, historia, TikTok)" }),
+  // El post solo del feed como video quieto con música (lib/conMusica.js): no se ofrece para los videos animados.
+  "4:5": Object.freeze({ ancho: 1080, alto: 1350, nombre: "Vertical del feed (4:5)" }),
   "1:1": Object.freeze({ ancho: 1080, alto: 1080, nombre: "Cuadrado (feed)" }),
   "16:9": Object.freeze({ ancho: 1920, alto: 1080, nombre: "Horizontal (YouTube)" }),
 });
+
+/** Los que se escogen para un video animado (y sus fondos). */
+export const FORMATOS_ELEGIBLES = Object.freeze(["9:16", "1:1", "16:9"]);
 
 /** El ciclo de un proyecto. Está también en el CHECK de D1 (0059): cambiar uno obliga a cambiar el otro. */
 export const ESTADOS_VIDEO = Object.freeze(["borrador", "aprobado", "con_voz", "renderizando", "renderizado", "fallido"]);
@@ -391,7 +396,7 @@ function validarProp(def, valor, donde, errores) {
       if (!esObjeto(valor)) { errores.push({ donde, mensaje: "Es un objeto { \"9:16\": id, \"16:9\": id } (la imagen de cada formato)." }); return undefined; }
       const salida = {};
       for (const [f, id] of Object.entries(valor)) {
-        if (!FORMATOS_VIDEO[f]) { errores.push({ donde: `${donde}.${f}`, mensaje: `«${f}» no es un formato: ${Object.keys(FORMATOS_VIDEO).join(", ")}.` }); continue; }
+        if (!FORMATOS_ELEGIBLES.includes(f)) { errores.push({ donde: `${donde}.${f}`, mensaje: `«${f}» no es un formato: ${FORMATOS_ELEGIBLES.join(", ")}.` }); continue; }
         const s = recorta(id);
         if (!s) continue;
         if (s.length > def.max) { errores.push({ donde: `${donde}.${f}`, mensaje: `Pasa de ${def.max} caracteres.` }); continue; }

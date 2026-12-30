@@ -4,8 +4,9 @@
 // La API de Instagram no deja poner música de su biblioteca en fotos ni en carruseles (ni en reels: sólo el audio que
 // ya trae el video). A la agencia y a sus clientes les gustan los posts con música, así que hay dos caminos:
 //
-//   · Un POST DE UNA FOTO se convierte en un REEL corto: la foto a sangre con un movimiento suave (acercar, alejar o un
-//     paneo) y una pista de la galería del cliente. Es un video animado de UNA escena, sin habla (no necesita locución),
+//   · Un POST DE UNA FOTO se convierte en un VIDEO corto DEL MISMO TAMAÑO (4:5, cuadrado o vertical) y QUIETO, de 10 s
+//     (decisión de la agencia, 2026-12-30: es la única forma de que un post solo lleve música; con «movimiento» y
+//     «formato» se cambia). Una HISTORIA de una foto también, y sigue siendo historia. Lleva una pista de la galería del cliente. Es un video animado de UNA escena, sin habla (no necesita locución),
 //     que se aprueba y se renderiza solo en el Container: no gasta IA. Al terminar, la publicación pasa a reel con el mp4
 //     como su único medio y la foto de PORTADA (la regla de la portada, lib/publicacion.js), y queda apuntado lo de
 //     antes en `post.conMusica` para «Volver a la foto». En Instagram sale como «audio original».
@@ -21,15 +22,28 @@ import { posicionDelKit } from "./logoEncima.js";
 export const DURACIONES_FOTO = Object.freeze([7, 10, 15]);
 export const DURACION_FOTO = 10;
 
-/** Los movimientos de la foto, en el orden en que se ofrecen (el primero, el de partida). */
+/** Los movimientos de la foto, en el orden en que se ofrecen (el primero, el de partida: quieta). */
 export const MOVIMIENTOS_FOTO = Object.freeze([
+  Object.freeze({ id: "ninguno", nombre: "Sin animación" }),
   Object.freeze({ id: "acercar", nombre: "Zoom lento hacia dentro" }),
   Object.freeze({ id: "alejar", nombre: "Zoom lento hacia fuera" }),
   Object.freeze({ id: "paneo", nombre: "Paneo de lado a lado" }),
-  // La foto QUIETA, sólo con la música (decisión de la agencia: a veces el movimiento sobra).
-  Object.freeze({ id: "ninguno", nombre: "Sin animación" }),
 ]);
-export const MOVIMIENTO_FOTO = "acercar";
+export const MOVIMIENTO_FOTO = "ninguno";
+
+/** El tamaño del video de una foto: «igual» (el de la foto, el de partida) o vertical de reel. */
+export const FORMATOS_FOTO = Object.freeze([
+  Object.freeze({ id: "igual", nombre: "Del mismo tamaño" }),
+  Object.freeze({ id: "9:16", nombre: "Vertical de reel" }),
+]);
+/** El formato del video de una foto, por sus medidas (sin ellas, 4:5: el del feed). Una historia siempre es 9:16. Pura. */
+export function formatoDeFoto(ancho, alto, { pedido = "igual", historia = false } = {}) {
+  if (historia || pedido === "9:16") return "9:16";
+  const r = Number(ancho) / Number(alto);
+  if (!(r > 0)) return "4:5";
+  if (r <= VERTICAL_PARA_CUBRIR) return "9:16";
+  return r >= 0.95 && r <= 1.05 ? "1:1" : "4:5";
+}
 
 /** El `origen.tipo` del video animado que sale de una foto (videos_proyectos.origen): el render lo reconoce así. */
 export const ORIGEN_FOTO = "foto";
@@ -71,7 +85,7 @@ export function puedeConMusica(post) {
   // Un carrusel ya convertido se cambia por su camino (`puedeCarruselAReel`).
   if (Array.isArray(post.conMusica?.medios) && post.conMusica.medios.length > 1) return { ok: false, motivo: "Es un carrusel convertido en reel: cámbialo desde «Carrusel en reel»." };
   if (post.conMusica?.foto?.src) return { ok: true, motivo: "", yaEs: true };
-  if (post.format && post.format !== "post") return { ok: false, motivo: "Sólo un post de una foto se convierte en reel con música (un carrusel se publica a mano con la música de Instagram)." };
+  if (post.format && !["post", "historia"].includes(post.format)) return { ok: false, motivo: "Sólo un post o una historia de una foto se convierte en video con música (un carrusel se publica a mano con la música de Instagram)." };
   const medios = mediosDe(post);
   if (medios.length !== 1) return { ok: false, motivo: medios.length ? "Lleva más de un archivo: sólo un post de UNA foto." : "Primero pon la foto." };
   if (medios[0].tipo !== "imagen") return { ok: false, motivo: "Ya es un video." };
@@ -189,10 +203,11 @@ export function fotoDe(post) {
   return crudos[0] ?? medios[0];
 }
 
-/** El recorte de la foto en el cuadro 9:16: «cubrir» si es casi vertical, si no «contener» (se ve entera). Pura. */
-export function recorteDeFoto(ancho, alto) {
+/** El recorte de la foto en su cuadro (9:16 si no se dice): «cubrir» si casi lo llena, si no «contener» (se ve entera). Pura. */
+export function recorteDeFoto(ancho, alto, formato = "9:16") {
   const a = Number(ancho); const h = Number(alto);
   if (!(a > 0 && h > 0)) return "contener";
+  if (formato !== "9:16") return Math.abs(a / h - (formato === "1:1" ? 1 : 0.8)) <= 0.03 ? "cubrir" : "contener";
   return a / h <= VERTICAL_PARA_CUBRIR ? "cubrir" : "contener";
 }
 
@@ -210,11 +225,13 @@ export const movimientoDeFoto = (m) => (MOVIMIENTOS_FOTO.some((x) => x.id === m)
  * Dónde va el logo ESTAMPADO en el reel (fracciones del cuadro 9:16): la esquina del kit, pero DENTRO del área segura
  * —abajo, Instagram tapa el 20 % con el texto y los botones; arriba, el 12 % con su barra—. → { x, y, tam }. Pura.
  */
-export function logoEnElReel(logoPosicion) {
+export function logoEnElReel(logoPosicion, formato = "9:16") {
   const p = posicionDelKit(logoPosicion);
   const tam = Math.min(0.3, Math.max(0.12, p.tamano));
   const x = p.esquina.endsWith("izquierda") ? 0.08 + tam / 2 : p.esquina.endsWith("centro") ? 0.5 : 0.92 - tam / 2;
-  const y = p.esquina.startsWith("arriba") ? 0.17 : 0.74;
+  // En el feed (4:5, 1:1) Instagram no pone nada encima: basta el margen.
+  const [arriba, abajo] = formato === "9:16" ? [0.17, 0.74] : [0.12, 0.88];
+  const y = p.esquina.startsWith("arriba") ? arriba : abajo;
   return { x: Math.round(x * 1000) / 1000, y, tam };
 }
 
@@ -224,22 +241,22 @@ export function logoEnElReel(logoPosicion) {
  * en el SONIDO del video, aparte). Con `logo` ({ esquina, tamano }, el del kit cuando lo estampa la aplicación), el logo
  * en su esquina dentro del área segura. Pura.
  */
-export function guionDeFoto({ archivoId, segundos = DURACION_FOTO, movimiento = MOVIMIENTO_FOTO, titulo = "", ancho = 0, alto = 0, logo = null }) {
+export function guionDeFoto({ archivoId, segundos = DURACION_FOTO, movimiento = MOVIMIENTO_FOTO, titulo = "", ancho = 0, alto = 0, logo = null, formato = "9:16" }) {
   const dura = duracionDeFoto(segundos);
   const capas = [{
     tipo: "imagen", id: "foto", archivo: String(archivoId ?? ""), rol: "foto", encuadre: "completo",
-    recorte: recorteDeFoto(ancho, alto), movimiento: movimientoDeFoto(movimiento), dura, entra: { s: 0 },
+    recorte: recorteDeFoto(ancho, alto, formato), movimiento: movimientoDeFoto(movimiento), dura, entra: { s: 0 },
     animacion: { entrada: "aparece", salida: "ninguna", bucle: "ninguno" },
   }];
   if (logo) {
-    const l = logoEnElReel(logo);
+    const l = logoEnElReel(logo, formato);
     capas.push({ tipo: "logo", id: "logo", pos: { x: l.x, y: l.y }, tam: l.tam, entra: { s: 0 }, animacion: { entrada: "aparece", salida: "ninguna", bucle: "ninguno" } });
   }
   const nombre = String(titulo ?? "").replace(/\s+/g, " ").trim();
   return {
     version: 1,
     titulo: `Con música${nombre ? `: ${nombre}` : ""}`.slice(0, 120),
-    formatos: ["9:16"],
+    formatos: [formato],
     estilo: { grano: 0, ritmo: "calmado" },
     escenas: [{
       id: "foto", tipo: "producto", habla: "", pantalla: "",
@@ -265,7 +282,7 @@ export function musicaPorDefecto(lista, kit) {
 export const esVideoDeFoto = (origen) => origen?.tipo === ORIGEN_FOTO || origen?.tipo === ORIGEN_CARRUSEL;
 
 /**
- * La publicación con el REEL puesto: formato reel, el mp4 como su ÚNICO medio y la foto de PORTADA, y lo de antes
+ * La publicación con el VIDEO puesto: el mp4 como su ÚNICO medio y la foto de PORTADA, y lo de antes
  * apuntado en `conMusica` ({ foto, formato, portada, videoId, en }) para volver. Si ya era «con música», sólo cambia el
  * video (la foto apuntada se queda). `foto`: la src de la foto con que se hizo el video; si la publicación ya no la
  * lleva (alguien la cambió mientras se renderizaba), null: el video se queda en la galería. Pura.
@@ -281,10 +298,15 @@ export function postConMusica(post, medio, { videoId = "", foto = "", ahora = ""
   const { conMusicaPendiente, ...sinPendiente } = post;
   void conMusicaPendiente;
   const base = conMedios(sinPendiente, [medio]);
+  // Una historia sigue siendo historia (y no lleva portada: Instagram no la admite); un post del MISMO tamaño sigue
+  // siendo post (al publicarlo, un solo video sale como reel en el feed); el vertical de un post o un carrusel, reel.
+  const antes = previo?.formato || post.format || "post";
+  const vertical = !(medio.ancho > 0 && medio.alto > 0) || medio.ancho / medio.alto <= VERTICAL_PARA_CUBRIR;
+  const historia = antes === "historia";
   return {
     ...base,
-    format: "reel",
-    portada: previo && String(post.portada ?? "").trim() ? post.portada : actual.src,
+    format: historia ? "historia" : antes === "post" && !vertical ? "post" : "reel",
+    portada: historia ? null : previo && String(post.portada ?? "").trim() ? post.portada : actual.src,
     portadaMs: null,
     portadaEncuadre: 0,
     mediosCambiadosAt: ahora || post.mediosCambiadosAt || null,

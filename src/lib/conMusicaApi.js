@@ -18,11 +18,11 @@ export async function musicasDelCliente(clienteId) {
  * → { video, musica, costo: 0, aviso }. Un 503 (`sin_container`) o un 409 (`sin_musica`) vuelven como error con su
  * `datos.codigo`.
  */
-export async function pedirConMusica(clienteId, { postId, calendarId, musicaId, segundos, movimiento, logo, confirmado = false, reel = false, transicion, voz = false }) {
+export async function pedirConMusica(clienteId, { postId, calendarId, musicaId, segundos, movimiento, formato, logo, confirmado = false, reel = false, transicion, voz = false }) {
   const r = await pedir(`${base(clienteId)}/con-musica`, {
     method: "POST",
     body: JSON.stringify({
-      postId, calendarId, musicaId, segundos, movimiento, ...(typeof logo === "boolean" ? { logo } : {}),
+      postId, calendarId, musicaId, segundos, movimiento, ...(formato ? { formato } : {}), ...(typeof logo === "boolean" ? { logo } : {}),
       ...(confirmado ? { confirmado: true } : {}), ...(reel ? { reel: true, transicion, voz } : {}),
     }),
   });
