@@ -434,7 +434,16 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
     const r = await revisionDelCliente(env, acceso, c.id);
     // Con el plan para crecer al final (src/lib/planCrecer.js): cuándo toca cada subida, hasta dónde y cuándo volver.
     const { textoDelPlanParaCrecer } = await import("../../src/lib/planCrecer.js");
-    return [textoDeRevision(r), textoDelPlanParaCrecer(r.crecer, r.cuenta?.moneda)].filter(Boolean).join("\n\n");
+    // Por qué ganó el mejor y qué duda responde (src/lib/porQueGano.js): lo mismo que «Comparar anuncios».
+    const { filasParaComparar } = await import("../../src/lib/compararAnuncios.js");
+    const { porQueGano, textoDePorQueGano } = await import("../../src/lib/porQueGano.js");
+    const { formatoMoneda } = await import("../../src/lib/anuncios.js");
+    const filas = filasParaComparar(r);
+    const gano = textoDePorQueGano(
+      porQueGano(filas, { mensajes: r.mensajes?.porAnuncio ?? {}, dinero: (n) => formatoMoneda(n, r.cuenta?.moneda) }),
+      { textos: Object.fromEntries(filas.map((f) => [f.id, f.texto])), dudas: r.mensajes?.dudas ?? [] },
+    );
+    return [textoDeRevision(r), gano, textoDelPlanParaCrecer(r.crecer, r.cuenta?.moneda)].filter(Boolean).join("\n\n");
   };
 
   acciones.plan_de_campanas = async ({ cliente, mes, canal }) => {

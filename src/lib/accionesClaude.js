@@ -22,9 +22,9 @@ export const GRUPOS_CLAUDE = Object.freeze([
 
 /**
  * Las que no salen en modo negocio (worker/lib/mcpEmpresa.js): las que piden montar un video escena a escena o el kit de
- * edición, y las que ahí tienen su versión para empezar de cero (worker/lib/recetasNegocio.js).
+ * edición, y las que ahí tienen su versión para empezar de cero (worker/lib/recetasNegocio.js; el estilo, los de fábrica).
  */
-export const RECETAS_AVANZADAS = Object.freeze(["video-animado", "video-con-cancion", "montaje-ugc", "editar-video-grabado", "plan-del-mes", "contenido-de-la-semana", "guion-ugc", "pieza-del-post"]);
+export const RECETAS_AVANZADAS = Object.freeze(["video-animado", "video-con-cancion", "montaje-ugc", "editar-video-grabado", "plan-del-mes", "contenido-de-la-semana", "guion-ugc", "pieza-del-post", "estilo-para-mi-marca"]);
 
 const SIN_PERMISO = "No publiques, no programes ni gastes nada sin el «sí» de la persona a lo que le enseñaste.";
 const EN_SIMPLE = "Háblale en simple: sin nombres de herramientas ni palabras de marketing sin explicar.";
@@ -48,6 +48,21 @@ export const ACCIONES_CLAUDE = Object.freeze([
     ].join("\n"),
   },
   {
+    id: "estilo-para-mi-marca", grupo: "empezar", icono: "palette",
+    titulo: "Propón un estilo para mi marca",
+    descripcion: "Para una marca que todavía no tiene imagen propia: colores, letras y composición, con una muestra.",
+    salida: "plan", tipos: [],
+    preguntas: ["¿Tiene logo o colores que haya que respetar?"],
+    controles: ["Sale de a quién le vende y de lo que vende, no del gusto", "Queda propuesto: se aprueba en el calendario", "Si la marca ya tiene estilo, no se toca"],
+    instrucciones: [
+      "1. proponer_estilo_visual del cliente. Si contesta que ya tiene estilo, díselo a la persona y no propongas otro.",
+      "2. Si dice que faltan datos, ayúdale a completarlos primero.",
+      "3. Sigue el método que da esa herramienta: una dirección, UNA muestra con un producto real y el porqué en dos frases.",
+      "4. Con su «sí» a la muestra, guardar_estilo. Dile si quedó propuesto y dónde se aprueba (Marca → Kit y voz → Estilos).",
+      SIN_PERMISO, EN_SIMPLE,
+    ].join("\n"),
+  },
+  {
     id: "plan-del-mes", grupo: "planear", icono: "calendar",
     titulo: "Mi plan del mes",
     descripcion: "Claude propone el mes entero y, con tu visto bueno, lo deja escrito en tu calendario.",
@@ -55,7 +70,7 @@ export const ACCIONES_CLAUDE = Object.freeze([
     preguntas: ["¿Qué mes?", "¿Qué quieres vender o empujar ese mes?", "¿Cuántas publicaciones a la semana puedes sostener?"],
     controles: ["Las fechas del mes que importan a este negocio", "Ningún precio que no esté guardado", "Lo que ya había en el mes, sin pisarlo"],
     instrucciones: [
-      "1. Lee: ver_calendario del mes (no pises lo que ya está), ver_estudio_mercado y ver_resultados (qué funcionó).",
+      "1. Lee: manual_de_pieza con pieza estrategia (el método y el código para guardarla), ver_calendario del mes (no pises lo que ya está), ver_estudio_mercado y ver_resultados (qué funcionó).",
       "2. Propón la estrategia en pocas líneas: el objetivo, dos o tres temas y las fechas que tocan. Espera su «sí» y guárdala con estrategia_del_mes.",
       "3. Si el mes ya tiene sus publicaciones puestas y sin texto, sáltate esto. Si no: plan_semanal (enséñaselo; si no le va, cámbialo con lo que diga), fechas_del_negocio (sus fechas y cuándo cobra su gente) y preparar_mes. Después manual_de_pieza y ficha_de_textos del mes, y escribe TÚ la idea, el texto y el caption de cada una con editar_publicacion, siguiendo la ficha. Repite hasta que no queden.",
       "4. revisar_mes y corrige lo que avise.",
@@ -117,7 +132,7 @@ export const ACCIONES_CLAUDE = Object.freeze([
     preguntas: ["¿Qué quieres vender con estos anuncios?", "¿Cuánto puedes invertir este mes?", "¿Quieres que te escriban por WhatsApp?"],
     controles: ["El presupuesto cuadra con sus números", "Nada encendido sin su «sí»", "Ningún precio ni promesa que no esté guardado"],
     instrucciones: [
-      "1. numeros_del_negocio. Si faltan, resuélvelos primero (la receta mis-numeros): sin eso no se sabe si un anuncio pierde.",
+      "1. manual_de_pieza con pieza campana (el método y el código que piden las de campañas) y numeros_del_negocio. Si faltan, resuélvelos primero (la receta mis-numeros): sin eso no se sabe si un anuncio pierde.",
       "2. ver_estudio_mercado: los ángulos. Si no hay, proponer_angulos.",
       "3. plan_de_campanas del mes: es el método del calendario. Ajusta con ajustar_plan_campanas lo que la persona diga y explícale en simple cuántas campañas, cuánto va a cada una y qué se espera.",
       "4. Los textos de los anuncios los escribes TÚ con el método del plan; enséñalos antes de guardarlos.",
@@ -166,7 +181,7 @@ export const ACCIONES_CLAUDE = Object.freeze([
     controles: ["No se pausa ni se cambia nada sin su «sí»", "Se compara con SU número, no con un promedio"],
     instrucciones: [
       "1. revisar_campanas y numeros_del_negocio. Si no hay campañas corriendo, dilo y propón la receta primeras-campanas.",
-      "2. Una lista con cada campaña en una frase: va bien, va justa o pierde, y por qué.",
+      "2. Una lista con cada campaña en una frase: va bien, va justa o pierde, y por qué. Después, el mejor anuncio: por qué ganó y qué duda del cliente responde.",
       "3. Propón qué hacer con cada una (dejarla, pausarla, cambiar el presupuesto, probar otro anuncio) y espera su «sí» para cada cambio.",
       SIN_PERMISO, EN_SIMPLE,
     ].join("\n"),

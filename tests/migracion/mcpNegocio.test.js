@@ -193,7 +193,13 @@ describe("una empresa en modo negocio", () => {
   });
 
   it("prepara una campaña de principio a fin con las cortas: borrador, completarlo y leerlo", async () => {
-    const r = dicho(await usar(token, "cambiar_anuncios", { hacer: "editar_borrador", datos: { nombre: "Tortas", destino: "whatsapp", objetivo: "OUTCOME_ENGAGEMENT", conjuntos: [{ n: 1, presupuesto: 5 }] } }));
+    const datos = { nombre: "Tortas", destino: "whatsapp", objetivo: "OUTCOME_ENGAGEMENT", conjuntos: [{ n: 1, presupuesto: 5 }] };
+    // Sin haber leído el método de las campañas no se guarda nada, y se lo dice con los nombres que ve.
+    expect(dicho(await usar(token, "cambiar_anuncios", { hacer: "editar_borrador", datos }))).toMatch(/guia_de_pieza[^.]*pieza: "campana"/);
+    const guia = dicho(await usar(token, "guia_de_pieza", { pieza: "campana" }));
+    expect(viejosEn(guia)).toEqual([]);
+    const codigo = /CODIGO_MANUAL[^:]*: (\S+)/.exec(guia)?.[1];
+    const r = dicho(await usar(token, "cambiar_anuncios", { hacer: "editar_borrador", codigo, datos }));
     const id = /\[borrador ([^\]]+)\]/.exec(r)?.[1];
     expect(id, r).toBeTruthy();
     expect(viejosEn(r)).toEqual([]);
@@ -201,7 +207,7 @@ describe("una empresa en modo negocio", () => {
     expect(v).toMatch(/«Tortas»[\s\S]*Le falta/);
     expect(viejosEn(v)).toEqual([]);
     expect(dicho(await usar(token, "ver_anuncios", { que: "piezas" }))).toMatch(/no tiene piezas/);
-    expect(dicho(await usar(token, "cambiar_anuncios", { hacer: "agregar", id: "1", datos: { anuncio: { texto: "Hola" } } }))).toMatch(/cuenta publicitaria/);
+    expect(dicho(await usar(token, "cambiar_anuncios", { hacer: "agregar", codigo, id: "1", datos: { anuncio: { texto: "Hola" } } }))).toMatch(/cuenta publicitaria/);
   });
 
   it("un chat de antes que llame a los nombres de siempre sigue funcionando", async () => {

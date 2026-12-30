@@ -378,7 +378,7 @@ export default function ArbolCampanas({ client, slug: slugCliente = "", yo = {},
       {vista === "comparar" && arbol.length > 0 && (
         <Suspense fallback={<p className="hint">Preparando la comparación…</p>}>
           <CompararAnuncios
-            arbol={arbol} umbrales={revision?.umbrales ?? null} ventana={ventana} canal={canal} moneda={moneda}
+            arbol={arbol} mensajes={revision?.mensajes?.porAnuncio} umbrales={revision?.umbrales ?? null} ventana={ventana} canal={canal} moneda={moneda}
             cliente={client?.name ?? ""} abierta={abierta} onAbrir={setAbierta}
           />
         </Suspense>

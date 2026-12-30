@@ -1,4 +1,5 @@
 import { segun, modoNegocio } from "../lib/sesionActual";
+import { navegar } from "../lib/rutas";
 import { useEffect, useId, useState } from "react";
 import Icon from "./Icon";
 import { Interruptor } from "./Interruptor";
@@ -204,7 +205,16 @@ export default function EstilosMarca({ client, lectura = false }) {
               </li>
             ))}
           </ul>
-        ) : <p className="hint" style={{ margin: 0 }}>Sin estilos todavía. Con uno por tipo de pieza, Claude deja de adivinar.</p>}
+        ) : (
+          <div>
+            <p className="hint" style={{ margin: 0 }}>Sin estilos todavía. Con uno por tipo de pieza, Claude deja de adivinar.</p>
+            {!lectura && !modoNegocio() && (
+              <button type="button" className="btn btn-primary btn-sm" style={{ marginTop: "var(--sp-2)" }} onClick={() => navegar("/claude?accion=estilo-para-mi-marca")}>
+                <Icon name="sparkles" size={16} /> Que Claude me proponga uno
+              </button>
+            )}
+          </div>
+        )}
 
         {!lectura && !forma && (
           <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: "var(--sp-2)" }} onClick={() => { setForma(vacio()); setAviso(null); }}>

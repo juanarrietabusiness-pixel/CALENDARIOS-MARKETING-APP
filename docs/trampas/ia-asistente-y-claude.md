@@ -426,3 +426,12 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   (`SIN_CODIGO`), y no caduca por un retoque de la marca (`tolerante`), sólo por tiempo. En la agencia sigue como estaba.
 - **`buscar(postId)` lee UN mes** (`acceso.leerQueContenga`) y un trozo de nombre que vale para dos clientes pregunta cuál: antes
   escribía en el primero que saliera.
+- **La estrategia y las campañas piden SU método** (decisión de Juan, 2026-12-30; antes la estrategia era libre). `manual_de_pieza` con
+  pieza `estrategia` o `campana` da el código, firmado con ese método (`m`): el de un post contesta «es el manual de otra cosa» y no
+  guarda nada. Sirve también para las piezas de ese cliente (ya trae la marca). `PUERTA_SEGUN` (marca/metodos.js) es para las que leen
+  Y escriben: estrategia_del_mes sin `guardar` y borrar un borrador no piden nada, y su `codigo_manual` va OPCIONAL en el esquema: si
+  fuera obligatorio, no se podría ni leer. **Pausar no lo pide nunca**: frenar un gasto no espera a leer un manual.
+- **El léxico del kit es una lista de OBJETOS** (`{ di, nunca: [] }`): unirla a mano daba «undefined» en el manual que lee Claude. Siempre
+  por `lineaDeLexico` (kitMarca.js), que es la que usan los demás bloques.
+- **`proponer_estilo_visual` no propone: da los datos y el método** a Claude (cero créditos), sólo si `catalogoCompleto(kit)` está vacío, y
+  lo que salga entra por guardar_estilo, que tiene CANDADO: queda propuesto. Sin estudio, productos ni lo esencial, contesta qué falta.

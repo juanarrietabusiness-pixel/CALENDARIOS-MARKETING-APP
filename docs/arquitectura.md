@@ -347,6 +347,8 @@ src/
     compararAnuncios.js   «Comparar anuncios» de Anuncios → Campañas (puro): una fila por anuncio encendido, en qué paso pierde
                           gente frente a la mediana de los demás (inicio y mitad del video, clic, página o chat, compra), qué
                           hacer (el veredicto 3Q traducido, nunca recalculado), ordenar, filtrar y el resumen en una frase
+    porQueGano.js         «Por qué ganó el mejor» de Comparar anuncios y revisar_campanas (puro): el ganador por tipo de resultado, en
+                          qué paso les gana a los demás y la duda del cliente que responde (sólo la de su ángulo del estudio)
     alertas3q.js          LO QUE SE VE DÍA A DÍA en la revisión 3Q, sobre la serie diaria de Meta: el ritmo de gasto frente al
                           plan del mes, el destino que falla (clics sin conversaciones, o menos por clic con el CTR igual), el CPM
                           fuera de lo normal (de fuera o suyo), el anuncio que se cansa y el formato que se lleva casi todo; lo
@@ -1051,6 +1053,8 @@ worker/
     informes.js           Cifras del mes (congeladas) + análisis de la IA; el del día 1
     informeAnuncios.js    El informe de anuncios: leer el mes de Meta, incrustar las imágenes, generar, el del día 1
     auditorias.js         Leer un perfil (cuenta propia o business_discovery) y auditarlo
+    herramientasAuditorias.js  MCP: ver_auditorias (sólo lee) y auditar_perfil (una nueva, con confirmado: gasta créditos)
+    dudasAnuncios.js      Qué duda del cliente responde cada anuncio: su ángulo (el cuadro o el plan) frente al estudio (sólo D1)
     biblioteca.js         Una búsqueda en /ads_archive (una llamada, con topes) y sus errores
     scrapeCreators.js     Scrape Creators: la llamada con la llave, un reintento, la caché en D1 y traer un anuncio a la galería;
                           el TOPE semanal de créditos (lo comparten anuncios y TikTok) y TikTok: leer una cuenta, buscar una
@@ -1733,6 +1737,9 @@ worker/lib/marca/
   manual.js               `manual_de_pieza` (kit, pautas, temporada, el estilo que toca con ejemplos, lo publicado, lo que
                           funcionó, el camino y el CÓDIGO), la PUERTA (pidePuerta, EXENTAS_PUERTA, el código firmado con la
                           versión de la marca), `estilos_de_marca`, `guardar_estilo`, `quitar_estilo` y `temporada`
+  metodos.js              EL MÉTODO de la estrategia del mes y de las campañas: qué herramienta pide cuál (METODO_DE_HERRAMIENTA) y
+                          cuándo (PUERTA_SEGUN: sólo la llamada que escribe)
+  estiloInicial.js        El texto de `proponer_estilo_visual`: lo que se sabe de una marca sin estilo y cómo convertirlo en uno
 worker/rutas/
   marca.js                /api/marca: los estilos de un cliente (GET, PUT, proponer, archivos a R2) y las propuestas (ver, decidir)
   mcp.js                  (cambia) tools/call: el candado propone y la puerta pide codigo_manual; tools/list lo declara
