@@ -29,7 +29,7 @@ export const SALIDAS_RECETA = Object.freeze({
 });
 
 export const MAX_RECETAS = 40;
-export const MAX_INSTRUCCIONES = 5_000;
+export const MAX_INSTRUCCIONES = 9_000;
 const MAX_PREGUNTAS = 3;
 const MAX_CONTROLES = 8;
 const ID = /^[a-z0-9][a-z0-9-]{1,59}$/;
@@ -258,12 +258,12 @@ export const RECETAS_CASA = Object.freeze([
     tipos: [],
     preguntas: ["¿Qué pieza es y para qué publicación (si no viene en el pedido)?", "¿Formato y duración (reel 9:16 de 15 a 30 s, por defecto)?"],
     controles: [
-      "Logos, empaques y productos: los archivos oficiales de la galería, sin redibujar, recortar ni inventar",
+      "Logos y empaques: los archivos oficiales, sin redibujar. Producto: el real, o regenerado IDÉNTICO a su foto; con duda, no sale",
       "Subtítulos y textos con la forma ESCRITA (nunca la fonética de la voz); si no se puede, sin subtítulos",
-      "La voz de la marca; sin trozos de voz antes de las pausas ni al pasar de frase",
+      "La voz de la marca (si la tiene, el video sale con ella); sin trozos de voz antes de las pausas ni al pasar de frase",
       "Ningún tramo trabado, ralentizado ni con cuadros repetidos",
       "La música se oye, por debajo de la voz",
-      "Textos grandes, centrados en su fondo y sin tapar caras; la portada se lee en el recorte 3:4 del perfil",
+      "Textos grandes, sin tapar caras; todo video con su portada nítida, que se lee en el recorte 3:4 del perfil (nunca negra ni borrosa)",
       "Precios, cantidades y datos exactos del catálogo o del cerebro",
       "Al nivel del mejor video aprobado del cliente, nunca por debajo",
     ],
@@ -271,18 +271,20 @@ export const RECETAS_CASA = Object.freeze([
       "0. LO QUE HACE FALTA (compruébalo antes de empezar): poder ejecutar código (Python con Pillow y ffmpeg, o Node con Remotion del kit_edicion) y que tu red llegue al calendario para subir el mp4 (subir_a_galeria da un enlace para curl). Si te falta algo, NO bajes a la plantilla rápida: dile a la persona qué falta y cómo se activa (en claude.ai, la ejecución de código y el dominio del calendario permitido en la red; en Claude Code o en un proyecto, un entorno con el dominio del calendario permitido) y espera.",
       "1. LA MARCA SALE DEL CALENDARIO: manual_de_pieza (cliente y pieza), buscar_cerebro, identidad_video, voz_de_marca y, si hay precios, ver_estudio_mercado. Sigue el estilo que te da sin que te lo pidan. Mira sus videos aprobados (listar_videos, ver_lo_mejor): el mejor es el listón a superar.",
       "2. EL GUION LO ESCRIBES TÚ: gancho VISUAL en el primer segundo, el problema, la idea, la prueba, la oferta exacta y el cierre con el logo y el llamado (a WhatsApp si el cliente no dice otro). La voz va escrita como se dice; los textos en pantalla, con la forma escrita.",
-      "3. LAS IMÁGENES: escenas de personas y ambientes con crear_en_estudio (el motor fijado del cliente), sin logo ni texto dentro (sin_logo). Productos, empaques y logos NO se generan: se bajan de la galería (ver_estudio) y se ponen encima con código, tal cual. Clips de IA, como mucho uno o dos cortos y sólo si suman (son los más caros).",
-      "4. LA VOZ: generar_locucion SUELTA (con «texto», sin video_id) con la voz de la marca; enseña el costo y créala sólo con el sí. tiempos_locucion da el tiempo de cada palabra: con él se arma el ritmo de las escenas.",
+      "3. LAS IMÁGENES: escenas de personas y ambientes con crear_en_estudio (el motor fijado del cliente), sin logo ni texto dentro (sin_logo). LOGOS Y EMPAQUES nunca se generan ni se redibujan: el archivo oficial de la galería (ver_estudio), puesto encima con código. PRODUCTO: su foto real (de la galería, del catálogo o de la tienda). Si la foto es mala, puedes regenerarla con IA con ella de referencia (crear_en_estudio), sólo si queda IDÉNTICO (forma, color, piezas, etiqueta): compáralas lado a lado y, si dudas, esa imagen no sale. Si el manual o las notas del cliente lo prohíben, manda lo del cliente. Clips de IA, como mucho uno o dos cortos y sólo si suman (son los más caros).",
+      "4. LA VOZ: generar_locucion SUELTA (con «texto», sin video_id). Si el cliente YA TIENE su voz definida (voz_de_marca), la agencia ya dio el sí para usarla en sus videos: pide el costo, créala con confirmado: true y di después cuánto costó; el video sale con la voz lista. Sin voz definida, o con otra distinta, enseña el costo y pregunta antes. tiempos_locucion da el tiempo de cada palabra: con él se arma el ritmo de las escenas.",
       "5. EL MONTAJE, con código, escena por escena: movimiento de cámara suave sobre las fotos, transiciones con barrido o efecto (no cortes secos), textos grandes y juntos, el producto real compuesto dentro de la escena, la música del cliente (musicas) por debajo de la voz y efectos de sonido donde pasa algo. Cierre con el logo oficial.",
       "6. REVISA ANTES DE ENSEÑARLO: saca cuadros de cada escena y míralos (el texto letra por letra, el logo, el producto, la portada en 3:4) y comprueba con ffmpeg que no hay cuadros repetidos ni tramos trabados.",
       "7. ENSÉÑALO a la persona. Con su sí: subir_a_galeria (el mp4 y su portada, con version_de si rehaces algo), confirmar_subida y, si va en una publicación, ponlo en ella. No programes nada que no te pidan.",
-      "8. UN LOTE O UN MES: primero UNA pieza de muestra; con su sí, las demás con el mismo método.",
+      "8. UN LOTE O UN MES: antes de producirlo todo, enseña cómo va a quedar (una muestra de cada tipo de pieza) y ESPERA el sí. Con él, produce lo demás, pon cada pieza en el calendario en su día (crear_publicacion si no existe, poner_en_publicacion) y, al terminar, entrega enlace_de_revision: la misma página que verá el cliente, para que la agencia la revise primero. No lo mandes al cliente ni programes.",
+      "9. LAS HISTORIAS SE DISEÑAN APARTE: cada empresa lleva las suyas, pensadas para historia (1080×1920), no la pieza del feed repetida. Las automáticas (historias_automaticas) no cuentan como historias del mes; no las apagues ni las quites de la cola sin que te lo pidan.",
+      "10. UN POST SOLO DEL FEED SALE COMO VIDEO de 10 segundos, del mismo tamaño (1080×1350) y quieto, para que lleve música: diseña la imagen (LÁMINAS) y, con ffmpeg, hazla mp4 (H.264, 30 cuadros por segundo, música del cliente en AAC), con esa misma imagen de portada; el formato de la publicación sigue siendo post. O pon la imagen y usa publicar_con_musica, que hace lo mismo sin costo. Un carrusel sigue siendo de imágenes. En historias también vale, si suma.",
       "LÁMINAS (posts, carruseles, historias, anuncios), con el mismo paso 0 y la marca del paso 1:",
       "L1. La ficha de cada lámina la escribes TÚ (guia_de_diseno: el manual del director, el kit y el catálogo); si sigue una receta de imagen (ver_recetas), su método decide QUÉ lleva y esta, CÓMO se hace.",
       "L2. Los originales: exportar_piezas da a tamaño completo las fotos del catálogo, los logos y las plantillas (ver_pieza sólo da copias reducidas). Si falta una foto de ambiente, crear_en_estudio sin logo ni texto, y revisa que no traiga letras.",
       "L3. El montaje con código (Python con Pillow, por ejemplo): 1080×1350 (4:5) para post y carrusel, 1080×1920 para historia (zona segura: libres el 14 % de arriba y el 20 % de abajo). El producto real tal cual, sin redibujarlo (en tarjeta o sobre fondo limpio si su foto trae fondo); las letras del estilo (Google Fonts) y su paleta exacta; el precio y la oferta lo más grande; la letra pequeña nunca por debajo de lo legible en un teléfono.",
       "L4. Revisa cada lámina a tamaño real: texto letra por letra, precios contra el catálogo, logo intacto, nada cortado.",
-      "L5. Enséñalas; con el sí: subir_a_galeria una por una (con version_de si rehaces una), confirmar_subida y poner_en_publicacion en su orden (portada primero).",
+      "L5. Un post solo no termina en la imagen: paso 10. Enséñalas; con el sí: subir_a_galeria una por una (con version_de si rehaces una), confirmar_subida y poner_en_publicacion en su orden (portada primero).",
       "Los motores del calendario (disenar_piezas, corregir_pieza, el director, crear_video, video_con_cancion) sólo si la persona los pide: REDIBUJAN logos y empaques.",
     ].join("\n"),
   },

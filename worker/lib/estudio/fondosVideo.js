@@ -28,7 +28,7 @@ import { pedidoDePieza } from "../../../src/lib/pieza.js";
 import { ESCENA } from "../../../src/lib/encargos.js";
 import { decidirConfirmacion, textoSinPreguntar } from "../../../src/lib/sinPreguntar.js";
 import { fondosPendientes, conFondosPuestos, encargoDeFondo } from "../../../src/lib/fondosVideo.js";
-import { FORMATOS_VIDEO } from "../../../src/lib/videoEscenas.js";
+import { FORMATOS_ELEGIBLES } from "../../../src/lib/videoEscenas.js";
 // El tope de imágenes por encargo es el de un estilo guardado (16): un guion escrito sin estilo pide como mucho 8 (la IA lo
 // corrige), y uno con estilo, una cada N escenas. Antes se cortaba en 8 y un video largo necesitaba dos encargos.
 import { TOPE_FONDOS_ESTILO } from "../../../src/lib/estilosVideo.js";
@@ -56,7 +56,7 @@ const COMPOSICION = Object.freeze({
 
 /** Los formatos de un video que hay que cubrir: los pedidos (de FORMATOS_VIDEO) o, sin pedir, los del guion. */
 const formatosDeFondos = (pedidos, guion) => {
-  const lista = (Array.isArray(pedidos) ? pedidos : []).filter((f) => FORMATOS_VIDEO[f]);
+  const lista = (Array.isArray(pedidos) ? pedidos : []).filter((f) => FORMATOS_ELEGIBLES.includes(f));
   return lista.length ? [...new Set(lista)] : (guion?.formatos?.length ? guion.formatos : ["9:16"]);
 };
 

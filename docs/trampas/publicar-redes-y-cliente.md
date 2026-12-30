@@ -1048,3 +1048,11 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
 - **La auditoría de perfil por MCP es la de la pantalla** (`generarAuditoria`): sin `confirmado: true` sólo dice qué haría, porque la escribe
   la IA del calendario. No marca nada como aplicado ni abre el enlace público: eso lo hace la persona. Un prospecto se lee por
   business_discovery, así que tiene que ser cuenta de empresa o de creador.
+- **El enlace de revisión de la agencia NO es el del cliente** (0110, `worker/lib/revisionInterna.js`; decisión de Juan, 2026-12-30: recibe el
+  mes en la misma página que vería el cliente y lo revisa primero). Va con `calendars.revision_token`, que empieza por «rev» (el del
+  cliente es hexadecimal): así se desvía ANTES de cualquier escritura del cliente, sin consultar nada. Lo que responde queda en
+  `post.revisionAgencia`, nunca en `approvals`: no programa, no avisa, no enseña al cerebro ni marca «enviado» o «lo abrió». En lo que el
+  cliente ya respondió o está en la cola sólo queda la marca. Una ruta pública nueva que escriba en `/api/publico/<testigo>/…` va
+  después de ese desvío. `revisionAgencia` no puede entrar en `diaParaCliente`.
+- **Apagar las historias automáticas no vacía la cola** (`historias_automaticas` por MCP, o Producción → Historias automáticas): lo que ya
+  está programado sale. Quitarlo es otra decisión.

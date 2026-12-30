@@ -11,7 +11,7 @@
 
 import {
   COMPONENTES, TIPOS_ESCENA, TOKENS_COLOR, POSICIONES, ENTRADAS, SALIDAS, BUCLES, TRANSICIONES, FONDOS, RITMOS,
-  ILUSTRACIONES, FORMATOS_VIDEO, MIN_SEGUNDOS, MAX_SEGUNDOS, MAX_ESCENAS, MAX_CAPAS, MAX_HABLA, MAX_PANTALLA, MAX_PAUSA,
+  ILUSTRACIONES, FORMATOS_ELEGIBLES, MIN_SEGUNDOS, MAX_SEGUNDOS, MAX_ESCENAS, MAX_CAPAS, MAX_HABLA, MAX_PANTALLA, MAX_PAUSA,
   MAX_SEGUNDOS_CANCION, MAX_ESCENAS_CANCION, ESTILOS_SUBTITULOS,
 } from "./videoEscenas.js";
 import { COMPONENTES_LISTOS } from "./motorVideo.js";
@@ -110,7 +110,7 @@ export function formatoParaLaIA() {
     "2. Las posiciones son ZONAS («arriba», «centro», «abajo»; con -izq/-der para ir lado a lado): dicen el ORDEN de arriba abajo y el motor reparte el área segura sin encimar nada. No pongas coordenadas salvo que haga falta ({\"x\":0.5,\"y\":0.3}, de 0 a 1; o con MAQUETACIÓN EXACTA, más abajo): con ellas la capa va ahí y con su «tam» tal cual (el logo del cierre repartido por zonas mide al menos la mitad del ancho; con coordenadas, lo que diga «tam»: un sello pequeño). «tam» es el ancho en fracción del lado corto.",
     `3. Los colores son tokens del estilo (${TOKENS_COLOR.join(", ")}) o #RRGGBB. Sin paleta propia salen del kit de marca del cliente: no inventes colores de marca.`,
     "",
-    "RAÍZ: version (1), titulo (≤ 120), formatos (el primero es el principal: " + Object.keys(FORMATOS_VIDEO).join(", ") + "), estilo, escenas, subtitulos, musica ({\"estilo\": \"la música con género Y subgénero concretos, 3–4 instrumentos, BPM y atmósfera (p. ej. «indie folk acústico, ukelele, palmas y contrabajo, 100 BPM, cálido y luminoso»; nada de «corporativa alegre», nunca artistas ni canciones)\", \"instrumental\": true} o null: es la PISTA del director musical, que escucha el video ya hecho y la música de la marca antes de pedirla a Suno; la mezcla va debajo de la voz).",
+    "RAÍZ: version (1), titulo (≤ 120), formatos (el primero es el principal: " + FORMATOS_ELEGIBLES.join(", ") + "), estilo, escenas, subtitulos, musica ({\"estilo\": \"la música con género Y subgénero concretos, 3–4 instrumentos, BPM y atmósfera (p. ej. «indie folk acústico, ukelele, palmas y contrabajo, 100 BPM, cálido y luminoso»; nada de «corporativa alegre», nunca artistas ni canciones)\", \"instrumental\": true} o null: es la PISTA del director musical, que escucha el video ya hecho y la música de la marca antes de pedirla a Suno; la mezcla va debajo de la voz).",
     `Duración total de ${MIN_SEGUNDOS} a ${MAX_SEGUNDOS} s; de 1 a ${MAX_ESCENAS} escenas; hasta ${MAX_CAPAS} capas por escena.`,
     `estilo: paleta {token: "#RRGGBB"} (opcional), fuentes {titular, cuerpo: "kit"}, grano (0–1), ritmo (${RITMOS.join("|")}), ilustracion (${ILUSTRACIONES.join("|")}), personaje {piel, pelo, ropa, accesorio} (opcional: sin él, el aspecto del kit del cliente, que fija personaje_video).`,
     `subtitulos: activo (sí/no), pos (abajo|centro|arriba), maxPalabras (1–4), maxCaracteres (10–30), acento (color), estilo (${ESTILOS_SUBTITULOS.join("|")}) y mayusculas (sí/no). Tienen su franja propia: nada se pone encima. Si el cliente tiene IDENTIDAD DE VIDEO (identidad_video), sus subtítulos, su estilo de marca, su música y sus efectos los pone la aplicación al crear el video: no los repitas a mano.`,

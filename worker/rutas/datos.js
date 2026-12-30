@@ -582,7 +582,7 @@ export async function rutasDatos(req, env, ctx) {
       // Tampoco escribe la revisión del cliente: eso lo marca el enlace
       // público cuando el cliente pulsa «Enviar mi revisión».
       const limpio = sinCamposDeServidor(datos, [
-        "owner_id", "share_token", "share_enabled", "share_expires_at",
+        "owner_id", "revision_token", "share_token", "share_enabled", "share_expires_at",
         "revision_enviada", "revision_revisor", "updated_at",
       ]);
       const fila = aTexto(limpio, JSON_CALENDARIOS, ["allow_editing"]);

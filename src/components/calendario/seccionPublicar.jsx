@@ -86,7 +86,7 @@ const ofreceMusica = (post) => {
   if (post?.status === "published") return false;
   if (post?.conMusica || post?.conMusicaPendiente) return true;
   const m = mediosDe(post);
-  return post?.format === "carrusel" ? m.length > 0 : (!post?.format || post.format === "post") && m.length === 1 && m[0].tipo === "imagen";
+  return post?.format === "carrusel" ? m.length > 0 : (!post?.format || post.format === "post" || post.format === "historia") && m.length === 1 && m[0].tipo === "imagen";
 };
 
 /**

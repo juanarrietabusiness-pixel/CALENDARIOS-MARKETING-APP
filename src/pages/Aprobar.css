@@ -326,3 +326,11 @@
   .aprobar-post { border-radius: 0; border-left: none; border-right: none; box-shadow: none; }
   .aprobar-post-cabecera { padding: 5px var(--sp-3); }
 }
+
+/* El enlace de revisión de la agencia: que nunca se confunda con el del cliente. */
+.aprobar-interno {
+  display: flex; gap: var(--sp-2); align-items: flex-start; justify-content: center;
+  margin: 0; padding: var(--sp-3) var(--sp-4);
+  background: #1b2430; color: #fff; font-size: var(--fs-sm); line-height: 1.4;
+}
+.aprobar-interno svg { flex: none; margin-top: 2px; }

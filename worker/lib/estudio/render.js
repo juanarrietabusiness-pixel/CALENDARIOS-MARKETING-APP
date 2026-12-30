@@ -29,7 +29,7 @@ import { conVideoEnPost, rellenarVacios } from "../../../src/lib/resultadoEnPost
 import { pedidoDelVideo, aBase64, subirClips, subirImagenes, sinLoQueNoSubio } from "./cuadros.js";
 import { claveDeArchivo, claveDelCliente, slugCorto } from "./archivos.js";
 import { puedeRenderizar, esMp4, PLAZO_RENDER_MS, limpiarCalidad } from "../../../src/lib/renderVideo.js";
-import { tieneHabla, lineaDeTiempo, FORMATOS_VIDEO } from "../../../src/lib/videoEscenas.js";
+import { tieneHabla, lineaDeTiempo, FORMATOS_ELEGIBLES } from "../../../src/lib/videoEscenas.js";
 import { instanteLleno } from "../../../src/lib/revisionEscenas.js";
 import { limpiarSonido, SITIOS_EFECTO } from "../../../src/lib/sonidoVideo.js";
 import { claveDeSonido } from "./sonidos.js";
@@ -104,8 +104,8 @@ export async function pedirRender(env, acceso, cliente, fila, { version, usuario
  */
 export function formatosDelRender(pedidos, guion) {
   const lista = (Array.isArray(pedidos) ? pedidos : pedidos ? [pedidos] : []).map(String);
-  const malos = lista.filter((f) => !FORMATOS_VIDEO[f]);
-  if (malos.length) return { error: `«${malos[0]}» no es un formato: son ${Object.keys(FORMATOS_VIDEO).join(", ")}.` };
+  const malos = lista.filter((f) => !FORMATOS_ELEGIBLES.includes(f) && !guion?.formatos?.includes(f));
+  if (malos.length) return { error: `«${malos[0]}» no es un formato: son ${FORMATOS_ELEGIBLES.join(", ")}.` };
   const unicos = [...new Set(lista)];
   return { formatos: unicos.length ? unicos : [guion?.formatos?.[0] ?? "9:16"] };
 }

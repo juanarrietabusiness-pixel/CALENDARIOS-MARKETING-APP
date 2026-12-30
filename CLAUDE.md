@@ -151,6 +151,7 @@ búscalo ahí con grep (casi siempre ya hay uno que hace la mitad), y al crear u
 | `/registro` · `/olvide` | Crear la cuenta uno mismo y pedir otra contraseña por correo (sin sesión; apagadas hasta configurarlas en /plataforma) |
 | `/invitacion/<testigo>` | Enlace de invitación (sin sesión) |
 | `/aprobar?t=<testigo>` | Página del cliente final (sin sesión) |
+| `/aprobar?t=rev…` | La misma página para que la AGENCIA revise el mes antes (`enlace_de_revision`): nada cuenta como del cliente (sin sesión) |
 | `/informe?t=<testigo>` | Informe mensual del cliente final (sin sesión) |
 | `/informe-anuncios?t=<testigo>` | Informe de anuncios del cliente final (sin sesión) |
 | `/ventas?t=<testigo>` | «Tus ventas de la semana» del cliente final (sin sesión) |

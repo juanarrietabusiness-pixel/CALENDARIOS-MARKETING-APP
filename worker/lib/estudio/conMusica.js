@@ -28,7 +28,7 @@ import { claveDelCliente } from "./archivos.js";
 import { cambiarPublicacion } from "./ponerEnPost.js";
 import { cancelarPendientes } from "../publicador.js";
 import {
-  guionDeFoto, puedeConMusica, fotoDe, duracionDeFoto, movimientoDeFoto, esCarruselParaMusica, ORIGEN_FOTO, FRASE_COSTO, musicaPorDefecto,
+  guionDeFoto, puedeConMusica, fotoDe, duracionDeFoto, movimientoDeFoto, formatoDeFoto, esCarruselParaMusica, ORIGEN_FOTO, FRASE_COSTO, musicaPorDefecto,
   ORIGEN_CARRUSEL, puedeCarruselAReel, laminasDe, guionDeCarrusel, segundosDeLamina, pedidoDeVozCarrusel, leerVozCarrusel, esVideoDeFoto,
   cancionSugerida, ultimaCancionUsada, cancionParaGuardar, textoDeCancion,
 } from "../../../src/lib/conMusica.js";
@@ -144,7 +144,7 @@ async function laMusicaDelVideo(env, acceso, cliente, fila, { musicaId, confirma
  * director musical mirando la foto y la hace Suno, con su confirmación) y `logo` (true/false; vacío: el del kit si lo
  * estampa la aplicación y la foto no salió ya del Estudio con él). → { video, musica, costo, aviso }.
  */
-export async function publicarConMusica(env, acceso, cliente, { postId, calendarId = null, musicaId = "", segundos, movimiento, logo, confirmado = false, usuario = null, por = null }) {
+export async function publicarConMusica(env, acceso, cliente, { postId, calendarId = null, musicaId = "", segundos, movimiento, formato = "igual", logo, confirmado = false, usuario = null, por = null }) {
   // Sin Container no hay render: se dice ANTES de crear nada.
   if (!env.RENDER) throw new ErrorVideo("El video lo hace el Container del servidor, y aquí no hay (en local). Pruébalo en el sitio publicado.", 503, { codigo: "sin_container" });
   const { calendarId: calId, post } = await laPublicacion(acceso, cliente.id, postId, calendarId);
@@ -156,9 +156,12 @@ export async function publicarConMusica(env, acceso, cliente, { postId, calendar
   if (musicaId !== GENERAR_MUSICA) await musicaParaFoto(acceso, cliente, musicaId);
   const kit = kitDe(cliente);
   const conLogo = typeof logo === "boolean" ? logo : kit.logoModo === "estampado" && Boolean(kit.logo) && archivo.origen !== "estudio";
+  const ancho = foto.ancho || archivo.ancho;
+  const alto = foto.alto || archivo.alto;
   const guion = guionDeFoto({
+    formato: formatoDeFoto(ancho, alto, { pedido: formato, historia: post.format === "historia" }),
     archivoId: archivo.id, segundos: duracionDeFoto(segundos), movimiento: movimientoDeFoto(movimiento),
-    titulo: post.title || post.idea || "", ancho: foto.ancho || archivo.ancho, alto: foto.alto || archivo.alto,
+    titulo: post.title || post.idea || "", ancho, alto,
     logo: conLogo && kit.logo ? kit.logoPosicion ?? {} : null,
   });
   const generar = musicaId === GENERAR_MUSICA;
@@ -185,7 +188,7 @@ export async function publicarConMusica(env, acceso, cliente, { postId, calendar
   const r = await pedirRender(env, acceso, cliente, fila, { version: fila.version, usuario, por });
   return {
     video: r.video, musica: m.musica, costo: 0,
-    aviso: `${FRASE_COSTO} Tarda menos de un minuto; al terminar, la publicación pasa a reel con el video y la foto de portada.`,
+    aviso: `${FRASE_COSTO} Tarda menos de un minuto; al terminar, la publicación lleva el video${post.format === "historia" ? "" : " y la foto de portada"}.`,
   };
 }
 

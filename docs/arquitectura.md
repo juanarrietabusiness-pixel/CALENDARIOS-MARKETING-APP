@@ -1446,6 +1446,8 @@ worker/
     programarServidor.js  Programar desde el SERVIDOR: `prepararYProgramar` (una publicación: Container + cola; Claude), el
                           LOTE (`programar_lotes`: un paso = una publicación, la bomba del espacio, el cron de respaldo y la
                           pantalla que lo sigue), su aviso al cerrarse, «Programar al aprobar» de varias, /api/publicar/lotes
+    revisionInterna.js    El enlace de revisión de la agencia (0110): la página del cliente con otro testigo; crear, quitar y
+                          responder sin que cuente como del cliente. Lo puro, en src/lib/revisionAgencia.js
     aprobarTodas.js       «Aprobar todas» del enlace del cliente en UNA petición: todas o ninguna, un aviso, el lote si el
                           cliente tiene «Programar al aprobar», el cerebro
     equipo.js             (+) avisos agrupados de lo que responde el cliente (`avisarRespuestaCliente`, `textoDeRespuestas`),
@@ -1559,7 +1561,7 @@ Nombres que cambian en lo que se ve (las direcciones y los ids internos NO cambi
 
 Frase para la nota de las instrucciones del servidor MCP (worker/rutas/mcp.js, junto al MÉTODO):
 
-> Para mandarle el mes al cliente, `enlace_del_cliente` da el enlace de aprobación y el mismo mensaje de «Enviar al cliente» (nunca
+> Para que la agencia revise el mes antes, `enlace_de_revision`. Para mandárselo al cliente, `enlace_del_cliente` da el enlace de aprobación y el mismo mensaje de «Enviar al cliente» (nunca
 > crea ni cambia el enlace); `ver_avisos` es la campana de quien conecta, `ver_bandeja` lo que espera respuesta en la Bandeja de un
 > cliente y `ver_informes` sus informes con su enlace. Responder, generar o compartir se hace en la aplicación.
 
@@ -1794,6 +1796,7 @@ tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la fo
                           cuentas publicitarias) igual antes y después de que una empresa abra su cuenta y reciba sus redes por
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
 migraciones/d1/0107_whatsapp_anuncios.sql  anuncios_clientes.whatsapp_anuncios: el número de WhatsApp de los anuncios de cada cliente
+migraciones/d1/0110_enlace_de_revision.sql  calendars.revision_token: el enlace para que la agencia revise el mes antes que el cliente
 migraciones/d1/0109_versiones_marca.sql  versiones_marca: el valor de ANTES de cada cambio de marca hecho por Claude, para recuperarlo
 migraciones/d1/0108_copias_mes.sql  calendars.copias_de: la versión del mes cuyas copias ligeras (y cuadros de video) ya están hechas
 migraciones/d1/0105_publicos.sql  anuncios_clientes.publicos: el último tamaño leído de los públicos, para decidir el plan

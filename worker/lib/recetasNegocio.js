@@ -141,12 +141,13 @@ const CREAR = {
   instrucciones: [
     "0. Lo mejor es armarla TÚ con código (Python con Pillow, por ejemplo): sale con sus fotos y su logo reales y no gasta créditos. Si no puedes ejecutar código, dilo y ofrece las dos salidas: activarlo en Claude, o crear_con_ia (piezas), que gasta créditos.",
     "1. guia_de_pieza (post, carrusel, historia o anuncio) con diseno. Sigue el estilo que da. Si la publicación no tiene textos, primero metodo_de_textos y guardar_textos.",
-    "2. fotos con originales: baja a tamaño completo su logo y las fotos del producto. No se redibujan ni se inventan. Si falta la foto del producto, pídela.",
+    "2. fotos con originales: baja a tamaño completo su logo y las fotos del producto. El logo y el empaque no se redibujan. Si la foto del producto es mala, se puede mejorar con crear_con_ia (gasta créditos: dilo antes) sólo si queda idéntico; con duda, pide otra foto.",
     "3. Escribe qué lleva cada lámina: el titular (hasta 7 palabras), un apoyo y el precio si va. Un carrusel, de 5 a 7 láminas: la portada promete, cada lámina cuenta UNA cosa y la última dice qué hacer.",
     "4. Ármala: 1080×1350 para post, carrusel y anuncio; 1080×1920 para historia, con libres el 14 % de arriba y el 20 % de abajo. Sus letras y colores exactos; el titular grande; el mismo sitio y tamaño en todas las láminas.",
-    "5. MÍRALA a tamaño real y corrígela antes de enseñarla: letra por letra, precio, logo y nada cortado.",
-    "6. Enséñasela. Con su «sí», subir_pieza a su publicación (un carrusel: súbelas una a una y al final archivo_ids en su orden).",
-    "7. Si son varias, primero UNA de muestra; con su «sí», las demás igual.",
+    "5. Un post de una sola imagen sale mejor como video quieto de 10 segundos con música, del mismo tamaño: súbelo como imagen y usa musica (poner); no gasta créditos. Las historias se diseñan aparte, no se repite el post.",
+    "6. MÍRALA a tamaño real y corrígela antes de enseñarla: letra por letra, precio, logo y nada cortado.",
+    "7. Enséñasela. Con su «sí», subir_pieza a su publicación (un carrusel: súbelas una a una y al final archivo_ids en su orden).",
+    "8. Si son varias, primero UNA de muestra; con su «sí», las demás igual, cada una en su día, y al final el enlace para revisarlo todo (otros: enlace_para_revisar).",
     SU_SI, SIMPLE,
   ].join("\n"),
 };

@@ -1398,3 +1398,10 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   recomendable, va en `RECOMENDADOS_VIDEO` y delante en `PREFERIDOS_*` y `PREFERENCIA`. Sustituye a lo dicho arriba de «clips con
   Kling 3.0» y de Muse «nunca un video entero». Sin pedido real todavía: alargar o editar con un motor distinto de los de antes,
   MiniMax con sólo cuadro final y MiniMax o Muse siguiendo un video.
+- **Un post solo del feed sale como VIDEO quieto de 10 s, del mismo tamaño** (decisión de Juan, 2026-12-30: es la única forma de que lleve
+  música). `publicar_con_musica` lo hace por defecto (`formatoDeFoto`: 4:5, 1:1 o 9:16 según la foto) y la publicación SIGUE siendo «post»,
+  con la foto de portada; al publicarla, Instagram la recibe como reel. Con movimiento o vertical, si se pide. Una historia de una foto
+  también, y sigue siendo historia sin portada. «4:5» está en `FORMATOS_VIDEO` pero no en `FORMATOS_ELEGIBLES`: los videos animados
+  no se ofrecen en ese tamaño (sus fondos y su revisión no lo conocen). Sin probar contra Instagram real.
+- **La voz ya definida tiene el sí dado** (misma decisión): `generar_locucion` sigue contestando el costo primero, y si es la voz del kit
+  del cliente le dice a Claude que ese sí ya está dado. En una empresa de la plataforma no: paga sus créditos y se le pregunta.

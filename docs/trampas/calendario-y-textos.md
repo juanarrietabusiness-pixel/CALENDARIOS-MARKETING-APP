@@ -710,3 +710,7 @@ flechas y «saltar a la siguiente por revisar» siguen el orden del MES, no el d
   mezcladas y no se distinguían (Juan, 2026-12-30). Los colores y nombres salen de `FORMATS` y son los mismos que ve el cliente.
   «Todo / Sólo feed / Sólo historias» es `tipoVisto` en CalendarView.jsx, aparte del filtro por formato. Una historia con su
   pieza no pide «Escribir» (loQueSigue.js): su texto va dentro de la pieza.
+- **El método de contenido (receta crear-con-claude, pasos 3, 4 y 8 a 10), decidido por Juan el 2026-12-30:** muestra antes de producir;
+  historias diseñadas aparte; post solo como video quieto con música; foto de producto regenerable SÓLO si queda idéntica (con duda no
+  sale; logos y empaques nunca; lo que prohíba el cliente en su kit o sus notas manda); al terminar, todo en su día y
+  `enlace_de_revision`. El mismo texto vive en la receta, `caminoDeLaPieza`, el METODO de rutas/mcp.js y recetasNegocio.js: se cambian juntos.

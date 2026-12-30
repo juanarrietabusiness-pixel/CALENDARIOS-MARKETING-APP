@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { validarGuion, lineaDeTiempo, tieneHabla, duracionMinimaDeEscena } from "./videoEscenas.js";
+import { validarGuion, lineaDeTiempo, tieneHabla, duracionMinimaDeEscena, FORMATOS_VIDEO, FORMATOS_ELEGIBLES } from "./videoEscenas.js";
 import { dibujarFrame, esCapaCompleta, movimientoDeImagen, cajasDeEscena, MOVIMIENTO_IMAGEN } from "./motorVideo.js";
 import { puedeRenderizar } from "./renderVideo.js";
 import { revisarEscenas } from "./revisionEscenas.js";
 import { esReelConVideo, destinoInstagram, revisarPublicacion } from "./publicacion.js";
 import {
-  guionDeFoto, puedeConMusica, recorteDeFoto, duracionDeFoto, postConMusica, volverALaFoto, fotoDe, logoEnElReel,
+  guionDeFoto, puedeConMusica, recorteDeFoto, formatoDeFoto, duracionDeFoto, postConMusica, volverALaFoto, fotoDe, logoEnElReel,
   esCarruselParaMusica, cancionSugerida, limpiarCanciones, ultimaCancionUsada, textoDeCancion, cancionParaGuardar,
   DURACIONES_FOTO, MOVIMIENTOS_FOTO,
 } from "./conMusica.js";
@@ -80,6 +80,23 @@ describe("el guion de una foto", () => {
     expect(recorteDeFoto(1080, 1350)).toBe("contener");
     expect(recorteDeFoto(1080, 1080)).toBe("contener");
     expect(recorteDeFoto(0, 0)).toBe("contener");
+  });
+
+  it("del mismo tamaño que la foto y quieta: 4:5 llena el cuadro, la cuadrada va en 1:1, la vertical y la historia en 9:16", () => {
+    expect(formatoDeFoto(1080, 1350)).toBe("4:5");
+    expect(formatoDeFoto(1080, 1080)).toBe("1:1");
+    expect(formatoDeFoto(1080, 1920)).toBe("9:16");
+    expect(formatoDeFoto(0, 0)).toBe("4:5");
+    expect(formatoDeFoto(1080, 1350, { pedido: "9:16" })).toBe("9:16");
+    expect(formatoDeFoto(1080, 1350, { historia: true })).toBe("9:16");
+    expect(recorteDeFoto(1080, 1350, "4:5")).toBe("cubrir");
+    expect(recorteDeFoto(1920, 1080, "4:5")).toBe("contener");
+    const v = validarGuion(guionDeFoto({ archivoId: "a1", ancho: 1080, alto: 1350, formato: "4:5" }));
+    expect(v.ok).toBe(true);
+    expect(v.guion.formatos).toEqual(["4:5"]);
+    expect(v.guion.escenas[0].capas[0].movimiento ?? "ninguno").toBe("ninguno");
+    expect(FORMATOS_VIDEO["4:5"]).toMatchObject({ ancho: 1080, alto: 1350 });
+    expect(FORMATOS_ELEGIBLES).not.toContain("4:5");
   });
 
   it("con el logo estampado del kit, el logo va dentro del área segura del reel", () => {
@@ -181,6 +198,18 @@ describe("la publicación: de foto a reel y vuelta", () => {
     expect(p.conMusica).toMatchObject({ foto, formato: "post", videoId: "v1" });
     // Un reel con su video y su portada: nada que arreglar por la regla de la portada.
     expect(revisarPublicacion(p, ["instagram"], { navegador: true }).errores.filter((e) => /imagen/i.test(e))).toEqual([]);
+  });
+
+  it("del mismo tamaño, el post sigue siendo post (y sale como reel); una historia sigue siendo historia, sin portada", () => {
+    const v45 = { ...mp4, ancho: 1080, alto: 1350 };
+    const p = postConMusica(post({ portada: null }), v45, { videoId: "v1", foto: foto.src });
+    expect(p).toMatchObject({ format: "post", portada: foto.src });
+    expect(destinoInstagram(p)).toBe("reel");
+    expect(volverALaFoto(p)).toMatchObject({ format: "post", portada: null });
+    const h = postConMusica(post({ format: "historia", portada: null }), mp4, { videoId: "v1", foto: foto.src });
+    expect(h).toMatchObject({ format: "historia", portada: null });
+    expect(volverALaFoto(h).format).toBe("historia");
+    expect(puedeConMusica(post({ format: "historia" })).ok).toBe(true);
   });
 
   it("si la foto cambió mientras se hacía, no se toca la publicación", () => {

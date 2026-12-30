@@ -58,7 +58,7 @@ import {
 } from "../../../src/lib/personajeVideo.js";
 import { VOLUMEN_MUSICA } from "../../../src/lib/sonidoVideo.js";
 import { locucionAlDia, fijarVozDeMarca } from "./locucion.js";
-import { lineaDeTiempo, MAX_SEGUNDOS_CANCION, FORMATOS_VIDEO, NOMBRE_ESTADO_VIDEO, NOMBRE_TIPO_ESCENA, puedeGenerarVoz, sinEtiquetas, palabrasMudas, palabrasDe, textoDeLocucion, tieneHabla } from "../../../src/lib/videoEscenas.js";
+import { lineaDeTiempo, MAX_SEGUNDOS_CANCION, FORMATOS_ELEGIBLES, NOMBRE_ESTADO_VIDEO, NOMBRE_TIPO_ESCENA, puedeGenerarVoz, sinEtiquetas, palabrasMudas, palabrasDe, textoDeLocucion, tieneHabla } from "../../../src/lib/videoEscenas.js";
 import { formatoParaLaIA } from "../../../src/lib/videoFormatoIA.js";
 import { textoDeSubtitulo } from "../../../src/lib/subtitulos.js";
 import { esCancion, estadoDeCancion, FUENTES_CANCION, DESPLAZAMIENTO_MAX } from "../../../src/lib/videoCancion.js";
@@ -259,7 +259,7 @@ export const DEFINICIONES_VIDEO = Object.freeze([
       properties: {
         ...clienteParam, ...videoParam, ...versionParam,
         publicacion_id: { type: "string", description: "Opcional: la publicación del calendario donde se pone el mp4 al salir (de ver_calendario). Si se omite, la que ya tenga ligada." },
-        formatos: { type: "array", items: { type: "string", enum: Object.keys(FORMATOS_VIDEO) }, description: "Opcional: un mp4 POR FORMATO, en este orden (el primero es el principal: el que ve ver_video arriba). P. ej. [\"16:9\", \"9:16\"] para YouTube y su vertical. Se hacen uno detrás de otro, cada uno con su tiempo; a la publicación ligada va el 9:16 si está. Sin él, el formato principal del guion. Antes, revisar_video con cada formato." },
+        formatos: { type: "array", items: { type: "string", enum: [...FORMATOS_ELEGIBLES] }, description: "Opcional: un mp4 POR FORMATO, en este orden (el primero es el principal: el que ve ver_video arriba). P. ej. [\"16:9\", \"9:16\"] para YouTube y su vertical. Se hacen uno detrás de otro, cada uno con su tiempo; a la publicación ligada va el 9:16 si está. Sin él, el formato principal del guion. Antes, revisar_video con cada formato." },
         calidad: { type: "string", enum: Object.keys(CALIDADES_RENDER), description: "«normal» (por defecto: crf 21 con tope de 10 Mbps, lo que pide YouTube para 1080p; ≈ 350 MB una canción de 6 minutos) o «alta» (tope de 16 Mbps, para lo que se vaya a volver a editar o tenga mucho detalle). Pide «alta» sólo si la persona lo quiere." },
       },
       required: ["video_id", "version"],
@@ -384,8 +384,8 @@ export const DEFINICIONES_VIDEO = Object.freeze([
   {
     name: "publicar_con_musica",
     description: `«Publicar CON MÚSICA». La API de Instagram no deja poner música de su biblioteca en fotos ni en carruseles; hay dos caminos según la publicación (ofrécelos cuando pidan un post «con música»):
-· Un POST DE UNA FOTO se convierte en un REEL corto: la foto a sangre con un movimiento suave (${MOVIMIENTOS_FOTO.map((m) => `«${m.id}»: ${m.nombre.toLowerCase()}`).join("; ")}) de ${DURACIONES_FOTO.join(", ")} s y una música de la galería del cliente (musica_id de musicas; sin él, la favorita, la de la marca o la más nueva). Crea el video, lo aprueba y lo renderiza ligado a la publicación; al terminar es un reel con el video y la foto de PORTADA (en Instagram, «audio original»). En la pestaña Pieza, «Volver a la foto» lo deshace. NO gasta IA (0 $): el video lo hace el servidor. Sin música en la galería, dilo: se sube o se genera en «Sonido» (no generes música nueva salvo que la pidan).
-  Con musica_id="generar" la música la escribe el DIRECTOR MUSICAL MIRANDO la foto y la hace Suno: eso SÍ cuesta y pide confirmar (sin confirmado=true devuelve el costo y NO SE CREA NADA); al llegar la música el reel se hace solo. movimiento «ninguno» deja la foto quieta.
+· Un POST DE UNA FOTO (así salen los posts solos del feed: la agencia los quiere con música) se convierte en un VIDEO de ${DURACIONES_FOTO.join(", ")} s (10 por defecto) QUIETO y del MISMO TAMAÑO que la foto, con una música de la galería del cliente (musica_id de musicas; sin él, la favorita, la de la marca o la más nueva). Una HISTORIA de una foto también, y sigue siendo historia. Con movimiento se mueve (${MOVIMIENTOS_FOTO.map((m) => `«${m.id}»: ${m.nombre.toLowerCase()}`).join("; ")}) y con formato «9:16» sale vertical de reel. Crea el video, lo aprueba y lo renderiza ligado a la publicación, con la foto nítida de PORTADA (en Instagram, «audio original»). En la pestaña Pieza, «Volver a la foto» lo deshace. NO gasta IA (0 $): el video lo hace el servidor. Sin música en la galería, dilo: se sube o se genera en «Sonido» (no generes música nueva salvo que la pidan).
+  Con musica_id="generar" la música la escribe el DIRECTOR MUSICAL MIRANDO la foto y la hace Suno: eso SÍ cuesta y pide confirmar (sin confirmado=true devuelve el costo y NO SE CREA NADA); al llegar la música el reel se hace solo.
 · Un CARRUSEL tiene dos caminos: con reel=true se CONVIERTE en un reel con sus láminas una tras otra (transicion, segundos_lamina de 2 a 5, movimiento «alternar» o uno fijo), la música (musica_id, «generar» o «ninguna») y, con voz=true, una VOZ: la IA escribe una frase por lámina con lo que dice la publicación y la voz de la marca la dice con subtítulos (cuesta: pide confirmar y enseña lo que dirá). Sin reel, se marca para publicarlo A MANO desde el teléfono con la música de Instagram («La publico yo»): a su hora llega un aviso con la pantalla del teléfono (las imágenes en orden, el texto para copiar y una CANCIÓN SUGERIDA de la lista de Marca → Kit y voz).`,
     input_schema: {
       type: "object",
@@ -395,7 +395,8 @@ export const DEFINICIONES_VIDEO = Object.freeze([
         musica_id: { type: "string", description: "Sólo para el reel: el id de una música de musicas. Si se omite, la favorita, la de la marca o la más nueva." },
         segundos: { type: "number", enum: [...DURACIONES_FOTO], description: "Sólo para el reel de UNA foto: lo que dura (10 por defecto)." },
         segundos_lamina: { type: "number", enum: [...SEGUNDOS_LAMINA], description: "Carrusel en reel: los segundos de cada lámina (3 por defecto)." },
-        movimiento: { type: "string", enum: MOVIMIENTOS_CARRUSEL.map((m) => m.id), description: "Cómo se mueve la imagen: en una foto, acercar por defecto; en un carrusel, «alternar» (dentro, fuera, paneo) por defecto o uno fijo. «alternar» es sólo del carrusel." },
+        movimiento: { type: "string", enum: MOVIMIENTOS_CARRUSEL.map((m) => m.id), description: "Cómo se mueve la imagen: en una foto, «ninguno» (quieta) por defecto; en un carrusel, «alternar» (dentro, fuera, paneo) por defecto o uno fijo. «alternar» es sólo del carrusel." },
+        formato: { type: "string", enum: ["igual", "9:16"], description: "Sólo de una foto: «igual» (por defecto, el tamaño de la foto) o vertical de reel." },
         logo: { type: "boolean", description: "Sólo para el reel: el logo del kit encima. Si se omite, sólo si el kit lo estampa y la foto no salió ya del Estudio con él." },
         reel: { type: "boolean", description: "Sólo para un carrusel: true lo convierte en un reel con sus láminas (si no, a mano con la música de Instagram)." },
         transicion: { type: "string", enum: TRANSICIONES_CARRUSEL.map((t) => t.id), description: "Carrusel en reel: la transición entre láminas (fundido por defecto)." },
@@ -535,7 +536,7 @@ export const DEFINICIONES_VIDEO = Object.freeze([
       type: "object",
       properties: {
         ...clienteParam, ...videoParam,
-        formatos: { type: "array", items: { type: "string", enum: Object.keys(FORMATOS_VIDEO) }, description: "Opcional: los formatos en que se crea cada fondo (cada uno se paga). Sin él, los del guion. Un fondo ya hecho en un formato no se repite." },
+        formatos: { type: "array", items: { type: "string", enum: [...FORMATOS_ELEGIBLES] }, description: "Opcional: los formatos en que se crea cada fondo (cada uno se paga). Sin él, los del guion. Un fondo ya hecho en un formato no se repite." },
         confirmado: { type: "boolean", description: "SÓLO true si la persona dijo que sí al costo que dio la llamada anterior." },
       },
       required: ["video_id"],
@@ -1192,13 +1193,13 @@ export function crearHerramientasVideo({ env, acceso, resolverCliente, usuario, 
       });
     },
 
-    async publicar_con_musica({ cliente, publicacion_id: postId, musica_id: musicaId = "", segundos, segundos_lamina: segundosLamina, movimiento, logo, reel = false, transicion, voz = false, confirmado }) {
+    async publicar_con_musica({ cliente, publicacion_id: postId, musica_id: musicaId = "", segundos, segundos_lamina: segundosLamina, movimiento, formato = "igual", logo, reel = false, transicion, voz = false, confirmado }) {
       const c = await resolverCliente(cliente);
       return conErrores(async () => {
         let r;
         try {
           r = await conMusicaSegun(env, acceso, c, {
-            postId, musicaId, segundos, segundosLamina, movimiento, logo: typeof logo === "boolean" ? logo : undefined, reel: reel === true, transicion, voz: voz === true,
+            postId, musicaId, segundos, segundosLamina, movimiento, formato, logo: typeof logo === "boolean" ? logo : undefined, reel: reel === true, transicion, voz: voz === true,
             confirmado: confirmado === true, usuario, por,
           });
         } catch (e) {
@@ -1223,7 +1224,7 @@ export function crearHerramientasVideo({ env, acceso, resolverCliente, usuario, 
         const mov = MOVIMIENTOS_FOTO.find((m) => m.id === capa.movimiento)?.nombre.toLowerCase() ?? "con movimiento";
         const escenas = r.video.guion?.escenas?.length ?? 1;
         const que = escenas > 1 ? `las ${escenas} láminas del carrusel` : `la foto con ${mov}, ${capa.dura ?? ""} s`;
-        const texto = `Haciendo el reel con música de la publicación ${postId}: ${que}${r.musica?.nombre ? `, con «${r.musica.nombre}»` : ""}. ${r.aviso} Míralo con ver_video (video_id ${r.video.id}).`;
+        const texto = `Haciendo el video con música de la publicación ${postId}: ${que}${r.musica?.nombre ? `, con «${r.musica.nombre}»` : ""}. ${r.aviso} Míralo con ver_video (video_id ${r.video.id}).`;
         const video = { ...r.video, locucion: await locucionAlDia(acceso, r.video.locucion) };
         return { texto, imagenes: [], vista: await vistaDeVideo(env, { video, clienteId: c.id, cliente: { id: c.id, nombre: c.name } }) };
       });

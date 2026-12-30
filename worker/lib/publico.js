@@ -22,6 +22,7 @@ import { uuid, ahora } from "./ids.js";
 import { diaParaCliente, rutasDeMedios } from "../../src/lib/publicacion.js";
 import { aprobacionVigente, tipoAprobacion, huellaPieza } from "../../src/lib/aprobacion.js";
 import { visibleParaCliente } from "../../src/lib/trabajo.js";
+import { respuestaDeAgencia, cambioTrasRevisar } from "../../src/lib/revisionAgencia.js";
 import { resumenDePublicacion } from "./cerebro/senales.js";
 import { sinCosto } from "../../src/lib/informeAnuncios.js";
 import { claveDelCliente } from "./estudio/archivos.js";
@@ -73,7 +74,7 @@ export async function firmaPublica(db, ownerId) {
 }
 
 const DUENO_DE = {
-  aprobar: "select owner_id from calendars where share_token = ?",
+  aprobar: "select owner_id from calendars where ? in (share_token, revision_token)",
   informe: "select owner_id from informes where testigo = ? and compartido = 1",
   "informe-anuncios": "select owner_id from informes_anuncios where testigo = ? and compartido = 1",
   ventas: "select owner_id from anuncios_clientes where testigo_ventas = ?",
@@ -130,6 +131,18 @@ async function calendarioVigente(db, token) {
     .first();
 }
 
+/** El mes de un testigo de REVISIÓN de la agencia (worker/lib/revisionInterna.js), o null. Nunca vale como el del cliente. */
+export async function calendarioDeRevision(db, token) {
+  if (!testigoValido(token)) return null;
+  return db
+    .prepare(
+      `select id, client_id, owner_id, name, month, year, campaign, week_concepts, days, visual_references, day_labels, opciones
+         from calendars where revision_token = ?`,
+    )
+    .bind(token)
+    .first();
+}
+
 /**
  * get_shared_calendar.
  *
@@ -142,11 +155,14 @@ async function calendarioVigente(db, token) {
  * filtración esperando su turno: basta que alguien añada una columna.
  */
 export async function calendarioPorTestigo(db, token, { registrar = false } = {}) {
-  const cal = await calendarioVigente(db, token);
+  const delCliente = await calendarioVigente(db, token);
+  // El enlace de revisión de la agencia: la misma página, con todo el mes y con SUS respuestas en vez de las del cliente.
+  const cal = delCliente ?? await calendarioDeRevision(db, token);
   if (!cal) return null;
+  const interno = !delCliente;
   // Cuándo lo abrió el cliente («Enviar a cliente» lo enseña): una escritura como mucho cada hora por calendario, y sin
   // tocar `updated_at` (es la condición con la que se escribe el mes en otros sitios). Si falla, se abre igual.
-  if (registrar && abrirToca(cal.cliente_abrio_at)) {
+  if (registrar && !interno && abrirToca(cal.cliente_abrio_at)) {
     try { await db.prepare("update calendars set cliente_abrio_at = ? where id = ?").bind(ahora(), cal.id).run(); } catch { /* no tumba la página */ }
   }
 
@@ -171,7 +187,8 @@ export async function calendarioPorTestigo(db, token, { registrar = false } = {}
   const porId = new Map();
   for (const d of dias) for (const p of d?.posts ?? []) if (p?.id) porId.set(p.id, p);
   const approvals = {};
-  for (const a of results) {
+  if (interno) for (const [id, p] of porId) { const r = respuestaDeAgencia(p); if (r) approvals[id] = r; }
+  for (const a of interno ? [] : results) {
     const post = porId.get(a.post_id);
     if (post && !aprobacionVigente(post, { timestamp: a.updated_at })) continue;
     approvals[a.post_id] = {
@@ -199,6 +216,7 @@ export async function calendarioPorTestigo(db, token, { registrar = false } = {}
   const firma = await firmaPublica(db, cal.owner_id);
   return {
     ...conFirma(firma),
+    ...(interno ? { interno: true } : {}),
     calendar: {
       calendar: {
         id: cal.id,
@@ -209,7 +227,10 @@ export async function calendarioPorTestigo(db, token, { registrar = false } = {}
         weekConcepts: JSON.parse(cal.week_concepts || "[]"),
         // Con revisión interna, sólo lo que pasó la revisión (lib/trabajo.js).
         days: dias
-          .map((d) => ({ ...d, posts: (d?.posts ?? []).filter((p) => visibleParaCliente(p, cliente.revision_interna === 1)) }))
+          .map((d) => ({ ...d, posts: (d?.posts ?? [])
+            .filter((p) => interno || visibleParaCliente(p, cliente.revision_interna === 1))
+            // Lo corregido tras su revisión sale «Actualizada»: la página compara `actualizadaAt` con la respuesta.
+            .map((p) => (interno && cambioTrasRevisar(p) ? { ...p, actualizadaAt: ahora() } : p)) }))
           .map(diaParaCliente),
         allowEditing: cal.allow_editing === 1,
         visualReferences: JSON.parse(cal.visual_references || "[]"),
@@ -469,8 +490,7 @@ export async function mediaPermitida(db, token, clave) {
   const cal = await db
     .prepare(
       `select id, client_id, owner_id, updated_at from calendars
-        where share_token = ? and share_enabled = 1
-          and (share_expires_at is null or share_expires_at > ?)`,
+        where (share_token = ?1 and share_enabled = 1 and (share_expires_at is null or share_expires_at > ?2)) or revision_token = ?1`,
     )
     .bind(token, ahora())
     .first();

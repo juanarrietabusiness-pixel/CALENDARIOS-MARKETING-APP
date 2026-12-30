@@ -112,11 +112,11 @@ async function llamar(nombre, entrada, id = JEFE, opciones = {}) {
 const testigo = (id) => db.sqlite.prepare("select share_token, share_enabled from calendars where id = ?").get(id);
 
 describe("las definiciones", () => {
-  it("están en el conector, todas de sólo lectura y sin nombres repetidos", () => {
+  it("están en el conector, de sólo lectura salvo las dos que escriben, y sin nombres repetidos", () => {
     const por = Object.fromEntries(HERRAMIENTAS_MCP.map((h) => [h.name, h]));
     for (const d of DEFINICIONES_EQUIPO) {
       expect(por[d.name], d.name).toBeTruthy();
-      expect(por[d.name].annotations.readOnlyHint, d.name).toBe(true);
+      expect(por[d.name].annotations.readOnlyHint, d.name).toBe(!["enlace_de_revision", "historias_automaticas"].includes(d.name));
     }
     expect(por.enlace_del_cliente.inputSchema.required).toEqual(["cliente"]);
     expect(por.ver_bandeja.inputSchema.required).toEqual(["cliente"]);
@@ -159,6 +159,32 @@ describe("enlace_del_cliente", () => {
     expect(sin.error).toBe(true);
     expect(sin.texto).toMatch(/Tiene: 2026-11, 2026-10/);
     expect((await llamar("enlace_del_cliente", { cliente: "Dcasa", mes: "noviembre" })).error).toBe(true);
+  });
+
+  it("enlace_de_revision: crea el suyo una vez, sin tocar el del cliente ni marcar nada; se puede quitar", async () => {
+    const antes = testigo("cal-oct");
+    const filas = () => db.sqlite.prepare("select * from calendars where id = 'cal-oct'").get();
+    const previo = filas();
+    const r = await llamar("enlace_de_revision", { cliente: "Dcasa", mes: "2026-10" });
+    expect(r.error).toBe(false);
+    const t = filas().revision_token;
+    expect(t).toMatch(/^rev[0-9a-f]{48}$/);
+    expect(r.texto).toContain(`${ORIGEN}/aprobar?t=${t}`);
+    expect(testigo("cal-oct")).toEqual(antes);
+    expect({ ...filas(), revision_token: null }).toEqual({ ...previo, revision_token: null });
+    expect((await llamar("enlace_de_revision", { cliente: "Dcasa", mes: "2026-10" })).texto).toContain(t);
+    expect((await llamar("enlace_de_revision", { cliente: "Dcasa", mes: "2026-10", quitar: true })).texto).toMatch(/ya no abre/);
+    expect(filas().revision_token).toBeNull();
+    expect((await llamar("enlace_de_revision", { cliente: "Dcasa" }, COLAB)).texto).toMatch(/No encontré el cliente/);
+  });
+
+  it("historias_automaticas: dice cómo están y las apaga sin tocar la cola", async () => {
+    expect((await llamar("historias_automaticas", { cliente: "Dcasa" })).texto).toMatch(/APAGADAS/);
+    expect((await llamar("historias_automaticas", { cliente: "Dcasa", encender: true })).texto).toMatch(/ENCENDIDAS/);
+    db.sqlite.prepare("insert into publicaciones_programadas (id, owner_id, client_id, calendar_id, post_id, red, programada_para, estado) values ('q1', ?, 'c1', 'cal-nov', 'repost-1', 'instagram', '2031-01-01T00:00:00Z', 'programada')").run(JEFE);
+    expect((await llamar("historias_automaticas", { cliente: "Dcasa", encender: false })).texto).toMatch(/APAGADAS[\s\S]*sigue ahí/);
+    expect(db.sqlite.prepare("select activa from historias_auto where client_id = 'c1'").get().activa).toBe(0);
+    expect(db.sqlite.prepare("select estado from publicaciones_programadas where id = 'q1'").get().estado).toBe("programada");
   });
 
   it("con revisión interna, dice cuántas aún no ve el cliente", async () => {
