@@ -8,8 +8,9 @@
 // La usa useRespuestas.js; las pruebas, respuestasCliente.test.js.
 // ============================================================
 
-const GUSTA = /(?<!\p{L})(me gust[aoóe]|me encant[aoó]|nos gust[aoó]|nos encant[aoó]|perfect[oa]s?|excelentes?|aprobad[oa]s?|apruebo|todo bien|est[aá]n? bien|muy bien|qued[oó] (?:muy )?(?:bien|bell[oa]|lind[oa]|hermos[oa]|genial)|genial|divin[oa]|bell[oa]s?|hermos[oa]s?|lind[oa]s?|ok|okey|dale|list[oa])(?!\p{L})|[👍❤😍👌✅]/iu;
-const PERO = /(?<!\p{L})(pero|cambi\p{L}*|quit\p{L}*|pon(?:er|le|gan|ga|gamos)?|agreg\p{L}*|añad\p{L}*|falta\p{L}*|corrig\p{L}*|correg\p{L}*|mejor|en vez|en lugar|no me|no se|no está|no esta|no|más|mas|menos|sin|mover|mueve|muev\p{L}*|error|equivocad\p{L}*|debe\p{L}*|podría\p{L}*|podria\p{L}*|preferi\p{L}*|prefier\p{L}*|revis\p{L}*)(?!\p{L})/iu;
+// Sin «mirar atrás» ((?<…)): Safari no lo entiende hasta iOS 16.4 y toda la página se quedaba en blanco.
+const GUSTA = /(?:^|[^\p{L}])(me gust[aoóe]|me encant[aoó]|nos gust[aoó]|nos encant[aoó]|perfect[oa]s?|excelentes?|aprobad[oa]s?|apruebo|todo bien|est[aá]n? bien|muy bien|qued[oó] (?:muy )?(?:bien|bell[oa]|lind[oa]|hermos[oa]|genial)|genial|divin[oa]|bell[oa]s?|hermos[oa]s?|lind[oa]s?|ok|okey|dale|list[oa])(?!\p{L})|[👍❤😍👌✅]/iu;
+const PERO = /(?:^|[^\p{L}])(pero|cambi\p{L}*|quit\p{L}*|pon(?:er|le|gan|ga|gamos)?|agreg\p{L}*|añad\p{L}*|falta\p{L}*|corrig\p{L}*|correg\p{L}*|mejor|en vez|en lugar|no me|no se|no está|no esta|no|más|mas|menos|sin|mover|mueve|muev\p{L}*|error|equivocad\p{L}*|debe\p{L}*|podría\p{L}*|podria\p{L}*|preferi\p{L}*|prefier\p{L}*|revis\p{L}*)(?!\p{L})/iu;
 
 /** ¿Lo que escribió para «pedir un cambio» es en realidad un «me gusta»? Ante la duda, no. Pura. */
 export function suenaAAprobacion(texto) {

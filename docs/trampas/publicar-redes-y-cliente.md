@@ -1041,6 +1041,7 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   ref y no con estado: el segundo toque llega antes de que React pinte). La «Revisión rápida» recalculaba lo pendiente y un
   doble toque saltaba una pieza sin verla.
 - **«Este me gusta» llegaba como PEDIDO DE CAMBIO** (siete veces en diciembre): `suenaAAprobacion` lo detecta y pregunta «¿La
-  aprobamos?». En una expresión con tildes `\b` no vale («está» termina en letra que no es `\w`): se usa `\p{L}` con `u`.
+  aprobamos?». En una expresión con tildes `\b` no vale («está» termina en letra que no es `\w`): se usa `\p{L}` con `u`, y sin
+  «mirar atrás» `(?<…)`: antes de iOS 16.4 es un error de sintaxis y la página entera se queda en blanco.
 - **Sin conexión no es «enlace no válido»**: el error de `publico()` lleva `.estado` (0 = sin red) y sólo 400/404 dicen que el
   enlace no sirve.

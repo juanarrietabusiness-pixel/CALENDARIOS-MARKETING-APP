@@ -39,3 +39,9 @@ describe("la cola de respuestas de este teléfono", () => {
     expect([400, 404].some(seReintenta)).toBe(false);
   });
 });
+
+it("la página del cliente no lleva expresiones que Safari anterior a iOS 16.4 no entiende (la dejan en blanco)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const codigo = readFileSync(new URL("./respuestasCliente.js", import.meta.url), "utf8").split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+  expect(codigo).not.toMatch(/\(\?<[!=]/);
+});
