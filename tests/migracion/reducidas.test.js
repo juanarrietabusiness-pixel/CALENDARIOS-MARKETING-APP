@@ -217,6 +217,8 @@ describe("la copia de un VIDEO: un cuadro nítido", () => {
   it("el cron hace las de lo que ya estaba y no vuelve a mirar el mes hasta que cambie", async () => {
     conVideo();
     const cuando = new Date("2026-10-10T12:00:00Z");
+    // Un minuto de cada tres es para lo demás del cron (la limpieza a los :23, las suscripciones a los :47).
+    for (const libre of ["23", "47"]) expect(await copiasPendientes(env, new Date(`2026-10-10T12:${libre}:00Z`))).toBe(false);
     expect(await copiasPendientes(env, cuando)).toBe(true);
     for (const c of [claveReducida(CLAVE), clavePantalla(CLAVE), claveReducida(VIDEO), clavePantalla(VIDEO)]) expect(objetos.has(c), c).toBe(true);
     pedidos.length = 0;
