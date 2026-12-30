@@ -146,6 +146,7 @@ export const TABLAS_CON_DUENO = Object.freeze([
   "anuncios_borradores",
   // El candado de la marca: los cambios de marca que pidió un Claude, a la espera de quien aprueba (0087).
   "marca_propuestas",
+  "versiones_marca",
   // De qué espacio (y cliente) es cada perfil de PostPeer: la llave es una para todos (0095).
   "postpeer_perfiles",
   // Anuncios de Meta: cuentas publicitarias, campañas creadas desde la app
@@ -234,6 +235,7 @@ export const TABLAS_CON_CLIENTE = Object.freeze([
   "edicion_actas", "edicion_propuestas",
   "anuncios_borradores",
   "marca_propuestas",
+  "versiones_marca",
   "postpeer_perfiles",
   "rubro_ajustes", "rubro_piezas",
 ]);

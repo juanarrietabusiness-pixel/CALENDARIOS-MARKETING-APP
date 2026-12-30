@@ -32,7 +32,7 @@ import { HERRAMIENTAS_MCP, crearHerramientasMCP } from "../lib/mcp.js";
 import { REGLA_RECETAS } from "../../src/lib/recetas.js";
 import { URI_VISTA, MIME_VISTA, conMetaDeVista, conEnlace, metaDeVista } from "../lib/mcpVista/modelo.js";
 import { PAGINA_VISTA } from "../lib/mcpVista/pagina.generada.js";
-import { pideCandado, proponer, aplicaDirecto } from "../lib/marca/candado.js";
+import { CON_PREVIA, pideCandado, proponer, aplicaDirecto } from "../lib/marca/candado.js";
 import { pideCodigo, conCodigoManual, comprobarCodigo, textoDePuerta } from "../lib/marca/manual.js";
 import { METODO_DE_HERRAMIENTA } from "../lib/marca/metodos.js";
 import { herramientaApagada, funcionApagada, funcionDeHerramienta, textoApagada, TEXTO_SUSPENDIDA } from "../../src/lib/funcionesPlataforma.js";
@@ -58,6 +58,7 @@ const METODO = "EL MÉTODO DE LA AGENCIA VIVE EN EL CALENDARIO: no lo reinventes
   + "CREAS TÚ, CON CÓDIGO, TODO (decisión de la agencia): videos animados, reels, carruseles, posts, historias y anuncios de un cliente los produces tú en tu computadora con la receta crear-con-claude: escenas o láminas armadas con código, las fotos de producto, los empaques y los logos OFICIALES de la galería compuestos tal cual, las letras y colores de su estilo, la voz y la música de la marca, revisado cuadro a cuadro; lo subes con subir_a_galeria y lo pones con poner_en_publicacion. El ESTILO del manual dice cómo se VE, no con qué motor: aunque nombre el director o el motor del calendario, lo igualas con código. Los motores del calendario (disenar_piezas, el director, crear_video, video_con_cancion) van SÓLO si la persona los pide. Si no puedes ejecutar código o tu red no llega al calendario, DILO y explica qué hay que activar: no bajes a ellos sin su sí. "
   + "DISEÑAR: la ficha de cada pieza la escribes TÚ con guia_de_diseno (el manual del director creativo, el kit y el catálogo) y la armas con código; mandar sólo la idea al director del calendario, sólo si la persona lo pide. "
   + "Antes de escribir de un cliente, ver_estudio_mercado (precios exactos, 7 maletas, ángulos). Las notas «Lenguaje del cliente», «Saber del rubro» y «Voz UGC», con proponer_nota_cerebro; recordar algo, con guardar_en_cerebro y siempre tras el sí de la persona. "
+  + "CORREGIR o reemplazar lo guardado: ficha_del_cliente, kit_de_marca, plantilla_de_diseno, corregir_catalogo y corregir_estudio_mercado (borrador); lo de antes vuelve con recuperar_version. "
   + "Presupuesto, número mágico, cuánto pagar por resultado o si una campaña pierde dinero: numeros_del_negocio, plan_de_campanas y revisar_campanas (dice también por qué ganó el mejor anuncio y qué duda del cliente responde: cuéntaselo); los textos de los anuncios del plan, escribir_textos_anuncios; cambiar el plan, ajustar_plan_campanas. "
   + "El Ads Manager de un cliente: ver_anuncios (el árbol con los ids), pausar_anuncios, activar_anuncios y cambiar_presupuesto_anuncios; CREAR una campaña, entera por aquí: manual_de_pieza con pieza campana (su método y su código) → plan_a_borrador_anuncios → editar_borrador_anuncios (lo que falte, buscar_para_anuncios y subir_piezas) → revisar_borrador_anuncios → crear_campana_anuncios EN PAUSA; un anuncio nuevo o en lugar de otro, agregar_anuncio. Lo que gasta dinero (encender, presupuesto, lanzar) NUNCA con confirmado: true sin el sí de la persona a lo que se le enseñó. "
   + "Para mandarle el mes al cliente, enlace_del_cliente da el enlace de aprobación y el mismo mensaje de «Enviar al cliente» (nunca crea ni cambia el enlace); ver_avisos es la campana de quien conecta, ver_bandeja lo que espera respuesta en la Bandeja de un cliente y ver_informes sus informes con su enlace. El perfil de Instagram de un cliente o prospecto: ver_auditorias (las hechas) y auditar_perfil (una nueva; gasta créditos). "
@@ -218,7 +219,14 @@ async function ejecutarHerramienta({ env, acceso, usuario, herramientas }, nombr
   // aprueba quien lleva la agencia en la pantalla. Vale para todo Claude, también el de quien aprueba.
   if (pideCandado(nombre, args) && !(await aplicaDirecto(acceso, usuario))) {
     const cliente = await herramientas.clienteDe(args);
-    return conTexto(await proponer(env, acceso, usuario, { nombre, argumentos: args, cliente }), false);
+    let detalle = "";
+    if (CON_PREVIA.has(nombre)) {
+      // Con un dato que no vale no se propone nada: lo sabe Claude ahora, no quien aprueba después.
+      const previa = await herramientas.llamar(nombre, { ...args, confirmado: false });
+      if (previa.isError) return previa;
+      detalle = previa.content.map((b) => b.text ?? "").join("\n").split("\n").filter((l) => l.startsWith("· ")).map((l) => l.slice(2)).join("; ");
+    }
+    return conTexto(await proponer(env, acceso, usuario, { nombre, argumentos: args, cliente, detalle }), false);
   }
   // La PUERTA del manual (worker/lib/marca/manual.js): lo que escribe contenido pide el código de manual_de_pieza.
   if (pideCodigo(herramienta, args) && !(corto && SIN_CODIGO.has(nombre))) {

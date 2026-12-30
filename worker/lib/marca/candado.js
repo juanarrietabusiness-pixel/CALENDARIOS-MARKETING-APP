@@ -18,6 +18,8 @@ import { avisar } from "../equipo.js";
 import { difundir } from "../vivo.js";
 
 const leerJSON = (t, d) => { try { return typeof t === "string" ? JSON.parse(t) : (t ?? d); } catch { return d; } };
+/** El sí de la persona. Las conexiones con el esquema de antes mandan los booleanos como texto. */
+const dicho = (v) => v === true || v === "true";
 const definido = (v) => v !== undefined && v !== null;
 
 /**
@@ -36,7 +38,16 @@ export const CANDADO = Object.freeze({
   guardar_en_cerebro: (a) => a.confirmado === true,
   guardar_estilo: () => true,
   quitar_estilo: () => true,
+  // Corregir los datos y el kit (worker/lib/herramientasFicha.js): sin `confirmado` sólo enseñan lo que cambiaría.
+  ficha_del_cliente: (a) => dicho(a.confirmado),
+  kit_de_marca: (a) => dicho(a.confirmado),
+  plantilla_de_diseno: (a) => dicho(a.confirmado),
+  corregir_catalogo: (a) => dicho(a.confirmado),
+  recuperar_version: (a) => dicho(a.confirmado) && definido(a.version),
 });
+
+/** Las que saben decir qué cambiarían llamadas sin `confirmado`: se comprueban así ANTES de proponer. */
+export const CON_PREVIA = Object.freeze(new Set(["ficha_del_cliente", "kit_de_marca", "plantilla_de_diseno", "corregir_catalogo", "recuperar_version"]));
 
 /** Si esta llamada cambia la marca (y por eso se propone en vez de hacerse). Pura. */
 export function pideCandado(nombre, argumentos = {}) {
@@ -69,6 +80,11 @@ const QUE = Object.freeze({
   guardar_en_cerebro: "guardar una nota en el cerebro",
   guardar_estilo: "guardar un estilo de la marca",
   quitar_estilo: "quitar un estilo de la marca",
+  ficha_del_cliente: "corregir los datos del cliente",
+  kit_de_marca: "corregir el kit de marca",
+  plantilla_de_diseno: "cambiar una plantilla de diseño",
+  corregir_catalogo: "corregir el catálogo",
+  recuperar_version: "recuperar lo que había antes",
 });
 
 /** Un resumen legible de lo que se propone (lo que ve quien aprueba). Pura. */
@@ -86,9 +102,10 @@ export function resumenDePropuesta(nombre, a = {}) {
  * Guarda la propuesta y avisa a quien aprueba. → el texto que vuelve a Claude (no es un error: lo que pidió queda
  * propuesto, y lo tiene que decir así).
  */
-export async function proponer(env, acceso, usuario, { nombre, argumentos = {}, cliente = null }) {
+export async function proponer(env, acceso, usuario, { nombre, argumentos = {}, cliente = null, detalle = "" }) {
   const limpios = Object.fromEntries(Object.entries(argumentos ?? {}).filter(([k]) => k !== "codigo_manual"));
-  const resumen = resumenDePropuesta(nombre, limpios);
+  // `detalle`: qué cambia de verdad («antes → después»), si la herramienta lo sabe decir. Es lo que lee quien aprueba.
+  const resumen = detalle ? `${QUE[nombre] ?? nombre}: ${detalle}`.slice(0, 600) : resumenDePropuesta(nombre, limpios);
   const fila = {
     id: uuid(), client_id: cliente?.id ?? null, herramienta: nombre, argumentos: JSON.stringify(limpios), resumen,
     estado: "pendiente", resultado: "", propuesto_por: usuario?.id ?? null, propuesto_nombre: String(usuario?.nombre ?? "").slice(0, 80),

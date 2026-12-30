@@ -20,6 +20,7 @@ import { difundir } from "../vivo.js";
 import { leerNotasLigeras } from "./cerebro.js";
 import { prepararNota, guardarNota, ErrorNota } from "./guardar.js";
 import { fold } from "./conocimiento.js";
+import { guardarVersionDeNota } from "../versionesMarca.js";
 import { fichaDesactualizada } from "./preparar.js";
 import { proponerRubro } from "./rubro.js";
 import { proponerLenguaje } from "./lenguaje.js";
@@ -242,7 +243,7 @@ function detalleDeProducto(c, m, p) {
 /**
  * Las herramientas. `resolverCliente(nombre)` → la fila del cliente (lanza si no es de este espacio o de esta persona).
  */
-export function crearHerramientasCerebro({ env, acceso, resolverCliente }) {
+export function crearHerramientasCerebro({ env, acceso, resolverCliente, usuario }) {
   /** Lo que guardaría guardar_en_cerebro, sin escribir: la nota limpia, la que reemplaza, su ruta y los avisos. */
   async function planDeGuardado(c, { titulo, texto, tipo, interna, nota }) {
     if (tipo !== undefined && !TIPOS_PROPONIBLES.includes(tipo)) {
@@ -297,7 +298,7 @@ export function crearHerramientasCerebro({ env, acceso, resolverCliente }) {
         return [
           `NO SE GUARDÓ NADA. Esto es lo que se guardaría en el cerebro de ${c.name}:`,
           previa
-            ? `· REEMPLAZA la nota «${previa.titulo}» [${previa.ruta}] (${nombreTipo(previa.tipo)}${previa.interna ? ", interna" : ""}), que tiene ${caracteres(String(previa.texto ?? "").length)} y empieza así: «${inicio(previa.texto)}». Lo que tenía no se recupera.`
+            ? `· REEMPLAZA la nota «${previa.titulo}» [${previa.ruta}] (${nombreTipo(previa.tipo)}${previa.interna ? ", interna" : ""}), que tiene ${caracteres(String(previa.texto ?? "").length)} y empieza así: «${inicio(previa.texto)}». Lo que tenía queda guardado (recuperar_version).`
             : `· Una nota NUEVA (ruta «${ruta}»).`,
           `· Tipo: ${nombreTipo(limpia.tipo)}.${TIPOS_VISTA[limpia.tipo]?.ayuda ? ` ${TIPOS_VISTA[limpia.tipo].ayuda}.` : ""}`,
           `· Interna: ${limpia.interna ? "sí (no entra en lo que se escribe para publicar)" : "no (puede salir en lo que se escribe para publicar)"}.`,
@@ -317,6 +318,7 @@ export function crearHerramientasCerebro({ env, acceso, resolverCliente }) {
         if (e instanceof ErrorNota) throw new ErrorCerebro(e.message);
         throw e;
       }
+      if (r.previa) await guardarVersionDeNota(acceso, c.id, r.previa, { herramienta: "guardar_en_cerebro", por: `Claude (${usuario?.nombre ?? ""})` });
       // La pantalla abierta en su marca se entera (M13).
       difundir(env, acceso.ownerId, { tipo: "estudio", clientId: c.id });
       const g = r.guardada;

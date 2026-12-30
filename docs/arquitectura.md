@@ -1053,6 +1053,9 @@ worker/
     informes.js           Cifras del mes (congeladas) + análisis de la IA; el del día 1
     informeAnuncios.js    El informe de anuncios: leer el mes de Meta, incrustar las imágenes, generar, el del día 1
     auditorias.js         Leer un perfil (cuenta propia o business_discovery) y auditarlo
+    herramientasFicha.js  MCP: corregir la ficha, el kit, una plantilla de diseño, el catálogo y el borrador del estudio, y
+                          recuperar_version (sin `confirmado`, «antes → después»; con él, propuesto)
+    versionesMarca.js     Lo que había antes de cada cambio de marca hecho por MCP (0109): guardarlo y ponerlo de vuelta
     herramientasAuditorias.js  MCP: ver_auditorias (sólo lee) y auditar_perfil (una nueva, con confirmado: gasta créditos)
     dudasAnuncios.js      Qué duda del cliente responde cada anuncio: su ángulo (el cuadro o el plan) frente al estudio (sólo D1)
     biblioteca.js         Una búsqueda en /ads_archive (una llamada, con topes) y sus errores
@@ -1791,6 +1794,7 @@ tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la fo
                           cuentas publicitarias) igual antes y después de que una empresa abra su cuenta y reciba sus redes por
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
 migraciones/d1/0107_whatsapp_anuncios.sql  anuncios_clientes.whatsapp_anuncios: el número de WhatsApp de los anuncios de cada cliente
+migraciones/d1/0109_versiones_marca.sql  versiones_marca: el valor de ANTES de cada cambio de marca hecho por Claude, para recuperarlo
 migraciones/d1/0108_copias_mes.sql  calendars.copias_de: la versión del mes cuyas copias ligeras (y cuadros de video) ya están hechas
 migraciones/d1/0105_publicos.sql  anuncios_clientes.publicos: el último tamaño leído de los públicos, para decidir el plan
 migraciones/d1/0106_motor_video.sql  ajustes_espacio.motor_video: un motor de video para todo (nulo = el recomendado)

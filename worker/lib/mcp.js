@@ -57,6 +57,9 @@ import { DEFINICIONES_TEXTOS, crearHerramientasTextos, ErrorTextos, avisosAlGuar
 import { DEFINICIONES_EQUIPO, crearHerramientasEquipo, ErrorEquipo } from "./herramientasEquipo.js";
 import { DEFINICIONES_MARCA, crearHerramientasMarca, ErrorManual } from "./marca/manual.js";
 import { DEFINICIONES_AUDITORIAS, crearHerramientasAuditorias, ErrorAuditoria } from "./herramientasAuditorias.js";
+import { DEFINICIONES_FICHA, crearHerramientasFicha, ErrorFicha } from "./herramientasFicha.js";
+import { conVersionDeMarca } from "./versionesMarca.js";
+import { pideCandado } from "./marca/candado.js";
 import { DEFINICIONES_CATALOGO, crearHerramientasCatalogo, ErrorCatalogo } from "./herramientasCatalogo.js";
 
 const FORMATOS = ["post", "reel", "carrusel", "historia", "live"];
@@ -245,6 +248,8 @@ export const HERRAMIENTAS_MCP = Object.freeze([
   ...DEFINICIONES_MARCA,
   // La AUDITORÍA DE PERFIL (worker/lib/herramientasAuditorias.js): leer las hechas y pedir una nueva. Sólo analiza y propone.
   ...DEFINICIONES_AUDITORIAS,
+  // CORREGIR lo que se sabe de un cliente (worker/lib/herramientasFicha.js), con lo de antes recuperable.
+  ...DEFINICIONES_FICHA,
   // El CATÁLOGO de la plataforma (worker/lib/herramientasCatalogo.js): estilos y plantillas de plan para las empresas.
   // Sólo las ve quien lleva la plataforma (worker/rutas/mcp.js las quita de la lista de los demás).
   ...DEFINICIONES_CATALOGO,
@@ -662,6 +667,11 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
 
   /** Una herramienta que escribe un mes, repetida si otro guardó ese mes a la vez (`ConflictoMes`): hasta 3 vueltas. */
   async function conVersion(nombre, entrada) {
+    // Lo que cambia la marca o los datos de un cliente deja guardado lo que había (worker/lib/versionesMarca.js).
+    if (pideCandado(nombre, entrada) || nombre === "corregir_estudio_mercado") {
+      const c = await clienteDe(entrada);
+      if (c) return conVersionDeMarca(acceso, c.id, { herramienta: nombre, por: `Claude (${usuario?.nombre ?? ""})` }, () => acciones[nombre](entrada));
+    }
     for (let vuelta = 0; ; vuelta++) {
       try {
         return await acciones[nombre](entrada);
@@ -695,7 +705,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
       return { content: [{ type: "text", text: `Herramienta desconocida: ${nombre}` }], isError: true };
     } catch (e) {
       const delPedido = e instanceof ConflictoMes || e instanceof ErrorHerramienta || e instanceof ErrorHerramientaEstudio || e instanceof ErrorDiseno || e instanceof ErrorReceta || e instanceof ErrorVista || e instanceof ErrorHerramientaLoMejor || e instanceof ErrorExportar || e instanceof ErrorSubida
-        || e instanceof ErrorCerebro || e instanceof ErrorCampanas || e instanceof ErrorAnunciosMCP || e instanceof ErrorTextos || e instanceof ErrorEquipo || e instanceof ErrorEdicion || e instanceof ErrorEstudio || e instanceof ErrorAuditoria || e instanceof ErrorManual || e instanceof ErrorCatalogo;
+        || e instanceof ErrorCerebro || e instanceof ErrorCampanas || e instanceof ErrorAnunciosMCP || e instanceof ErrorTextos || e instanceof ErrorEquipo || e instanceof ErrorEdicion || e instanceof ErrorEstudio || e instanceof ErrorAuditoria || e instanceof ErrorManual || e instanceof ErrorCatalogo || e instanceof ErrorFicha;
       if (!delPedido) console.error("mcp:", nombre, e);
       return { content: [{ type: "text", text: delPedido ? e.message : `No se pudo: ${e?.message ?? e}` }], isError: true };
     }
@@ -721,6 +731,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
   Object.assign(acciones, crearHerramientasEquipo({ env, acceso, resolverCliente, usuario, origen }));
   Object.assign(acciones, crearHerramientasMarca({ env, acceso, resolverCliente, usuario }));
   Object.assign(acciones, crearHerramientasAuditorias({ env, acceso, resolverCliente, usuario }));
+  Object.assign(acciones, crearHerramientasFicha({ env, acceso, resolverCliente, usuario }));
   Object.assign(acciones, crearHerramientasCatalogo({ env, acceso, resolverCliente, usuario }));
 
   /**

@@ -144,3 +144,21 @@ describe("la auditoría de perfil por MCP", () => {
     expect(db.sqlite.prepare("select count(*) as n from auditorias").get().n).toBe(1);
   });
 });
+
+describe("corregir los datos de un cliente por el conector", () => {
+  const propuestas = () => db.sqlite.prepare("select id, resumen, estado from marca_propuestas where client_id='c2'").all();
+  it("queda propuesto con su antes → después, y se aplica (y se guarda lo de antes) al aprobarlo", async () => {
+    const r = await llamar("ficha_del_cliente", { cliente: "c2", ficha: { rubro: "Ferretería" }, confirmado: true });
+    expect(r.texto).toContain("PROPUESTO, NO APLICADO");
+    expect(propuestas()).toMatchObject([{ estado: "pendiente", resumen: "corregir los datos del cliente: rubro: (vacío) → Ferretería" }]);
+    expect(db.sqlite.prepare("select industry from clients where id='c2'").get().industry).toBe("");
+    const ok = await (await pedir(`/api/marca/propuestas/${propuestas()[0].id}`, { method: "POST", body: JSON.stringify({ accion: "aprobar" }), headers: { "Content-Type": "application/json", Cookie: `${COOKIE}=sesion-u-juan` } })).json();
+    expect(ok.estado).toBe("aprobada");
+    expect(db.sqlite.prepare("select industry from clients where id='c2'").get().industry).toBe("Ferretería");
+    expect(db.sqlite.prepare("select herramienta, antes from versiones_marca where client_id='c2'").all()).toEqual([{ herramienta: "ficha_del_cliente", antes: JSON.stringify({ ficha: { industry: "" } }) }]);
+  });
+  it("un dato que no vale no llega a proponerse", async () => {
+    expect((await llamar("kit_de_marca", { cliente: "c2", colores: ["azul"], confirmado: "true" })).mal).toBe(true);
+    expect(propuestas()).toEqual([]);
+  });
+});
