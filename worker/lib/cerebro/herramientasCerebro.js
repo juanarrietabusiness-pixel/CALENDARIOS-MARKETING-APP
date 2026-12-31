@@ -1,6 +1,7 @@
 // ============================================================
 // El CEREBRO y el ESTUDIO DE MERCADO por MCP (claude.ai): guardar, proponer y leer lo que usa el motor
 //
+//   · borrar_nota_cerebro    borra UNA nota (sin `confirmado`, sólo dice cuál); se recupera con recuperar_version.
 //   · guardar_en_cerebro     guarda UNA nota en el cerebro del cliente (nueva, o reemplazando la que se nombra). Sin
 //                            `confirmado: true` NO SE GUARDA NADA: devuelve exactamente lo que se guardaría. Va por la
 //                            MISMA función que el PUT de la pantalla (worker/lib/cerebro/guardar.js).
@@ -18,9 +19,9 @@
 
 import { difundir } from "../vivo.js";
 import { leerNotasLigeras } from "./cerebro.js";
-import { prepararNota, guardarNota, ErrorNota } from "./guardar.js";
+import { prepararNota, guardarNota, borrarNota, ErrorNota } from "./guardar.js";
 import { fold } from "./conocimiento.js";
-import { guardarVersionDeNota } from "../versionesMarca.js";
+import { guardarVersionDeNota, guardarNotaBorrada, MAX_VERSIONES } from "../versionesMarca.js";
 import { fichaDesactualizada } from "./preparar.js";
 import { proponerRubro } from "./rubro.js";
 import { proponerLenguaje } from "./lenguaje.js";
@@ -99,6 +100,16 @@ export const DEFINICIONES_CEREBRO = Object.freeze([
     annotations: escribe(true),
   },
   {
+    name: "borrar_nota_cerebro",
+    description: "Borra UNA nota del cerebro de un cliente cuyo dato ya no vale, para que nadie la siga usando al escribir. Si sólo cambió una parte, corrígela con guardar_en_cerebro (con «nota») en vez de borrarla. Sin confirmado no borra nada: enseña cuál es y qué dice. Con el sí de la persona, confirmado: true. Se recupera con recuperar_version.",
+    inputSchema: {
+      type: "object",
+      properties: { cliente: clienteP, nota: { type: "string", description: "Su ruta (la de buscar_cerebro entre corchetes) o su título." }, confirmado: { type: "boolean", description: "Sólo tras el «sí» de la persona a lo que devolvió la primera llamada." } },
+      required: ["cliente", "nota"],
+    },
+    annotations: escribe(true),
+  },
+  {
     name: "proponer_nota_cerebro",
     description: "La IA de la aplicación PROPONE una de las tres notas del cerebro que el motor lee por su nombre, con las mismas reglas que sus botones en Marca → Cerebro: «lenguaje_del_cliente» (las frases EXACTAS con que sus clientes cuentan su problema, dudas, deseos y elogios: sale de lo que pegues en material —reseñas, comentarios—, de las reseñas de la competencia en competencia, de los comentarios de la Bandeja y de la encuesta; el CÓDIGO descarta toda frase que no esté tal cual y cambia las marcas de la competencia por «otra marca»; el motor la lee en TODO lo que escribe), «saber_del_rubro» (lo que sabe un experto del rubro, con búsqueda web si la cuenta la tiene: consejos, errores, mitos, preguntas; la lee el motor cuando escribe un EDUCATIVO; tarda uno o dos minutos) o «voz_ugc» (cómo habla la marca en sus videos UGC, sacada de sus guiones UGC; la sigue todo guion UGC). Úsala en vez de escribir tú esa nota: la propuesta lleva lo comprobado por el código y lo que ya sabe la aplicación. Gasta una llamada de IA. NO guarda nada: enséñale la propuesta a la persona y, con su sí, guárdala con guardar_en_cerebro (con el título y la ruta que dice la respuesta).",
     inputSchema: {
@@ -151,7 +162,7 @@ function notaPorNombre(notas, cual, cliente) {
   const parecidas = f ? notas.filter((n) => fold(n.titulo).includes(f) || n.ruta.includes(f)) : [];
   if (parecidas.length === 1) return parecidas[0];
   if (parecidas.length > 1) {
-    throw new ErrorCerebro(`Hay ${parecidas.length} notas que encajan con «${q}»: ${parecidas.slice(0, 10).map((n) => `«${n.titulo}» [${n.ruta}]`).join(", ")}. Pasa en «nota» la ruta exacta de la que quieres reemplazar.`);
+    throw new ErrorCerebro(`Hay ${parecidas.length} notas que encajan con «${q}»: ${parecidas.slice(0, 10).map((n) => `«${n.titulo}» [${n.ruta}]`).join(", ")}. Pasa en «nota» la ruta exacta.`);
   }
   throw new ErrorCerebro(`El cerebro de ${cliente.name} no tiene una nota «${q}». Búscala con buscar_cerebro (su ruta va entre corchetes) o, para crear una nueva, llama sin «nota».`);
 }
@@ -289,6 +300,33 @@ export function crearHerramientasCerebro({ env, acceso, resolverCliente, usuario
   };
 
   return {
+    async borrar_nota_cerebro({ cliente, nota, confirmado } = {}) {
+      const c = await resolverCliente(cliente);
+      if (!String(nota ?? "").trim()) throw new ErrorCerebro("¿Qué nota? Pasa su ruta (la de buscar_cerebro entre corchetes) o su título.");
+      const { id } = notaPorNombre(await leerNotasLigeras(acceso, c.id), nota, c);
+      const n = await acceso.leerUno("cerebro_notas", { id, client_id: c.id });
+      if (!n) throw new ErrorCerebro("Esa nota ya no está.");
+      // Las que se escriben solas a partir de otra cosa: borradas, vuelven. Lo que hay que corregir es su origen.
+      if (n.origen === "mercado") throw new ErrorCerebro(`«${n.titulo}» la escribe el estudio de mercado o el catálogo: borrada, vuelve sola. Corrige el dato con corregir_catalogo o corregir_estudio_mercado.`);
+      if (n.fuente === "esencial") throw new ErrorCerebro(`«${n.titulo}» sale de Lo esencial de la marca: borrada, vuelve sola. Corrige el dato con ficha_del_cliente.`);
+      const cual = `«${n.titulo}» [${n.ruta}]`;
+      if (confirmado !== true && confirmado !== "true") {
+        return [
+          `NO SE BORRÓ NADA. Esto se borraría del cerebro de ${c.name}:`,
+          `· la nota ${cual} (${nombreTipo(n.tipo)}${n.interna ? ", interna" : ""}, ${caracteres(String(n.texto ?? "").length)}), que dice: «${inicio(n.texto)}»`,
+          `Para qué servía: ${efectoDe(n.ruta, n)}`,
+          ...(n.origen === "repositorio" ? ["Vino de GitHub: allí no se borra, y no se volverá a traer."] : []),
+          ...(n.origen === "ia" && ["ficha", "cifras"].includes(n.tipo) ? ["OJO: la escribe «Preparar ficha»: si alguien la renueva, vuelve."] : []),
+          "Enséñaselo a la persona y, sólo con su sí, repite con confirmado: true. Se puede recuperar con recuperar_version.",
+        ].join("\n");
+      }
+      const quien = `Claude (${usuario?.nombre ?? ""})`;
+      const version = await guardarNotaBorrada(acceso, c.id, n, { herramienta: "borrar_nota_cerebro", por: quien });
+      await borrarNota(env, acceso, c.id, n, quien);
+      difundir(env, acceso.ownerId, { tipo: "estudio", clientId: c.id });
+      return `Borrada del cerebro de ${c.name}: ${cual}. Nada la vuelve a leer. Para recuperarla: recuperar_version con version ${version} (se guardan los últimos ${MAX_VERSIONES} cambios de cada cliente).`;
+    },
+
     async guardar_en_cerebro({ cliente, titulo = "", texto = "", tipo, interna, nota, confirmado } = {}) {
       const c = await resolverCliente(cliente);
       const plan = await planDeGuardado(c, { titulo, texto, tipo, interna, nota });

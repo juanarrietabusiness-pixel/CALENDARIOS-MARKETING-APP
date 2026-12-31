@@ -29,7 +29,7 @@ import {
   permisosConcedidos, permisosQueFaltan, PERMISOS_EXTRA_META,
 } from "../lib/meta.js";
 import { aprobadasDelEspacio } from "../../src/lib/aprobacion.js";
-import { programar, programarLote, procesarPublicacion, filaPublica, filaConResumen, ErrorPublicar, aplicarAvisoPostPeer, comprobarEnPostPeer } from "../lib/publicador.js";
+import { programar, programarLote, procesarPublicacion, filaPublica, filaConResumen, ErrorPublicar, aplicarAvisoPostPeer } from "../lib/publicador.js";
 import {
   postpeerConfigurado, comprobarLlave, crearPerfil, urlConexion, cuentasDeRed, infoCreador, mensajePostPeer,
   leerPublicacion, firmaWebhook, marcaEnMs, DESFASE_MAX_MS, redPostPeer, REDES_POSTPEER,
@@ -38,6 +38,7 @@ import { youtubeConfigurado, urlVueltaYouTube, extraCuentaYouTube } from "../lib
 import { rutaLotes } from "../lib/programarServidor.js";
 import { borrarDeInstagram } from "../lib/borrarDeRed.js";
 import { despertar } from "../lib/despertar.js";
+import { reintentarFila, ErrorReintento } from "../lib/reintentar.js";
 import { DELEGADA, cuentaEnOtroEspacio, leerAyuda } from "../lib/plataforma.js";
 
 const leerJSON = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
@@ -574,52 +575,18 @@ export async function rutasPublicar(req, env, { acceso, usuario, partes, metodo,
     return json({ ok: true });
   }
 
+  // Lo mismo que `reintentar_publicacion` de Claude: worker/lib/reintentar.js.
   if (sub === "reintentar" && metodo === "POST") {
-    if (fila.estado !== "error") return error("Sólo se reintenta una publicación que falló.", 409);
-    // Reintentar es la decisión de una persona: lo apuntado del envío
-    // anterior a PostPeer (la guarda contra publicar dos veces) se suelta.
-    const carga = leerJSON(fila.carga, {});
-    // PostPeer: ANTES de volver a mandar, se pregunta qué hay en la cuenta (publicador.js, `comprobarEnPostPeer`). Lo que
-    // se dio por fallido muchas veces SÍ salió, y reintentarlo lo publicaba dos veces. Si PostPeer no contesta, no se manda.
-    let comprobada;
+    let r;
     try {
-      comprobada = await comprobarEnPostPeer(env, acceso, fila);
+      r = await reintentarFila(env, acceso, fila);
     } catch (e) {
-      return error(
-        `No se pudo comprobar en PostPeer si ya había salido (${e?.message ?? e}). No se volvió a mandar, para no publicarla dos veces: ` +
-        "mira el perfil y, si no está, dale otra vez a Reintentar en unos minutos.", 502,
-      );
+      if (e instanceof ErrorReintento) return error(e.message, e.estado);
+      throw e;
     }
-    const yaEsta = comprobada?.lectura;
-    if (yaEsta && yaEsta.estado !== "fallida" && yaEsta.postId) {
-      const publicada = yaEsta.estado === "publicada";
-      carga.postpeer = { ...(carga.postpeer ?? {}), enviadoAt: carga.postpeer?.enviadoAt ?? ahora(), desde: ahora(), estado: yaEsta.estadoPostPeer };
-      carga.aviso = [carga.aviso, publicada
-        ? "Al reintentar se vio que ya había salido (PostPeer la tenía publicada): no se volvió a mandar."
-        : "Al reintentar se vio que PostPeer ya la tenía en camino: no se volvió a mandar, se sigue esa."].filter(Boolean).join(" ");
-      await acceso.actualizar("publicaciones_programadas", { id }, publicada
-        ? { estado: "publicada", externo_id: yaEsta.postId, contenedor_id: yaEsta.postId, enlace: yaEsta.enlace, error: null, siguiente_intento: null, publicada_at: ahora(), carga: JSON.stringify(carga), updated_at: ahora() }
-        : { estado: "programada", intentos: 0, error: null, siguiente_intento: null, contenedor_id: yaEsta.postId, programada_para: ahora(), carga: JSON.stringify(carga), updated_at: ahora() });
-      if (!publicada) await enLaBomba(env, ctx, acceso.ownerId, [id]);
-      difundir(env, acceso.ownerId, { tipo: "publicacion", calId: fila.calendar_id, postId: fila.post_id, por: firma(usuario, req) });
-      return json({ ok: true, yaPublicada: publicada, enCurso: !publicada, enlace: yaEsta.enlace || "" });
-    }
-    // PostPeer: si se mandó y nunca llegó respuesta, NO se sabe si la tiene → se vuelve a mandar con LA MISMA clave
-    // contra duplicados (si la tenía, PostPeer devuelve la original y no publica otra). Sólo tras un fallo CLARO
-    // (PostPeer dijo que falló) va con clave nueva: con la misma devolvería ese fallo para siempre.
-    // Si PostPeer la tiene como FALLIDA, con la misma clave devolvería ese fallo: va con clave nueva.
-    const sinSaber = Boolean(carga.postpeer?.enviadoAt) && !fila.contenedor_id && yaEsta?.estado !== "fallida";
-    delete carga.postpeer;
-    if (!sinSaber) carga.reintento = (Number(carga.reintento) || 0) + 1;
-    // Facebook: la persona revisó la página (el error se lo pedía): se suelta el candado.
-    delete carga.facebook;
-    delete carga.facebookReenviada;
-    await acceso.actualizar("publicaciones_programadas", { id }, {
-      estado: "programada", intentos: 0, error: null, siguiente_intento: null, contenedor_id: null,
-      programada_para: ahora(), carga: JSON.stringify(carga), updated_at: ahora(),
-    });
-    await enLaBomba(env, ctx, acceso.ownerId, [id]);
+    if (!r.yaPublicada) await enLaBomba(env, ctx, acceso.ownerId, [id]);
     difundir(env, acceso.ownerId, { tipo: "publicacion", calId: fila.calendar_id, postId: fila.post_id, por: firma(usuario, req) });
+    if (r.yaPublicada || r.enCurso) return json({ ok: true, ...r });
     return json({ ok: true });
   }
 

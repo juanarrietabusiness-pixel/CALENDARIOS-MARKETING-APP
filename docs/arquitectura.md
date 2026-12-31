@@ -1447,6 +1447,8 @@ enlace «Editar en GitHub») si la nota viene del repositorio.
                           «Compartir…», cuándo lo abrió el cliente, «¿Este cliente aprueba antes de publicar?»
 worker/
   lib/
+    reintentar.js         Volver a intentar lo que FALLÓ en la cola: `reintentarFila` (el botón de la pantalla y Claude),
+                          `comprobarSalida` (¿salió de verdad?, sólo lee) y `revisarReintento` (y qué hay que corregir antes)
     programarServidor.js  Programar desde el SERVIDOR: `prepararYProgramar` (una publicación: Container + cola; Claude), el
                           LOTE (`programar_lotes`: un paso = una publicación, la bomba del espacio, el cron de respaldo y la
                           pantalla que lo sigue), su aviso al cerrarse, «Programar al aprobar» de varias, /api/publicar/lotes
@@ -1726,6 +1728,7 @@ worker/rutas/
 tests/migracion/edicionPantalla.test.js  /api/edicion contra D1: lo que ve cada quien
 tests/migracion/configYouTube.test.js  La «Configuración de YouTube»: lo vacío y lo propio, los huecos que no dejan programar, el
                           cuerpo de PostPeer y las listas del canal
+tests/migracion/reintentarYBorrarMcp.test.js  Por MCP: reintentar sin publicar doble y borrar una nota que se puede recuperar
 tests/migracion/reintentarPostPeer.test.js  «Reintentar» pregunta antes a PostPeer: ya salió, en camino, no está, sin
                           respuesta, fallida; yaEnPostPeer (clave, archivo, texto) y la clave de TikTok
 ```

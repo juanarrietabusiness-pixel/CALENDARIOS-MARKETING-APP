@@ -42,12 +42,12 @@
 
 import { json, error, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import { textoEditado } from "../lib/cerebro/notas.js";
-import { guardarNota, ErrorNota } from "../lib/cerebro/guardar.js";
+import { guardarNota, borrarNota, ErrorNota } from "../lib/cerebro/guardar.js";
 import {
-  USOS, leerNotas, leerNotasLigeras, reindexar, actualizarIndice, buscar, contexto, notasViejas, grafo,
+  USOS, leerNotas, leerNotasLigeras, reindexar, buscar, contexto, notasViejas, grafo,
 } from "../lib/cerebro/cerebro.js";
 import {
-  sincronizarCerebro, listarConflictos, leerConflicto, resolverConflictos, listarNoTraer, marcarNoTraer, volverATraer,
+  sincronizarCerebro, listarConflictos, leerConflicto, resolverConflictos, listarNoTraer, volverATraer,
 } from "../lib/cerebro/sincronizar.js";
 import { leerEstadoSync } from "../lib/cerebro/estadoSync.js";
 import { registrarUsos, marcarTextoDeIA, leerSenales, aprenderDelHistorial, aprenderDeLasMetricas } from "../lib/cerebro/aprender.js";
@@ -171,10 +171,7 @@ export async function rutasCerebro(req, env, { acceso, usuario, partes, metodo }
   if (sub === "nota" && notaId && metodo === "DELETE") {
     const nota = await acceso.leerUno("cerebro_notas", { id: notaId, client_id: clienteId });
     if (!nota) return noEncontrado("Nota");
-    // Si viene de GitHub, no se vuelve a traer al actualizar (se deshace en «No se traen de GitHub»): antes volvía sola.
-    const noTraer = await marcarNoTraer(acceso, clienteId, nota, usuario?.nombre ?? "");
-    await acceso.borrar("cerebro_notas", { id: notaId, client_id: clienteId });
-    await actualizarIndice(env, acceso, clienteId, nota.ruta, null);
+    const noTraer = await borrarNota(env, acceso, clienteId, nota, usuario?.nombre ?? "");
     return json({ ok: true, noTraer });
   }
 

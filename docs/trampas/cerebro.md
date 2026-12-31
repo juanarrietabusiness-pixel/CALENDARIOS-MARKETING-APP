@@ -356,3 +356,8 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   se guarda la ficha corta (`clients.esencial`). Editarla a mano en el cerebro no dura: se cambia en Marca → Lo esencial.
   Se la reconoce por `fuente = 'esencial'`, no por el título. Como toda pauta, entra sola en el manual de pieza y en el
   contexto de la IA: para que algo de la ficha llegue a lo que se crea, se añade a `pautaEsencial`, no a cada motor.
+- **Borrar una nota por Claude guarda ANTES su copia** (`borrar_nota_cerebro`, 2026-12-30): si `versiones_marca` no la acepta, no se borra.
+  Lleva el candado de la marca: en la agencia queda PROPUESTO y lo aprueba Juan. Al recuperarla vuelve a su misma ruta si sigue libre
+  (el motor lee «Lenguaje del cliente» y otras por su ruta) y como nota escrita a mano. Las que se escriben solas (`origen = 'mercado'`,
+  `fuente = 'esencial'`) no se borran por aquí: volverían; se corrige su origen. Se guardan los últimos 60 cambios por cliente. Lo borrado
+  en la PANTALLA no deja copia.

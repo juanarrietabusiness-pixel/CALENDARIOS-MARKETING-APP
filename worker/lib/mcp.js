@@ -27,6 +27,7 @@ import { uuid, ahora } from "./ids.js";
 import { NULO } from "./acceso.js";
 import { programarLote, cancelarPendientes, resincronizarCalendario, filaPublica, filaConResumen, ErrorPublicar, esDePostPeer } from "./publicador.js";
 import { redesPorDefecto, REDES as NOMBRES_REDES, limpiarYouTube } from "../../src/lib/publicacion.js";
+import { prepararYGuardar } from "./redesServidor.js";
 import { prepararYProgramar, crearLoteProgramar, avanzarMientras, lotePublico } from "./programarServidor.js";
 import { diasConRespuestas } from "../../src/lib/aprobacion.js";
 import { normalizarHora } from "../../src/lib/horas.js";
@@ -61,6 +62,7 @@ import { DEFINICIONES_MARCA, crearHerramientasMarca, ErrorManual } from "./marca
 import { DEFINICIONES_AUDITORIAS, crearHerramientasAuditorias, ErrorAuditoria } from "./herramientasAuditorias.js";
 import { DEFINICIONES_FICHA, crearHerramientasFicha, ErrorFicha } from "./herramientasFicha.js";
 import { conVersionDeMarca } from "./versionesMarca.js";
+import { revisarReintento, reintentarFila, marcarPublicada, imagenesPorConvertir, ErrorReintento } from "./reintentar.js";
 import { pideCandado } from "./marca/candado.js";
 import { DEFINICIONES_CATALOGO, crearHerramientasCatalogo, ErrorCatalogo } from "./herramientasCatalogo.js";
 
@@ -201,6 +203,7 @@ export const HERRAMIENTAS_MCP = Object.freeze([
   { name: "programar_publicacion", description: "Pone una publicación en la cola para que salga sola a su día y hora en sus redes (y su historia, si la tiene). Antes prepara sus imágenes en el servidor como la aplicación (JPEG, las copias 4:5 / 9:16 y la de TikTok): las piezas del Estudio también salen.", inputSchema: { type: "object", properties: { ...pubParam, redes: redesParam, ahora: { type: "boolean", description: "true = PUBLICAR YA, sin esperar a su hora (sólo quien administra). Primero sin confirmado: dice qué saldría." }, confirmado: { type: "boolean", description: "Sólo con «ahora» y el sí de la persona." } }, required: ["publicacion_id"] }, annotations: escribe() },
   { name: "programar_lo_aprobado", description: "Programa de una vez todo lo que el cliente aprobó en un mes y aún no está en la cola (con lo que respondió de verdad por su enlace; si el cliente no aprueba antes de publicar, lo que ya tiene su pieza). Prepara las imágenes en el servidor como la aplicación; lo que no quepa en esta respuesta sigue solo. Devuelve lo que no se pudo y por qué.", inputSchema: { type: "object", properties: { ...clienteParam, mes: { type: "string", description: "AAAA-MM. Si se omite, el más reciente." } }, required: ["cliente"] }, annotations: escribe() },
   { name: "cancelar_programacion", description: "Saca de la cola lo que aún no salió de una publicación.", inputSchema: { type: "object", properties: { ...pubParam }, required: ["publicacion_id"] }, annotations: escribe(true) },
+  { name: "reintentar_publicacion", description: "Vuelve a intentar una publicación que FALLÓ (las de «NO SE PUBLICARON» en ver_cola). Antes comprueba en cada red si de verdad no salió, para no publicarla doble, y mira si hay algo que corregir (un reel sin video, un texto que no cabe): entonces lo dice y no la manda. Sin confirmado no manda nada: dice qué encontró. Con el sí de la persona, sale AHORA y no se puede deshacer.", inputSchema: { type: "object", properties: { ...pubParam, red: { type: "string", enum: REDES, description: "Sólo esta red. Si se omite, todas las que fallaron." }, confirmado: { type: "boolean", description: "Sólo tras el sí de la persona a lo que devolvió la primera llamada." } }, required: ["publicacion_id"] }, annotations: escribe(true) },
   { name: "crear_tarea", description: "Crea una tarea para un cliente (o una tarea rápida sin cliente).", inputSchema: { type: "object", properties: { ...clienteParam, titulo: { type: "string" }, fecha_limite: { type: "string", description: "AAAA-MM-DD" }, para_hoy: { type: "boolean" } }, required: ["titulo"] }, annotations: escribe() },
   { name: "completar_tarea", description: "Marca una tarea como hecha. El id sale de ver_tareas.", inputSchema: { type: "object", properties: { tarea_id: { type: "string" } }, required: ["tarea_id"] }, annotations: escribe() },
   { name: "anadir_idea", description: "Guarda una idea o una referencia (el enlace de un video de Instagram, TikTok, YouTube…) en el banco de ideas. Sin cliente queda GENERAL: sale en el banco de todos hasta que se le asigne uno.", inputSchema: { type: "object", properties: { ...clienteParam, idea: { type: "string", description: "La idea, o qué tiene de bueno la referencia." }, enlace: { type: "string", description: "El enlace de la referencia, si lo hay." }, formato: { type: "string", enum: FORMATOS }, descripcion: { type: "string" } } }, annotations: escribe() },
@@ -444,7 +447,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
       const proximas = filas.filter((f) => ["programada", "procesando"].includes(f.estado) && f.programadaPara.slice(0, 10) <= hasta);
       const salieron = filas.filter((f) => f.estado === "publicada" && (f.publicadaAt ?? "") >= `${sumarDias(fechaEnZona(new Date(), zona), -7)}`).slice(-10);
       return [
-        fallidas.length ? `NO SE PUBLICARON (${fallidas.length}):\n${fallidas.map((f) => `${linea(f)}\n  Motivo: ${f.error}`).join("\n")}` : "Nada ha fallado.",
+        fallidas.length ? `NO SE PUBLICARON (${fallidas.length}):\n${fallidas.map((f) => `${linea(f)}\n  Motivo: ${f.error}`).join("\n")}\nPara volver a mandar una: reintentar_publicacion.` : "Nada ha fallado.",
         `PRÓXIMOS ${n} DÍAS (${proximas.length}):\n${proximas.map(linea).join("\n") || "(nada)"}`,
         salieron.length ? `SALIERON (última semana):\n${salieron.map((f) => `${linea(f)}${f.enlace ? ` → ${f.enlace}` : ""}${f.envios > 1 ? `\n  OJO: se mandó ${f.envios} veces a esta red: revisa que no haya salido repetida.` : ""}${f.aviso ? `\n  Aviso: ${f.aviso}` : ""}`).join("\n")}` : "",
         resueltas.length ? `FALLARON Y SE CANCELARON (última semana):\n${resueltas.map((f) => `${linea(f)}\n  Motivo: ${f.error}`).join("\n")}` : "",
@@ -625,6 +628,68 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
       const n = await cancelarPendientes(acceso, cal.id, id, "Cancelada desde Claude.");
       difundir(env, acceso.ownerId, { tipo: "publicacion", calId: cal.id, postId: id, por });
       return n ? `Cancelado lo que aún no había salido (${n}).` : "No había nada pendiente de salir de esa publicación.";
+    },
+
+    async reintentar_publicacion({ publicacion_id: id, red, confirmado = false }) {
+      const { cal, post, dia } = await buscar(id);
+      const filas = await acceso.leer("publicaciones_programadas", { calendar_id: cal.id, post_id: id });
+      const fallidas = filas.filter((f) => f.estado === "error" && (!red || f.red === red));
+      const nombre = (f) => `${NOMBRE_RED[f.red] ?? f.red}${f.variante === "historia" ? " (historia)" : ""}`;
+      if (!fallidas.length) {
+        const otras = filas.filter((f) => f.estado !== "cancelada").map((f) => `${nombre(f)}: ${f.estado === "error" ? "falló" : f.estado}`);
+        return `No hay nada que reintentar${red ? ` en ${NOMBRE_RED[red] ?? red}` : ""}: ${describir(post, dia.date)}.${otras.length ? ` En la cola: ${otras.join(", ")}.` : " No está en la cola: para que salga, programar_publicacion."}`;
+      }
+      const vistas = [];
+      for (const fila of fallidas) vistas.push({ fila, ...(await revisarReintento(env, acceso, { fila, post, hermanas: filas })) });
+      const siguen = vistas.filter((v) => ["lista", "publicada", "en_camino"].includes(v.que));
+      const listas = vistas.filter((v) => v.que === "lista");
+      const linea = (v) => `· ${nombre(v.fila)}: ${{
+        lista: `no salió y ya se puede mandar. Había fallado por: ${v.fila.error || "sin motivo guardado"}`,
+        publicada: `YA SALIÓ${v.salida?.enlace ? ` (${v.salida.enlace})` : ""}: no se manda otra, sólo se corrige en la cola`,
+        en_camino: "ya está en camino: no se manda otra, se sigue esa",
+        corregir: `NO se manda: ${v.motivo}`,
+        sin_saber: `NO se manda, porque no se pudo comprobar si ya salió (${v.motivo}). Que la persona mire el perfil: si no está, «Reintentar» en su panel`,
+      }[v.que]}`;
+      if (confirmado !== true || !siguen.length) {
+        return [
+          `NO SE MANDÓ NADA. ${describir(post, dia.date)}:`, ...vistas.map(linea),
+          listas.length ? `Saldría AHORA en ${listas.map((v) => nombre(v.fila)).join(" y ")}, tal como está hoy en el calendario, y no se puede deshacer. Enséñaselo a la persona y, sólo con su sí, repite con confirmado: true.`
+            : siguen.length ? "Con confirmado: true queda corregida en la cola."
+              : vistas.some((v) => v.que === "corregir") ? "Corrígelo (editar_publicacion, poner_en_publicacion) y vuelve a llamar." : "",
+        ].filter(Boolean).join("\n");
+      }
+      // Lo que Instagram no acepta se convierte antes, como al programarla.
+      let actual = post;
+      let problema = "";
+      if (listas.some((v) => imagenesPorConvertir(post, v.fila, v.cuenta))) {
+        const cliente = await acceso.leerUno("clients", { id: cal.client_id });
+        const prep = await prepararYGuardar(env, acceso, { calendarId: cal.id, postId: id, redes: [...new Set(listas.map((v) => v.fila.red))], clienteId: cal.client_id, colorMarca: cliente?.primary_color || "#ffffff" });
+        problema = prep.problema ?? "";
+        actual = (await buscar(id)).post;
+      }
+      const hechas = [];
+      for (const v of vistas) {
+        if (!siguen.includes(v)) { hechas.push(linea(v)); continue; }
+        if (v.que === "lista" && imagenesPorConvertir(actual, v.fila, v.cuenta)) {
+          hechas.push(`· ${nombre(v.fila)}: NO se mandó: Instagram sólo acepta imágenes JPEG y no se pudieron convertir${problema ? ` (${problema})` : ""}`);
+          continue;
+        }
+        try {
+          if (v.que === "publicada" && !v.salida.porPostPeer) {
+            await marcarPublicada(acceso, v.fila, v.salida);
+            hechas.push(`· ${nombre(v.fila)}: ya había salido; quedó como publicada, sin mandar otra`);
+            continue;
+          }
+          const r = await reintentarFila(env, acceso, v.fila, { limpiarAvance: true });
+          hechas.push(`· ${nombre(v.fila)}: ${r.yaPublicada ? "ya había salido; quedó como publicada, sin mandar otra" : r.enCurso ? "ya estaba en camino: se sigue esa" : "saliendo ahora"}`);
+        } catch (e) {
+          if (!(e instanceof ErrorReintento)) throw e;
+          hechas.push(`· ${nombre(v.fila)}: NO se mandó. ${e.message}`);
+        }
+      }
+      await despertar(env, acceso.ownerId);
+      difundir(env, acceso.ownerId, { tipo: "publicacion", calId: cal.id, postId: id, por });
+      return [`${describir(post, dia.date)}:`, ...hechas, "Tarda un par de minutos: ver_cola dice cómo quedó. No lo repitas mientras tanto."].join("\n");
     },
 
     async crear_tarea({ cliente, titulo, fecha_limite: limite, para_hoy: hoy }) {

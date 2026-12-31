@@ -948,14 +948,27 @@ async function pasoFacebook(env, { cuenta, token, origen, carga, guardar, fila: 
 }
 
 /** Cuánto se busca en la página lo que se mandó sin respuesta: un video tarda en aparecer; una foto o un texto, no. */
-const VENTANA_FB_VIDEO_MS = 30 * 60_000;
-const VENTANA_FB_FEED_MS = 5 * 60_000;
+export const VENTANA_FB_VIDEO_MS = 30 * 60_000;
+export const VENTANA_FB_FEED_MS = 5 * 60_000;
 
 /** ¿Es el mismo texto? Sin mayúsculas ni espacios de más, por el principio (Facebook puede tocar enlaces o el final). */
 /** La hora de Graph («2026-10-01T12:00:05+0000»): el «+0000» sin dos puntos no lo lee cualquier motor. */
 const fechaGraph = (t) => Date.parse(String(t ?? "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
 const normalTexto = (t) => String(t ?? "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 80);
 export const mismoTextoFacebook = (a, b) => normalTexto(a) === normalTexto(b);
+
+/** Lo que hay en la página con el mismo texto, creado desde que se mandó: [{ id, enlace }], lo más antiguo primero. */
+export async function buscarEnFacebook(env, { token, pagina, texto, tipo, enviadoAt }) {
+  const esVideo = tipo === "video";
+  const desde = Date.parse(enviadoAt) - 2 * 60_000;
+  const r = await graph(env, token, esVideo ? `/${pagina}/videos` : `/${pagina}/published_posts`, {
+    params: { fields: esVideo ? "id,description,created_time" : "id,message,created_time,permalink_url", limit: 25 },
+  });
+  return (Array.isArray(r?.data) ? r.data : [])
+    .filter((x) => fechaGraph(x.created_time) >= desde && mismoTextoFacebook(esVideo ? x.description : x.message, texto))
+    .sort((a, b) => fechaGraph(a.created_time) - fechaGraph(b.created_time))
+    .map((x) => ({ id: String(x.id), enlace: esVideo ? `https://www.facebook.com/${pagina}/videos/${x.id}` : x.permalink_url || `https://www.facebook.com/${x.id}` }));
+}
 
 /**
  * Se mandó a Facebook y no llegó respuesta: ¿está en la página? Se miran los videos (o las publicaciones) creados desde
@@ -968,21 +981,14 @@ export const mismoTextoFacebook = (a, b) => normalTexto(a) === normalTexto(b);
 async function recuperarFacebook(env, { token, pagina, texto, carga, guardar, avisarCampana }) {
   const fb = carga.facebook;
   const esVideo = fb.tipo === "video";
-  const desde = Date.parse(fb.enviadoAt) - 2 * 60_000;
-  const r = await graph(env, token, esVideo ? `/${pagina}/videos` : `/${pagina}/published_posts`, {
-    params: { fields: esVideo ? "id,description,created_time" : "id,message,created_time,permalink_url", limit: 25 },
-  });
-  const iguales = (Array.isArray(r?.data) ? r.data : [])
-    .filter((x) => fechaGraph(x.created_time) >= desde && mismoTextoFacebook(esVideo ? x.description : x.message, texto))
-    .sort((a, b) => fechaGraph(a.created_time) - fechaGraph(b.created_time));
-  const enlaceDe = (x) => (esVideo ? `https://www.facebook.com/${pagina}/videos/${x.id}` : x.permalink_url || `https://www.facebook.com/${x.id}`);
+  const iguales = await buscarEnFacebook(env, { token, pagina, texto, ...fb });
   if (iguales.length) {
     const [primero] = iguales;
     carga.aviso = iguales.length === 1
       ? "La respuesta de Facebook se perdió, pero la publicación está en la página: no se mandó otra."
-      : `OJO: en la página de Facebook hay ${iguales.length} publicaciones iguales de esta pieza (${iguales.map(enlaceDe).join(" · ")}). Borra las que sobren.`;
+      : `OJO: en la página de Facebook hay ${iguales.length} publicaciones iguales de esta pieza (${iguales.map((x) => x.enlace).join(" · ")}). Borra las que sobren.`;
     anotarEnvio(carga, "facebook", `encontrada en la página (${iguales.length})`);
-    await guardar({ externo_id: String(primero.id), enlace: enlaceDe(primero), publicada_at: ahora() });
+    await guardar({ externo_id: String(primero.id), enlace: primero.enlace, publicada_at: ahora() });
     if (iguales.length > 1) {
       try { await avisarCampana?.(carga.aviso); } catch (x) { console.error("aviso de duplicado:", x); }
     }

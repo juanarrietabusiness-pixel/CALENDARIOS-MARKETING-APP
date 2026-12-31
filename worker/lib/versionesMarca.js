@@ -11,7 +11,7 @@
 //   kit       { pieza: valor | null }  las piezas del kit (paleta, reglas, plantillas…) que cambiaron
 //   catalogo  { lista, inventario }
 //   borrador  el borrador del estudio de mercado, o null
-//   nota      { id, titulo, texto, tipo, interna }  (la da guardar_en_cerebro: sólo se sabe cuál es al guardar)
+//   nota      { id, ruta, titulo, texto, tipo, interna }  (la dan guardar_en_cerebro y borrar_nota_cerebro)
 //
 // `recuperar` escribe por las mismas puertas de siempre (guardarKit, guardarCatalogo, guardarNota…): sus comprobaciones
 // siguen valiendo. Como pasa por aquí, también deja su versión: recuperar se puede deshacer.
@@ -72,9 +72,14 @@ export async function guardarVersion(acceso, clientId, { herramienta, resumen = 
   return id;
 }
 
+const notaEntera = (n) => ({ id: n.id, ruta: n.ruta, titulo: n.titulo, texto: n.texto, tipo: n.tipo, interna: Boolean(Number(n.interna)) });
+
+/** Una nota que se va a BORRAR: aquí sí lanza si no se pudo guardar, para no borrar lo que no se podría recuperar. */
+export const guardarNotaBorrada = (acceso, clientId, nota, datos) => guardarVersion(acceso, clientId, { ...datos, antes: { nota: notaEntera(nota) } });
+
 /** Una nota del cerebro que se reemplaza, entera. No puede tumbar el guardado: la nota nueva ya entró. */
 export async function guardarVersionDeNota(acceso, clientId, previa, datos) {
-  const nota = { id: previa.id, titulo: previa.titulo, texto: previa.texto, tipo: previa.tipo, interna: Boolean(Number(previa.interna)) };
+  const nota = notaEntera(previa);
   await guardarVersion(acceso, clientId, { ...datos, antes: { nota } }).catch((e) => console.error("versiones: no se pudo guardar la nota de antes", clientId, e));
 }
 
@@ -123,9 +128,9 @@ export async function recuperar(env, acceso, clientId, { antes }) {
   if (antes.catalogo) await guardarCatalogo(env, acceso, await cliente(), antes.catalogo.lista, { inventario: antes.catalogo.inventario });
   if ("borrador" in antes) await guardarBorrador(acceso, await cliente(), antes.borrador);
   if (antes.nota) {
-    const { id, ...nota } = antes.nota;
+    const { id, ruta, ...nota } = antes.nota;
     const sigue = await acceso.leerUno("cerebro_notas", { id, client_id: clientId });
-    const r = await guardarNota(env, acceso, clientId, { ...nota, ...(sigue ? { id } : {}) });
+    const r = await guardarNota(env, acceso, clientId, { ...nota, ...(sigue ? { id } : {}) }, { rutaDeAntes: ruta });
     return { previa: r.previa };
   }
   return { previa: null };
