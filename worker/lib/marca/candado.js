@@ -16,6 +16,7 @@
 import { uuid, ahora } from "../ids.js";
 import { avisar } from "../equipo.js";
 import { difundir } from "../vivo.js";
+import { avisarPropuesta } from "../telegram.js";
 
 const leerJSON = (t, d) => { try { return typeof t === "string" ? JSON.parse(t) : (t ?? d); } catch { return d; } };
 /** El sí de la persona. Las conexiones con el esquema de antes mandan los booleanos como texto. */
@@ -121,6 +122,7 @@ export async function proponer(env, acceso, usuario, { nombre, argumentos = {}, 
     enlace: cliente ? `/cliente/${cliente.id}/marca/kit#propuestas` : "/ajustes#propuestas",
   });
   difundir(env, acceso.ownerId, { tipo: "marca:propuestas", clientId: cliente?.id ?? null, por });
+  await avisarPropuesta(env, acceso, fila, { cliente, detalle: String(detalle).split("; ").join("\n") });
   return [
     `PROPUESTO, NO APLICADO: ${resumen}.`,
     `Los cambios de la marca${cliente ? ` de ${cliente.name}` : ""} sólo los aprueba ${usuario?.empresa ? "quien administra este espacio" : "quien lleva la agencia"}: le llegó el aviso y lo verá en Marca → Estilos (Cambios propuestos). Díselo así a la persona: queda pendiente de aprobación, no está guardado todavía. No lo repitas ni busques otro camino para guardarlo.`,

@@ -12,6 +12,7 @@
 //   · Si la publicación cambió después de responder (su texto, sus archivos, su día en el panel), vuelve a salir por revisar.
 // ============================================================
 
+import { mediosDe } from "./publicacion.js";
 import { correccionDeLaAgencia, pedirAprobacion, huellaPieza } from "./aprobacion.js";
 
 const SIN_TEXTO = "Pidió un cambio en la revisión, sin decir cuál: pregúntale.";
@@ -49,6 +50,31 @@ export function respuestaDeAgencia(post) {
     return { tipo: null, estado: "cambios", comentario: post.cambiosPedidos, revisor: "", timestamp: post.cambiosAt || "", suggestedDescripcion: null, suggestedGuion: null };
   }
   return null;
+}
+
+/**
+ * Lo que aprueba un «sí» al mes entero (Telegram): lo que falta por revisar y lo corregido después de pedir un cambio.
+ * Lo que tiene un cambio pedido y sin hacer, no. → { piezas: [{ id, fecha, formato, titulo, conPieza }], conCambios }. Pura.
+ */
+export function porAprobarDelMes(days = []) {
+  const piezas = [];
+  let conCambios = 0;
+  for (const d of days ?? []) for (const p of d?.posts ?? []) {
+    if (!p || p.status === "published") continue;
+    const r = respuestaDeAgencia(p);
+    if (r?.estado === "aprobado") continue;
+    if (r && !cambioTrasRevisar(p)) { conCambios += 1; continue; }
+    piezas.push({ id: p.id, fecha: String(d.date ?? ""), formato: p.format ?? "post", titulo: String(p.title || p.idea || "Sin título").replace(/\s+/g, " ").slice(0, 70), conPieza: mediosDe(p).length > 0 });
+  }
+  return { piezas, conCambios };
+}
+
+/** Lo que identifica esa versión: si cambia el texto, un archivo, el día o la hora de una pieza, ya no es la que se enseñó. Pura. */
+export function versionDelMes(days = []) {
+  const ids = new Set(porAprobarDelMes(days).piezas.map((p) => p.id));
+  return (days ?? []).flatMap((d) => (d?.posts ?? []).filter((p) => ids.has(p?.id)).map((p) => [
+    p.id, d.date, p.publishTime ?? "", p.format ?? "", p.title ?? "", p.idea ?? "", huellaPieza(p), mediosDe(p).map((m) => m.src),
+  ]));
 }
 
 /** Cómo va la revisión de la agencia en un mes → { total, aprobadas, cambios, corregidas, faltan }. Lo publicado no cuenta. Pura. */

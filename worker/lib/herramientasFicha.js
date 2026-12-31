@@ -18,6 +18,7 @@ import { kitDe, guardarKit } from "./estudio/kit.js";
 import { ErrorEstudio } from "./estudio/trabajos.js";
 import { aBase64 } from "./estudio/gemini.js";
 import { aplicarIdentidad } from "./marca/logo.js";
+import { avisarEstudio } from "./telegram.js";
 import { leerMercado, guardarCatalogo, guardarBorrador, ErrorMercado } from "./mercado.js";
 import { esencialDe, guardarEsencial } from "./esencial.js";
 import { guardarVersionDeNota, listarVersiones, partesDe, recuperar } from "./versionesMarca.js";
@@ -440,9 +441,11 @@ export function crearHerramientasFicha({ env, acceso, resolverCliente, usuario }
       return deLaCasa(async () => {
         const quedo = await guardarBorrador(acceso, c, nuevo);
         difundir(env, acceso.ownerId, { tipo: "estudio", clientId: c.id, por });
+        const enTelegram = await avisarEstudio(env, acceso, c);
         return [
           `Guardado en el BORRADOR del estudio de ${c.name}${g ? `: lo general (${Object.keys(g).join(", ")})` : ""}${tocados.length ? `${g ? " y" : ":"} ${tocados.join(", ")}` : ""}. NO está aprobado: el calendario sigue usando lo de antes hasta que la persona lo revise y lo apruebe en Marca → Cerebro → Estudio de mercado.`,
           quedo.general ? "" : "Falta lo general (un resumen o un perfil): sin eso no se puede aprobar.",
+          enTelegram ? "A quien aprueba le llegó a su Telegram, con los botones para aprobarlo o rechazarlo." : "",
           "El borrador de antes, con recuperar_version.",
         ].filter(Boolean).join("\n");
       });

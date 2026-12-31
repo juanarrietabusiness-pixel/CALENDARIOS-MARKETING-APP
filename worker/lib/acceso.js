@@ -176,6 +176,8 @@ export const TABLAS_CON_DUENO = Object.freeze([
   // importantes en el teléfono. La salud del cron y de los proveedores es de TODO el servidor: tabla `salud`, abajo.
   "avisos_dados",
   "push_suscripciones",
+  // Aprobar por Telegram (worker/lib/telegram.js): el chat de quien aprueba y lo que se le mandó.
+  "telegram_vinculos", "telegram_avisos",
   // «Programar lo aprobado» como encargo del servidor (worker/lib/programarServidor.js): lo que falta preparar y programar.
   "programar_lotes",
   // Del equipo. Tienen dueño como las demás: la lista de miembros de un
@@ -236,6 +238,7 @@ export const TABLAS_CON_CLIENTE = Object.freeze([
   "edicion_actas", "edicion_propuestas",
   "anuncios_borradores",
   "marca_propuestas",
+  "telegram_avisos",
   "versiones_marca",
   "postpeer_perfiles",
   "rubro_ajustes", "rubro_piezas",
@@ -932,6 +935,13 @@ export async function cuentasPorExterno(db, red, externos) {
     .all();
   return results ?? [];
 }
+
+/**
+ * De qué espacio es un aviso de Telegram, y quién pidió un código para vincular su chat: el bot llama sin sesión y sólo
+ * trae ese id o ese código. Lo demás se lee y se escribe con `crearAcceso(db, owner_id)`.
+ */
+export const avisoDeTelegram = (db, id) => db.prepare("select id, owner_id from telegram_avisos where id = ?").bind(String(id)).first();
+export const vinculoPorCodigo = (db, hash) => db.prepare("select id, owner_id, codigo_hasta from telegram_vinculos where codigo_hash = ?").bind(String(hash)).first();
 
 /**
  * Las filas de la cola de TikTok que esperan a la publicación `postId` de

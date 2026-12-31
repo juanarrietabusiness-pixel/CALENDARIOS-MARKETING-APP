@@ -1449,6 +1449,7 @@ worker/
   lib/
     reintentar.js         Volver a intentar lo que FALLÓ en la cola: `reintentarFila` (el botón de la pantalla y Claude),
                           `comprobarSalida` (¿salió de verdad?, sólo lee) y `revisarReintento` (y qué hay que corregir antes)
+    telegram.js           Aprobar por Telegram: qué se manda (cambio de marca, estudio, mes) y la huella de cada versión
     programarServidor.js  Programar desde el SERVIDOR: `prepararYProgramar` (una publicación: Container + cola; Claude), el
                           LOTE (`programar_lotes`: un paso = una publicación, la bomba del espacio, el cron de respaldo y la
                           pantalla que lo sigue), su aviso al cerrarse, «Programar al aprobar» de varias, /api/publicar/lotes
@@ -1473,6 +1474,7 @@ En `src/lib/`:
 ```
 En `src/components/`:
 ```
+    TelegramAprobar.jsx   Ajustes → Salud y avisos → «Aprobar por Telegram»: conectar el chat, probar y los pasos para crear el bot
     SeccionSalud.jsx      Ajustes → «Salud y avisos» (lazy, con SeccionSalud.css): «Recibir avisos en este dispositivo» (todos;
                           el aviso del iPhone sin instalar) y, para el administrador, la salud del sistema: cada tarea del cron,
                           cada proveedor con su saldo y cada integración del espacio, plegadas si van bien
@@ -1493,6 +1495,7 @@ En `worker/rutas/`:
 ```
     firma.js              /api/firma: Ajustes → Tu marca (0094): el nombre y el logo de una empresa (la agencia: 403)
     salud.js              /api/salud (sólo el administrador): el estado del cron, los proveedores y las integraciones; /saldos
+    telegram.js           /api/telegram (conectar, prueba, quitar) y el webhook de los botones: decide como la pantalla, y sólo lo que se enseñó
     push.js               /api/avisos/push: la llave pública, suscribir este dispositivo, quitar y el aviso de prueba
 ```
 En `worker/lib/estudio/render.js` (línea existente), añadir: «… y `barrerRendersVencidos` (el cron, cada 5 minutos)».
@@ -1728,6 +1731,7 @@ worker/rutas/
 tests/migracion/edicionPantalla.test.js  /api/edicion contra D1: lo que ve cada quien
 tests/migracion/configYouTube.test.js  La «Configuración de YouTube»: lo vacío y lo propio, los huecos que no dejan programar, el
                           cuerpo de PostPeer y las listas del canal
+tests/migracion/telegram.test.js  Aprobar por Telegram: sólo su chat, sólo la versión enseñada, una sola vez
 tests/migracion/reintentarYBorrarMcp.test.js  Por MCP: reintentar sin publicar doble y borrar una nota que se puede recuperar
 tests/migracion/reintentarPostPeer.test.js  «Reintentar» pregunta antes a PostPeer: ya salió, en camino, no está, sin
                           respuesta, fallida; yaEnPostPeer (clave, archivo, texto) y la clave de TikTok
@@ -1805,6 +1809,7 @@ tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la fo
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
 migraciones/d1/0107_whatsapp_anuncios.sql  anuncios_clientes.whatsapp_anuncios: el número de WhatsApp de los anuncios de cada cliente
 migraciones/d1/0110_enlace_de_revision.sql  calendars.revision_token: el enlace para que la agencia revise el mes antes que el cliente
+migraciones/d1/0112_telegram.sql  telegram_vinculos (el chat de quien aprueba) y telegram_avisos (cada mensaje, con la huella de lo que enseñó)
 migraciones/d1/0111_varias_cuentas_anuncios.sql  Varias cuentas publicitarias por cliente: `clave`, anuncios_cuentas y `cuenta_id`
 migraciones/d1/0109_versiones_marca.sql  versiones_marca: el valor de ANTES de cada cambio de marca hecho por Claude, para recuperarlo
 migraciones/d1/0108_copias_mes.sql  calendars.copias_de: la versión del mes cuyas copias ligeras (y cuadros de video) ya están hechas

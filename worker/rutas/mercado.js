@@ -31,6 +31,7 @@
 // ============================================================
 
 import { json, error, cuerpo, noEncontrado } from "../lib/respuesta.js";
+import { cerrarEnTelegram } from "../lib/telegram.js";
 import { ErrorIA } from "../lib/cerebro/ia.js";
 import { contenidoDe, traerPublicacion, traerEnlace, ErrorCompetencia } from "../lib/competencia.js";
 import {
@@ -82,7 +83,11 @@ export async function rutasMercado(req, env, { acceso, partes, metodo }) {
       const d = (await cuerpo(req)) ?? {};
       return json({ borrador: await guardarBorrador(acceso, cliente, d.borrador ?? null) });
     }
-    if (a === "estudio" && b === "aprobar" && metodo === "POST") return json(await aprobarEstudio(env, acceso, cliente));
+    if (a === "estudio" && b === "aprobar" && metodo === "POST") {
+      const r = await aprobarEstudio(env, acceso, cliente);
+      await cerrarEnTelegram(env, acceso, "estudio", cliente.id, "Aprobado en el calendario.");
+      return json(r);
+    }
 
     if (a === "referencias" && !b && metodo === "POST") {
       const d = (await cuerpo(req)) ?? {};

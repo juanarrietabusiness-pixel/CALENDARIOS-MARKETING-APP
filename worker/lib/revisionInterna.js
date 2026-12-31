@@ -16,7 +16,7 @@ import { json, error } from "./respuesta.js";
 import { calendarioDeRevision } from "./publico.js";
 import { cambiarCalendario } from "./estudio/ponerEnPost.js";
 import { aprobacionVigente } from "../../src/lib/aprobacion.js";
-import { conRevisionDeAgencia } from "../../src/lib/revisionAgencia.js";
+import { conRevisionDeAgencia, porAprobarDelMes } from "../../src/lib/revisionAgencia.js";
 
 const PREFIJO = "rev";
 export const esDeRevision = (t) => typeof t === "string" && t.startsWith(PREFIJO);
@@ -39,7 +39,28 @@ async function responder(env, token, { postIds, estado, comentario = "", revisor
   if (!["aprobado", "cambios"].includes(estado) || !ids.length || ids.length > 100 || ids.some((x) => typeof x !== "string" || !x || x.length > 200)) return error("Respuesta inválida", 400);
   const cal = await calendarioDeRevision(env.DB, token);
   if (!cal) return error("Enlace inválido o caducado", 400);
-  const acceso = crearAcceso(env.DB, cal.owner_id);
+  const { hallados, aviso, t } = await escribirRespuesta(env, crearAcceso(env.DB, cal.owner_id), cal, { idsDe: () => ids, estado, comentario, revisor });
+  if (hallados !== ids.length) return error("El elemento no pertenece a este calendario", 400);
+  // 503: la página la guarda en el teléfono y la vuelve a mandar sola.
+  if (aviso) return error("El mes se estaba guardando a la vez", 503);
+  return json({ ok: true, estado, fecha: t });
+}
+
+/**
+ * «Aprobar» el mes desde Telegram: todo lo que falta por revisar, sólo si `comprobar(days)` dice que es lo que se enseñó.
+ * Como el enlace: no cuenta como del cliente ni programa nada. → { aprobadas } | { cambio: true } | { aviso }.
+ */
+export async function aprobarMesDeAgencia(env, acceso, cal, { revisor = "", comprobar }) {
+  let distinto = false;
+  const r = await escribirRespuesta(env, acceso, cal, {
+    estado: "aprobado", revisor,
+    idsDe: async (days) => { distinto = !(await comprobar(days)); return distinto ? [] : porAprobarDelMes(days).piezas.map((p) => p.id); },
+  });
+  return distinto ? { cambio: true } : r.aviso ? { aviso: r.aviso } : { aprobadas: r.hallados };
+}
+
+/** `idsDe(days)`: cuáles, mirando el mes que se va a escribir (otra persona pudo guardar entremedias). */
+async function escribirRespuesta(env, acceso, cal, { idsDe, estado, comentario = "", revisor = "" }) {
   const [respuestas, cola] = await Promise.all([
     acceso.leer("approvals", { calendar_id: cal.id }),
     acceso.leerColumnas("publicaciones_programadas", ["post_id", "estado"], { calendar_id: cal.id }),
@@ -51,8 +72,10 @@ async function responder(env, token, { postIds, estado, comentario = "", revisor
   const r = await cambiarCalendario(env, acceso, {
     clienteId: cal.client_id, calendarId: cal.id,
     por: { userId: "revision", nombre: String(revisor || "Revisión de la agencia").slice(0, 120), color: "#1E90FF", tab: null },
-    cambiar: (mes) => {
+    cambiar: async (mes) => {
       hallados = 0;
+      const ids = await idsDe(mes.days);
+      if (!ids.length) return null;
       return {
         ...mes,
         days: mes.days.map((d) => ({
@@ -69,10 +92,7 @@ async function responder(env, token, { postIds, estado, comentario = "", revisor
       };
     },
   });
-  if (hallados !== ids.length) return error("El elemento no pertenece a este calendario", 400);
-  // 503: la página la guarda en el teléfono y la vuelve a mandar sola.
-  if (r.aviso) return error("El mes se estaba guardando a la vez", 503);
-  return json({ ok: true, estado, fecha: t });
+  return { hallados, aviso: r.aviso, t };
 }
 
 /** Las escrituras de la página con un testigo de revisión. `que`: la parte de la dirección tras el testigo. */

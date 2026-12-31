@@ -342,10 +342,12 @@ async function documentoEnDrive(env, acceso, cliente, estudio, catalogo) {
   }
 }
 
-/** Aprueba el borrador: pasa a vigente, se escribe en el cerebro y se guarda en Drive. */
-export async function aprobarEstudio(env, acceso, cliente) {
+/** Aprueba el borrador: pasa a vigente, se escribe en el cerebro y se guarda en Drive. `comprobar(borrador)`: ¿es el que se enseñó? */
+export async function aprobarEstudio(env, acceso, cliente, { comprobar = null } = {}) {
   const { catalogo, borrador } = await leerMercado(acceso, cliente.id);
   if (!borrador?.general) throw new ErrorMercado("No hay un estudio por aprobar: falta al menos el estudio general.", 409);
+  // Telegram: sólo la versión que se le enseñó a quien aprueba.
+  if (comprobar && !(await comprobar(borrador))) throw new ErrorMercado("El borrador cambió: revísalo otra vez.", 409);
   // Sólo los productos que siguen en el catálogo: uno que se quitó no deja su estudio en el cerebro.
   const vigentes = new Set(productosActivos(catalogo).map((p) => p.id));
   const productos = Object.fromEntries(Object.entries(borrador.productos).filter(([id]) => vigentes.has(id)));
