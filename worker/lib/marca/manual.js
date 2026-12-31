@@ -58,6 +58,8 @@ const corto = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " ").trim();
  */
 export const EXENTAS_PUERTA = Object.freeze(new Set([
   "crear_tarea", "completar_tarea", "enlace_de_revision", "historias_automaticas", "anadir_idea", "cancelar_programacion",
+  // Manda otra vez lo que ya pasó por la puerta al crearse; no escribe contenido.
+  "reintentar_publicacion",
   "mover_a_papelera", "recuperar_de_papelera", "vaciar_papelera", "borrar_carpeta", "ordenar_galeria",
   "guardar_numeros_negocio", "acta_de_edicion", "previsualizar_voz",
   "temporada", "plan_semanal", "fechas_del_negocio",

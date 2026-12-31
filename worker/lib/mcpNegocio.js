@@ -258,14 +258,15 @@ const FACHADA = [
     },
   },
   {
-    name: "programar", annotations: sale, usa: ["programar_publicacion", "programar_lo_aprobado", "cancelar_programacion"],
-    description: "Deja que salga sola en sus redes a su hora: una publicación, o todo lo aprobado de un mes. ya: se publica AHORA (no se deshace; primero dice qué saldría). cancelar: la saca de la cola. Sólo con su sí.",
-    campos: { hacer: UNO(["una", "aprobadas", "ya", "cancelar"]), publicacion_id: POST, redes: L("Por defecto, las suyas."), mes: MES, confirmado: CONFIRMADO },
+    name: "programar", annotations: sale, usa: ["programar_publicacion", "programar_lo_aprobado", "cancelar_programacion", "reintentar_publicacion"],
+    description: "Deja que salga sola en sus redes a su hora: una publicación, o todo lo aprobado de un mes. ya: se publica AHORA (no se deshace; primero dice qué saldría). cancelar: la saca de la cola. reintentar: una que falló (mira antes si salió). Sólo con su sí.",
+    campos: { hacer: UNO(["una", "aprobadas", "ya", "cancelar", "reintentar"]), publicacion_id: POST, redes: L("Por defecto, las suyas."), mes: MES, confirmado: CONFIRMADO },
     requiere: ["hacer"],
     hacer(a, { ej }) {
       if (a.hacer === "aprobadas") return ej("programar_lo_aprobado", { cliente: a.cliente, mes: a.mes });
       if (!a.publicacion_id) return falta("Falta publicacion_id (sale en ver_calendario).");
       if (a.hacer === "cancelar") return ej("cancelar_programacion", { publicacion_id: a.publicacion_id });
+      if (a.hacer === "reintentar") return ej("reintentar_publicacion", { publicacion_id: a.publicacion_id, confirmado: a.confirmado });
       return ej("programar_publicacion", { publicacion_id: a.publicacion_id, redes: a.redes, ...(a.hacer === "ya" ? { ahora: true, confirmado: a.confirmado } : {}) });
     },
   },
@@ -305,17 +306,18 @@ const FACHADA = [
     },
   },
   {
-    name: "recordar", annotations: escribe, usa: ["guardar_en_cerebro", "guardar_estilo", "lexico_de_marca", "proponer_nota_cerebro"],
+    name: "recordar", annotations: escribe, usa: ["guardar_en_cerebro", "borrar_nota_cerebro", "guardar_estilo", "lexico_de_marca", "proponer_nota_cerebro"],
     description: "Guarda algo del negocio para siempre (qué vende, precios, cómo habla, una regla, un estilo). Enséñaselo antes; con su sí, confirmado.",
     campos: {
-      titulo: T(), texto: T("Completo y limpio."), tipo: UNO(["nota", "pautas", "decision", "marca"], "pautas: cómo escribir, siempre."), nota: T("Para reemplazar una: su título."),
+      titulo: T(), texto: T("Completo y limpio."), tipo: UNO(["nota", "pautas", "decision", "marca"], "pautas: cómo escribir, siempre."), nota: T("Para reemplazar una: su título."), borrar: SI("Borra «nota»: su dato ya no vale."),
       interna: SI("Costos o márgenes: nunca sale en lo que se publica."), estilo: O("Un estilo de pieza: { nombre, tipo, reglas… }, como lo da mi_marca con estilos."), palabras: L("Palabras que se dicen siempre de una forma.", O()), confirmado: CONFIRMADO,
     },
     hacer(a, { ej }) {
       if (a.estilo) return ej("guardar_estilo", { cliente: a.cliente, estilo: a.estilo });
       if (a.palabras) return ej("lexico_de_marca", { cliente: a.cliente, reglas: a.palabras });
+      if (a.borrar) return a.nota ? ej("borrar_nota_cerebro", { cliente: a.cliente, nota: a.nota, confirmado: a.confirmado }) : falta("¿Qué nota se borra? Su título, en nota.");
       if (!a.titulo || !a.texto) return falta("Hacen falta el título y el texto de lo que se guarda.");
-      return ej("guardar_en_cerebro", sin(a, "estilo", "palabras"));
+      return ej("guardar_en_cerebro", sin(a, "estilo", "palabras", "borrar"));
     },
   },
   {
@@ -456,7 +458,7 @@ const NOMBRE_CORTO = Object.freeze({
   generar_musica: "musica (crear)", publicar_con_musica: "musica (poner)", musicas: "musica (ver)",
   revisar_campanas: "ver_anuncios (revision)", plan_de_campanas: "ver_anuncios (plan)", borradores_de_anuncios: "ver_anuncios (borradores)", revisar_borrador_anuncios: "ver_anuncios (revisar_borrador)", buscar_para_anuncios: "ver_anuncios (con que)",
   plan_a_borrador_anuncios: "cambiar_anuncios (borrador_del_plan)", editar_borrador_anuncios: "cambiar_anuncios (editar_borrador)", agregar_anuncio: "cambiar_anuncios (agregar)", crear_publico: "cambiar_anuncios (publico)", crear_formulario_anuncios: "cambiar_anuncios (formulario)", piezas_a_borrador_anuncios: "cambiar_anuncios (piezas_a_borrador)", crear_campana_anuncios: "cambiar_anuncios (crear)",
-  programar_lo_aprobado: "programar (aprobadas)", cancelar_programacion: "programar (cancelar)", programar_publicacion: "programar (una)",
+  programar_lo_aprobado: "programar (aprobadas)", cancelar_programacion: "programar (cancelar)", reintentar_publicacion: "programar (reintentar)", borrar_nota_cerebro: "recordar (borrar)", programar_publicacion: "programar (una)",
   crear_publicacion: "publicacion (crear)", mover_publicacion: "publicacion (mover)", eliminar_publicacion: "publicacion (quitar)",
   recuperar_de_papelera: "papelera (recuperar)", mover_a_papelera: "papelera", proponer_angulos: "mi_mercado (proponer)", ajustar_plan_campanas: "cambiar_anuncios (plan)",
   estilos_de_marca: "mi_marca (estilos)", temporada: "recordar", escribir_textos_anuncios: "guardar_textos (con anuncio)",

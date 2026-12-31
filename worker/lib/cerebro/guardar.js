@@ -10,6 +10,7 @@
 import { uuid, ahora } from "../ids.js";
 import { limpiarNota, derivados, slug, rutaUnica, editadaTrasGuardar, textoEditado, huellaSeccion, MAX_NOTAS_POR_CLIENTE } from "./notas.js";
 import { actualizarIndice } from "./cerebro.js";
+import { marcarNoTraer } from "./sincronizar.js";
 
 /** Lo que no se puede guardar, con su estado (400 lo pedido, 404 la nota no está, 409 el tope de notas). */
 export class ErrorNota extends Error {
@@ -45,9 +46,13 @@ export async function prepararNota(acceso, clienteId, entrada = {}) {
  * Crea (sin `entrada.id`) o reemplaza (con él) una nota del cerebro de `clienteId` y pone al día su índice.
  * `entrada`: { id?, titulo, texto, tipo, interna, origen?, fuente? }. Lanza `ErrorNota`.
  * → { guardada (la fila tal como quedó en D1), previa (la de antes, o null) }.
+ * `rutaDeAntes`: al recuperar una nota borrada, vuelve a SU ruta si sigue libre (los [[enlaces]] y el motor la buscan ahí).
  */
-export async function guardarNota(env, acceso, clienteId, entrada = {}) {
-  const { nota, previa, ruta } = await prepararNota(acceso, clienteId, entrada);
+export async function guardarNota(env, acceso, clienteId, entrada = {}, { rutaDeAntes = "" } = {}) {
+  const plan = await prepararNota(acceso, clienteId, entrada);
+  const { nota, previa } = plan;
+  const vuelve = !previa && rutaDeAntes && !(await acceso.leerUno("cerebro_notas", { client_id: clienteId, ruta: rutaDeAntes }));
+  const ruta = vuelve ? rutaDeAntes : plan.ruta;
   const t = ahora();
   const fila = {
     id: previa?.id ?? uuid(), client_id: clienteId, ruta, ...nota, ...derivados(nota.texto),
@@ -84,4 +89,15 @@ export async function guardarNota(env, acceso, clienteId, entrada = {}) {
   }
   await actualizarIndice(env, acceso, clienteId, ruta, guardada);
   return { guardada, previa };
+}
+
+/**
+ * Borra una nota (la fila entera, ya leída) y la quita del índice: la pantalla y `borrar_nota_cerebro` de Claude. Si viene
+ * de GitHub, no se vuelve a traer al actualizar (se deshace en «No se traen de GitHub»): antes volvía sola. → noTraer.
+ */
+export async function borrarNota(env, acceso, clienteId, nota, por = "") {
+  const noTraer = await marcarNoTraer(acceso, clienteId, nota, por);
+  await acceso.borrar("cerebro_notas", { id: nota.id, client_id: clienteId });
+  await actualizarIndice(env, acceso, clienteId, nota.ruta, null);
+  return noTraer;
 }

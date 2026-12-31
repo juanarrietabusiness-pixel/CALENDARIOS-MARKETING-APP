@@ -36,6 +36,7 @@ export const CANDADO = Object.freeze({
   guardar_estructura: () => true,
   eliminar_estructura: () => true,
   guardar_en_cerebro: (a) => a.confirmado === true,
+  borrar_nota_cerebro: (a) => dicho(a.confirmado),
   guardar_estilo: () => true,
   quitar_estilo: () => true,
   // Corregir los datos y el kit (worker/lib/herramientasFicha.js): sin `confirmado` sólo enseñan lo que cambiaría.
@@ -47,7 +48,7 @@ export const CANDADO = Object.freeze({
 });
 
 /** Las que saben decir qué cambiarían llamadas sin `confirmado`: se comprueban así ANTES de proponer. */
-export const CON_PREVIA = Object.freeze(new Set(["ficha_del_cliente", "kit_de_marca", "plantilla_de_diseno", "corregir_catalogo", "recuperar_version"]));
+export const CON_PREVIA = Object.freeze(new Set(["ficha_del_cliente", "kit_de_marca", "plantilla_de_diseno", "corregir_catalogo", "recuperar_version", "borrar_nota_cerebro"]));
 
 /** Si esta llamada cambia la marca (y por eso se propone en vez de hacerse). Pura. */
 export function pideCandado(nombre, argumentos = {}) {
@@ -78,6 +79,7 @@ const QUE = Object.freeze({
   guardar_estructura: "guardar una estructura de guion (de toda la agencia)",
   eliminar_estructura: "quitar una estructura de guion (de toda la agencia)",
   guardar_en_cerebro: "guardar una nota en el cerebro",
+  borrar_nota_cerebro: "borrar una nota del cerebro",
   guardar_estilo: "guardar un estilo de la marca",
   quitar_estilo: "quitar un estilo de la marca",
   ficha_del_cliente: "corregir los datos del cliente",

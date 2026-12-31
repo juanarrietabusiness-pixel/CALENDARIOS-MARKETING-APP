@@ -1056,3 +1056,9 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   después de ese desvío. `revisionAgencia` no puede entrar en `diaParaCliente`.
 - **Apagar las historias automáticas no vacía la cola** (`historias_automaticas` por MCP, o Producción → Historias automáticas): lo que ya
   está programado sale. Quitarlo es otra decisión.
+- **Reintentar por Claude comprueba ANTES en cada red; la pantalla no** (`reintentar_publicacion`, worker/lib/reintentar.js; pedido de Juan,
+  2026-12-30). En la pantalla, quien pulsa «Reintentar» ya miró el perfil; Claude no puede mirarlo. PostPeer: su lista. Facebook: se busca
+  el mismo texto en la página (`buscarEnFacebook`). Instagram: el contenedor dice `PUBLISHED`. YouTube: la sesión de subida. Lo que no se
+  puede saber (una historia de Facebook sin respuesta, la red no contesta, un envío de hace minutos) NO se manda y no hay forma de forzarlo
+  por MCP. Se comprueba con el texto que se MANDÓ (`carga.post`), no con el corregido. Al reintentar se sueltan `carga.hijos` y
+  `carga.tanda`: con ellos la cola no relee la publicación y saldría la de antes de corregirla. Sin probar contra las redes reales.
