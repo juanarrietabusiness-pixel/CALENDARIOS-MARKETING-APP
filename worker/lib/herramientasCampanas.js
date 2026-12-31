@@ -21,6 +21,7 @@
 // herramientasServidor.js (el ciclo de siempre si mcp.js los cargara de una vez).
 // ============================================================
 
+import { conParametroCuenta } from "../../src/lib/cuentasAnuncios.js";
 import { hoyDe } from "./configIA.js";
 import { difundir } from "./vivo.js";
 import {
@@ -203,7 +204,7 @@ export const DEFINICIONES_CAMPANAS = Object.freeze([
     },
     annotations: escribe,
   },
-]);
+].map(conParametroCuenta));
 
 // ------------------------------------------------------------
 // En texto

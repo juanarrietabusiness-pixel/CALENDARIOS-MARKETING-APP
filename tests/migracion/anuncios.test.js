@@ -211,11 +211,11 @@ describe("cuentas publicitarias", () => {
     expect(despues.cuentas.find((c) => c.externoId === "act_111")).toMatchObject({ clientId: "c1", moneda: "USD", minimoDiario: 100 });
   });
 
-  it("una cuenta por cliente: asignar otra deja libre la anterior", async () => {
+  it("asignar otra cuenta no quita la que ya tenía (0111)", async () => {
     await conCuenta();
     await pedir(JEFE, `/cuentas/${JEFE}:act_222`, { method: "PUT", body: { clientId: "c1" } });
     const { cuentas } = await (await pedir(JEFE, "/estado")).json();
-    expect(cuentas.find((c) => c.externoId === "act_111").clientId).toBeNull();
+    expect(cuentas.find((c) => c.externoId === "act_111").clientId).toBe("c1");
     expect(cuentas.find((c) => c.externoId === "act_222").clientId).toBe("c1");
   });
 

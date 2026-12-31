@@ -23,6 +23,7 @@
 // relativo, que en la aplicación vale tal cual.
 // ============================================================
 
+import { cuentasDelCliente, claveDe } from "./cuentasAnuncios.js";
 import { difundir } from "./vivo.js";
 import { ahora } from "./ids.js";
 import { MONTHS } from "../../src/constants.js";
@@ -262,9 +263,10 @@ export function crearHerramientasEquipo({ env, acceso, resolverCliente, usuario,
       const c = await resolverCliente(cliente);
       if (mes && !MES.test(String(mes))) throw new ErrorEquipo("El mes va como AAAA-MM (por ejemplo, 2026-10).");
       const columnas = ["id", "mes", "estado", "error", "testigo", "compartido", "automatico", "updated_at"];
-      const [redes, anuncios] = await Promise.all([
+      const [redes, anuncios, cuentas] = await Promise.all([
         acceso.leerColumnas("informes", columnas, { client_id: c.id }, "mes desc", 24),
-        acceso.leerColumnas("informes_anuncios", columnas, { client_id: c.id }, "mes desc", 24),
+        acceso.leerColumnas("informes_anuncios", [...columnas, "cuenta_id"], { client_id: c.id }, "mes desc", 24),
+        cuentasDelCliente(acceso, c.id),
       ]);
       if (!redes.length && !anuncios.length) {
         return `${c.name} no tiene informes todavía. El mensual se genera en Resultados → Informes; el de anuncios, en Anuncios → Informe (los dos pueden salir solos el día 1).`;
@@ -273,7 +275,9 @@ export function crearHerramientasEquipo({ env, acceso, resolverCliente, usuario,
       const linea = (tabla) => (f) => {
         const estado = f.estado === "error" ? `falló${f.error ? `: ${corto(f.error, 160)}` : ""}` : f.estado === "generando" ? "generándose" : "listo";
         const compartido = Number(f.compartido) === 1 && f.testigo ? `compartido → ${url(`${ruta[tabla]}?t=${encodeURIComponent(f.testigo)}`)}` : "sin compartir";
-        return `· ${f.mes} · ${estado}${f.estado === "listo" ? ` · ${compartido}` : ""}${Number(f.automatico) === 1 ? " · salió solo" : ""}`;
+        // Con varias cuentas publicitarias, el informe de anuncios es uno por cuenta (0111): se dice cuál.
+        const cual = "cuenta_id" in f && cuentas.length > 1 ? ` · cuenta «${cuentas.find((x) => claveDe(x) === f.cuenta_id)?.nombre ?? (f.cuenta_id || "anterior")}»` : "";
+        return `· ${f.mes}${cual} · ${estado}${f.estado === "listo" ? ` · ${compartido}` : ""}${Number(f.automatico) === 1 ? " · salió solo" : ""}`;
       };
       const salida = [`INFORMES DE ${c.name.toUpperCase()}`];
       salida.push("", `MENSUAL DE REDES (${redes.length}):`, ...(redes.length ? redes.map(linea("informes")) : ["· ninguno"]));
@@ -282,13 +286,16 @@ export function crearHerramientasEquipo({ env, acceso, resolverCliente, usuario,
       if (mes) {
         salida.push("", `EL ANÁLISIS DE ${mes}:`);
         for (const [tabla, titulo] of [["informes", "Redes"], ["informes_anuncios", "Anuncios"]]) {
-          const fila = await acceso.leerUno(tabla, { client_id: c.id, mes: String(mes) });
-          const a = fila?.estado === "listo" ? leerJSON(fila.contenido, {})?.analisis ?? null : null;
-          if (!a) { salida.push(`· ${titulo}: ${fila ? "aún no está listo" : "no hay informe de ese mes"}.`); continue; }
-          const texto = typeof a === "string" ? a : a.resumen;
-          salida.push(`· ${titulo}: ${corto(texto, 1200) || "sin resumen."}`);
-          const recomendaciones = Array.isArray(a.recomendaciones) ? a.recomendaciones.slice(0, 5) : [];
-          for (const r of recomendaciones) salida.push(`  - ${corto(typeof r === "string" ? r : r?.texto ?? r?.titulo ?? "", 240)}`);
+          const filas = await acceso.leer(tabla, { client_id: c.id, mes: String(mes) });
+          for (const fila of filas.length ? filas : [null]) {
+            const cual = fila?.cuenta_id !== undefined && cuentas.length > 1 ? ` (cuenta «${cuentas.find((x) => claveDe(x) === fila.cuenta_id)?.nombre ?? "anterior"}»)` : "";
+            const a = fila?.estado === "listo" ? leerJSON(fila.contenido, {})?.analisis ?? null : null;
+            if (!a) { salida.push(`· ${titulo}${cual}: ${fila ? "aún no está listo" : "no hay informe de ese mes"}.`); continue; }
+            const texto = typeof a === "string" ? a : a.resumen;
+            salida.push(`· ${titulo}${cual}: ${corto(texto, 1200) || "sin resumen."}`);
+            const recomendaciones = Array.isArray(a.recomendaciones) ? a.recomendaciones.slice(0, 5) : [];
+            for (const r of recomendaciones) salida.push(`  - ${corto(typeof r === "string" ? r : r?.texto ?? r?.titulo ?? "", 240)}`);
+          }
         }
       }
       salida.push("", "Generar o compartir: en la aplicación (Resultados → Informes y Anuncios → Informe).");

@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useState } from "react";
 import * as api from "../../lib/anunciosApi";
+import SelectorCuenta from "../anuncios/SelectorCuenta";
+import { useCuentas } from "../../hooks/useCuentas";
 import BarraPestanas from "../BarraPestanas";
 import Icon from "../Icon";
 import { idDePestana, idDelPanel } from "../../lib/pestanas";
@@ -54,13 +56,16 @@ export default function AnunciosCliente({ client, clients = [], slug = "", secci
   const clientId = client?.dbId || client?.id;
   const actual = SUBPESTANAS.some(([id]) => id === seccion) ? seccion : estaCompleto(clientId) ? "campanas" : "pasos";
   const alCompletar = useCallback((si) => recordarCompleto(clientId, si), [clientId]);
+  // Con varias cuentas publicitarias (0111), en cuál se trabaja: al cambiarla, la pantalla de dentro se monta de nuevo.
+  const cuentas = useCuentas(clientId, pulso);
+  const clave = `${clientId}|${cuentas.clave}`;
   // Cuántos borradores hay, para la pestaña «Crear» (y al volver de guardar uno, lo dice Crear).
   const [nBorradores, setNBorradores] = useState(0);
   useEffect(() => {
     let vivo = true;
     api.borradores(clientId).then((l) => vivo && setNBorradores(l.length)).catch(() => {});
     return () => { vivo = false; };
-  }, [clientId, pulso]);
+  }, [clientId, pulso, cuentas.clave]);
   const alContar = useCallback((n) => setNBorradores(n), []);
   const pestanas = SUBPESTANAS.map((p) => (p[0] === "crear" && nBorradores ? [...p, `${nBorradores} ${nBorradores === 1 ? "borrador" : "borradores"}`] : p));
   return (
@@ -75,15 +80,16 @@ export default function AnunciosCliente({ client, clients = [], slug = "", secci
         onElegir={(id) => onIr?.("anuncios", id)}
       />
       <div role="tabpanel" id={idDelPanel(ids)} aria-labelledby={idDePestana(ids, actual)} className="subseccion-panel">
-        <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
+        <SelectorCuenta {...cuentas} />
+        {!cuentas.lista ? <p role="status" className="hint">Cargando…</p> : <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
           {actual === "pasos" && (
-            <RecorridoAnuncios key={clientId} client={client} pulso={pulso} onIr={onIr} onCompleto={alCompletar} />
+            <RecorridoAnuncios key={clave} client={client} pulso={pulso} onIr={onIr} onCompleto={alCompletar} />
           )}
           {actual === "campanas" && (
-            <ArbolCampanas key={clientId} client={client} slug={slug} yo={yo} onIrACuenta={() => navegar("/campanas")} />
+            <ArbolCampanas key={clave} client={client} slug={slug} yo={yo} onIrACuenta={() => navegar("/campanas")} />
           )}
           {actual === "crear" && (
-            <CrearAnuncios key={clientId} client={client} slug={slug} yo={yo} pulso={pulso} onBorradores={alContar} />
+            <CrearAnuncios key={clave} client={client} slug={slug} yo={yo} pulso={pulso} onBorradores={alContar} />
           )}
           {actual === "numeros" && (
             <>
@@ -93,13 +99,13 @@ export default function AnunciosCliente({ client, clients = [], slug = "", secci
                   <Icon name="calculator" size={14} /> Ver los números del negocio
                 </button>
               </p>
-              <PlanCampanas key={clientId} clients={clients} pulso={pulso} yo={yo} clienteFijo={clientId} />
+              <PlanCampanas key={clave} clients={clients} pulso={pulso} yo={yo} clienteFijo={clientId} />
             </>
           )}
           {actual === "informes" && (
-            <InformesAnuncios key={clientId} clientId={clientId} cliente={client} soloLectura={Boolean(yo?.soloLectura)} enLinea />
+            <InformesAnuncios key={clave} clientId={clientId} cliente={client} soloLectura={Boolean(yo?.soloLectura)} enLinea />
           )}
-        </Suspense>
+        </Suspense>}
       </div>
     </div>
   );

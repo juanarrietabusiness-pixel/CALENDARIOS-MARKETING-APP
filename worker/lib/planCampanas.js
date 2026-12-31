@@ -28,6 +28,7 @@
 // y mes con id fijo (`ciclo-<cliente>-<mes>`): el estratega no las enseña entre sus planes (worker/lib/estratega.js).
 // ============================================================
 
+import { sufijoDeCuenta } from "./cuentasAnuncios.js";
 import { hoyDe, localDe } from "./configIA.js";
 import { json, error, cuerpo, noEncontrado } from "./respuesta.js";
 import { difundir, firma } from "./vivo.js";
@@ -85,7 +86,7 @@ function mesesHasta(mes, n) {
 
 /** Lo guardado del plan de un mes: { progreso, ajustes, actualizado, por }. */
 export async function leerGuardado(acceso, clientId, mes, canal = "") {
-  const f = await acceso.leerUno("planes_campana", { id: idDelCiclo(clientId, mes, canal) });
+  const f = await acceso.leerUno("planes_campana", { id: `${idDelCiclo(clientId, mes, canal)}${sufijoDeCuenta(acceso)}` });
   const d = leerJSON(f?.datos, {});
   return {
     progreso: limpiarProgreso(d.progreso),
@@ -224,7 +225,8 @@ export async function cicloDelCliente(env, acceso, cliente, mes, opciones = {}) 
  * hueco a hueco). Sólo ids con forma de paso; lo desmarcado se quita. → lo guardado.
  */
 export async function guardarCiclo(acceso, cliente, mes, { marcar = null, ajustes = undefined, anuncios = undefined, canal = "" } = {}, usuario = null) {
-  const id = idDelCiclo(cliente.id, mes, canal);
+  // Cada cuenta publicitaria del cliente tiene su plan (0111); el de la primera, con el id de siempre.
+  const id = `${idDelCiclo(cliente.id, mes, canal)}${sufijoDeCuenta(acceso)}`;
   const previa = await acceso.leerUno("planes_campana", { id });
   const d = leerJSON(previa?.datos, {});
   const progreso = limpiarProgreso(d.progreso);

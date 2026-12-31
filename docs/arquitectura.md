@@ -10,6 +10,7 @@ src/
   utils.js                Fechas, IDs, compresión de imágenes, escapado, iniciales
   api.js                  Llama a las funciones del servidor (IA y ADN)
   index.css               Sistema de diseño: tokens y clases base
+  hooks/useCuentas.js     Las cuentas publicitarias de un cliente y en cuál se trabaja
   hooks/useDialogA11y.js  Foco atrapado, Escape y bloqueo de scroll en diálogos
   hooks/useEsTelefono.js   ¿Es la pantalla del teléfono (por debajo de 1024 px)?
   hooks/useCabeceraQueSeEsconde.js  En el teléfono, la cabecera se esconde al bajar y vuelve al subir
@@ -631,6 +632,8 @@ src/
     informeAnuncios.js    El informe de anuncios: las cifras (4 grandes con el mes anterior, el día a día, los mejores
                           anuncios, las campañas), quitar el costo, el pedido a la IA y su lectura (puro; también el Worker)
     anunciosApi.js        Cliente de /api/anuncios
+    cuentasAnuncios.js    Varias cuentas publicitarias por cliente (0111): las herramientas que piden cuenta y las de un cliente
+    cuentaActiva.js       La cuenta con la que se trabaja: la añade sola a cada llamada de anuncios
   components/
     Icon.jsx              Set de iconos SVG monocromos (rejilla 24, trazo 1.75)
     BarraPestanas.jsx     Una barra de pestañas accesible (role="tablist", flechas, Inicio, Fin, foco): las del cliente,
@@ -899,6 +902,7 @@ src/
                           tanda y los huecos con «Crear estos anuncios» (al lote del Estudio) (lazy, con su CSS)
     anuncios/ResumenAnuncios.jsx  «Anuncios» de la agencia (/anuncios): cada cliente con su número mágico, el gasto de 7 días y lo
                           grave del repaso diario (sólo D1, `resumenDeLaAgencia`), lo peor arriba, y el enlace a su pestaña (lazy)
+    anuncios/SelectorCuenta.jsx  En qué cuenta publicitaria se trabaja (sólo se ve con varias)
     anuncios/DialogoActivar.jsx    Activar: el presupuesto y las fechas, y escribir ACTIVAR
     anuncios/Estratega.jsx         El estratega: para un cliente o alguien de fuera, el plan, ajustarlo, guardarlo y llevarlo
                           a «Nueva campaña» (lazy)
@@ -1448,6 +1452,7 @@ worker/
                           pantalla que lo sigue), su aviso al cerrarse, «Programar al aprobar» de varias, /api/publicar/lotes
     revisionInterna.js    El enlace de revisión de la agencia (0110): la página del cliente con otro testigo; crear, quitar y
                           responder sin que cuente como del cliente. Lo puro, en src/lib/revisionAgencia.js
+    cuentasAnuncios.js    `conCuenta`: la capa de acceso puesta en UNA cuenta publicitaria del cliente (0111); asignar y buscar cuentas
     aprobarTodas.js       «Aprobar todas» del enlace del cliente en UNA petición: todas o ninguna, un aviso, el lote si el
                           cliente tiene «Programar al aprobar», el cerebro
     equipo.js             (+) avisos agrupados de lo que responde el cliente (`avisarRespuestaCliente`, `textoDeRespuestas`),
@@ -1797,6 +1802,7 @@ tests/vivo/plataforma.test.js  La condición de la agencia contra workerd: la fo
                           el portafolio; Bruno y Carla, 404 (espacio.js siembra a Ana como dueña)
 migraciones/d1/0107_whatsapp_anuncios.sql  anuncios_clientes.whatsapp_anuncios: el número de WhatsApp de los anuncios de cada cliente
 migraciones/d1/0110_enlace_de_revision.sql  calendars.revision_token: el enlace para que la agencia revise el mes antes que el cliente
+migraciones/d1/0111_varias_cuentas_anuncios.sql  Varias cuentas publicitarias por cliente: `clave`, anuncios_cuentas y `cuenta_id`
 migraciones/d1/0109_versiones_marca.sql  versiones_marca: el valor de ANTES de cada cambio de marca hecho por Claude, para recuperarlo
 migraciones/d1/0108_copias_mes.sql  calendars.copias_de: la versión del mes cuyas copias ligeras (y cuadros de video) ya están hechas
 migraciones/d1/0105_publicos.sql  anuncios_clientes.publicos: el último tamaño leído de los públicos, para decidir el plan

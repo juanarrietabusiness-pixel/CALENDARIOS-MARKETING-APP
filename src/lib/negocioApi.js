@@ -3,8 +3,9 @@
 // ============================================================
 
 import { pedir } from "./db";
+import { enSuCuenta } from "./cuentaActiva";
 
-const ruta = (clientId, resto = "") => `/anuncios/clientes/${encodeURIComponent(clientId)}/negocio${resto}`;
+const ruta = (clientId, resto = "") => enSuCuenta(clientId, `/anuncios/clientes/${encodeURIComponent(clientId)}/negocio${resto}`);
 
 /**
  * Lo guardado, la tasa por defecto del Manual y lo de Meta en 30 días. `meta: false` no pregunta a Meta (el

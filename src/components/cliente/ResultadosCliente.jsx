@@ -2,6 +2,8 @@ import { lazy, Suspense, useId } from "react";
 import BarraPestanas from "../BarraPestanas";
 import { idDePestana, idDelPanel } from "../../lib/pestanas";
 import "./cliente.css";
+import SelectorCuenta from "../anuncios/SelectorCuenta";
+import { useCuentas } from "../../hooks/useCuentas";
 import { apagada } from "../../lib/sesionActual";
 
 // ============================================================
@@ -46,11 +48,21 @@ export default function ResultadosCliente({ client, seccion = null, pulso = 0, y
       <div role="tabpanel" id={idDelPanel(ids)} aria-labelledby={idDePestana(ids, actual)} className="subseccion-panel">
         <Suspense fallback={<p role="status" className="hint">Cargando…</p>}>
           {actual === "redes" && <Redes client={client} pulso={pulso} onPersistClient={onPersistClient} />}
-          {actual === "anuncios" && (
-            <Revision3Q key={client.id} client={client} esAdmin={yo?.rol === "admin"} soloLectura={Boolean(yo?.soloLectura)} />
-          )}
+          {actual === "anuncios" && <RevisionDeSuCuenta client={client} pulso={pulso} esAdmin={yo?.rol === "admin"} soloLectura={Boolean(yo?.soloLectura)} />}
         </Suspense>
       </div>
     </div>
+  );
+}
+
+/** La revisión 3Q, de la cuenta publicitaria escogida (con una sola, no se escoge nada). */
+function RevisionDeSuCuenta({ client, pulso, ...resto }) {
+  const cuentas = useCuentas(client.dbId || client.id, pulso);
+  if (!cuentas.lista) return <p role="status" className="hint">Cargando…</p>;
+  return (
+    <>
+      <SelectorCuenta {...cuentas} />
+      <Revision3Q key={`${client.id}|${cuentas.clave}`} client={client} {...resto} />
+    </>
   );
 }

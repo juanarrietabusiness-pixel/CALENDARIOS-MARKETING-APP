@@ -186,10 +186,29 @@ export function conPublicaciones(revision, porAnuncio) {
   return revision;
 }
 
-/** Lo guardado de un cliente, limpio (una lectura). */
+/**
+ * Lo guardado de un cliente, limpio: lo de la cuenta en la que está puesto `acceso` (worker/lib/cuentasAnuncios.js) o, si
+ * nadie escogió una (el calendario, el motor de textos), lo de TODAS las suyas. Con una sola cuenta es lo mismo.
+ */
 export async function enPautaDelCliente(acceso, clientId) {
   const f = await acceso.leerColumnas("anuncios_clientes", ["en_pauta"], { client_id: clientId }, "created_at asc", 1);
-  return limpiarEnPauta(f[0]?.en_pauta);
+  const primera = limpiarEnPauta(f[0]?.en_pauta);
+  if (acceso.cuentaDe) return primera;
+  const vivas = await acceso.leerColumnas("cuentas_anuncios", ["clave"], { client_id: clientId }, "created_at asc", 20).catch(() => []);
+  if (!vivas.some((c) => c.clave)) return primera;
+  const claves = new Set(vivas.map((c) => c.clave));
+  const otras = await acceso.leerColumnas("anuncios_cuentas", ["cuenta_id", "en_pauta"], { client_id: clientId }, "created_at asc", 20);
+  return enPautaDeVarias([claves.has("") ? primera : null, ...otras.filter((o) => claves.has(o.cuenta_id)).map((o) => limpiarEnPauta(o.en_pauta))]);
+}
+
+/** Lo de varias cuentas en una sola lista. Una publicación que está en dos: gana la que corre, y luego la que más gastó. */
+export function enPautaDeVarias(listas) {
+  const todas = listas.filter(Boolean);
+  if (!todas.length) return limpiarEnPauta(null);
+  const publicaciones = {};
+  const mejor = (a, b) => (Boolean(a.activo) !== Boolean(b.activo) ? (a.activo ? a : b) : Number(a.gasto) >= Number(b.gasto) ? a : b);
+  for (const l of todas) for (const [k, e] of Object.entries(l.publicaciones ?? {})) publicaciones[k] = publicaciones[k] ? mejor(publicaciones[k], e) : e;
+  return { ...todas[0], publicaciones };
 }
 
 /**

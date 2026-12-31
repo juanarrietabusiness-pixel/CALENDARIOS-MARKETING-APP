@@ -63,6 +63,7 @@
 // diálogo). Un asistente, un MCP o una petición a mano tampoco se lo saltan.
 // ============================================================
 
+import { conCuenta, asignarCuentaACliente, ErrorCuenta } from "../lib/cuentasAnuncios.js";
 import { json, error, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import { difundir, firma } from "../lib/vivo.js";
 import { ahora, uuid } from "../lib/ids.js";
@@ -116,14 +117,18 @@ export async function rutasAnuncios(req, env, { acceso, usuario, partes, metodo 
   try {
     return await atender(req, env, { acceso, usuario, partes, metodo });
   } catch (e) {
-    if (e instanceof ErrorAnuncios) return json({ error: e.message, ...(e.datos ?? {}) }, e.estado);
+    if (e instanceof ErrorAnuncios || e instanceof ErrorCuenta) return json({ error: e.message, ...(e.datos ?? {}) }, e.estado);
     if (e instanceof ErrorEstratega || e instanceof ErrorIA) return error(e.message, e.estado ?? 502);
     if (e instanceof ErrorMeta) return error(mensajeAnuncios(e), e.transitorio ? 503 : 502, e);
     throw e;
   }
 }
 
-async function atender(req, env, { acceso, usuario, partes, metodo }) {
+/** Lo de un cliente que no depende de una cuenta publicitaria. */
+const SIN_CUENTA = new Set(["negocio", "ajustes-informe", "etapas", "para-pautar"]);
+
+async function atender(req, env, { acceso: delEspacio, usuario, partes, metodo }) {
+  let acceso = delEspacio;
   const [, grupo, id, sub, subId, accion] = partes;
   const url = new URL(req.url);
   const esAdmin = usuario?.rol === "admin";
@@ -160,15 +165,10 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     if (!cuenta) return noEncontrado("Cuenta publicitaria");
     const { clientId = null } = (await cuerpo(req)) ?? {};
     if (clientId && !(await acceso.leerUno("clients", { id: clientId }))) return noEncontrado("Cliente");
-    // Una cuenta publicitaria por cliente: la que ocupaba el sitio queda libre.
-    if (clientId) {
-      for (const o of await acceso.leer("cuentas_anuncios", { client_id: clientId })) {
-        if (o.id !== cuenta.id) await acceso.actualizar("cuentas_anuncios", { id: o.id }, { client_id: null, updated_at: ahora() });
-      }
-    }
-    await acceso.actualizar("cuentas_anuncios", { id: cuenta.id }, { client_id: clientId || null, updated_at: ahora() });
+    // Un cliente puede tener varias (0111): asignar una más no le quita las que ya tenía.
+    const asignada = await asignarCuentaACliente(acceso, cuenta, clientId || null);
     difundir(env, acceso.ownerId, { tipo: "ajustes", por: firma(usuario, req) });
-    return json(cuentaPublica({ ...cuenta, client_id: clientId || null }));
+    return json(cuentaPublica(asignada));
   }
 
   // ---- El estratega: no toca Meta (no hace falta cuenta publicitaria) ----
@@ -207,6 +207,13 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
 
   if (grupo !== "clientes" || !id) return noEncontrado("Ruta");
 
+  // La cuenta publicitaria (worker/lib/cuentasAnuncios.js): `?cuenta=act_…`. Desde aquí `acceso` está puesto en ella y
+  // lo de las demás no se ve ni se toca. Sin decir cuál: al leer, la primera; al cambiar algo con varias, 409 con las
+  // que hay. Los números del negocio, los ajustes del informe y la etapa de una campaña no son de una cuenta.
+  const pedida = url.searchParams.get("cuenta") ?? "";
+  const deQueCuenta = await conCuenta(acceso, id, pedida, { exigir: metodo !== "GET" && !SIN_CUENTA.has(sub) });
+  acceso = deQueCuenta.acceso;
+
   // Activar, antes de nada: el permiso no depende ni del cliente ni de lo que diga Meta. Lo tiene el
   // administrador y quien él haya dejado lanzar en Equipo (`puede_lanzar`, 0086); nunca alguien de sólo lectura.
   const puedeLanzar = Boolean(usuario?.puedeLanzar) || esAdmin;
@@ -238,7 +245,10 @@ async function atender(req, env, { acceso, usuario, partes, metodo }) {
     return json(await recorridoDelCliente(env, acceso, cliente, cuenta));
   }
   // ---- Cerrar el ciclo (worker/lib/enPauta.js): lo que está en pauta (sólo D1) y lo que conviene pautar ----
-  if (sub === "en-pauta" || sub === "para-pautar") return await rutasEnPauta(req, env, { acceso, usuario, clientId: id, sub, metodo });
+  if (sub === "en-pauta" || sub === "para-pautar") {
+    // Sin decir cuenta (el calendario): lo que está en pauta en CUALQUIERA de las del cliente.
+    return await rutasEnPauta(req, env, { acceso: pedida ? acceso : delEspacio, usuario, clientId: id, sub, metodo });
+  }
   // ---- El cuadro persona × mensaje (Anuncios → Crear): con lo que ya hay en D1, sin cuenta ni Meta ----
   if (sub === "cuadro") return await rutasCuadro(req, env, { acceso, usuario, clientId: id, accion: subId, metodo });
 

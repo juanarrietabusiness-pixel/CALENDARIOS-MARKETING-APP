@@ -21,6 +21,7 @@
 // Nada de esto se ha probado contra Meta ni contra la IA reales: los tests usan un `fetch` de mentira.
 // ============================================================
 
+import { cuentaDelCliente } from "./cuentasAnuncios.js";
 import { localDe } from "./configIA.js";
 import { json, error, cuerpo, noEncontrado } from "./respuesta.js";
 import { difundir, firma } from "./vivo.js";
@@ -291,7 +292,7 @@ export async function proponerNegocio(env, acceso, cliente, entrada = null) {
     c?.cifras && `CIFRAS (pueden ser internas):\n${c.cifras}`,
     c?.pasajes && `NOTAS:\n${c.pasajes}`,
   ].filter(Boolean).join("\n\n").slice(0, 16_000);
-  const cuenta = await acceso.leerUno("cuentas_anuncios", { client_id: cliente.id });
+  const cuenta = await cuentaDelCliente(acceso, cliente.id);
   const r = await llamarIA(env, acceso, cliente, {
     prompt: pedidoPropuesta({
       marca: cliente.name ?? "", rubro: cliente.industry ?? "", negocio,

@@ -22,6 +22,7 @@
 // LO QUE NO SE HA PROBADO CONTRA META: nada. Los tests hablan con un `fetch` de mentira (tests/migracion/ventas.test.js).
 // ============================================================
 
+import { cuentasDelCliente } from "./cuentasAnuncios.js";
 import { graph, metaConfigurado } from "./meta.js";
 import { conexionMeta, mensajeAnuncios } from "./anuncios.js";
 import { clienteDeVentasPorTestigo, firmaEnRespuesta } from "./publico.js";
@@ -138,11 +139,35 @@ export async function guardarSemana(acceso, { clientId, fila, origen, por = "" }
  * publicitaria asignada), «sin-permisos» o «error» (Meta dijo que no: `mensaje` dice qué).
  */
 export async function metaPorSemana(env, acceso, clientId, { desde, hasta }) {
+  const cuentas = await cuentasDelCliente(acceso, clientId);
+  if (cuentas.length < 2) return metaDeUnaCuenta(env, acceso, clientId, cuentas[0] ?? null, { desde, hasta });
+  // Las ventas se apuntan del NEGOCIO entero, así que con varias cuentas (0111) la pauta también es la de todas: se suman.
+  // Sólo si se pueden sumar: si una no se lee o va en otra moneda, no se enseña un gasto a medias.
+  const partes = await Promise.all(cuentas.map((c) => metaDeUnaCuenta(env, acceso, clientId, c, { desde, hasta })));
+  const mala = partes.findIndex((p) => p.estado !== "ok");
+  if (mala >= 0) return { ...partes[mala], mensaje: `${cuentas[mala].nombre}: ${partes[mala].mensaje}` };
+  if (new Set(partes.map((p) => p.moneda)).size > 1) return { estado: "error", mensaje: "Sus cuentas publicitarias están en monedas distintas: el gasto no se puede sumar.", moneda: partes[0].moneda, porSemana: null };
+  return {
+    ...partes[0], porSemana: sumarSemanas(partes.map((p) => p.porSemana)), ...(partes[0].web ? { web: sumarSemanas(partes.map((p) => p.web)) } : {}),
+    mensaje: `Sumadas sus ${cuentas.length} cuentas publicitarias: ${cuentas.map((c) => c.nombre).join(" y ")}.`,
+  };
+}
+
+/** Suma, semana a semana, los números de varias cuentas ({ [lunes]: { gasto, … } }). Pura. */
+export function sumarSemanas(listas) {
+  const total = {};
+  for (const l of listas) for (const [s, v] of Object.entries(l ?? {})) {
+    const t = (total[s] ??= {});
+    for (const [k, n] of Object.entries(v ?? {})) t[k] = typeof n === "number" ? Math.round(((t[k] ?? 0) + n) * 100) / 100 : t[k] ?? n;
+  }
+  return total;
+}
+
+async function metaDeUnaCuenta(env, acceso, clientId, cuenta, { desde, hasta }) {
   const semanas = [];
   for (let s = lunesDe(hasta); s >= desde; s = sumarDias(s, -7)) semanas.push(s);
   const vacio = (estado, mensaje = "") => ({ estado, mensaje, moneda: "USD", porSemana: null });
   if (!metaConfigurado(env)) return vacio("sin-meta", "Meta no está configurado en este entorno.");
-  const cuenta = await acceso.leerUno("cuentas_anuncios", { client_id: clientId });
   if (!cuenta) return vacio("sin-cuenta", "Este cliente no tiene cuenta publicitaria asignada (Anuncios → Campañas).");
   let token;
   try {

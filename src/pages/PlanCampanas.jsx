@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Icon from "../components/Icon";
+import SelectorCuenta from "../components/anuncios/SelectorCuenta";
+import { useCuentas } from "../hooks/useCuentas";
 import { leerCiclo, marcarPasos, guardarAjustesCiclo, guardarAnunciosCiclo, guardarRepartoCiclo, escribirTextosCiclo, guardarRecompraCiclo } from "../lib/planCicloApi";
 import { loQueFalta } from "../lib/planCompleto";
 import {
@@ -105,18 +107,20 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
   const [ocupado, setOcupado] = useState("");
   const [simulador, setSimulador] = useState(false);
   const pedido = useRef(0);
+  // El plan es de UNA cuenta publicitaria (0111). Dentro del cliente, el selector lo pone su pestaña.
+  const cuentas = useCuentas(clienteId, pulso);
 
   useEffect(() => { if (!clienteFijo && !clienteId && clients[0]) setClienteId(clients[0].id); }, [clients, clienteId, clienteFijo]);
   useEffect(() => { if (clienteFijo) setClienteId(clienteFijo); }, [clienteFijo]);
   // La dirección dice qué se mira: así se puede mandar el enlace del plan de un cliente y un mes.
   useEffect(() => {
     if (!clienteId || clienteFijo) return;
-    const q = new URLSearchParams({ cliente: clienteId, mes, ...(canal ? { canal } : {}) });
+    const q = new URLSearchParams({ cliente: clienteId, mes, ...(canal ? { canal } : {}), ...(cuentas.clave ? { cuenta: cuentas.clave } : {}) });
     window.history.replaceState(window.history.state, "", `${construirRuta({ vista: "plan-campanas" })}?${q}`);
-  }, [clienteId, mes, canal, clienteFijo]);
+  }, [clienteId, mes, canal, clienteFijo, cuentas.clave]);
 
   const cargar = useCallback(async () => {
-    if (!clienteId) return;
+    if (!clienteId || !cuentas.lista) return;
     const n = ++pedido.current;
     setFallo("");
     try {
@@ -128,8 +132,9 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
     } catch (e) {
       if (n === pedido.current) { setFallo(e.message); setDatos(null); }
     }
-  }, [clienteId, mes, canal]);
-  useEffect(() => { void cargar(); }, [cargar, pulso]);
+  }, [clienteId, mes, canal, cuentas.lista]);
+  // `cuentas.clave`: la cuenta escogida viaja en la llamada (lib/cuentaActiva.js), así que al cambiarla se lee de nuevo.
+  useEffect(() => { void cargar(); }, [cargar, pulso, cuentas.clave]);
 
   const plan = datos?.plan ?? null;
   const guia = useMemo(() => (plan ? guiaDeMontaje(plan) : []), [plan]);
@@ -315,6 +320,7 @@ export default function PlanCampanas({ clients = [], pulso = 0, yo = {}, onClien
         </div>
       </div>
 
+      {!clienteFijo && <SelectorCuenta {...cuentas} elegir={(c) => { setDatos(null); cuentas.elegir(c); }} />}
       <div className="plan-barra">
         {!clienteFijo && (
           <div className="field">

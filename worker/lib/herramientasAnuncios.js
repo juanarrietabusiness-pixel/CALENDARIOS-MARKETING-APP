@@ -22,6 +22,8 @@
 // worker/lib/anuncios.js se importa en el momento: llega a meta.js y al Estudio, y este archivo lo carga mcp.js de una vez.
 // ============================================================
 
+import { conParametroCuenta } from "../../src/lib/cuentasAnuncios.js";
+import { cuentaDelCliente } from "./cuentasAnuncios.js";
 import { difundir } from "./vivo.js";
 import { ahora } from "./ids.js";
 import { fechaEnZona } from "../../src/lib/agenda.js";
@@ -123,7 +125,7 @@ export const DEFINICIONES_ANUNCIOS = Object.freeze([
   },
   ...DEFINICIONES_BORRADOR,
   ...DEFINICIONES_PUBLICOS,
-]);
+].map(conParametroCuenta));
 
 const cifrasEnTexto = (n, moneda) => {
   const c = n?.cifras;
@@ -324,7 +326,7 @@ export function crearHerramientasAnuncios({ env, acceso, resolverCliente, usuari
       }
       const f = await acceso.leerUno("anuncios_borradores", { id: String(borrador), client_id: c.id });
       if (!f) throw new ErrorAnunciosMCP(`El borrador ${borrador} no es de ${c.name}.`);
-      const cuenta = await acceso.leerUno("cuentas_anuncios", { client_id: c.id });
+      const cuenta = await cuentaDelCliente(acceso, c.id);
       const moneda = cuenta?.moneda || "USD";
       const b = normalizarBorrador(JSON.parse(f.borrador || "{}"));
       const hoy = fechaEnZona(new Date(), cuenta?.zona_horaria || "America/Panama");

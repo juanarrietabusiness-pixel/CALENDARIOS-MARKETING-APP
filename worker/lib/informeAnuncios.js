@@ -26,6 +26,7 @@
 // desde las 9:00 de Panamá, como borrador: no se comparte solo.
 // ============================================================
 
+import { conCuenta, sufijoDeCuenta } from "./cuentasAnuncios.js";
 import { crearAcceso, clientesSinInformeAnuncios } from "./acceso.js";
 import { difundir } from "./vivo.js";
 import { graph, ErrorMeta } from "./meta.js";
@@ -170,7 +171,8 @@ export const resumenInformeAnuncios = (f) => ({
 export async function generarInformeAnuncios(env, acceso, { clientId, mes, usuarioId = null, automatico = false, mostrarCosto }) {
   if (!MES.test(String(mes ?? ""))) throw new ErrorAnuncios("Mes inválido.");
   const { cliente, cuenta } = await clienteYCuenta(acceso, clientId, { exigirCuenta: false });
-  const id = `${clientId}:${mes}`;
+  // Uno por mes y por cuenta publicitaria (0111): en la primera, el id de siempre.
+  const id = `${clientId}:${mes}${sufijoDeCuenta(acceso)}`;
   const previo = await acceso.leerUno("informes_anuncios", { id });
   const ajustes = await ajustesInforme(acceso, clientId);
   const costo = typeof mostrarCosto === "boolean" ? mostrarCosto : previo ? previo.mostrar_costo === 1 : ajustes.mostrarCosto;
@@ -243,7 +245,7 @@ export async function informeAnunciosPendiente(env, momento = new Date()) {
   const mes = mesAnterior(momento);
   const [siguiente] = await clientesSinInformeAnuncios(env.DB, mes, 1);
   if (!siguiente) return 0;
-  const acceso = crearAcceso(env.DB, siguiente.owner_id);
+  const { acceso } = await conCuenta(crearAcceso(env.DB, siguiente.owner_id), siguiente.client_id, siguiente.cuenta);
   try {
     await generarInformeAnuncios(env, acceso, { clientId: siguiente.client_id, mes, automatico: true });
   } catch (e) {
