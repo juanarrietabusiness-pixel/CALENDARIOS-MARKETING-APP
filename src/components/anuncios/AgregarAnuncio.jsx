@@ -7,7 +7,9 @@ import { useDialogA11y } from "../../hooks/useDialogA11y";
 import { useMediosDelAnuncio } from "../../hooks/useMediosDelAnuncio";
 import * as api from "../../lib/anunciosApi";
 import { anuncioVacio } from "../../lib/anuncios";
-import { revisionDelAnuncio, clienteDeLaCuenta } from "../../lib/anuncioEnConjunto";
+import { revisionDelAnuncio, clienteDeLaCuenta, cuentaDelEnlace } from "../../lib/anuncioEnConjunto";
+import { cuentasDe } from "../../lib/cuentasAnuncios";
+import { ponerCuentaActiva } from "../../lib/cuentaActiva";
 import "./AgregarAnuncio.css";
 
 // ============================================================
@@ -69,7 +71,11 @@ export default function AgregarAnuncio({ clientId = "", cuenta = "", conjunto, r
       .then((e) => {
         if (!sigue) return;
         const id = clienteDeLaCuenta(e?.cuentas, cuenta);
-        if (id) setCliente(id);
+        if (id) {
+          // Con varias cuentas (0111), la de ESE conjunto, no la primera del cliente.
+          if (cuentasDe(e?.cuentas, id).length > 1) ponerCuentaActiva(id, String(cuenta).startsWith("act_") ? String(cuenta) : cuentaDelEnlace(cuenta));
+          setCliente(id);
+        }
         else setFalloCarga("No se pudo saber de qué cliente es este conjunto. Ábrelo desde la pestaña Anuncios del cliente.");
       })
       .catch((e) => sigue && setFalloCarga(e.message));

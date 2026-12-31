@@ -164,7 +164,7 @@ export const DEFINICIONES_DE_LECTURA = Object.freeze([
   {
     name: "revisar_campanas",
     description: "La revisión 3Q de los anuncios que corren en el Ads Manager de un cliente: su número mágico (lo que aguanta cada conversación o compra), lo real en 30, 14 y 7 días, y cada campaña activa con su etapa (presentación, evaluación, conversión, ascensión o temporada) y qué hacer con cada conjunto y anuncio (qué pasó, por qué y qué cambiar), y qué publicación del calendario es cada anuncio (o si es un anuncio nuevo, subido aparte). Sólo lee de Meta: no cambia nada ni gasta. Úsala si preguntan cómo van los anuncios, qué pausar o mejorar, o qué publicación está en pauta.",
-    input_schema: { type: "object", properties: { ...clienteOpcional } },
+    input_schema: { type: "object", properties: { ...clienteOpcional, cuenta: { type: "string", description: "Sólo si el cliente tiene varias cuentas publicitarias: cuál (nombre o id). Sin ella, el resultado las nombra: pregunta." } } },
   },
   {
     name: "plan_de_campanas",
@@ -177,6 +177,7 @@ export const DEFINICIONES_DE_LECTURA = Object.freeze([
       type: "object",
       properties: {
         ...clienteOpcional, mes: { type: "string", description: "AAAA-MM. Si se omite, el de este mes." },
+        cuenta: { type: "string", description: "Sólo si el cliente tiene varias cuentas publicitarias: cuál (nombre o id). Sin ella, el resultado las nombra: pregunta." },
         canal: { type: "string", enum: ["whatsapp", "web"], description: "Sólo si el cliente vende por WhatsApp Y por la web: de qué canal es el ciclo. Sin él, el del canal principal." },
       },
     },
@@ -261,7 +262,7 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
       const recorta = (t, n) => (t && t.length > n ? `${t.slice(0, n)}…` : t || "");
       const estadoDe = (p) => ({ approved: p.aprobadaComo === "idea" ? "approved (la IDEA: falta producirla)" : "approved", rejected: "rejected (pidió cambios)" }[p.status] ?? p.status ?? "pending");
       // Lo que corre de verdad en su Ads Manager (worker/lib/enPauta.js, lo de la última revisión 3Q): sólo D1.
-      const pauta = limpiarEnPauta((await acceso.leerColumnas("anuncios_clientes", ["en_pauta"], { client_id: c.id }, "created_at asc", 1).catch(() => []))[0]?.en_pauta);
+      const pauta = await import("./enPauta.js").then((m) => m.enPautaDelCliente(acceso, c.id)).catch(() => limpiarEnPauta(null));
       const enPautaDe = (p) => {
         const e = pauta.publicaciones[clavePublicacion(cal.id, p.id)];
         return e ? ` · ${e.activo ? "EN PAUTA" : "YA NO ESTÁ EN PAUTA"} (${lineaEnPauta(e, pauta.moneda)}${pauta.leidoAt ? `; leído del Ads Manager el ${String(pauta.leidoAt).slice(0, 10)}` : ""})` : "";
@@ -429,12 +430,15 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
 
   // La revisión 3Q de las campañas: sólo lee de Meta. Se importa en el momento: worker/lib/revision3q.js llega a
   // negocio.js y a anuncios.js, y este archivo lo importa mercado.js (el ciclo de siempre).
-  acciones.revisar_campanas = async ({ cliente }) => {
+  /** La capa de acceso en la cuenta publicitaria que se pide (0111). Con varias y sin decir cuál, el error las nombra. */
+  const enCuenta = async (c, cuenta) => (await import("./cuentasAnuncios.js").then((m) => m.conCuenta(acceso, c.id, cuenta, { exigir: true }))).acceso;
+
+  acciones.revisar_campanas = async ({ cliente, cuenta }) => {
     const c = await resolverCliente(cliente);
     const { revisionDelCliente } = await import("./revision3q.js");
     const { textoDeRevision } = await import("../../src/lib/tresQ.js");
     // Sin cuenta publicitaria, sin permisos o si Meta dice que no, el error vuelve como resultado con su motivo.
-    const r = await revisionDelCliente(env, acceso, c.id);
+    const r = await revisionDelCliente(env, await enCuenta(c, cuenta), c.id);
     // Con el plan para crecer al final (src/lib/planCrecer.js): cuándo toca cada subida, hasta dónde y cuándo volver.
     const { textoDelPlanParaCrecer } = await import("../../src/lib/planCrecer.js");
     // Por qué ganó el mejor y qué duda responde (src/lib/porQueGano.js): lo mismo que «Comparar anuncios».
@@ -449,11 +453,11 @@ export function crearEjecutor({ env, acceso, clienteActual = null, estudio = nul
     return [textoDeRevision(r), gano, textoDelPlanParaCrecer(r.crecer, r.cuenta?.moneda)].filter(Boolean).join("\n\n");
   };
 
-  acciones.plan_de_campanas = async ({ cliente, mes, canal }) => {
+  acciones.plan_de_campanas = async ({ cliente, mes, canal, cuenta }) => {
     const c = await resolverCliente(cliente);
     // En el momento: planCampanas.js llega a mercado.js, que importa este archivo (sería el ciclo de siempre).
     const { planDeCampanasEnTexto } = await import("./planCampanas.js");
-    return planDeCampanasEnTexto(env, acceso, c, mes, { canal });
+    return planDeCampanasEnTexto(env, await enCuenta(c, cuenta), c, mes, { canal });
   };
 
   if (estudio) Object.assign(acciones, crearHerramientasEstudio({ env, acceso, resolverCliente, ...estudio }));

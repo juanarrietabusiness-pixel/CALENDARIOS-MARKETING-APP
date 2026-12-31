@@ -3,6 +3,8 @@ import Icon from "../Icon";
 import { resumenAgencia } from "../../lib/anunciosApi";
 import { formatoMoneda } from "../../lib/anuncios";
 import { navegar, construirRuta, slugsDeClientes } from "../../lib/rutas";
+import { ponerCuentaActiva } from "../../lib/cuentaActiva";
+import { conNombreDeCuenta } from "../../lib/cuentasAnuncios";
 import "./ResumenAnuncios.css";
 
 // ============================================================
@@ -41,7 +43,11 @@ export default function ResumenAnuncios({ clients = [], pulso = 0 }) {
   }, [pulso]);
 
   const slugs = slugsDeClientes(clients);
-  const ir = (id) => navegar(construirRuta({ cliente: slugs.get(id) ?? id, pestana: "anuncios" }));
+  // Un cliente con varias cuentas publicitarias (0111) sale una vez por cuenta, y su botón abre ESA.
+  const ir = (c) => {
+    if (c.cuentaId) ponerCuentaActiva(c.clientId, c.cuentaId);
+    navegar(construirRuta({ cliente: slugs.get(c.clientId) ?? c.clientId, pestana: "anuncios" }));
+  };
 
   if (fallo) return <p role="alert" className="notice notice-error">{fallo}</p>;
   if (!datos) return <p role="status" className="hint">Cargando…</p>;
@@ -53,8 +59,9 @@ export default function ResumenAnuncios({ clients = [], pulso = 0 }) {
       </p>
     );
   }
-  const graves = lista.filter((c) => c.estado === "mal").length;
-  const porRevisar = lista.filter((c) => c.estado === "revisar").length;
+  const clientesCon = (estado) => new Set(lista.filter((c) => c.estado === estado).map((c) => c.clientId)).size;
+  const graves = clientesCon("mal");
+  const porRevisar = clientesCon("revisar");
 
   return (
     <section className="resumen-anuncios" aria-labelledby="resumen-anuncios-t">
@@ -68,9 +75,9 @@ export default function ResumenAnuncios({ clients = [], pulso = 0 }) {
           const e = ESTADOS[c.estado] ?? ESTADOS.bien;
           const moneda = c.cuenta?.moneda ?? "USD";
           return (
-            <li key={c.clientId} className="card resumen-anuncios-fila" data-estado={c.estado}>
+            <li key={`${c.clientId}|${c.cuentaId ?? ""}`} className="card resumen-anuncios-fila" data-estado={c.estado}>
               <div className="resumen-anuncios-cabeza">
-                <h3 className="resumen-anuncios-nombre">{c.nombre}</h3>
+                <h3 className="resumen-anuncios-nombre">{conNombreDeCuenta(c.nombre, c)}</h3>
                 <span className="resumen-anuncios-estado" data-estado={c.estado}><Icon name={e.icono} size={14} /> {e.texto}</span>
               </div>
               <dl className="resumen-anuncios-cifras">
@@ -86,7 +93,7 @@ export default function ResumenAnuncios({ clients = [], pulso = 0 }) {
               </dl>
               {c.repaso.error && <p className="hint resumen-anuncios-error">El repaso del {fecha(c.repaso.fecha)} no pudo leer Meta: {c.repaso.error}</p>}
               {c.repaso.textos.length > 0 && (
-                <ul className="resumen-anuncios-graves" aria-label={`Lo grave de ${c.nombre}`}>
+                <ul className="resumen-anuncios-graves" aria-label={`Lo grave de ${conNombreDeCuenta(c.nombre, c)}`}>
                   {c.repaso.textos.map((t, i) => <li key={i}>{t}</li>)}
                 </ul>
               )}
@@ -94,7 +101,7 @@ export default function ResumenAnuncios({ clients = [], pulso = 0 }) {
                 <p className="hint">{c.repaso.graves} {c.repaso.graves === 1 ? "aviso grave" : "avisos graves"} en el repaso del {fecha(c.repaso.fecha)}: el detalle, en su revisión.</p>
               )}
               {!c.cuenta && <p className="hint">Tiene números del negocio pero no cuenta publicitaria asignada.</p>}
-              <button type="button" className="btn btn-secondary btn-sm resumen-anuncios-ir" onClick={() => ir(c.clientId)}>
+              <button type="button" className="btn btn-secondary btn-sm resumen-anuncios-ir" onClick={() => ir(c)}>
                 Abrir sus anuncios <Icon name="chevronRight" size={14} />
               </button>
             </li>

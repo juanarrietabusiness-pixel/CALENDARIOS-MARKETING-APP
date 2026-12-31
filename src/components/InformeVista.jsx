@@ -59,13 +59,14 @@ const porcentaje = (v) => (v == null ? "—" : `${v.toLocaleString("es", { maxim
  * algo —también las creadas en el Administrador de anuncios—, con su costo
  * por resultado, y lo que dice la IA. Sin cuenta publicitaria, no sale.
  */
-function Anuncios({ datos, analisis }) {
+/** `conCuenta`: el cliente tiene varias cuentas publicitarias y cada una va con su nombre. */
+function Anuncios({ datos, analisis, conCuenta = false }) {
   if (!datos?.total || (!datos.total.gasto && !datos.campanas?.length)) return null;
   const t = datos.total;
   const dinero = (v) => (v == null ? "—" : formatoMoneda(v, datos.moneda));
   return (
     <section className="informe-bloque">
-      <h2>Publicidad pagada</h2>
+      <h2>Publicidad pagada{conCuenta && datos.cuenta ? ` · ${datos.cuenta}` : ""}</h2>
       {analisis?.resumen && <p>{analisis.resumen}</p>}
       <div className="informe-cifras">
         <div className="informe-cifra"><p className="informe-cifra-titulo">Inversión</p><p className="informe-cifra-valor">{dinero(t.gasto)}</p></div>
@@ -231,7 +232,8 @@ export default function InformeVista({ informe, cliente, firma = null }) {
         </section>
       )}
 
-      <Anuncios datos={cifras.anuncios} analisis={analisis?.anuncios} />
+      <Anuncios datos={cifras.anuncios} analisis={analisis?.anuncios} conCuenta={cifras.anuncios?.otrasCuentas?.length > 0} />
+      {(cifras.anuncios?.otrasCuentas ?? []).map((a) => <Anuncios key={a.cuenta} datos={a} conCuenta />)}
 
       <Lista titulo="Lo que aprendimos" items={analisis?.aprendizajes} icono="bulb" />
       <Lista titulo="Lo que vamos a hacer el próximo mes" items={analisis?.recomendaciones} icono="check" />

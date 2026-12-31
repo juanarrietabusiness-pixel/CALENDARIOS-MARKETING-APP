@@ -159,6 +159,7 @@ export const TABLAS_CON_DUENO = Object.freeze([
   // El informe de anuncios del mes y lo que se decide por cliente (worker/lib/informeAnuncios.js).
   "informes_anuncios",
   "anuncios_clientes",
+  "anuncios_cuentas",
   // Las ventas de cada semana que apunta el cliente por su enlace (o la agencia): worker/lib/ventas.js.
   "ventas_semana",
   // Lo que contestan los clientes de un cliente en «La voz de tus clientes» (worker/lib/whatsapp.js).
@@ -223,7 +224,7 @@ export const TABLAS_CON_CLIENTE = Object.freeze([
   "bandeja_clientes", "bandeja_comentarios", "bandeja_hilos", "bandeja_mensajes",
   "biblioteca_filtros",
   "cuentas_anuncios", "campanas_anuncios", "historial_anuncios",
-  "planes_campana", "informes_anuncios", "anuncios_clientes", "ventas_semana",
+  "planes_campana", "informes_anuncios", "anuncios_clientes", "anuncios_cuentas", "ventas_semana",
   "historias_auto", "historias_auto_piezas",
   "avisos_a_mano",
   "programar_lotes",
@@ -744,16 +745,16 @@ export async function clientesSinInforme(db, mes, limite = 1) {
 
 /**
  * Los clientes que piden el informe de anuncios automático (`anuncios_clientes.informe_automatico`), con su cuenta
- * publicitaria asignada y sin informe de ese mes. Como `clientesSinInforme`: de TODOS los espacios, sólo ids y dueño;
+ * publicitaria asignada y sin informe de ese mes (uno por cuenta: 0111). Como `clientesSinInforme`: de TODOS los espacios, sólo ids y dueño;
  * cada uno se genera después con `crearAcceso(db, owner_id)`.
  */
 export async function clientesSinInformeAnuncios(db, mes, limite = 1) {
   const { results } = await db
     .prepare(
-      `select a.client_id, a.owner_id from anuncios_clientes a
+      `select a.client_id, a.owner_id, c.externo_id as cuenta from anuncios_clientes a
+        join cuentas_anuncios c on c.client_id = a.client_id and c.owner_id = a.owner_id
         where a.informe_automatico = 1 and ${ACTIVO('a.owner_id')}
-          and exists (select 1 from cuentas_anuncios c where c.client_id = a.client_id and c.owner_id = a.owner_id)
-          and not exists (select 1 from informes_anuncios i where i.client_id = a.client_id and i.mes = ?)
+          and not exists (select 1 from informes_anuncios i where i.client_id = a.client_id and i.mes = ? and i.cuenta_id = c.clave)
         limit ?`,
     )
     .bind(mes, limite)
@@ -1044,12 +1045,13 @@ export async function espaciosPorClasificar(db, desde, limite = 1) {
 export async function clientesPorAlertar(db, hoy, limite = 1) {
   const { results } = await db
     .prepare(
-      `select c.client_id, c.owner_id from cuentas_anuncios c
+      `select c.client_id, c.owner_id, c.externo_id as cuenta from cuentas_anuncios c
         join integracion_meta m on m.owner_id = c.owner_id
         left join anuncios_clientes a on a.client_id = c.client_id and a.owner_id = c.owner_id
+        left join anuncios_cuentas q on q.client_id = c.client_id and q.owner_id = c.owner_id and q.cuenta_id = c.clave
         where c.client_id is not null and ${ACTIVO('c.owner_id')}
-          and coalesce(json_extract(a.alertas, '$.fecha'), '') < ?
-        order by coalesce(json_extract(a.alertas, '$.fecha'), '') asc
+          and coalesce(json_extract(case when c.clave = '' then a.alertas else q.alertas end, '$.fecha'), '') < ?
+        order by coalesce(json_extract(case when c.clave = '' then a.alertas else q.alertas end, '$.fecha'), '') asc
         limit ?`,
     )
     .bind(hoy, limite)

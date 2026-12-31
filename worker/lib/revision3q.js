@@ -38,6 +38,7 @@
 // Nada de esto se ha probado contra Meta: los tests (tests/migracion/revision3q.test.js) usan un `fetch` de mentira.
 // ============================================================
 
+import { conCuenta, sufijoDeCuenta, nombreConCuenta, enlaceConCuenta } from "./cuentasAnuncios.js";
 import { localDe } from "./configIA.js";
 import { json, error, cuerpo, noEncontrado } from "./respuesta.js";
 import { difundir, firma } from "./vivo.js";
@@ -186,9 +187,9 @@ async function presupuestoDelCliente(acceso, cliente, fila, manual, hoy) {
     // Con los dos canales, el plan del segundo se guarda aparte: su inversión escrita también cuenta.
     const segundo = negocio.dosCanales ? (negocio.destino === "web" ? "whatsapp" : "web") : "";
     const [plan, cals, planSegundo] = await Promise.all([
-      acceso.leerUno("planes_campana", { id: idDelPlanDelMes(cliente.id, mes) }),
+      acceso.leerUno("planes_campana", { id: idDelPlanDelMes(cliente.id, mes) + sufijoDeCuenta(acceso) }),
       acceso.leerColumnas("calendars", ["offers", "promo_code", "campaign"], { client_id: cliente.id, year: Number(mes.slice(0, 4)), month: Number(mes.slice(5, 7)) - 1 }, "created_at asc", 1),
-      segundo ? acceso.leerUno("planes_campana", { id: idDelPlanDelMes(cliente.id, mes, segundo) }) : null,
+      segundo ? acceso.leerUno("planes_campana", { id: idDelPlanDelMes(cliente.id, mes, segundo) + sufijoDeCuenta(acceso) }) : null,
     ]);
     const ajustes = leerJSON(plan?.datos ?? "", {})?.ajustes ?? {};
     const calendario = cals[0] ? { offers: cals[0].offers ?? "", promoCode: cals[0].promo_code ?? "", campaign: cals[0].campaign ?? "" } : null;
@@ -534,17 +535,31 @@ export async function revisionDelCliente(env, acceso, clientId, { marcar = false
   return salida;
 }
 
+/**
+ * Las cuentas asignadas del espacio, la primera de cada cliente delante. `cual`: qué cuenta es ({ cuentaId, cuentaNombre }),
+ * sólo si ese cliente tiene varias; con una, {} (y la lista queda como siempre).
+ */
+async function cuentasAsignadas(acceso) {
+  const filas = await acceso.leerColumnas("cuentas_anuncios", ["client_id", "externo_id", "nombre", "moneda", "clave"], { client_id: NO_NULO }, "clave asc, created_at asc, id asc");
+  const cuantas = new Map();
+  for (const c of filas) cuantas.set(c.client_id, (cuantas.get(c.client_id) ?? 0) + 1);
+  return filas.map((c) => ({ ...c, cual: cuantas.get(c.client_id) > 1 ? { cuentaId: c.externo_id, cuentaNombre: c.nombre ?? "" } : {} }));
+}
+
 /** Para Mi día: los clientes con cuenta publicitaria cuya última revisión tiene 6 días o más (o nunca). Dos lecturas. */
 export async function pendientesDeRevisar(acceso, { hoy = fechaEnZona(new Date()) } = {}) {
-  const cuentas = await acceso.leerColumnas("cuentas_anuncios", ["client_id"], { client_id: NO_NULO }, "created_at asc");
-  const ids = [...new Set(cuentas.map((c) => c.client_id).filter(Boolean))];
+  const cuentas = await cuentasAsignadas(acceso);
+  const ids = [...new Set(cuentas.map((c) => c.client_id))];
   if (!ids.length) return [];
-  const filas = await acceso.leerVarios("anuncios_clientes", ["client_id", "revisada_at"], "client_id", ids);
-  const cuando = new Map(filas.map((f) => [f.client_id, f.revisada_at]));
-  return ids
-    .map((id) => {
-      const r = cuando.get(id) ?? null;
-      return { clientId: id, revisadaAt: r, dias: r ? diasEntre(fechaEnZona(new Date(r)), hoy) : null };
+  const [filas, deCuentas] = await Promise.all([
+    acceso.leerVarios("anuncios_clientes", ["client_id", "revisada_at"], "client_id", ids),
+    cuentas.some((c) => c.clave) ? acceso.leerColumnas("anuncios_cuentas", ["client_id", "cuenta_id", "revisada_at"]) : [],
+  ]);
+  const cuando = new Map([...filas.map((f) => [`${f.client_id}|`, f.revisada_at]), ...deCuentas.map((f) => [`${f.client_id}|${f.cuenta_id}`, f.revisada_at])]);
+  return cuentas
+    .map((c) => {
+      const r = cuando.get(`${c.client_id}|${c.clave}`) ?? null;
+      return { clientId: c.client_id, revisadaAt: r, dias: r ? diasEntre(fechaEnZona(new Date(r)), hoy) : null, ...c.cual };
     })
     .filter((p) => p.dias === null || p.dias >= DIAS_PARA_REVISAR);
 }
@@ -559,19 +574,23 @@ const ORDEN_ESTADO = Object.freeze({ mal: 0, error: 1, revisar: 2, bien: 3, "sin
  * nunca) · bien · sin-cuenta (tiene números pero no cuenta asignada).
  */
 export async function resumenDeLaAgencia(acceso, { hoy = fechaEnZona(new Date()) } = {}) {
-  const [clientes, cuentas, filas, manual] = await Promise.all([
+  const [clientes, cuentas, filas, manual, deCuentas] = await Promise.all([
     acceso.leerColumnas("clients", ["id", "name"], {}, "created_at asc"),
-    acceso.leerColumnas("cuentas_anuncios", ["client_id", "nombre", "moneda"], { client_id: NO_NULO }, "created_at asc"),
+    cuentasAsignadas(acceso),
     acceso.leerColumnas("anuncios_clientes", ["client_id", "negocio", "revisada_at", "alertas"], {}, "created_at asc"),
     manualDe(acceso),
+    acceso.leerColumnas("anuncios_cuentas", ["client_id", "cuenta_id", "revisada_at", "alertas"]),
   ]);
-  const cuentaDe = new Map(cuentas.map((c) => [c.client_id, c]));
+  const cuentasDe = new Map();
+  for (const c of cuentas) cuentasDe.set(c.client_id, [...(cuentasDe.get(c.client_id) ?? []), c]);
+  // Lo de cada cuenta que no es la primera (0111): su propia revisión y su propio repaso.
+  const corre = new Map(deCuentas.map((f) => [`${f.client_id}|${f.cuenta_id}`, f]));
   const filaDe = new Map(filas.map((f) => [f.client_id, f]));
   const salida = [];
-  for (const c of clientes) {
-    const cuenta = cuentaDe.get(c.id) ?? null;
-    const fila = filaDe.get(c.id) ?? null;
-    const negocio = leerJSON(fila?.negocio, {});
+  for (const [c, cuenta] of clientes.flatMap((x) => (cuentasDe.get(x.id) ?? [null]).map((k) => [x, k]))) {
+    const delCliente = filaDe.get(c.id) ?? null;
+    const negocio = leerJSON(delCliente?.negocio, {});
+    const fila = cuenta?.clave ? corre.get(`${c.id}|${cuenta.clave}`) ?? null : delCliente;
     if (!cuenta && !Object.keys(negocio).length) continue;
     const moneda = cuenta?.moneda || "USD";
     const { numero } = numerosDe(negocio, { tasaDefecto: manual.tasaCierre, nombre: c.name ?? "", moneda });
@@ -582,7 +601,7 @@ export async function resumenDeLaAgencia(acceso, { hoy = fechaEnZona(new Date())
     const estado = !cuenta ? "sin-cuenta" : a.error ? "error" : graves > 0 ? "mal" : dias === null || dias >= DIAS_PARA_REVISAR ? "revisar" : "bien";
     salida.push({
       clientId: c.id, nombre: c.name ?? "", estado,
-      cuenta: cuenta ? { nombre: cuenta.nombre ?? "", moneda } : null,
+      cuenta: cuenta ? { nombre: cuenta.nombre ?? "", moneda } : null, ...(cuenta?.cual ?? {}),
       numero: numero.valor > 0 ? { valor: numero.valor, metrica: numero.metrica ?? "" } : null,
       revisadaAt, diasSinRevisar: dias,
       repaso: { fecha: a.fecha ?? null, graves, textos: Array.isArray(a.textos) ? a.textos.slice(0, 5) : [], error: a.error ?? "" },
@@ -674,7 +693,9 @@ export async function alertasDelCliente(env, acceso, clientId, { hoy = fechaEnZo
   const previas = leerJSON(fila?.alertas, {});
   const apuntar = (datos, extra = {}) => escribirFila(acceso, clientId, fila, { alertas: JSON.stringify({ fecha: hoy, ...datos }), ...extra });
   try {
-    const { cliente, cuenta } = await clienteYCuenta(acceso, clientId);
+    const { cliente: fichaCliente, cuenta } = await clienteYCuenta(acceso, clientId);
+    // Con varias cuentas, el aviso dice de cuál es: «Feria del Lente (FDL - Oeste): …».
+    const cliente = { ...fichaCliente, name: nombreConCuenta(acceso, fichaCliente.name ?? "") };
     const conexion = await conexionMeta(env, acceso);
     if (conexion.faltan?.length) {
       await apuntar({ claves: [], error: "Faltan los permisos de anuncios." });
@@ -748,7 +769,7 @@ export async function alertasDelCliente(env, acceso, clientId, { hoy = fechaEnZo
     let avisados = 0;
     if (nuevas.length) {
       const para = await destinatarios(acceso, clientId);
-      const enlace = `/cliente/${encodeURIComponent(clientId)}/resultados/anuncios`;
+      const enlace = enlaceConCuenta(acceso, `/cliente/${encodeURIComponent(clientId)}/resultados/anuncios`);
       for (const g of nuevas.slice(0, 5)) avisados += await avisar(env, acceso, { para, tipo: "campanas", texto: g.texto, enlace, por: FIRMA });
     }
     // Los textos y el gasto de 7 días, para el resumen de la agencia (Anuncios, `resumenDeLaAgencia`): sin leer Meta otra vez.
@@ -776,6 +797,7 @@ export async function revision3qPendiente(env, momento = new Date()) {
   const hoy = fechaEnZona(momento);
   const [siguiente] = await clientesPorAlertar(env.DB, hoy, 1);
   if (!siguiente) return 0;
-  await alertasDelCliente(env, crearAcceso(env.DB, siguiente.owner_id), siguiente.client_id, { hoy });
+  const { acceso } = await conCuenta(crearAcceso(env.DB, siguiente.owner_id), siguiente.client_id, siguiente.cuenta);
+  await alertasDelCliente(env, acceso, siguiente.client_id, { hoy });
   return 1;
 }

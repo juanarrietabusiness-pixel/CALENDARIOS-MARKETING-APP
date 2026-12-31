@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { cuentaEnUso } from "../../lib/cuentaActiva";
 import Icon from "../Icon";
 import * as api from "../../lib/anunciosApi";
 import { revisionCampanas } from "../../lib/revision3qApi";
@@ -60,7 +61,7 @@ export default function CrearAnuncios({ client, slug = "", yo = {}, pulso = 0, o
   useEffect(() => {
     let vivo = true;
     api.estadoAnuncios()
-      .then((e) => vivo && setCuenta((e.cuentas ?? []).find((c) => c.clientId === clientId) ?? null))
+      .then((e) => vivo && setCuenta(cuentaEnUso(e.cuentas, clientId)))
       .catch(() => vivo && setCuenta(null));
     return () => { vivo = false; };
   }, [clientId]);

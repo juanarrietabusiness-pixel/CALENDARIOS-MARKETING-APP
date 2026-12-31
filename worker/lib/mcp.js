@@ -16,6 +16,8 @@
 // que Claude pida confirmación antes.
 // ============================================================
 
+import { HERRAMIENTAS_CON_CUENTA, conParametroCuenta } from "../../src/lib/cuentasAnuncios.js";
+import { conCuenta, cuentasDelCliente, buscarCuenta, claveDe, pideEscoger, ErrorCuenta } from "./cuentasAnuncios.js";
 import { conComo, limpiarProduccion } from "../../src/lib/comoSeHace.js";
 import { textoFormularioDeCliente } from "./formulario.js";
 import { crearEjecutor } from "./herramientasServidor.js";
@@ -106,10 +108,10 @@ export const HERRAMIENTAS_MCP = Object.freeze([
   { name: "buscar_cerebro", description: "Busca en el cerebro de un cliente —su ficha técnica, marca, precios, personas, límites y los documentos que se le subieron— y devuelve los pasajes que responden. Úsala antes de escribir para un cliente o de decir que no sabes algo de él. Incluye notas internas: es para el equipo, no las uses en textos que se publican.", inputSchema: { type: "object", properties: { ...clienteParam, consulta: { type: "string", description: "Qué buscar, en palabras del tema." } }, required: ["cliente", "consulta"] }, annotations: soloLectura },
   { name: "leer_nota_cerebro", description: "Lee ENTERA una nota del cerebro de un cliente, por su ruta (la que da buscar_cerebro entre corchetes) o por su título. Para cuando buscar_cerebro dio sólo pasajes de una nota larga.", inputSchema: { type: "object", properties: { ...clienteParam, nota: { type: "string", description: "La ruta de la nota o su título." } }, required: ["cliente", "nota"] }, annotations: soloLectura },
   { name: "ver_resultados", description: "Cómo le va en redes a un cliente: seguidores, alcance, interacción, mejores publicaciones, formatos, horarios y competencia.", inputSchema: { type: "object", properties: { ...clienteParam, dias: { type: "integer", description: "7 a 90. Por defecto 30." } }, required: ["cliente"] }, annotations: soloLectura },
-  { name: "plan_de_campanas", description: "El plan de campañas de un cliente para un mes, para montarlo en el Ads Manager: las campañas del ciclo de ventas (y la de temporada si el mes trae oferta o fecha comercial), su presupuesto, los conjuntos con públicos y exclusiones, qué pieza va en cada anuncio (con su HUECO, «[hueco presentacion:a2]», y el ID de su publicación: así se nombran en ajustar_plan_campanas y escribir_textos_anuncios) y los avisos. Sólo lectura. Para crear una en Meta sin pasar por la pantalla, plan_a_borrador_anuncios la deja como borrador.", inputSchema: { type: "object", properties: { ...clienteParam, mes: { type: "string", description: "AAAA-MM. Si se omite, el de este mes." }, canal: { type: "string", enum: ["whatsapp", "web"], description: "Sólo si el cliente vende por WhatsApp Y por la web: de qué canal es el ciclo (cada uno tiene el suyo). Sin él, el del canal principal." } }, required: ["cliente"] }, annotations: soloLectura },
+  conParametroCuenta({ name: "plan_de_campanas", description: "El plan de campañas de un cliente para un mes, para montarlo en el Ads Manager: las campañas del ciclo de ventas (y la de temporada si el mes trae oferta o fecha comercial), su presupuesto, los conjuntos con públicos y exclusiones, qué pieza va en cada anuncio (con su HUECO, «[hueco presentacion:a2]», y el ID de su publicación: así se nombran en ajustar_plan_campanas y escribir_textos_anuncios) y los avisos. Sólo lectura. Para crear una en Meta sin pasar por la pantalla, plan_a_borrador_anuncios la deja como borrador.", inputSchema: { type: "object", properties: { ...clienteParam, mes: { type: "string", description: "AAAA-MM. Si se omite, el de este mes." }, canal: { type: "string", enum: ["whatsapp", "web"], description: "Sólo si el cliente vende por WhatsApp Y por la web: de qué canal es el ciclo (cada uno tiene el suyo). Sin él, el del canal principal." } }, required: ["cliente"] }, annotations: soloLectura }),
   { name: "kit_whatsapp", description: "El kit de WhatsApp Business de un cliente tal como lo guardó la agencia: bienvenida, ausencia, respuestas rápidas con su atajo (con las objeciones del estudio de mercado), etiquetas por etapa del ciclo de ventas y un guion de ventas por producto. Úsala antes de escribir mensajes de WhatsApp para un cliente.", inputSchema: { type: "object", properties: { ...clienteParam }, required: ["cliente"] }, annotations: soloLectura },
   { name: "ver_formulario", description: "El FORMULARIO DE ONBOARDING de un cliente tal como lo llenó él por su enlace del calendario: el estado (sin empezar, lo está llenando, por revisar, revisado), cuántos de los 7 elementos de venta tiene completos, lo importante que falta y cada respuesta por sección (datos del negocio, público, problema, solución, diferenciales, testimonios, objeciones, garantía, proceso de venta, identidad visual, voz, precios, competencia, objetivos). Úsala en vez del Word del formulario para armar o completar el ADN del cliente. Sólo lee: no crea el enlace ni cambia nada.", inputSchema: { type: "object", properties: { ...clienteParam }, required: ["cliente"] }, annotations: soloLectura },
-  { name: "revisar_campanas", description: "La revisión 3Q de los anuncios que corren en el Ads Manager de un cliente: su número mágico, lo real en 30, 14 y 7 días y cada campaña activa con su etapa, qué hacer con cada conjunto y anuncio (qué pasó, por qué, qué cambiar) y qué publicación del calendario es cada anuncio (o si es un anuncio nuevo). Sólo lee de Meta: no cambia nada ni gasta.", inputSchema: { type: "object", properties: { ...clienteParam }, required: ["cliente"] }, annotations: { readOnlyHint: true, openWorldHint: true } },
+  conParametroCuenta({ name: "revisar_campanas", description: "La revisión 3Q de los anuncios que corren en el Ads Manager de un cliente: su número mágico, lo real en 30, 14 y 7 días y cada campaña activa con su etapa, qué hacer con cada conjunto y anuncio (qué pasó, por qué, qué cambiar) y qué publicación del calendario es cada anuncio (o si es un anuncio nuevo). Sólo lee de Meta: no cambia nada ni gasta.", inputSchema: { type: "object", properties: { ...clienteParam }, required: ["cliente"] }, annotations: { readOnlyHint: true, openWorldHint: true } }),
   {
     name: "crear_publicacion",
     description: "Añade una publicación al calendario del cliente para ese día (si ese mes aún no tenía calendario, se crea). Queda pendiente de aprobación. Si lleva texto, el calendario lo revisa con sus reglas y devuelve sus avisos. Para que los textos salgan con el método de la agencia, mejor escribir_textos (o ficha_de_textos) después de crearla.",
@@ -681,9 +683,39 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
     }
   }
 
+  /**
+   * Las de ANUNCIOS trabajan con UNA cuenta publicitaria (worker/lib/cuentasAnuncios.js): se rehace esta misma caja de
+   * herramientas con la capa de acceso puesta en ella. Con varias y sin decir cuál, se contesta la lista para preguntar.
+   * Un borrador ya sabe de qué cuenta es. → el resultado, o null si la herramienta no es de una cuenta.
+   */
+  async function enSuCuenta(nombre, entrada) {
+    if (!(nombre in HERRAMIENTAS_CON_CUENTA) || acceso.cuentaDe) return null;
+    const c = await resolverCliente(entrada.cliente);
+    const { cuenta: pedida = "", ...resto } = entrada;
+    const cuentas = await cuentasDelCliente(acceso, c.id);
+    if (!cuentas.length) return null;
+    let cual = pedida ? buscarCuenta(cuentas, pedida) : null;
+    if (entrada.borrador && cuentas.length > 1) {
+      const f = await acceso.leerUno("anuncios_borradores", { id: String(entrada.borrador), client_id: c.id });
+      const suya = f ? cuentas.find((x) => claveDe(x) === (f.cuenta_id ?? "")) : null;
+      if (suya && cual && suya.id !== cual.id) throw new ErrorHerramienta(`Ese borrador es de la cuenta «${suya.nombre}», no de «${cual.nombre}». No se hizo nada.`);
+      cual ??= suya;
+    }
+    if (!cual && cuentas.length > 1 && HERRAMIENTAS_CON_CUENTA[nombre]) throw pideEscoger(cuentas);
+    cual ??= cuentas[0];
+    const puesta = await conCuenta(acceso, c.id, cual.externo_id);
+    const r = await crearHerramientasMCP({ env, acceso: puesta.acceso, usuario, origen }).llamar(nombre, { ...resto, cliente: c.id });
+    if (cuentas.length < 2) return r;
+    // Con varias, cada respuesta dice de cuál es: nadie tiene que adivinar de dónde salen las cifras.
+    const cabecera = `CUENTA PUBLICITARIA: «${cual.nombre}» (${cual.externo_id}). ${c.name} tiene ${cuentas.length}; lo de abajo es sólo de ésta.`;
+    return { ...r, content: r.content.map((b, i) => (i === 0 && b.type === "text" ? { ...b, text: `${cabecera}\n\n${b.text}` } : b)) };
+  }
+
   /** Ejecuta una herramienta. Devuelve SIEMPRE el resultado de MCP: `content` y, si falló, `isError`. */
   async function llamar(nombre, entrada = {}) {
     try {
+      const deUna = await enSuCuenta(nombre, entrada ?? {});
+      if (deUna) return deUna;
       if (acciones[nombre]) {
         const r = await conVersion(nombre, entrada ?? {});
         // Las que MIRAN piezas devuelven { texto, imagenes, vista? }: las imágenes van como bloques de imagen del MCP y
@@ -704,7 +736,7 @@ export function crearHerramientasMCP({ env, acceso, usuario, origen = "" }) {
       }
       return { content: [{ type: "text", text: `Herramienta desconocida: ${nombre}` }], isError: true };
     } catch (e) {
-      const delPedido = e instanceof ConflictoMes || e instanceof ErrorHerramienta || e instanceof ErrorHerramientaEstudio || e instanceof ErrorDiseno || e instanceof ErrorReceta || e instanceof ErrorVista || e instanceof ErrorHerramientaLoMejor || e instanceof ErrorExportar || e instanceof ErrorSubida
+      const delPedido = e instanceof ErrorCuenta || e instanceof ConflictoMes || e instanceof ErrorHerramienta || e instanceof ErrorHerramientaEstudio || e instanceof ErrorDiseno || e instanceof ErrorReceta || e instanceof ErrorVista || e instanceof ErrorHerramientaLoMejor || e instanceof ErrorExportar || e instanceof ErrorSubida
         || e instanceof ErrorCerebro || e instanceof ErrorCampanas || e instanceof ErrorAnunciosMCP || e instanceof ErrorTextos || e instanceof ErrorEquipo || e instanceof ErrorEdicion || e instanceof ErrorEstudio || e instanceof ErrorAuditoria || e instanceof ErrorManual || e instanceof ErrorCatalogo || e instanceof ErrorFicha;
       if (!delPedido) console.error("mcp:", nombre, e);
       return { content: [{ type: "text", text: delPedido ? e.message : `No se pudo: ${e?.message ?? e}` }], isError: true };

@@ -5,6 +5,11 @@
 .anu-barra .field { flex: 1 1 220px; margin: 0; min-width: 0; }
 .anu-rango { flex: 0 0 auto; }
 
+.anu-cuentas { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
+.anu-cuentas ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+.anu-cuentas li { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); }
+.anu-cuentas .field { width: min(100%, 460px); margin: 0; }
+
 .anu-permisos { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
 
 .anu-tarjeta {

@@ -5,8 +5,9 @@
 // ============================================================
 
 import { pedir } from "./db.js";
+import { enSuCuenta } from "./cuentaActiva.js";
 
-const deCliente = (clientId, resto) => `/anuncios/clientes/${encodeURIComponent(clientId)}${resto}`;
+const deCliente = (clientId, resto) => enSuCuenta(clientId, `/anuncios/clientes/${encodeURIComponent(clientId)}${resto}`);
 
 /** La revisión de un cliente (y la marca «revisada»). Con `conIA`, la IA la explica (cuesta unos centavos). */
 export const revisionCampanas = (clientId, { conIA = false } = {}) =>

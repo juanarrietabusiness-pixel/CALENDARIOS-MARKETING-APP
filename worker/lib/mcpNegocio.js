@@ -344,9 +344,9 @@ const FACHADA = [
   {
     name: "ver_anuncios", annotations: lee, usa: ["ver_anuncios", "revisar_campanas", "plan_de_campanas", "borradores_de_anuncios", "revisar_borrador_anuncios", "buscar_para_anuncios"],
     description: "Sus anuncios pagados: lo que corre con sus ID, la revisión (cuáles pierden y por qué), el plan del mes, los borradores (o revisar uno) y buscar ciudades, intereses, públicos, píxeles o piezas.",
-    campos: { que: UNO(["corriendo", "revision", "plan", "borradores", "revisar_borrador", "ciudades", "intereses", "publicos", "pixeles", "formularios", "local", "piezas"], "Por defecto, corriendo."), campana: T("Su ID: por dentro."), mes: MES, borrador: T(), texto: T("Qué buscar.") },
+    campos: { que: UNO(["corriendo", "revision", "plan", "borradores", "revisar_borrador", "ciudades", "intereses", "publicos", "pixeles", "formularios", "local", "piezas"], "Por defecto, corriendo."), campana: T("Su ID: por dentro."), mes: MES, borrador: T(), texto: T("Qué buscar."), cuenta: T("Si tiene varias cuentas publicitarias, cuál.") },
     hacer(a, { ej }) {
-      const c = { cliente: a.cliente };
+      const c = { cliente: a.cliente, ...(a.cuenta ? { cuenta: a.cuenta } : {}) };
       if (a.que === "revision") return ej("revisar_campanas", c);
       if (a.que === "plan") return ej("plan_de_campanas", { ...c, mes: a.mes });
       if (a.que === "revisar_borrador") return ej("revisar_borrador_anuncios", { ...c, borrador: a.borrador });
@@ -360,14 +360,14 @@ const FACHADA = [
     campos: {
       hacer: UNO(["pausar", "encender", "presupuesto", "plan", "borrador_del_plan", "editar_borrador", "crear", "agregar", "publico", "formulario", "piezas_a_borrador"]), id: T("De ver_anuncios."), nivel: UNO(["campana", "conjunto", "anuncio"]), diario: N("El nuevo, por día."),
       codigo: T("Para todo lo que prepara o crea (plan, borradores, crear, agregar, publico, formulario): el de guia_de_pieza con pieza campana."),
-      borrador: T(), lanzar: SI(), mes: MES, plan: O("{ que: { campanas, productos, producto_ids, logro }, anuncio, anuncios, reparto }, con los nombres del plan."),
+      borrador: T(), cuenta: T("Como en ver_anuncios."), lanzar: SI(), mes: MES, plan: O("{ que: { campanas, productos, producto_ids, logro }, anuncio, anuncios, reparto }, con los nombres del plan."),
       datos: O("editar_borrador: { nombre, objetivo, destino, saludo, mensaje_chat, inicio, fin, pixel_id, formulario_id, subir_piezas, conjuntos: [{ n, tipo, idea, presupuesto, paises, ciudades, puntos: [{ lat, lng, mapa, radio }], edad_min, edad_max, intereses, personalizados, excluidos }], anuncios: [{ n, idea, texto, textos, titulo, titulos, enlace, boton, publicacion_id }] }. agregar (id: el conjunto): { reemplaza_a, encender, anuncio: { texto, titulo, enlace, publicacion_id } }. publico: { tipo: interactuaron | escribieron | visitaron | producto | carrito | pago | compradores | lista | similares, dias, origen_id, contactos }. formulario: { nombre, datos, preguntas, privacidad }. piezas_a_borrador (sin publicarlas): { nombre, destino, piezas: [{ clave, publicacion_id, angulo, textos, titulos }] }. dar_por_revisado: sólo lo que la persona leyó."), confirmado: CONFIRMADO,
     },
     requiere: ["hacer"],
     hacer(a, { ej }) {
-      const conCodigo = { cliente: a.cliente, codigo_manual: a.codigo_manual };
+      const conCodigo = { cliente: a.cliente, codigo_manual: a.codigo_manual, ...(a.cuenta ? { cuenta: a.cuenta } : {}) };
       const c = { ...conCodigo, confirmado: a.confirmado };
-      if (a.hacer === "pausar") return ej("pausar_anuncios", { cliente: a.cliente, id: a.id, nivel: a.nivel });
+      if (a.hacer === "pausar") return ej("pausar_anuncios", { ...(a.cuenta ? { cuenta: a.cuenta } : {}), cliente: a.cliente, id: a.id, nivel: a.nivel });
       if (a.hacer === "encender") return ej("activar_anuncios", { ...c, id: a.id, nivel: a.nivel });
       if (a.hacer === "presupuesto") return ej("cambiar_presupuesto_anuncios", { ...c, [a.nivel === "campana" ? "campana" : "conjunto"]: a.id, diario: a.diario });
       if (a.hacer === "borrador_del_plan") return ej("plan_a_borrador_anuncios", { ...(a.datos ?? {}), ...conCodigo, mes: a.mes });

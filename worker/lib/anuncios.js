@@ -32,6 +32,7 @@
 // tests usan un `fetch` de mentira que contesta como la documentación.
 // ============================================================
 
+import { cuentaDelCliente } from "./cuentasAnuncios.js";
 import { graph, urlGraph, urlGraphVideo, ErrorMeta, mensajeMeta, descifrarMeta, urlMedioPublico } from "./meta.js";
 import {
   permisosAnunciosQueFaltan, CAMPOS_INSIGHTS, modificadorInsights, validarBorrador,
@@ -108,6 +109,7 @@ export async function conexionMeta(env, acceso) {
 export const cuentaPublica = (c) => c && ({
   id: c.id, externoId: c.externo_id, nombre: c.nombre, moneda: c.moneda, zona: c.zona_horaria,
   estado: c.estado, negocio: c.negocio, minimoDiario: c.minimo_diario, clientId: c.client_id, actualizada: c.updated_at,
+  clave: c.clave ?? "", creada: c.created_at,
 });
 
 const CAMPOS_CUENTA = "id,account_id,name,currency,account_status,timezone_name,min_daily_budget,business{name}";
@@ -168,7 +170,8 @@ export function datosDeBorrador(b) {
 export async function clienteYCuenta(acceso, clientId, { exigirCuenta = true } = {}) {
   const cliente = await acceso.leerUno("clients", { id: clientId });
   if (!cliente) throw new ErrorAnuncios("Cliente no encontrado", 404);
-  const cuenta = await acceso.leerUno("cuentas_anuncios", { client_id: clientId });
+  // Con varias cuentas (0111): la escogida (`conCuenta`) o, si nadie escogió, la primera.
+  const cuenta = await cuentaDelCliente(acceso, clientId);
   if (!cuenta && exigirCuenta) throw new ErrorAnuncios("Este cliente no tiene cuenta publicitaria asignada. Se asigna en Anuncios → Cuentas y campañas.", 409);
   return { cliente, cuenta };
 }

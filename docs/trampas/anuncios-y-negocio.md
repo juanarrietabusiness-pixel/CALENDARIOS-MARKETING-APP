@@ -975,3 +975,14 @@ y la Biblioteca.
   cinco resultados o más; a menos de un 10 % «van parejos» y no hay ganador. El porqué son los pasos donde supera en un 20 % la mediana
   de los demás; si no hay, lo dice. La duda sale del ángulo del estudio (cuadro o plan) y nunca del texto: por MCP, Claude recibe el
   texto y las dudas del estudio para PROPONERLA. Con menos de 50 resultados avisa que es una señal.
+- **Un cliente puede tener VARIAS cuentas publicitarias (0111)** y todo lo de anuncios trabaja con UNA: `conCuenta`
+  (worker/lib/cuentasAnuncios.js) da la misma capa de acceso puesta en ella, y quien la recibe no cambia nada. Lo que NO vale: leer
+  `cuentas_anuncios` por `client_id` a mano (da una cualquiera): va `cuentaDelCliente`. Una tabla nueva con algo de lo que
+  CORRE en la cuenta se declara en `POR_CUENTA` o en `COLUMNAS_POR_CUENTA`; lo del negocio es uno por cliente.
+- **La primera cuenta del cliente tiene la clave vacía** y las demás su `act_…`: así lo de antes no se tocó y con una sola todo sale
+  igual. La clave no se cambia al quitar otra cuenta: si se va la primera, la que queda NO hereda sus borradores ni su plan. Un id que
+  sea uno por cliente y mes lleva `sufijoDeCuenta(acceso)`.
+- **Sin decir la cuenta, con varias: leer da la primera y cambiar algo se niega** (409 con `escogerCuenta`; por MCP, también al leer).
+  La pantalla la añade sola (src/lib/cuentaActiva.js): una llamada nueva a `/anuncios/clientes/<id>/…` pasa por su `deCliente`.
+- **Se suma sólo donde lo otro también es del negocio entero**: «Tus ventas de la semana» suma el gasto de todas (con monedas distintas,
+  lo dice y no suma) y el calendario junta lo que está en pauta en cualquiera. El informe mensual las enseña separadas. SIN PROBAR con dos cuentas reales.

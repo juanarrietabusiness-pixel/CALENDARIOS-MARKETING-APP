@@ -21,6 +21,7 @@
 // y se puede generar o regenerar a mano desde Resultados.
 // ============================================================
 
+import { cuentasDelCliente } from "./cuentasAnuncios.js";
 import { crearAcceso, clientesSinInforme } from "./acceso.js";
 import { abrirFlujo, leerFlujo, textoDe, esRechazoDeModelo, mensajeDeRechazo } from "./anthropic.js";
 import { limpiarSeleccion, entraRed } from "../../src/lib/informeRedes.js";
@@ -143,8 +144,19 @@ export async function cifrasDelMes(acceso, clientId, mes, seleccion = null) {
  * sin permiso o con un error de Meta queda `{ aviso }` para la agencia.
  */
 export async function anunciosDelMes(env, acceso, clientId, mes) {
-  const cuenta = await acceso.leerUno("cuentas_anuncios", { client_id: clientId });
-  if (!cuenta) return null;
+  const cuentas = await cuentasDelCliente(acceso, clientId);
+  if (cuentas.length < 2) return cuentas[0] ? anunciosDeUnaCuenta(env, acceso, clientId, cuentas[0], mes) : null;
+  // Con varias cuentas (0111), cada una con sus cifras, sin sumarlas: la primera que se pudo leer y, en `otrasCuentas`,
+  // las demás. Lo que no se leyó queda de aviso con el nombre de su cuenta.
+  const leidas = await Promise.all(cuentas.map(async (c) => ({ nombre: c.nombre, r: await anunciosDeUnaCuenta(env, acceso, clientId, c, mes) })));
+  const avisos = leidas.filter((x) => x.r.aviso).map((x) => `${x.nombre}: ${x.r.aviso}`);
+  const [primera, ...otras] = leidas.filter((x) => !x.r.aviso).map((x) => x.r);
+  if (!primera) return { aviso: avisos.join(" ") };
+  return { ...primera, otrasCuentas: otras, ...(avisos.length ? { avisoParcial: avisos.join(" ") } : {}) };
+}
+
+/** Lo mismo de UNA cuenta: el resumen, o `{ aviso }`. */
+async function anunciosDeUnaCuenta(env, acceso, clientId, cuenta, mes) {
   try {
     const conexion = await conexionMeta(env, acceso);
     if (conexion.faltan.includes("ads_read")) return { aviso: "Falta el permiso de anuncios de Meta (ads_read): conéctalo en Anuncios." };
@@ -190,7 +202,7 @@ Devuelve SOLO un objeto JSON, sin texto antes ni después, con esta forma:
   }` : ""}
 }
 ${cifras.anuncios?.campanas?.length ? `
-Sobre los anuncios: «anuncios» trae TODAS las campañas de la cuenta publicitaria del mes (también las creadas fuera de esta aplicación); el gasto va en ${cifras.anuncios.moneda}. Compara campañas por su costo por resultado dentro del mismo objetivo, no entre objetivos distintos. No recomiendes subir presupuesto sin decir por qué con una cifra.
+Sobre los anuncios: «anuncios» trae TODAS las campañas de la cuenta publicitaria del mes (también las creadas fuera de esta aplicación); el gasto va en ${cifras.anuncios.moneda}. Compara campañas por su costo por resultado dentro del mismo objetivo, no entre objetivos distintos. No recomiendes subir presupuesto sin decir por qué con una cifra.${cifras.anuncios.otrasCuentas?.length ? ` El cliente tiene VARIAS cuentas publicitarias: «${cifras.anuncios.cuenta}» y, en «otrasCuentas», ${cifras.anuncios.otrasCuentas.map((x) => `«${x.cuenta}»`).join(", ")}. No sumes ni mezcles sus cifras: di de cuál es cada cosa por su nombre.` : ""}
 ` : ""}
 Tono: cercano y profesional, en español de Panamá, de tú. Sin tecnicismos: «personas alcanzadas» mejor que «reach». Si el mes fue flojo, dilo con honestidad y en positivo: qué se va a hacer para mejorarlo.`;
 }
@@ -230,8 +242,9 @@ export async function generarInforme(env, acceso, { clientId, mes, usuarioId = n
     // El aviso (sin permiso, error de Meta) es para la agencia: no va en
     // las cifras, que también ve el cliente. Sin «anuncios» en la selección, ni se pregunta a Meta.
     const anuncios = sel.anuncios ? await anunciosDelMes(env, acceso, clientId, mes) : null;
-    const avisos = anuncios?.aviso ? [anuncios.aviso] : [];
-    if (anuncios && !anuncios.aviso) cifras.anuncios = anuncios;
+    const { avisoParcial = "", ...leido } = anuncios ?? {};
+    const avisos = [anuncios?.aviso, avisoParcial].filter(Boolean);
+    if (anuncios && !anuncios.aviso) cifras.anuncios = leido;
     const ia = await prepararIA(env, acceso, { funcion: "informe" });
     if (ia.bloqueo) throw new Error(ia.bloqueo);
     const firma = await firmaPublica(env.DB, acceso.ownerId);

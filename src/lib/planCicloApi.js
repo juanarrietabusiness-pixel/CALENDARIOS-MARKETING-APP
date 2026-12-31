@@ -3,12 +3,13 @@
 // ============================================================
 
 import { pedir } from "./db";
+import { enSuCuenta } from "./cuentaActiva";
 
-const ruta = (clientId) => `/anuncios/clientes/${encodeURIComponent(clientId)}/ciclo`;
+const ruta = (clientId, q = "") => enSuCuenta(clientId, `/anuncios/clientes/${encodeURIComponent(clientId)}/ciclo${q}`);
 
 /** El plan del mes, lo guardado de su guía y cuánto va marcado → { plan, guardado, avance }. */
 // `canal` (sólo con un cliente que vende por WhatsApp y por la web): de qué canal es el ciclo; "" el principal.
-export const leerCiclo = (clientId, mes, canal = "") => pedir(`${ruta(clientId)}?mes=${encodeURIComponent(mes)}${canal ? `&canal=${encodeURIComponent(canal)}` : ""}`);
+export const leerCiclo = (clientId, mes, canal = "") => pedir(ruta(clientId, `?mes=${encodeURIComponent(mes)}${canal ? `&canal=${encodeURIComponent(canal)}` : ""}`));
 
 /** Marcar o desmarcar pasos de la guía (se funde con lo de los demás) → { guardado }. */
 export const marcarPasos = (clientId, mes, marcar, canal = "") => pedir(ruta(clientId), { method: "PUT", body: JSON.stringify({ mes, marcar, canal }) });

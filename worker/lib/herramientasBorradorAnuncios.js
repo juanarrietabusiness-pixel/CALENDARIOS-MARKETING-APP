@@ -17,6 +17,7 @@
 // SIN PROBAR CONTRA META REAL en lo que escribe (subir la pieza, agregar el anuncio): los tests usan un `fetch` de mentira.
 // ============================================================
 
+import { cuentaDelCliente } from "./cuentasAnuncios.js";
 import { ahora, uuid } from "./ids.js";
 import { claveDelCliente } from "./estudio/archivos.js";
 import { whatsappGuardado, guardarWhatsapp, whatsappsDelCliente } from "./whatsappAnuncios.js";
@@ -207,7 +208,7 @@ export function conjuntoCambiado(c, e) {
 /** `ctx`: lo que ya tiene armado herramientasAnuncios.js (conMeta, deMeta, avisar…). */
 export function crearHerramientasBorrador({ env, acceso, resolverCliente, buscarPublicacion, origen, conMeta, deMeta, avisar, sinPermiso, puedeLanzar, quien, ErrorMCP, resumenDelBorrador }) {
   const hoyDe = (cuenta) => fechaEnZona(new Date(), cuenta?.zona_horaria || "America/Panama");
-  const cuentaDe = (c) => acceso.leerUno("cuentas_anuncios", { client_id: c.id });
+  const cuentaDe = (c) => cuentaDelCliente(acceso, c.id);
   const filaDe = async (c, id) => {
     const f = await acceso.leerUno("anuncios_borradores", { id: String(id ?? ""), client_id: c.id });
     if (!f) throw new ErrorMCP(`El borrador ${id} no es de ${c.name}. Los suyos: borradores_de_anuncios.`);

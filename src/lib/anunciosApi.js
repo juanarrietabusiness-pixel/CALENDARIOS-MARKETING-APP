@@ -4,9 +4,10 @@
 // ============================================================
 
 import { pedir } from "./db";
+import { enSuCuenta } from "./cuentaActiva";
 
 const post = (datos = {}) => ({ method: "POST", body: JSON.stringify(datos) });
-const deCliente = (clientId, resto = "") => `/anuncios/clientes/${encodeURIComponent(clientId)}${resto}`;
+const deCliente = (clientId, resto = "") => enSuCuenta(clientId, `/anuncios/clientes/${encodeURIComponent(clientId)}${resto}`);
 const conRango = (rango) => `?rango=${encodeURIComponent(rango)}`;
 
 export const estadoAnuncios = () => pedir("/anuncios/estado");

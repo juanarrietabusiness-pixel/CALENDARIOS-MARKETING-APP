@@ -1,8 +1,9 @@
 import "./Campanas.css";
-import { lazy, Suspense, useCallback, useEffect, useId, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import Icon from "../components/Icon";
 import { GraficaBarras } from "../components/Graficas";
 import * as api from "../lib/anunciosApi";
+import { useCuentas } from "../hooks/useCuentas";
 import {
   RANGOS, OBJETIVOS, objetivoODAX, nombreObjetivo, resumenInsights, serieDiaria, estadoAnuncio, formatoMoneda,
   resumenPresupuesto,
@@ -204,9 +205,14 @@ export default function Campanas({ clients = [], pulso = 0, yo = {}, onClienteNu
   const [confirmar, setConfirmar] = useState(null);
   const [sincronizando, setSincronizando] = useState(false);
 
-  const cuenta = estado?.cuentas?.find((c) => c.clientId === clienteId) ?? null;
+  // Las del cliente (0111): puede tener varias, y se trabaja con la escogida.
+  const suyas = useCuentas(clienteId, 0, estado?.cuentas ?? null);
+  const { cuenta, varias } = suyas;
+  const [agregando, setAgregando] = useState(false);
   const faltan = estado?.faltan ?? null;
   const listo = Boolean(estado?.conectado && cuenta && !(faltan?.length));
+
+  const cuentasListas = suyas.lista;
 
   const leerEstado = useCallback(() => api.estadoAnuncios().then(setEstado).catch((e) => setFallo(e.message)), []);
 
@@ -232,30 +238,57 @@ export default function Campanas({ clients = [], pulso = 0, yo = {}, onClienteNu
   useEffect(() => { void leerEstado(); }, [leerEstado, pulso]);
   useEffect(() => { if (!clienteId && clients[0]) setClienteId(clients[0].id); }, [clients, clienteId]);
 
+  const pedido = useRef(0);
   const cargar = useCallback(async () => {
-    if (!clienteId) return;
+    if (!clienteId || !cuentasListas) return;
+    // Lo que llegue tarde de otro cliente o de otra cuenta no se pinta encima.
+    const n = ++pedido.current;
+    const vale = () => n === pedido.current;
     setDatos(null);
     setStats(null);
-    api.historial(clienteId).then(setHistorial).catch(() => setHistorial([]));
+    api.historial(clienteId).then((h) => vale() && setHistorial(h)).catch(() => vale() && setHistorial([]));
     if (!listo) return;
     setFallo("");
     try {
       const [d, s] = await Promise.all([api.campanas(clienteId, rango), api.estadisticas(clienteId, rango)]);
+      if (!vale()) return;
       setDatos(d);
       setStats(s);
     } catch (e) {
+      if (!vale()) return;
       setFallo(e.message);
       setDatos({ campanas: [] });
     }
-  }, [clienteId, rango, listo]);
-  useEffect(() => { void cargar(); }, [cargar, pulso]);
+  }, [clienteId, rango, listo, cuentasListas]);
+  // `suyas.clave`: la cuenta escogida viaja en cada llamada (lib/cuentaActiva.js), así que al cambiarla se lee de nuevo.
+  useEffect(() => { void cargar(); }, [cargar, pulso, suyas.clave]);
 
-  const elegirCliente = (id) => { setClienteId(id); guardar(id); setAviso(""); setFallo(""); };
+  const elegirCliente = (id) => { setClienteId(id); guardar(id); setAgregando(false); setAviso(""); setFallo(""); };
   const asignar = async (cuentaId) => {
     setFallo("");
     try {
+      // El selector de siempre CAMBIA la cuenta: la que había se suelta. Para tener dos, «Agregar otra cuenta».
+      if (cuenta && cuenta.id !== cuentaId) await api.asignarCuenta(cuenta.id, null);
       if (cuentaId) await api.asignarCuenta(cuentaId, clienteId);
-      else if (cuenta) await api.asignarCuenta(cuenta.id, null);
+    } catch (e) { setFallo(e.message); }
+    await leerEstado();
+  };
+  const agregarCuenta = async (cuentaId) => {
+    if (!cuentaId) return;
+    setFallo("");
+    try {
+      await api.asignarCuenta(cuentaId, clienteId);
+      const nueva = estado.cuentas.find((c) => c.id === cuentaId);
+      setAgregando(false);
+      setAviso(`«${nueva?.nombre || nueva?.externoId}» se agregó. Las que ya tenía siguen igual, y lo de cada una se guarda aparte.`);
+      await leerEstado();
+    } catch (e) { setFallo(e.message); }
+  };
+  const quitarCuenta = async (c) => {
+    setFallo("");
+    try {
+      await api.asignarCuenta(c.id, null);
+      setAviso(`«${c.nombre || c.externoId}» ya no es de este cliente. En Meta no cambió nada; si la vuelves a agregar, recupera lo que tenía guardado.`);
       await leerEstado();
     } catch (e) { setFallo(e.message); }
   };
@@ -296,6 +329,7 @@ export default function Campanas({ clients = [], pulso = 0, yo = {}, onClienteNu
   };
 
   const moneda = cuenta?.moneda ?? "USD";
+  const libres = (estado?.cuentas ?? []).filter((c) => !c.clientId);
   const total = stats ? resumenInsights(stats.total) : null;
 
   return (
@@ -363,7 +397,11 @@ export default function Campanas({ clients = [], pulso = 0, yo = {}, onClienteNu
         </div>
         <div className="field">
           <label className="label" htmlFor={`${ids}-a`}>Cuenta publicitaria</label>
-          <select id={`${ids}-a`} className="input" value={cuenta?.id ?? ""} onChange={(e) => void asignar(e.target.value)}
+          {varias ? (
+            <select id={`${ids}-a`} className="input" value={cuenta.externoId} onChange={(e) => suyas.elegir(e.target.value)}>
+              {suyas.cuentas.map((a) => <option key={a.id} value={a.externoId}>{a.nombre || a.externoId} · {a.moneda}</option>)}
+            </select>
+          ) : <select id={`${ids}-a`} className="input" value={cuenta?.id ?? ""} onChange={(e) => void asignar(e.target.value)}
             disabled={soloLectura || !estado?.cuentas?.length}>
             <option value="">{estado?.cuentas?.length ? "Sin cuenta asignada" : "No hay cuentas: actualiza las cuentas"}</option>
             {(estado?.cuentas ?? []).map((a) => (
@@ -371,7 +409,7 @@ export default function Campanas({ clients = [], pulso = 0, yo = {}, onClienteNu
                 {a.nombre || a.externoId} · {a.moneda}{a.clientId && a.clientId !== clienteId ? ` (de ${clients.find((c) => c.id === a.clientId)?.name ?? "otro cliente"})` : ""}
               </option>
             ))}
-          </select>
+          </select>}
         </div>
         <div className="segmented anu-rango" role="group" aria-label="Periodo">
           {Object.keys(RANGOS).map((n) => (
@@ -382,10 +420,38 @@ export default function Campanas({ clients = [], pulso = 0, yo = {}, onClienteNu
         </div>
       </div>
 
+      {cuenta && !soloLectura && (
+        <div className="anu-cuentas">
+          {varias && (
+            <ul aria-label="Cuentas publicitarias de este cliente">
+              {suyas.cuentas.map((c) => (
+                <li key={c.id}>
+                  <span><strong>{c.nombre || c.externoId}</strong> · {c.moneda}</span>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => void quitarCuenta(c)} aria-label={`Quitar ${c.nombre || c.externoId} de este cliente`}>Quitar</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {agregando ? (
+            <div className="field">
+              <label className="label" htmlFor={`${ids}-otra`}>¿Qué cuenta le agregas?</label>
+              <select id={`${ids}-otra`} className="input" value="" onChange={(e) => void agregarCuenta(e.target.value)}>
+                <option value="">{libres.length ? "Escoge la cuenta" : "No hay cuentas sin cliente: pulsa «Actualizar cuentas»"}</option>
+                {libres.map((a) => <option key={a.id} value={a.id}>{a.nombre || a.externoId} · {a.moneda}</option>)}
+              </select>
+              <p className="hint">Las que ya tiene se quedan. Cada una guarda aparte sus campañas, su plan, sus borradores, sus informes y su número de WhatsApp.</p>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAgregando(false)}>Cancelar</button>
+            </div>
+          ) : (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAgregando(true)}><Icon name="plus" size={14} /> Agregar otra cuenta publicitaria</button>
+          )}
+        </div>
+      )}
+
       {listo && (
         <>
           <section className="anu-tarjeta" aria-labelledby={`${ids}-cuenta`}>
-            <h2 id={`${ids}-cuenta`}>La cuenta · {RANGOS[rango].nombre.toLowerCase()} · {moneda}</h2>
+            <h2 id={`${ids}-cuenta`}>{varias ? cuenta.nombre : "La cuenta"} · {RANGOS[rango].nombre.toLowerCase()} · {moneda}</h2>
             {!stats ? <p className="hint" role="status">Cargando cifras…</p> : (
               <>
                 <Kpis r={total} moneda={moneda} />
