@@ -4,6 +4,7 @@ import { Interruptor } from "./Interruptor";
 import {
   leerSalud, leerSaldos, estadoPush, activarPush, desactivarPush, probarPush, quitarDispositivo, soportaPush, esIPhoneSinInstalar,
 } from "../lib/saludApi";
+import TelegramAprobar from "./TelegramAprobar";
 import "./SeccionSalud.css";
 
 // ============================================================
@@ -265,6 +266,7 @@ export default function SeccionSalud({ esAdmin = false, pulso = 0, empresa = fal
       </p>
       <div className="salud">
         <AvisosEnEsteDispositivo />
+        <TelegramAprobar empresa={empresa} />
         {empresa ? null : esAdmin
           ? <SaludDelSistema pulso={pulso} />
           : <p className="hint" style={{ margin: 0 }}>La salud del sistema (el cron, los proveedores y sus saldos) la ve el administrador.</p>}

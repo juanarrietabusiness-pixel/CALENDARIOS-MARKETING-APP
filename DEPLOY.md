@@ -134,6 +134,7 @@ Ahora que el Worker existe, ya tiene dónde guardarlas.
 | `POSTPEER_API_KEY` | La llave de PostPeer (publica en TikTok) | Ver «TikTok (por PostPeer)» abajo |
 | `POSTPEER_WEBHOOK_SECRET` | El secreto del webhook de PostPeer *(opcional)* | Ver «TikTok (por PostPeer)» abajo |
 | `CORREO_API_KEY` | La llave de tu servicio de correo (Resend o Brevo) *(opcional)* | resend.com → API Keys, o brevo.com → SMTP & API. Antes hay que verificar tu dominio ahí. Con ella, y el servicio y el remitente puestos en Plataforma → Planes y cobro, se recuperan contraseñas por correo y se puede abrir el registro. «Mandarme una prueba» dice si funciona |
+| `TELEGRAM_BOT_TOKEN` | La llave de un bot NUEVO de Telegram *(opcional)* | En Telegram, BotFather → /newbot. Tiene que ser un bot sólo para el calendario: cada bot manda sus avisos a UNA aplicación, y usar el de otra la dejaría sin ellos. Después: Ajustes → Cuenta y datos → «Aprobar por Telegram» → Conectar mi Telegram |
 | `SCRAPECREATORS_API_KEY` | La llave de Scrape Creators: la Biblioteca de anuncios con TODOS los anuncios *(opcional)* | app.scrapecreators.com → API key. Cada búsqueda gasta un crédito; la misma búsqueda se repite gratis unas horas |
 
 El `GITHUB_TOKEN` es para leer el ADN de marca de los repositorios de los

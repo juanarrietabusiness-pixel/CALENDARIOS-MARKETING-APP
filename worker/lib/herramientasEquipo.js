@@ -30,6 +30,7 @@ import { MONTHS } from "../../src/constants.js";
 import { conAprobacion, estadoDelEnvio, mensajeDeEnvio } from "../../src/lib/aprobacion.js";
 import { visibleParaCliente } from "../../src/lib/trabajo.js";
 import { resumenDeRevision } from "../../src/lib/revisionAgencia.js";
+import { avisarMes } from "./telegram.js";
 import { crearEnlaceDeRevision, quitarEnlaceDeRevision } from "./revisionInterna.js";
 import { ajustesHistorias, guardarAjustesHistorias } from "./historiasAuto.js";
 import { ventanaMensajes, haceCuanto } from "../../src/lib/bandejaVista.js";
@@ -190,12 +191,14 @@ export function crearHerramientasEquipo({ env, acceso, resolverCliente, usuario,
       const days = leerJSON(cal.days, []) ?? [];
       const r = resumenDeRevision(days);
       const envio = estadoDelEnvio(days);
+      const enTelegram = await avisarMes(env, acceso, c, { ...cal, revision_token: token });
       return [
         `ENLACE DE REVISIÓN DE ${nombre.toUpperCase()} · ${c.name} (para la agencia, no para el cliente)`,
         url(`/aprobar?t=${encodeURIComponent(token)}`), "",
         `Cómo va: ${r.aprobadas} aprobadas, ${r.cambios} con cambios por hacer, ${r.corregidas} ya corregidas por volver a ver, ${r.faltan} por revisar (de ${r.total}).`,
         ...(envio.sinPieza ? [`OJO: ${envio.sinPieza} todavía no llevan su pieza: se verán como idea.`] : []),
         ...(envio.sinHora ? [`${envio.sinHora} no tienen hora.`] : []),
+        ...(enTelegram ? ["A quien aprueba le llegó a su Telegram, con los botones para aprobar el mes o no."] : []),
         "", "Lo que responda ahí no cuenta como respuesta del cliente ni programa nada. Lo que corrija sale en ver_calendario. Cuando quede bien, enlace_del_cliente es el que se manda.",
       ].join("\n");
     },

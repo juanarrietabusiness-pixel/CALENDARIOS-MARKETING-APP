@@ -66,6 +66,7 @@ import { rutaModelos, rutaConsumo, rutaGasto } from "./rutas/iaEspacio.js";
 import { rutaADN, rutaImagenADN } from "./rutas/adn.js";
 import { rutaGenerarImagen } from "./rutas/imagen.js";
 import { rutaAnalizarVideo } from "./rutas/video.js";
+import { rutasTelegram, rutaWebhookTelegram } from "./rutas/telegram.js";
 import { rutasDrive, rutaDriveCallback } from "./rutas/drive.js";
 import { rutasRedes, rutasPublicar, rutaMetaCallback, rutaMedioPublico, rutaWebhookPostPeer } from "./rutas/redes.js";
 import { rutaVistaMedio } from "./rutas/vistaMedio.js";
@@ -415,6 +416,9 @@ const trabajador = {
         return await rutaWebhookPostPeer(req, env);
       }
 
+      // Los botones de «Aprobar por Telegram»: sin sesión, con el secreto que se le dio a Telegram. Ver worker/rutas/telegram.js.
+      if (partes[0] === "webhooks" && partes[1] === "telegram" && partes.length === 2) return await rutaWebhookTelegram(req, env, ctx);
+
       // ---------- 2. Acceso ----------
       if (partes[0] === "acceso" && metodo === "POST") {
         const { email, password } = (await cuerpo(req)) ?? {};
@@ -507,6 +511,7 @@ const trabajador = {
 
       // Los avisos en el teléfono (Web Push) van dentro de /avisos: es lo suyo propio, también para sólo lectura.
       if (partes[0] === "avisos" && partes[1] === "push") return await rutasPush(req, env, { acceso, usuario, partes, metodo });
+      if (partes[0] === "telegram") return await rutasTelegram(req, env, { acceso, usuario, partes, metodo });
       if (partes[0] === "avisos") return await rutasAvisos(req, env, { acceso, usuario, partes, metodo });
       // Ajustes → Salud: el cron, los proveedores y las integraciones (sólo el administrador).
       if (partes[0] === "salud") return await rutasSalud(req, env, { acceso, usuario, partes, metodo });

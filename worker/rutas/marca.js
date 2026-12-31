@@ -26,6 +26,7 @@ import { aplicarIdentidad } from "../lib/marca/logo.js";
 import { json, error, cuerpo, noEncontrado } from "../lib/respuesta.js";
 import { difundir, firma } from "../lib/vivo.js";
 import { ahora } from "../lib/ids.js";
+import { cerrarEnTelegram } from "../lib/telegram.js";
 import { kitDe, prepararKitDesdeInstagram } from "../lib/estudio/kit.js";
 import { crearHerramientasMCP } from "../lib/mcp.js";
 import { apruebaMarca, proponer, listarPropuestas, decidir } from "../lib/marca/candado.js";
@@ -69,6 +70,7 @@ export async function rutasMarca(req, env, { acceso, usuario, partes, metodo }) 
       const herramientas = crearHerramientasMCP({ env, acceso, usuario, origen: new URL(req.url).origin });
       const r = await decidir(env, acceso, usuario, b, accion, (nombre, args) => herramientas.llamar(nombre, args));
       if (r.error) return error(r.error, r.estado);
+      await cerrarEnTelegram(env, acceso, "marca", b, r.estado === "rechazada" ? "Rechazado en el calendario." : r.estado === "fallida" ? "Aprobado en el calendario, pero no se pudo aplicar." : "Aprobado en el calendario.");
       return json(r);
     }
     return noEncontrado("Ruta");

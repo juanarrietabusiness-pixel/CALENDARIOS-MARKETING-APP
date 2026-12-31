@@ -376,3 +376,11 @@ contradicen, manda la de más abajo (la más nueva). Una trampa nueva de esta á
   `.agenda-tarjeta-cuerpo` (no `button.cal-post`), se añade con `.agenda-anadir`, «Eliminar» está en «Más de esta
   publicación» y el botón del pie dice «Sigue: …» hasta que no queda paso (ahí, «Guardar cambios»). `npm run test:vivo`
   hay que correrlo ANTES de subir: `verificar` del PR 353 salió rojo por darlo por bueno sin correrlo.
+- **Aprobar por Telegram: el botón aprueba LO QUE SE ENSEÑÓ o nada** (0112, pedido de Juan, 2026-12-30; worker/lib/telegram.js y
+  worker/rutas/telegram.js). Cada mensaje guarda la huella de su versión; si el estudio o el mes cambió, no se aprueba, el mensaje pierde los
+  botones y llega el nuevo. Un cambio de marca no necesita huella: la propuesta no se edita. Sólo decide el chat vinculado de quien aprueba
+  ESE espacio (el id de Telegram de quien toca, no sólo el del chat). Al webhook se le contesta 200 enseguida y se trabaja en `waitUntil`: si
+  tarda, Telegram repite el aviso; la fila pasa a `decidiendo` antes de hacer nada. **El bot tiene que ser NUEVO**: Telegram manda los avisos de
+  cada bot a UNA dirección, y conectar el de otra aplicación (Kairos) la dejaría muda. La llave va en la dirección de la API: `llamarBot` nunca
+  devuelve ni apunta la dirección. Aprobar el mes es la revisión de la AGENCIA (como `?t=rev…`): ni cuenta como del cliente ni programa.
+  Rechazar un estudio o un mes no borra nada. Sin probar contra Telegram real hasta que Juan cree el bot.

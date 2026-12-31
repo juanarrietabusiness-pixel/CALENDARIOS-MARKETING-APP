@@ -27,6 +27,7 @@ import { proponerRubro } from "./rubro.js";
 import { proponerLenguaje } from "./lenguaje.js";
 import { proponerVozUgc } from "./vozUgc.js";
 import { ErrorIA } from "./ia.js";
+import { avisarEstudio } from "../telegram.js";
 import { leerMercado, proponerAngulos, ErrorMercado } from "../mercado.js";
 import { TIPOS_VISTA, TIPOS_PROPONIBLES } from "../../../src/lib/cerebroVista.js";
 import { RUTA_RUBRO, TITULO_RUBRO } from "../../../src/lib/materialTipo.js";
@@ -492,6 +493,7 @@ export function crearHerramientasCerebro({ env, acceso, resolverCliente, usuario
         throw e;
       }
       const angulos = limpiarAngulos(r.angulos);
+      await avisarEstudio(env, acceso, c);
       const faltan = r.borrador?.productos?.[p.id]?.faltan ?? [];
       return [
         `Ángulos de venta propuestos para «${p.nombre}» de ${c.name} (${angulos.length}).`,
